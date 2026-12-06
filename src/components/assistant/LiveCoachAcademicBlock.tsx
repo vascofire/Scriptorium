@@ -7,6 +7,7 @@ import {
 } from '../../data/academicCatalog';
 import type { ProjectConfig } from '../../types/editor';
 import { evaluateCompassDrift } from '../../utils/academicEngine';
+import { SourceTag } from '../SourceTag';
 
 interface LiveCoachAcademicBlockProps {
   config: ProjectConfig;
@@ -94,7 +95,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                     </button>
                   ))}
                 </div>
-                <div className="text-[10px] text-[var(--text-subtle)]">Fonte: {m.sourceRef.citation}</div>
+                <div className="text-[10px] text-[var(--text-subtle)]"><SourceTag src={m.sourceRef} prefix="Fonte: " /></div>
               </div>
             ))}
           </div>
@@ -146,7 +147,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
             ))}
 
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-[var(--text-subtle)]">{selectedArg.sourceRef.citation}</span>
+              <span className="text-[10px] text-[var(--text-subtle)]"><SourceTag src={selectedArg.sourceRef} /></span>
               <button
                 type="button"
                 onClick={handleAssembleArgument}

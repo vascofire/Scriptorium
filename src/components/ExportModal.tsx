@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, FileDown, FileText, X } from 'lucide-react';
 import type { InstitutionProfile, ProjectConfig } from '../types/editor';
 import {
-  checkPandocAvailability,
   downloadDocxBytes,
   exportDocxHybrid,
   type DocxEngineMode,
@@ -34,16 +33,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onExportSuccess,
 }) => {
   const [engine, setEngine] = useState<DocxEngineMode>('auto');
-  const [pandocStatus, setPandocStatus] = useState<{ available: boolean; version?: string }>({
-    available: false,
-  });
   const [exporting, setExporting] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      checkPandocAvailability().then(setPandocStatus);
-    }
-  }, [open]);
 
   if (!open) return null;
 
@@ -120,9 +110,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
           </div>
 
-          {/* Engine Selector (Pandoc + Dual TypeScript OpenXML Fallback) */}
+          {/* Seletor de motor (100% offline, no navegador) */}
           <div className="space-y-2">
-            <div className="font-semibold">Motor de Geração DOCX (Offline-First Híbrido)</div>
+            <div className="font-semibold">Motor de geração DOCX (offline)</div>
 
             <label
               className="flex items-start gap-2.5 p-2.5 rounded border cursor-pointer"
@@ -139,12 +129,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 className="mt-0.5"
               />
               <div>
-                <div className="font-medium">Híbrido Automático (Recomendado)</div>
+                <div className="font-medium">Automático (Recomendado)</div>
                 <div className="text-[11px] text-[var(--text-muted)]">
-                  Usa Pandoc local se disponível; caso contrário, aciona automaticamente os motores nativos TypeScript OpenXML no navegador.
-                  <span className="block mt-0.5 font-medium text-[var(--text-subtle)]">
-                    Estado do Pandoc: {pandocStatus.available ? `Detetado (${pandocStatus.version})` : 'Não detetado — Fallback OpenXML TypeScript pronto offline'}
-                  </span>
+                  Gera o DOCX diretamente no navegador, sem rede nem servidor: usa o modelo .docx do perfil quando existir e o construtor OpenXML nos restantes casos.
                 </div>
               </div>
             </label>

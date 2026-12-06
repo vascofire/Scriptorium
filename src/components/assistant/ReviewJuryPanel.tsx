@@ -21,7 +21,8 @@ import {
   evaluateAlignmentMatrix,
   generateReverseOutline,
 } from '../../utils/academicEngine';
-import { svgToDataUrl } from '../../utils/mathSvg';
+import { svgToDataUrl } from '../../utils/svgUtil';
+import { SourceTag } from '../SourceTag';
 
 interface ReviewJuryPanelProps {
   config: ProjectConfig;
@@ -188,7 +189,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                 </label>
               ))}
             </div>
-            <div className="text-[10px] text-[var(--text-subtle)]">{methodDef.sourceRef.citation}</div>
+            <div className="text-[10px] text-[var(--text-subtle)]"><SourceTag src={methodDef.sourceRef} /></div>
           </div>
 
           {/* PRISMA 2020 Flow Diagram Builder */}
@@ -328,7 +329,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               <div className="text-[11px]">
                 <strong>Como defender:</strong> {q.howToDefend}
               </div>
-              <div className="text-[10px] text-[var(--text-subtle)]">{q.sourceRef.citation}</div>
+              <div className="text-[10px] text-[var(--text-subtle)]"><SourceTag src={q.sourceRef} /></div>
             </div>
           ))}
         </div>

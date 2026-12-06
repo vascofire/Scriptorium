@@ -13,6 +13,7 @@ import {
   recommendMethodologyFromAnswers,
   type MethodTwentyQAnswers,
 } from '../../utils/academicEngine';
+import { SourceTag } from '../SourceTag';
 
 interface CompassMethodPanelProps {
   config: ProjectConfig;
@@ -147,7 +148,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           <p className="text-[11px] text-[var(--text-muted)] mt-1">
             {methodDef.summary}{' '}
             <span className="text-[10px] text-[var(--text-subtle)]">
-              ({methodDef.sourceRef.citation})
+              (<SourceTag src={methodDef.sourceRef} />)
             </span>
           </p>
         </div>

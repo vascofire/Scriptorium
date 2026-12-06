@@ -1,3 +1,4 @@
+import { svgToDataUrl } from './svgUtil';
 import { liteAdaptor } from 'mathjax-full/js/adaptors/liteAdaptor.js';
 import { RegisterHTMLHandler } from 'mathjax-full/js/handlers/html.js';
 import { TeX } from 'mathjax-full/js/input/tex.js';
@@ -50,9 +51,7 @@ export function renderLatexToSvg(latex: string, displayMode = true): RenderedEqu
   }
 }
 
-export function svgToDataUrl(svgString: string): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`;
-}
+export { svgToDataUrl };
 
 export async function svgStringToPngBytes(
   svgString: string,

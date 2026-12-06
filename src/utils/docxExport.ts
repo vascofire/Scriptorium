@@ -38,7 +38,7 @@ import {
 import { extractDocumentIndices } from './academicEngine';
 import { svgStringToPngBytes } from './mathSvg';
 
-export type DocxEngineMode = 'auto' | 'ast' | 'template' | 'pandoc';
+export type DocxEngineMode = 'auto' | 'ast' | 'template';
 
 export interface DocxExportParams {
   title: string;
@@ -56,7 +56,7 @@ export interface DocxExportParams {
 export interface DocxExportResult {
   bytes: Uint8Array;
   filename: string;
-  engineUsed: 'pandoc' | 'ast' | 'template';
+  engineUsed: 'ast' | 'template';
   note?: string;
 }
 
@@ -1303,25 +1303,6 @@ export async function exportDocxViaTemplatePatcher(
   return await tplZip.generateAsync({ type: 'uint8array' });
 }
 
-export async function checkPandocAvailability(): Promise<{
-  available: boolean;
-  version?: string;
-}> {
-  try {
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 750);
-    const res = await fetch('/api/pandoc/status', { signal: ctrl.signal });
-    window.clearTimeout(timer);
-    if (!res.ok) return { available: false };
-    const ct = res.headers.get('content-type') || '';
-    if (!ct.includes('application/json')) return { available: false };
-    const data = await res.json();
-    return { available: !!data?.available, version: data?.version };
-  } catch {
-    return { available: false };
-  }
-}
-
 export async function exportDocxHybrid(params: DocxExportParams): Promise<DocxExportResult> {
   const safeName = (params.title || 'documento')
     .normalize('NFD')
@@ -1331,34 +1312,6 @@ export async function exportDocxHybrid(params: DocxExportParams): Promise<DocxEx
     .replace(/^-+|-+$/g, '');
   const filename = `${safeName || 'documento'}.docx`;
   const requested = params.engine || 'auto';
-
-  if (requested === 'pandoc' || requested === 'auto') {
-    const pandocStatus = await checkPandocAvailability();
-    if (pandocStatus.available) {
-      try {
-        const res = await fetch('/api/pandoc/export', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            markdown: params.markdownDocument,
-            title: params.title,
-            templateDocxBase64: params.profile.templateDocxBase64,
-          }),
-        });
-        if (res.ok) {
-          const buf = await res.arrayBuffer();
-          return {
-            bytes: new Uint8Array(buf),
-            filename,
-            engineUsed: 'pandoc',
-            note: `Pandoc local (${pandocStatus.version || 'ativo'})`,
-          };
-        }
-      } catch {
-        // Transparent fallback to TypeScript OpenXML engines
-      }
-    }
-  }
 
   if (requested === 'template' || params.profile.templateDocxBase64) {
     const bytes = await exportDocxViaTemplatePatcher(params);
