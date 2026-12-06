@@ -500,7 +500,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
 
 // 3. Insert Table / Code / Link / Image / Rename Modals
 interface SimplePromptModalProps {
-  mode: 'table' | 'code' | 'link' | 'image' | 'rename';
+  mode: 'table' | 'code' | 'link' | 'image' | 'rename' | 'footnote';
   initialValue?: string;
   onConfirm: (payload: Record<string, string>) => void;
   onClose: () => void;
@@ -523,6 +523,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
     link: 'Inserir Ligação',
     image: 'Inserir Imagem',
     rename: 'Renomear Ficheiro',
+    footnote: 'Inserir Nota de Rodapé',
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -653,6 +654,25 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
               value={f1}
               onChange={(e) => setF1(e.target.value)}
               className="w-full px-3 py-1.5 rounded border"
+              style={inputStyle}
+              autoFocus
+            />
+          </div>
+        )}
+
+        {mode === 'footnote' && (
+          <div>
+            <label htmlFor="footnote-field" className="block font-semibold mb-1">
+              Texto da nota de rodapé
+            </label>
+            <textarea
+              id="footnote-field"
+              rows={3}
+              required
+              value={f1}
+              onChange={(e) => setF1(e.target.value)}
+              placeholder="Escreva a explicação complementar, remissão normativa ou tradução…"
+              className="w-full px-3 py-2 rounded border"
               style={inputStyle}
               autoFocus
             />

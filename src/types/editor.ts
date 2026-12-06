@@ -257,3 +257,362 @@ export interface WritingAnalysisReport {
     status: 'ok' | 'warning';
   };
 }
+
+// ============================================================================
+// Scriptorium v3 — Academic Specialist, Profiles, Citations, Media & Orthography
+// ============================================================================
+
+export type SourceRefType = 'norma' | 'livro' | 'artigo' | 'guia' | 'consenso';
+export type SourceRefStatus = 'verificado' | 'a_confirmar';
+
+export interface SourceRef {
+  id: string;
+  type: SourceRefType;
+  citation: string;
+  edition?: string;
+  locator?: string;
+  status: SourceRefStatus;
+  verifiedDate?: string;
+}
+
+export type WorkModeId =
+  | 'web'
+  | 'artigo-cientifico'
+  | 'monografia'
+  | 'dissertacao'
+  | 'tese'
+  | 'projeto-pesquisa'
+  | 'livre';
+
+export type MethodologyId =
+  | 'experimental'
+  | 'observacional'
+  | 'survey'
+  | 'qualitativa'
+  | 'mista'
+  | 'estudo-de-caso'
+  | 'pesquisa-acao'
+  | 'design-science'
+  | 'revisao-sistematica'
+  | 'revisao-escopo'
+  | 'revisao-narrativa'
+  | 'teorica-ensaio';
+
+export type CitationStyleId =
+  | 'apa-7'
+  | 'apa-6'
+  | 'abnt-2023'
+  | 'np-iso-690-2024'
+  | 'np-405'
+  | 'vancouver'
+  | 'ieee'
+  | 'chicago';
+
+export type LanguageVariant = 'pt-PT' | 'pt-BR' | 'en';
+export type OrthographyMode = 'ao90' | 'pre-ao90';
+export type UiLocale = 'pt' | 'en';
+
+export type InsigniaLayout = 'stacked-center' | 'split-top' | 'left-header';
+export type RunningHeadMode = 'none' | 'apa7-professional' | 'apa6-prefix' | 'section-title';
+export type PageNumberPosition = 'top-right' | 'bottom-center' | 'bottom-right';
+export type PreTextualNumbering = 'none' | 'roman-lower' | 'arabic-continuous';
+
+export interface InstitutionProfile {
+  id: string;
+  name: string;
+  shortName: string;
+  standardFamily: 'apa7' | 'apa6' | 'abnt2024' | 'abnt2011' | 'np690' | 'custom';
+  defaultCitationStyle: CitationStyleId;
+  isBuiltIn: boolean;
+  sourceRef: SourceRef;
+  page: {
+    size: 'A4' | 'Letter';
+    marginTopCm: number;
+    marginBottomCm: number;
+    marginLeftCm: number;
+    marginRightCm: number;
+  };
+  typography: {
+    fontFamily: string;
+    headingFontFamily: string;
+    fontSizePt: number;
+    lineSpacing: 1.0 | 1.15 | 1.5 | 2.0;
+    firstLineIndentCm: number;
+    longQuoteIndentCm: number;
+    longQuoteSizePt: number;
+    longQuoteLineSpacing: 1.0 | 1.5 | 2.0;
+    paragraphSpaceAfterPt: number;
+  };
+  headings: {
+    numberedSections: boolean;
+    primarySectionNewPage: boolean;
+    h1Centered: boolean;
+    h1Bold: boolean;
+    levelLabel: 'secção' | 'seção' | 'capítulo';
+  };
+  pagination: {
+    coverNumbered: boolean;
+    preTextualNumbering: PreTextualNumbering;
+    bodyStartNumberAtOne: boolean;
+    numberPosition: PageNumberPosition;
+    runningHeadMode: RunningHeadMode;
+    runningHeadText: string;
+    keepHeadingsWithNext: boolean;
+    widowOrphanControl: boolean;
+  };
+  cover: {
+    enabled: boolean;
+    includeApprovalSheet: boolean;
+    includeCatalogCardSpace: boolean;
+    includeAbstract: boolean;
+    includeToc: boolean;
+    includeListOfFigures: boolean;
+    includeListOfTables: boolean;
+    insigniaLayout: InsigniaLayout;
+    insigniaHeightCm: number;
+    countryInsigniaDataUrl?: string;
+    countryInsigniaLabel?: string;
+    institutionInsigniaDataUrl?: string;
+    institutionInsigniaLabel?: string;
+    upperGapCm: number;
+    titleGapCm: number;
+  };
+  limits?: {
+    abstractMaxWords?: number;
+    titleMaxWords?: number;
+  };
+  templateDocxBase64?: string;
+  templateDocxName?: string;
+}
+
+export interface AcademicMeta {
+  institution: string;
+  faculty: string;
+  department: string;
+  course: string;
+  degree: string;
+  advisor: string;
+  coAdvisor: string;
+  city: string;
+  country: string;
+  year: string;
+  dueDate: string;
+  courseCode: string;
+  keywords: string[];
+  abstractPt: string;
+  abstractEn: string;
+  dedication: string;
+  acknowledgments: string;
+  epigraph: string;
+  runningHeadShort: string;
+  orcid: string;
+  authorNote: string;
+  apaPaperVariant: 'student' | 'professional';
+}
+
+export interface ProjectObjective {
+  id: string;
+  text: string;
+  linkedSectionTitle?: string;
+  linkedConclusionSnippet?: string;
+}
+
+export interface ProjectCompass {
+  problem: string;
+  researchQuestion: string;
+  hypothesis: string;
+  generalObjective: string;
+  specificObjectives: ProjectObjective[];
+  methodSummary: string;
+  scopeBoundary: string;
+}
+
+export interface ProjectConfig {
+  mode: WorkModeId;
+  methodology: MethodologyId;
+  profileId: string;
+  citationStyle: CitationStyleId;
+  language: LanguageVariant;
+  orthography: OrthographyMode;
+  uiLocale: UiLocale;
+  academicMeta: AcademicMeta;
+  compass: ProjectCompass;
+}
+
+// CSL-JSON inspired canonical bibliographic entry
+export type CslItemType =
+  | 'book'
+  | 'chapter'
+  | 'article-journal'
+  | 'paper-conference'
+  | 'thesis'
+  | 'webpage'
+  | 'report'
+  | 'legislation';
+
+export interface CslAuthor {
+  family: string;
+  given: string;
+  literal?: string;
+}
+
+export interface CslReference {
+  id: string;
+  citeKey: string;
+  type: CslItemType;
+  title: string;
+  containerTitle?: string; // journal, book title for chapter, site name
+  authors: CslAuthor[];
+  issuedYear: string;
+  publisher?: string;
+  publisherPlace?: string;
+  volume?: string;
+  issue?: string;
+  pages?: string;
+  edition?: string;
+  doi?: string;
+  url?: string;
+  accessedDate?: string;
+  isbn?: string;
+  abstractNote?: string;
+  retractedWarning?: boolean;
+  addedAt: number;
+}
+
+export type ReadingNoteKind = 'citacao-direta' | 'parafrase' | 'comentario' | 'resumo';
+
+export interface ReadingNoteCard {
+  id: string;
+  citeKey: string;
+  kind: ReadingNoteKind;
+  page?: string;
+  quoteText: string;
+  comment: string;
+  tags: string[];
+  createdAt: number;
+}
+
+export interface CitationUsageIssue {
+  id: string;
+  severity: 'error' | 'warning' | 'info';
+  title: string;
+  detail: string;
+  citeKey?: string;
+}
+
+// Graphical Chart & Number Line Spec (stored in node + re-editable)
+export type ChartKind = 'cartesian' | 'number-line';
+
+export interface CartesianFunctionSpec {
+  id: string;
+  expression: string;
+  label: string;
+  color: string;
+  strokeWidth: number;
+  dashed?: boolean;
+}
+
+export interface CartesianPointSpec {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  filled: boolean;
+  color: string;
+}
+
+export interface NumberLineMarkerSpec {
+  id: string;
+  value: number;
+  label: string;
+  kind: 'closed-dot' | 'open-dot' | 'tick-label';
+  color: string;
+}
+
+export interface NumberLineIntervalSpec {
+  id: string;
+  from: number;
+  to: number;
+  leftInclusive: boolean;
+  rightInclusive: boolean;
+  leftRay?: boolean;
+  rightRay?: boolean;
+  color: string;
+  label: string;
+}
+
+export interface ChartBuilderSpec {
+  kind: ChartKind;
+  title: string;
+  caption: string;
+  sourceNote: string;
+  widthPx: number;
+  heightPx: number;
+  themeStyle: 'editorial-color' | 'grayscale-print';
+  showGrid: boolean;
+  showAxisArrows: boolean;
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+  xStep: number;
+  yStep: number;
+  xLabel: string;
+  yLabel: string;
+  functions: CartesianFunctionSpec[];
+  points: CartesianPointSpec[];
+  numberLineMin: number;
+  numberLineMax: number;
+  numberLineStep: number;
+  numberLineUnitLabel: string;
+  numberLineMarkers: NumberLineMarkerSpec[];
+  numberLineIntervals: NumberLineIntervalSpec[];
+}
+
+export interface EquationSpec {
+  latex: string;
+  displayMode: boolean;
+  label: string;
+}
+
+export interface WorkModeDefinition {
+  id: WorkModeId;
+  name: string;
+  shortName: string;
+  description: string;
+  isAcademic: boolean;
+  defaultProfileId: string;
+  defaultStyleId: WritingStyleId;
+  requiredSections: string[];
+  optionalSections: string[];
+  sourceRef: SourceRef;
+}
+
+export interface MethodologyDefinition {
+  id: MethodologyId;
+  name: string;
+  nature: 'básica' | 'aplicada' | 'teórica';
+  approach: 'quantitativa' | 'qualitativa' | 'mista' | 'teórica';
+  summary: string;
+  reportingGuidelineName: string;
+  checklistItems: {
+    id: string;
+    sectionHint: string;
+    label: string;
+  }[];
+  recommendedSections: {
+    title: string;
+    prompt: string;
+  }[];
+  sourceRef: SourceRef;
+}
+
+export interface JuryQuestion {
+  id: string;
+  category: 'problema' | 'metodo' | 'evidencia' | 'amarracao' | 'normas';
+  question: string;
+  whyAsked: string;
+  howToDefend: string;
+  sourceRef: SourceRef;
+}
+

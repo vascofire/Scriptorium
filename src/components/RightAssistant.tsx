@@ -53,9 +53,13 @@ import {
   styleIdToSchemeId,
   suggestSchemeFromCards,
 } from '../utils/writingAssistant';
+import { CitationsNotesPanel } from './assistant/CitationsNotesPanel';
+import { CompassMethodPanel } from './assistant/CompassMethodPanel';
+import { LiveCoachAcademicBlock } from './assistant/LiveCoachAcademicBlock';
+import { ReviewJuryPanel } from './assistant/ReviewJuryPanel';
 
-export type AssistantTab = 'planejar' | 'live' | 'revisao' | 'referencia';
-export type PlanningSubTab = 'ideias' | '20q' | 'esquemas';
+export type AssistantTab = 'planejar' | 'live' | 'citacoes' | 'revisao' | 'referencia';
+export type PlanningSubTab = 'bussola' | 'ideias' | '20q' | 'esquemas';
 export type ReferenceSubTab = 'conectivos' | 'guia';
 
 const BRAINSTORM_STORAGE_KEY = 'scriptorium-brainstorm-v1';
@@ -69,15 +73,39 @@ interface RightAssistantProps {
   referenceSubTab: ReferenceSubTab;
   onReferenceSubTabChange: (s: ReferenceSubTab) => void;
   currentTitle: string;
+  docHtml: string;
+  headings: string[];
+  paragraphs: string[];
+  activeParagraphText: string;
+  outline: import('../types/editor').OutlineNode[];
+  projectConfig: import('../types/editor').ProjectConfig;
+  activeProfile: import('../types/editor').InstitutionProfile;
+  citations: import('../types/editor').CslReference[];
+  readingNotes: import('../types/editor').ReadingNoteCard[];
+  checkedChecklistIds: Record<string, boolean>;
   report: WritingAnalysisReport;
   paragraphCoach: ParagraphCoachReport;
   activeStyleId: WritingStyleId;
   onStyleChange: (styleId: WritingStyleId) => void;
+  onChangeProjectConfig: (
+    updater: (prev: import('../types/editor').ProjectConfig) => import('../types/editor').ProjectConfig
+  ) => void;
   onJumpToParagraph: (paragraphIndex: number) => void;
   onApplyQuickFix: (find: string, replace: string) => void;
   onInsertConnector: (term: string) => void;
+  onInsertHtml: (html: string) => void;
   onApplySchemeHtml: (title: string, html: string) => void;
   onApplyTwentyQTarget: (targetId: TwentyQTargetId, mode: 'style' | 'draft') => void;
+  onOpenCitationModal: () => void;
+  onInsertCitation: (params: {
+    ref: import('../types/editor').CslReference;
+    mode: 'parenthetical' | 'narrative';
+    locator?: string;
+  }) => void;
+  onAddReadingNote: (note: import('../types/editor').ReadingNoteCard) => void;
+  onDeleteReadingNote: (id: string) => void;
+  onToggleChecklistItem: (id: string) => void;
+  onInsertPrismaDiagram: (caption: string, svgDataUrl: string) => void;
 }
 
 function categoriesForParagraphRole(role: ParagraphRole): BrainstormCategory[] {
@@ -95,15 +123,33 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   referenceSubTab,
   onReferenceSubTabChange,
   currentTitle,
+  docHtml,
+  headings,
+  paragraphs,
+  activeParagraphText,
+  outline,
+  projectConfig,
+  activeProfile,
+  citations,
+  readingNotes,
+  checkedChecklistIds,
   report,
   paragraphCoach,
   activeStyleId,
   onStyleChange,
+  onChangeProjectConfig,
   onJumpToParagraph,
   onApplyQuickFix,
   onInsertConnector,
+  onInsertHtml,
   onApplySchemeHtml,
   onApplyTwentyQTarget,
+  onOpenCitationModal,
+  onInsertCitation,
+  onAddReadingNote,
+  onDeleteReadingNote,
+  onToggleChecklistItem,
+  onInsertPrismaDiagram,
 }) => {
   const [connectorQuery, setConnectorQuery] = useState('');
   const [activeInfo, setActiveInfo] = useState<ConnectorItem | null>(null);
@@ -346,9 +392,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
         borderColor: 'var(--border-hairline)',
       }}
     >
-      {/* Unified 4-Tab Primary Bar (Workflow-Grouped) */}
+      {/* Unified 5-Tab Primary Bar (Workflow-Grouped) */}
       <div
-        className="grid grid-cols-4 border-b shrink-0"
+        className="grid grid-cols-5 border-b shrink-0"
         style={{ borderColor: 'var(--border-hairline)' }}
         role="tablist"
         aria-label="Secções do assistente"
@@ -357,11 +403,12 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           [
             { id: 'planejar', label: 'Planejar' },
             { id: 'live', label: 'Ao Vivo' },
+            { id: 'citacoes', label: 'Citações' },
             {
               id: 'revisao',
-              label: totalAlertCount > 0 ? `Revisão (${totalAlertCount})` : 'Revisão',
+              label: totalAlertCount > 0 ? `Banca (${totalAlertCount})` : 'Banca',
             },
-            { id: 'referencia', label: 'Referência' },
+            { id: 'referencia', label: 'Guia' },
           ] as { id: AssistantTab; label: string }[]
         ).map((tab) => (
           <button
@@ -370,7 +417,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             role="tab"
             aria-selected={activeTab === tab.id}
             onClick={() => onTabChange(tab.id)}
-            className={`py-2.5 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap px-1 truncate ${
+            className={`py-2.5 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap px-0.5 truncate ${
               activeTab === tab.id
                 ? 'border-[var(--accent-ink)] text-[var(--text-ink)]'
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -424,7 +471,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <div
-              className="grid grid-cols-3 p-0.5 rounded-md border text-[11px]"
+              className="grid grid-cols-4 p-0.5 rounded-md border text-[10.5px]"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-hairline)',
@@ -435,9 +482,23 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               <button
                 type="button"
                 role="tab"
+                aria-selected={planningSubTab === 'bussola'}
+                onClick={() => onPlanningSubTabChange('bussola')}
+                className={`py-1.5 px-1 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  planningSubTab === 'bussola'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <Compass className="w-3 h-3 shrink-0" />
+                <span>Bússola</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={planningSubTab === 'ideias'}
                 onClick={() => onPlanningSubTabChange('ideias')}
-                className={`py-1.5 px-1.5 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`py-1.5 px-1 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                   planningSubTab === 'ideias'
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -451,21 +512,21 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 role="tab"
                 aria-selected={planningSubTab === '20q'}
                 onClick={() => onPlanningSubTabChange('20q')}
-                className={`py-1.5 px-1.5 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`py-1.5 px-1 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                   planningSubTab === '20q'
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
                     : 'text-[var(--text-muted)]'
                 }`}
               >
                 <BrainCircuit className="w-3 h-3 shrink-0" />
-                <span>Motor 20Q</span>
+                <span>20Q</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={planningSubTab === 'esquemas'}
                 onClick={() => onPlanningSubTabChange('esquemas')}
-                className={`py-1.5 px-1.5 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`py-1.5 px-1 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                   planningSubTab === 'esquemas'
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -478,6 +539,18 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+            {planningSubTab === 'bussola' && (
+              <CompassMethodPanel
+                config={projectConfig}
+                activeProfile={activeProfile}
+                currentTitle={currentTitle}
+                headings={headings}
+                paragraphs={paragraphs}
+                onChangeConfig={onChangeProjectConfig}
+                onApplySkeletonHtml={onApplySchemeHtml}
+              />
+            )}
+
             {/* SUB-TAB 1A: IDEIAS (Brainstorming + Ordem Ideal de Apresentação) */}
             {planningSubTab === 'ideias' && (
               <>
@@ -1439,12 +1512,53 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               </div>
             </section>
           )}
+
+          <LiveCoachAcademicBlock
+            config={projectConfig}
+            headings={headings}
+            paragraphs={paragraphs}
+            activeParagraphText={activeParagraphText}
+            onInsertTextOrHtml={onInsertHtml}
+          />
         </div>
       )}
 
-      {/* TAB 3: REVISÃO (Diagnóstico Integrado + Ações Cruzadas) */}
+      {/* TAB: CITAÇÕES & FICHAMENTO */}
+      {activeTab === 'citacoes' && (
+        <div className="flex-1 overflow-y-auto p-3.5">
+          <CitationsNotesPanel
+            docHtml={docHtml}
+            citations={citations}
+            citationStyle={projectConfig.citationStyle}
+            readingNotes={readingNotes}
+            onChangeStyle={(style) =>
+              onChangeProjectConfig((p) => ({ ...p, citationStyle: style }))
+            }
+            onOpenCitationModal={onOpenCitationModal}
+            onInsertCitation={onInsertCitation}
+            onInsertHtml={onInsertHtml}
+            onAddNote={onAddReadingNote}
+            onDeleteNote={onDeleteReadingNote}
+          />
+        </div>
+      )}
+
+      {/* TAB 3: REVISÃO & BANCA (Diagnóstico Integrado + Auditoria + EQUATOR + Matriz + Júri) */}
       {activeTab === 'revisao' && (
         <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+          <ReviewJuryPanel
+            config={projectConfig}
+            activeProfile={activeProfile}
+            currentTitle={currentTitle}
+            docHtml={docHtml}
+            outline={outline}
+            analysis={report}
+            citations={citations}
+            checkedIds={checkedChecklistIds}
+            onToggleCheck={onToggleChecklistItem}
+            onJumpToParagraph={onJumpToParagraph}
+            onInsertPrismaDiagram={onInsertPrismaDiagram}
+          />
           <section
             className="p-3 rounded-md border space-y-2"
             style={{

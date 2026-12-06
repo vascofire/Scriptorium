@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChartBuilderModal } from './components/ChartBuilderModal';
+import { CitationModal } from './components/CitationModal';
 import { type ContextMenuState, EditorContextMenu } from './components/EditorContextMenu';
 import { EditorWorkspace } from './components/EditorWorkspace';
+import { EquationModal } from './components/EquationModal';
+import { ExportModal } from './components/ExportModal';
 import { FormatToolbar } from './components/FormatToolbar';
 import { LeftSidebar } from './components/LeftSidebar';
 import {
@@ -10,6 +14,11 @@ import {
   MetadataModal,
   SimplePromptModal,
 } from './components/Modals';
+import { ProfileCoverModal } from './components/ProfileCoverModal';
+import type {
+  ProseMirrorController,
+  SelectionContextPayload,
+} from './components/ProseMirrorEditor';
 import {
   type AssistantTab,
   type PlanningSubTab,
@@ -18,6 +27,7 @@ import {
 } from './components/RightAssistant';
 import { StatusBar } from './components/StatusBar';
 import { type MenuAction, TopBar } from './components/TopBar';
+import { DEFAULT_WORK_MODES } from './data/academicCatalog';
 import {
   ARTICLE_TEMPLATES,
   DEFAULT_META,
@@ -25,19 +35,31 @@ import {
   WORD_SYNONYMS,
 } from './data/editorialData';
 import type {
+  AcademicMeta,
+  ChartBuilderSpec,
+  CitationStyleId,
+  CslReference,
   DocumentMeta,
+  EquationSpec,
   InsertItemKind,
+  InstitutionProfile,
+  OrthographyMode,
   OutlineNode,
   OutlineTargetKind,
+  ProjectConfig,
+  ReadingNoteCard,
   SchemeId,
   StoredFileEntry,
   ThemeMode,
   TwentyQTargetId,
   VersionSnapshot,
   ViewMode,
+  WorkModeId,
   WritingAnalysisReport,
   WritingStyleId,
 } from './types/editor';
+import { extractCitedKeysFromHtml } from './utils/citations';
+import { createDefaultChartSpec } from './utils/chartSvg';
 import {
   buildFilename,
   buildFullMarkdownDocument,
@@ -46,19 +68,22 @@ import {
   parseDocumentStats,
   parseFrontMatter,
 } from './utils/markdown';
+import { mergeOrthographyIssues } from './utils/orthography';
+import { countOccurrencesInRoot, extractOutlineFromRoot, getHeadingLevel } from './utils/outline';
 import {
-  applyFocusModeClasses,
-  applyIndentation,
-  changeHeadingLevelDOM,
-  countOccurrencesInRoot,
-  extractOutlineFromRoot,
-  getHeadingLevel,
-  insertNodeFromPlanDOM,
-  moveBlockDOM,
-  moveSectionDOM,
-  removeNodeFromDOM,
-  replaceAllInTextNodes,
-} from './utils/outline';
+  getAllProfiles,
+  loadChecklistState,
+  loadCitationsLibrary,
+  loadCustomProfiles,
+  loadProjectConfig,
+  loadReadingNotes,
+  resolveActiveProfile,
+  saveChecklistState,
+  saveCitationsLibrary,
+  saveCustomProfiles,
+  saveProjectConfig,
+  saveReadingNotes,
+} from './utils/projectStorage';
 import {
   type AutosaveDraft,
   clearDraftStorage,
@@ -90,18 +115,36 @@ import {
 
 export default function App() {
   const initialPrefs = useMemo(() => loadPreferences(), []);
-  const editorRef = useRef<HTMLDivElement | null>(null);
+  const pmRef = useRef<ProseMirrorController | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
-  const lastRangeRef = useRef<Range | null>(null);
   const autosaveTimerRef = useRef<number | null>(null);
+  const suppressNextDirtyRef = useRef(false);
 
   const [meta, setMeta] = useState<DocumentMeta>(() => DEFAULT_META());
+  const [docHtml, setDocHtml] = useState<string>(INITIAL_SAMPLE_HTML);
   const [dirty, setDirty] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'unsaved' | 'saved' | 'draft'>('saved');
   const [currentFile, setCurrentFile] = useState<StoredFileEntry | null>(null);
   const [rootHandle, setRootHandle] = useState<FileSystemDirectoryHandle | null>(null);
   const [files, setFiles] = useState<StoredFileEntry[]>([]);
   const [filterCat, setFilterCat] = useState('Todas');
+
+  // Academic & Institutional Project State (v3)
+  const [projectConfig, setProjectConfig] = useState<ProjectConfig>(() => loadProjectConfig());
+  const [customProfiles, setCustomProfiles] = useState<InstitutionProfile[]>(() =>
+    loadCustomProfiles()
+  );
+  const [citations, setCitations] = useState<CslReference[]>(() => loadCitationsLibrary());
+  const [readingNotes, setReadingNotes] = useState<ReadingNoteCard[]>(() => loadReadingNotes());
+  const [checkedChecklistIds, setCheckedChecklistIds] = useState<Record<string, boolean>>(() =>
+    loadChecklistState()
+  );
+
+  const allProfiles = useMemo(() => getAllProfiles(customProfiles), [customProfiles]);
+  const activeProfile = useMemo(
+    () => resolveActiveProfile(projectConfig.profileId, customProfiles),
+    [projectConfig.profileId, customProfiles]
+  );
 
   const [view, setView] = useState<ViewMode>('editor');
   const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
@@ -122,6 +165,8 @@ export default function App() {
   const [selectedNodeIndex, setSelectedNodeIndex] = useState<number | null>(null);
   const [markdownOutput, setMarkdownOutput] = useState('');
   const [stats, setStats] = useState({ words: 0, chars: 0, readingMinutes: 0 });
+  const [headings, setHeadings] = useState<string[]>([]);
+  const [paragraphs, setParagraphs] = useState<string[]>([]);
   const [analysis, setAnalysis] = useState<WritingAnalysisReport>(() =>
     analyzeDissertation({ metaTitle: '', headingTitle: '', paragraphs: [] })
   );
@@ -136,7 +181,7 @@ export default function App() {
   });
   const [activeStyleId, setActiveStyleId] = useState<WritingStyleId>('esquema-1');
   const [assistantTab, setAssistantTab] = useState<AssistantTab>('live');
-  const [planningSubTab, setPlanningSubTab] = useState<PlanningSubTab>('ideias');
+  const [planningSubTab, setPlanningSubTab] = useState<PlanningSubTab>('bussola');
   const [referenceSubTab, setReferenceSubTab] = useState<ReferenceSubTab>('conectivos');
   const [paragraphCtx, setParagraphCtx] = useState({
     blockTag: 'P',
@@ -147,6 +192,7 @@ export default function App() {
     textBeforeCursor: '',
   });
 
+  // Modals State
   const [srOpen, setSrOpen] = useState(false);
   const [metaModalOpen, setMetaModalOpen] = useState(false);
   const [metaRequireTitle, setMetaRequireTitle] = useState(false);
@@ -156,9 +202,23 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versions, setVersions] = useState<VersionSnapshot[]>(() => loadVersionHistory());
   const [promptModal, setPromptModal] = useState<{
-    mode: 'table' | 'code' | 'link' | 'image' | 'rename';
+    mode: 'table' | 'code' | 'link' | 'image' | 'rename' | 'footnote';
     fileTarget?: StoredFileEntry;
   } | null>(null);
+
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [citationModalOpen, setCitationModalOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [equationModalState, setEquationModalState] = useState<{
+    open: boolean;
+    spec: EquationSpec | null;
+    editPos: number | null;
+  }>({ open: false, spec: null, editPos: null });
+  const [chartModalState, setChartModalState] = useState<{
+    open: boolean;
+    spec: ChartBuilderSpec | null;
+    editPos: number | null;
+  }>({ open: false, spec: null, editPos: null });
 
   const [pendingDraft, setPendingDraft] = useState<AutosaveDraft | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -169,8 +229,29 @@ export default function App() {
     setToastMsg(msg);
     window.setTimeout(() => {
       setToastMsg((cur) => (cur === msg ? null : cur));
-    }, 2800);
+    }, 3000);
   }, []);
+
+  // Persist project config & libraries
+  useEffect(() => {
+    saveProjectConfig(projectConfig);
+  }, [projectConfig]);
+
+  useEffect(() => {
+    saveCustomProfiles(customProfiles);
+  }, [customProfiles]);
+
+  useEffect(() => {
+    saveCitationsLibrary(citations);
+  }, [citations]);
+
+  useEffect(() => {
+    saveReadingNotes(readingNotes);
+  }, [readingNotes]);
+
+  useEffect(() => {
+    saveChecklistState(checkedChecklistIds);
+  }, [checkedChecklistIds]);
 
   // Theme application on <html>
   useEffect(() => {
@@ -211,70 +292,103 @@ export default function App() {
     return () => mq.removeEventListener('change', onNarrow);
   }, []);
 
-  // Sync outline, Markdown, stats, and local Writing Assistant analysis from editor DOM
-  const syncFromEditor = useCallback(
-    (activeMeta: DocumentMeta = meta) => {
-      const root = editorRef.current;
-      if (!root) return;
+  // Sync outline, Markdown, stats, orthography & Writing Assistant analysis from HTML
+  const syncFromHtml = useCallback(
+    (
+      html: string,
+      activeMeta: DocumentMeta = meta,
+      orthoMode: OrthographyMode = projectConfig.orthography
+    ) => {
+      const container = document.createElement('div');
+      container.innerHTML = html || '<p><br></p>';
 
-      applyIndentation(root);
-      const nextOutline = extractOutlineFromRoot(root);
-      setOutline(nextOutline);
+      const rootEl = pmRef.current?.getRootElement();
+      setOutline(extractOutlineFromRoot(rootEl || container));
 
-      const bodyMd = domToMarkdown(root);
+      const bodyMd = domToMarkdown(container);
       setMarkdownOutput(buildFullMarkdownDocument(activeMeta, bodyMd));
 
-      const plainText = root.innerText || root.textContent || '';
+      const plainText = (rootEl?.innerText || container.textContent || '').trim();
       setStats(parseDocumentStats(plainText));
 
-      const h1El = root.querySelector('h1');
-      const headingTitle = (h1El?.textContent || '').trim();
-      const paragraphs = Array.from(root.querySelectorAll('p, blockquote'))
+      const hList = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6'))
         .map((el) => (el.textContent || '').trim())
         .filter(Boolean);
+      setHeadings(hList);
 
-      setAnalysis(
-        analyzeDissertation({
-          metaTitle: activeMeta.title,
-          headingTitle,
-          paragraphs,
-        })
-      );
+      const h1El = container.querySelector('h1');
+      const headingTitle = (h1El?.textContent || '').trim();
+      const paras = Array.from(container.querySelectorAll('p, blockquote'))
+        .map((el) => (el.textContent || '').trim())
+        .filter(Boolean);
+      setParagraphs(paras);
 
-      // Keep paragraph coach synced when document loads or edits occur
-      setParagraphCtx((prev) => {
-        const sel = window.getSelection();
-        const cursorInsideEditor = !!(sel && sel.anchorNode && root.contains(sel.anchorNode));
-        if (cursorInsideEditor && prev.paragraphText) {
-          return {
-            ...prev,
-            totalParagraphs: Math.max(1, paragraphs.length),
-          };
-        }
-        return {
-          blockTag: paragraphs[0] ? 'P' : headingTitle ? 'H1' : 'P',
-          paragraphIndex: 0,
-          totalParagraphs: Math.max(1, paragraphs.length),
-          precedingHeading: headingTitle,
-          paragraphText: paragraphs[0] || headingTitle || '',
-          textBeforeCursor: paragraphs[0] || headingTitle || '',
-        };
+      const baseReport = analyzeDissertation({
+        metaTitle: activeMeta.title,
+        headingTitle,
+        paragraphs: paras,
       });
+      setAnalysis(mergeOrthographyIssues(baseReport, paras, orthoMode));
     },
-    [meta]
+    [meta, projectConfig.orthography]
   );
+
+  // Re-run analysis when orthography mode toggles
+  useEffect(() => {
+    syncFromHtml(docHtml, meta, projectConfig.orthography);
+  }, [projectConfig.orthography, docHtml, meta, syncFromHtml]);
+
+  const scheduleAutosave = useCallback((activeMeta: DocumentMeta, html: string) => {
+    if (autosaveTimerRef.current) {
+      window.clearTimeout(autosaveTimerRef.current);
+    }
+    autosaveTimerRef.current = window.setTimeout(() => {
+      saveDraftToStorage({
+        meta: activeMeta,
+        html,
+        filename: buildFilename(activeMeta),
+        updatedAt: Date.now(),
+      });
+      setSaveStatus((prev) => (prev === 'saved' ? 'saved' : 'draft'));
+    }, 1500);
+  }, []);
 
   const loadIntoEditor = useCallback(
-    (html: string, activeMeta: DocumentMeta) => {
-      const root = editorRef.current;
-      if (!root) return;
-      root.innerHTML = html || '<p><br></p>';
-      applyIndentation(root);
-      applyFocusModeClasses(root, focusMode, null);
-      syncFromEditor(activeMeta);
+    (html: string, activeMeta: DocumentMeta, markDirty = false) => {
+      const normalized = html || '<p><br></p>';
+      suppressNextDirtyRef.current = !markDirty;
+      setDocHtml(normalized);
+      pmRef.current?.setHtml(normalized);
+      syncFromHtml(normalized, activeMeta);
+      if (markDirty) {
+        setDirty(true);
+        setSaveStatus('draft');
+        scheduleAutosave(activeMeta, normalized);
+      }
     },
-    [focusMode, syncFromEditor]
+    [scheduleAutosave, syncFromHtml]
   );
+
+  const handleDocChange = useCallback(
+    (nextHtml: string) => {
+      setDocHtml(nextHtml);
+      syncFromHtml(nextHtml, meta);
+      if (suppressNextDirtyRef.current) {
+        suppressNextDirtyRef.current = false;
+        return;
+      }
+      setDirty(true);
+      setSaveStatus('draft');
+      scheduleAutosave(meta, nextHtml);
+    },
+    [meta, scheduleAutosave, syncFromHtml]
+  );
+
+  const handleSelectionContext = useCallback((ctx: SelectionContextPayload) => {
+    setActiveBlockTag(ctx.activeBlockTag);
+    setActiveFormats(ctx.activeFormats);
+    setParagraphCtx(ctx.paragraphCtx);
+  }, []);
 
   // Initialize library, FS handle, initial sample, and check autosave draft
   useEffect(() => {
@@ -302,7 +416,7 @@ export default function App() {
       if (loadedFiles[0]) {
         setCurrentFile(loadedFiles[0]);
       }
-      loadIntoEditor(INITIAL_SAMPLE_HTML, firstMeta);
+      syncFromHtml(INITIAL_SAMPLE_HTML, firstMeta);
 
       const draft = loadDraftFromStorage();
       if (draft && draft.html && draft.html !== INITIAL_SAMPLE_HTML) {
@@ -316,279 +430,83 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Refresh focus mode when toggled
-  useEffect(() => {
-    const root = editorRef.current;
-    if (!root) return;
-    const sel = window.getSelection();
-    applyFocusModeClasses(root, focusMode, sel?.anchorNode || null);
-  }, [focusMode]);
+  const execEditorCmd = useCallback((cmd: string, value?: string) => {
+    pmRef.current?.execCommand(cmd, value);
+  }, []);
 
-  const updateCursorContext = useCallback(() => {
-    const root = editorRef.current;
-    const sel = window.getSelection();
-    if (!root || !sel || sel.rangeCount === 0) return;
+  const insertHtmlAtCursor = useCallback((html: string) => {
+    pmRef.current?.insertHtml(html);
+  }, []);
 
-    const anchor = sel.anchorNode;
-    if (anchor && root.contains(anchor)) {
-      const range = sel.getRangeAt(0).cloneRange();
-      lastRangeRef.current = range;
+  const insertTaskList = useCallback(() => {
+    pmRef.current?.insertHtml(
+      '<ul class="task-list"><li data-checked="false"><input type="checkbox" /><div class="task-content"><p>Tarefa pendente</p></div></li><li data-checked="false"><input type="checkbox" /><div class="task-content"><p>Segunda tarefa</p></div></li></ul><p><br></p>'
+    );
+  }, []);
 
-      // Determine active top-level block inside editor root
-      let cur: Node | null = anchor;
-      while (cur && cur.parentElement !== root) {
-        cur = cur.parentElement;
-      }
-      let blockTag = 'P';
-      let idx = -1;
-      if (cur && cur.nodeType === 1) {
-        const tag = (cur as HTMLElement).tagName.toUpperCase();
-        blockTag = /^H[1-6]$/.test(tag) ? tag : 'P';
-        setActiveBlockTag(blockTag);
-        idx = Array.from(root.children).indexOf(cur as HTMLElement);
-        if (idx >= 0) setSelectedNodeIndex(idx);
-      }
+  const handleToggleInlineCode = useCallback(() => {
+    pmRef.current?.execCommand('inlineCode');
+  }, []);
 
-      // Check whether cursor is inside inline <code> (not inside <pre>)
-      let codeCheck: Node | null = anchor;
-      let isInlineCode = false;
-      while (codeCheck && codeCheck !== root) {
-        if (codeCheck.nodeType === 1) {
-          const t = (codeCheck as HTMLElement).tagName.toUpperCase();
-          if (t === 'PRE') break;
-          if (t === 'CODE') {
-            isInlineCode = true;
-            break;
-          }
-        }
-        codeCheck = codeCheck.parentNode;
-      }
+  const handleIndent = useCallback(() => {
+    pmRef.current?.execCommand('indent');
+  }, []);
 
-      try {
-        setActiveFormats({
-          bold: document.queryCommandState('bold'),
-          italic: document.queryCommandState('italic'),
-          underline: document.queryCommandState('underline'),
-          strikeThrough: document.queryCommandState('strikeThrough'),
-          inlineCode: isInlineCode,
-        });
-      } catch {
-        // ignore queryCommandState edge cases
-      }
+  const handleOutdent = useCallback(() => {
+    pmRef.current?.execCommand('outdent');
+  }, []);
 
-      // Update live paragraph coach context
-      if (cur && cur.nodeType === 1) {
-        const children = Array.from(root.children);
-        const curEl = cur as HTMLElement;
-        let precedingHeading = '';
-        for (let i = idx - 1; i >= 0; i--) {
-          if (getHeadingLevel(children[i].tagName) !== null) {
-            precedingHeading = (children[i].textContent || '').trim();
-            break;
-          }
-        }
+  const handleInsertCitation = useCallback(
+    ({
+      ref: cslRef,
+      mode,
+      locator,
+    }: {
+      ref: CslReference;
+      mode: 'parenthetical' | 'narrative';
+      locator?: string;
+    }) => {
+      const cited = extractCitedKeysFromHtml(docHtml);
+      const uniqueOrder = Array.from(new Set(cited));
+      const idx = uniqueOrder.indexOf(cslRef.citeKey);
+      const numericIndex = idx === -1 ? uniqueOrder.length + 1 : idx + 1;
+      pmRef.current?.insertCitation({
+        ref: cslRef,
+        style: projectConfig.citationStyle,
+        mode,
+        locator,
+        numericIndex,
+      });
+      showToast(`Citação @${cslRef.citeKey} inserida`);
+    },
+    [docHtml, projectConfig.citationStyle, showToast]
+  );
 
-        const nonEmptyParas = Array.from(root.querySelectorAll('p, blockquote')).filter(
-          (el) => (el.textContent || '').trim().length > 0
-        );
-        let pIdx = nonEmptyParas.indexOf(curEl);
-        if (pIdx === -1) {
-          // Empty paragraph or heading: count how many non-empty paragraphs precede curEl
-          let countBefore = 0;
-          for (const pEl of nonEmptyParas) {
-            if (curEl.compareDocumentPosition(pEl) & Node.DOCUMENT_POSITION_PRECEDING) {
-              countBefore++;
-            }
-          }
-          pIdx = countBefore;
-        }
-
-        let textBeforeCursor = '';
-        try {
-          const pre = document.createRange();
-          pre.selectNodeContents(curEl);
-          pre.setEnd(range.startContainer, range.startOffset);
-          textBeforeCursor = pre.toString();
-        } catch {
-          textBeforeCursor = (curEl.textContent || '').trim();
-        }
-
-        setParagraphCtx({
-          blockTag,
-          paragraphIndex: Math.max(0, pIdx),
-          totalParagraphs: Math.max(1, nonEmptyParas.length, pIdx + 1),
-          precedingHeading,
-          paragraphText: (curEl.textContent || '').trim(),
-          textBeforeCursor,
-        });
-      }
-
-      if (focusMode) {
-        applyFocusModeClasses(root, true, anchor);
-      }
-    }
-  }, [focusMode]);
-
-  // Track selectionchange for toolbar state, cursor saving, live coach, and Focus Mode
-  useEffect(() => {
-    document.addEventListener('selectionchange', updateCursorContext);
-    return () => document.removeEventListener('selectionchange', updateCursorContext);
-  }, [updateCursorContext]);
-
-  const scheduleAutosave = useCallback(
-    (activeMeta: DocumentMeta) => {
-      if (autosaveTimerRef.current) {
-        window.clearTimeout(autosaveTimerRef.current);
-      }
-      autosaveTimerRef.current = window.setTimeout(() => {
-        const root = editorRef.current;
-        if (!root) return;
-        saveDraftToStorage({
-          meta: activeMeta,
-          html: root.innerHTML,
-          filename: buildFilename(activeMeta),
-          updatedAt: Date.now(),
-        });
-        setSaveStatus((prev) => (prev === 'saved' ? 'saved' : 'draft'));
-      }, 1500);
+  const handleAddReferences = useCallback(
+    (newRefs: CslReference[]) => {
+      setCitations((prev) => {
+        const existingKeys = new Set(prev.map((c) => c.citeKey));
+        const toAdd = newRefs.filter((r) => !existingKeys.has(r.citeKey));
+        if (toAdd.length === 0) return prev;
+        return [...toAdd, ...prev];
+      });
     },
     []
   );
 
-  const handleEditorInput = useCallback(() => {
-    setDirty(true);
-    setSaveStatus('draft');
-    syncFromEditor(meta);
-    scheduleAutosave(meta);
-  }, [meta, scheduleAutosave, syncFromEditor]);
-
-  const restoreSavedSelection = () => {
-    const root = editorRef.current;
-    if (!root) return;
-    root.focus();
-    const sel = window.getSelection();
-    if (sel && lastRangeRef.current && root.contains(lastRangeRef.current.startContainer)) {
-      sel.removeAllRanges();
-      sel.addRange(lastRangeRef.current);
-    }
-  };
-
-  const execEditorCmd = useCallback(
-    (cmd: string, value?: string) => {
-      restoreSavedSelection();
-      if (cmd === 'formatBlock' && value) {
-        document.execCommand('formatBlock', false, `<${value}>`);
-      } else {
-        document.execCommand(cmd, false, value);
-      }
-      handleEditorInput();
+  const handleInsertPrismaDiagram = useCallback(
+    (caption: string, svgDataUrl: string) => {
+      const spec: ChartBuilderSpec = {
+        ...createDefaultChartSpec('cartesian'),
+        title: caption,
+        caption,
+        sourceNote: 'Diagrama PRISMA 2020 (Page et al., 2021)',
+      };
+      pmRef.current?.upsertChartFigure(spec, svgDataUrl, null);
+      showToast('Diagrama PRISMA 2020 inserido no editor');
     },
-    [handleEditorInput]
+    [showToast]
   );
-
-  const insertHtmlAtCursor = useCallback(
-    (html: string) => {
-      restoreSavedSelection();
-      document.execCommand('insertHTML', false, html);
-      handleEditorInput();
-    },
-    [handleEditorInput]
-  );
-
-  const insertTaskList = useCallback(() => {
-    insertHtmlAtCursor(
-      '<ul class="task-list"><li><input type="checkbox" /><span>Tarefa pendente</span></li><li><input type="checkbox" /><span>Segunda tarefa</span></li></ul><p><br></p>'
-    );
-  }, [insertHtmlAtCursor]);
-
-  const handleToggleInlineCode = useCallback(() => {
-    restoreSavedSelection();
-    const root = editorRef.current;
-    const sel = window.getSelection();
-    if (!root || !sel || sel.rangeCount === 0) return;
-
-    const range = sel.getRangeAt(0);
-    let node: Node | null = range.commonAncestorContainer;
-    let existingCode: HTMLElement | null = null;
-    while (node && node !== root) {
-      if (node.nodeType === 1) {
-        const tag = (node as HTMLElement).tagName.toUpperCase();
-        if (tag === 'PRE') break;
-        if (tag === 'CODE') {
-          existingCode = node as HTMLElement;
-          break;
-        }
-      }
-      node = node.parentNode;
-    }
-
-    if (existingCode && existingCode.parentNode) {
-      const textNode = document.createTextNode(existingCode.textContent || '');
-      existingCode.parentNode.replaceChild(textNode, existingCode);
-      const nextRange = document.createRange();
-      nextRange.selectNodeContents(textNode);
-      nextRange.collapse(false);
-      sel.removeAllRanges();
-      sel.addRange(nextRange);
-    } else if (!range.collapsed) {
-      const text = range.toString();
-      const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      document.execCommand('insertHTML', false, `<code>${esc}</code>`);
-    } else {
-      document.execCommand('insertHTML', false, '<code>código</code>&nbsp;');
-    }
-    handleEditorInput();
-  }, [handleEditorInput]);
-
-  const handleIndent = useCallback(() => {
-    restoreSavedSelection();
-    const root = editorRef.current;
-    const sel = window.getSelection();
-    if (root && sel && sel.rangeCount > 0) {
-      let cur: Node | null = sel.anchorNode;
-      let inList = false;
-      while (cur && cur.parentElement !== root) {
-        if (cur.nodeType === 1 && ['UL', 'OL'].includes((cur as HTMLElement).tagName)) {
-          inList = true;
-        }
-        cur = cur.parentElement;
-      }
-      if (!inList && cur && cur.nodeType === 1 && getHeadingLevel((cur as HTMLElement).tagName) !== null) {
-        const idx = Array.from(root.children).indexOf(cur as HTMLElement);
-        if (idx >= 0 && changeHeadingLevelDOM(root, idx, 1)) {
-          handleEditorInput();
-          return;
-        }
-      }
-    }
-    document.execCommand('indent', false);
-    handleEditorInput();
-  }, [handleEditorInput]);
-
-  const handleOutdent = useCallback(() => {
-    restoreSavedSelection();
-    const root = editorRef.current;
-    const sel = window.getSelection();
-    if (root && sel && sel.rangeCount > 0) {
-      let cur: Node | null = sel.anchorNode;
-      let inList = false;
-      while (cur && cur.parentElement !== root) {
-        if (cur.nodeType === 1 && ['UL', 'OL'].includes((cur as HTMLElement).tagName)) {
-          inList = true;
-        }
-        cur = cur.parentElement;
-      }
-      if (!inList && cur && cur.nodeType === 1 && getHeadingLevel((cur as HTMLElement).tagName) !== null) {
-        const idx = Array.from(root.children).indexOf(cur as HTMLElement);
-        if (idx >= 0 && changeHeadingLevelDOM(root, idx, -1)) {
-          handleEditorInput();
-          return;
-        }
-      }
-    }
-    document.execCommand('outdent', false);
-    handleEditorInput();
-  }, [handleEditorInput]);
 
   const refreshFileList = useCallback(
     async (handle: FileSystemDirectoryHandle | null = rootHandle) => {
@@ -618,21 +536,20 @@ export default function App() {
     setCurrentFile(null);
     setDirty(false);
     setSaveStatus('unsaved');
-    loadIntoEditor('<h1>Novo artigo</h1><p>Comece aqui a sua redação...</p>', freshMeta);
+    loadIntoEditor('<h1>Novo artigo</h1><p>Comece aqui a sua redação…</p>', freshMeta, false);
   }, [loadIntoEditor]);
 
   const performSave = useCallback(
     async (metaToSave: DocumentMeta) => {
-      const root = editorRef.current;
-      if (!root) return;
-
       if (!metaToSave.title.trim()) {
         setMetaRequireTitle(true);
         setMetaModalOpen(true);
         return;
       }
 
-      const bodyMd = domToMarkdown(root);
+      const container = document.createElement('div');
+      container.innerHTML = pmRef.current?.getHtml() || docHtml;
+      const bodyMd = domToMarkdown(container);
       const fullMd = buildFullMarkdownDocument(metaToSave, bodyMd);
       const filename = buildFilename(metaToSave);
       const now = Date.now();
@@ -685,13 +602,13 @@ export default function App() {
       setMarkdownOutput(fullMd);
       showToast(`Guardado: ${filename}`);
     },
-    [currentFile, refreshFileList, rootHandle, showToast]
+    [currentFile, docHtml, refreshFileList, rootHandle, showToast]
   );
 
   const downloadCurrentMarkdown = useCallback(() => {
-    const root = editorRef.current;
-    if (!root) return;
-    const bodyMd = domToMarkdown(root);
+    const container = document.createElement('div');
+    container.innerHTML = pmRef.current?.getHtml() || docHtml;
+    const bodyMd = domToMarkdown(container);
     const fullMd = buildFullMarkdownDocument(meta, bodyMd);
     const filename = buildFilename(meta);
     const blob = new Blob([fullMd], { type: 'text/markdown;charset=utf-8' });
@@ -704,7 +621,7 @@ export default function App() {
     a.remove();
     URL.revokeObjectURL(url);
     showToast(`Transferido: ${filename}`);
-  }, [meta, showToast]);
+  }, [docHtml, meta, showToast]);
 
   const handlePickCentralFolder = useCallback(async () => {
     if (!fsSupported) {
@@ -733,7 +650,7 @@ export default function App() {
       setCurrentFile(fileEntry);
       setDirty(false);
       setSaveStatus('saved');
-      loadIntoEditor(html, parsedMeta);
+      loadIntoEditor(html, parsedMeta, false);
     },
     [loadIntoEditor]
   );
@@ -829,79 +746,40 @@ export default function App() {
     showToast(`Renomeado para ${cleanName}`);
   };
 
-  // Outline operations
+  // Outline operations routed through ProseMirrorController
   const handleSelectOutlineNode = (node: OutlineNode) => {
-    const root = editorRef.current;
-    if (!root) return;
-    const target = root.children[node.indexInParent] as HTMLElement | undefined;
-    if (!target) return;
     setSelectedNodeIndex(node.indexInParent);
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-    const range = document.createRange();
-    range.selectNodeContents(target);
-    range.collapse(true);
-    const sel = window.getSelection();
-    if (sel) {
-      sel.removeAllRanges();
-      sel.addRange(range);
-      lastRangeRef.current = range.cloneRange();
-    }
-    if (focusMode) {
-      applyFocusModeClasses(root, true, target);
-    }
+    pmRef.current?.scrollToBlockIndex(node.indexInParent);
   };
 
   const handleMoveSection = (indexInParent: number, dir: 'up' | 'down') => {
-    const root = editorRef.current;
-    if (!root) return;
-    if (moveSectionDOM(root, indexInParent, dir)) {
-      handleEditorInput();
-    }
+    pmRef.current?.moveOutlineSection(indexInParent, dir);
   };
 
   const handleMoveBlock = (indexInParent: number, dir: 'up' | 'down') => {
-    const root = editorRef.current;
-    if (!root) return;
-    if (moveBlockDOM(root, indexInParent, dir)) {
-      handleEditorInput();
-    }
+    pmRef.current?.moveOutlineBlock(indexInParent, dir);
   };
 
   const handleChangeHeadingLevel = (indexInParent: number, delta: -1 | 1) => {
-    const root = editorRef.current;
-    if (!root) return;
-    if (changeHeadingLevelDOM(root, indexInParent, delta)) {
-      handleEditorInput();
-    }
+    pmRef.current?.changeOutlineHeadingLevel(indexInParent, delta);
   };
 
   const handleInsertOutlineItem = (kind: InsertItemKind, text: string) => {
-    const root = editorRef.current;
-    if (!root) return;
-
-    const newEl = insertNodeFromPlanDOM(root, selectedNodeIndex, kind, text);
-    if (!newEl) {
-      setInsertItemOpen(false);
-      return;
-    }
-
-    const newIdx = Array.from(root.children).indexOf(newEl);
-    if (newIdx >= 0) {
-      setSelectedNodeIndex(newIdx);
-    }
-
+    const ok = pmRef.current?.insertOutlineItem(selectedNodeIndex, kind, text);
     setInsertItemOpen(false);
-    handleEditorInput();
-    newEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (ok) {
+      showToast('Item inserido na estrutura');
+    }
   };
 
   const handleConfirmDeleteOutline = (includeSectionChildren: boolean) => {
-    const root = editorRef.current;
-    if (!root || !deleteConfirmNode) return;
-    if (removeNodeFromDOM(root, deleteConfirmNode.indexInParent, includeSectionChildren)) {
+    if (!deleteConfirmNode) return;
+    const ok = pmRef.current?.removeOutlineNode(
+      deleteConfirmNode.indexInParent,
+      includeSectionChildren
+    );
+    if (ok) {
       setSelectedNodeIndex(null);
-      handleEditorInput();
       showToast(
         includeSectionChildren
           ? `Secção "${deleteConfirmNode.text}" eliminada`
@@ -913,49 +791,21 @@ export default function App() {
 
   // Assistant operations
   const handleJumpToParagraph = (paragraphIndex: number) => {
-    const root = editorRef.current;
-    if (!root) return;
-    const paras = Array.from(root.querySelectorAll('p, blockquote')).filter(
+    const rootEl = pmRef.current?.getRootElement();
+    if (!rootEl) return;
+    const paras = Array.from(rootEl.querySelectorAll('p, blockquote')).filter(
       (el) => (el.textContent || '').trim().length > 0
     );
     const target = paras[paragraphIndex] as HTMLElement | undefined;
     if (!target) return;
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const range = document.createRange();
-    range.selectNodeContents(target);
-    range.collapse(false);
-    const sel = window.getSelection();
-    if (sel) {
-      sel.removeAllRanges();
-      sel.addRange(range);
-    }
+    target.classList.add('outline-flash');
+    window.setTimeout(() => target.classList.remove('outline-flash'), 900);
   };
 
   const handleApplyQuickFix = (find: string, replace: string) => {
-    const root = editorRef.current;
-    if (!root) return;
-    const escaped = find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const rx = new RegExp(`\\b${escaped}\\b`, 'i');
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-    let node = walker.nextNode();
-    let replaced = false;
-    while (node) {
-      const val = node.nodeValue || '';
-      if (rx.test(val)) {
-        node.nodeValue = val.replace(rx, (matched) => {
-          // Preserve initial uppercase if matched started uppercase
-          if (matched[0] === matched[0].toUpperCase() && matched[0] !== matched[0].toLowerCase()) {
-            return replace.charAt(0).toUpperCase() + replace.slice(1);
-          }
-          return replace;
-        });
-        replaced = true;
-        break;
-      }
-      node = walker.nextNode();
-    }
-    if (replaced) {
-      handleEditorInput();
+    const n = pmRef.current?.replaceText(find, replace, false) ?? 0;
+    if (n > 0) {
       showToast(`Corrigido: "${find}" → "${replace}"`);
     }
   };
@@ -964,14 +814,14 @@ export default function App() {
     const updatedMeta: DocumentMeta = {
       ...meta,
       title: title || meta.title,
-      category: 'Dissertação',
+      category:
+        DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode)?.isAcademic
+          ? 'Académico'
+          : 'Dissertação',
     };
     setMeta(updatedMeta);
-    setDirty(true);
-    setSaveStatus('draft');
-    loadIntoEditor(html, updatedMeta);
-    scheduleAutosave(updatedMeta);
-    showToast('Rascunho estruturado inserido no editor');
+    loadIntoEditor(html, updatedMeta, true);
+    showToast('Estrutura inserida no editor');
   };
 
   const handleApplyTemplate = (templateId: string) => {
@@ -982,10 +832,7 @@ export default function App() {
       category: tpl.category,
     };
     setMeta(updatedMeta);
-    setDirty(true);
-    setSaveStatus('draft');
-    loadIntoEditor(tpl.html, updatedMeta);
-    scheduleAutosave(updatedMeta);
+    loadIntoEditor(tpl.html, updatedMeta, true);
     showToast(`Modelo aplicado: ${tpl.name}`);
   };
 
@@ -1003,25 +850,8 @@ export default function App() {
 
   const handleEditorContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
-    const root = editorRef.current;
-    if (!root) return;
-
     const sel = window.getSelection();
-    if (sel) {
-      if (sel.isCollapsed && typeof document.caretRangeFromPoint === 'function') {
-        const caretRange = document.caretRangeFromPoint(e.clientX, e.clientY);
-        if (caretRange && root.contains(caretRange.startContainer)) {
-          sel.removeAllRanges();
-          sel.addRange(caretRange);
-          lastRangeRef.current = caretRange.cloneRange();
-        }
-      } else if (sel.rangeCount > 0 && root.contains(sel.anchorNode)) {
-        lastRangeRef.current = sel.getRangeAt(0).cloneRange();
-      }
-    }
-    updateCursorContext();
 
-    // Extract word under cursor or selection for Synonym lookup
     let word = '';
     if (sel && sel.rangeCount > 0) {
       const r = sel.getRangeAt(0);
@@ -1041,8 +871,7 @@ export default function App() {
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '');
-    const synonyms =
-      WORD_SYNONYMS[word.toLowerCase()] || WORD_SYNONYMS[normWord] || [];
+    const synonyms = WORD_SYNONYMS[word.toLowerCase()] || WORD_SYNONYMS[normWord] || [];
 
     setContextMenu({
       x: e.clientX,
@@ -1055,40 +884,15 @@ export default function App() {
   };
 
   const handleReplaceContextWord = (originalWord: string, synonym: string) => {
-    restoreSavedSelection();
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
-    const range = sel.getRangeAt(0);
-
     const matchCase = (src: string, rep: string) =>
-      src[0] === src[0].toUpperCase() && src[0] !== src[0].toLowerCase()
+      src && src[0] === src[0].toUpperCase() && src[0] !== src[0].toLowerCase()
         ? rep.charAt(0).toUpperCase() + rep.slice(1)
         : rep;
 
-    if (!range.collapsed) {
-      document.execCommand('insertText', false, matchCase(originalWord, synonym));
-      handleEditorInput();
-      return;
-    }
-
-    if (range.startContainer.nodeType === 3) {
-      const textNode = range.startContainer as Text;
-      const text = textNode.nodeValue || '';
-      const off = range.startOffset;
-      const start = off - (text.slice(0, off).match(/[a-zà-úç]+$/i)?.[0]?.length || 0);
-      const end = off + (text.slice(off).match(/^[a-zà-úç]+/i)?.[0]?.length || 0);
-      const found = text.slice(start, end);
-      if (found) {
-        const rep = matchCase(found, synonym);
-        textNode.nodeValue = `${text.slice(0, start)}${rep}${text.slice(end)}`;
-        const nextR = document.createRange();
-        nextR.setStart(textNode, start + rep.length);
-        nextR.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(nextR);
-        handleEditorInput();
-        showToast(`Substituído "${found}" por "${rep}"`);
-      }
+    const rep = matchCase(originalWord, synonym);
+    const n = pmRef.current?.replaceText(originalWord, rep, false) ?? 0;
+    if (n > 0) {
+      showToast(`Substituído "${originalWord}" por "${rep}"`);
     }
   };
 
@@ -1111,6 +915,12 @@ export default function App() {
         break;
       case 'save':
         performSave(meta);
+        break;
+      case 'export-docx':
+        setExportModalOpen(true);
+        break;
+      case 'profile-cover':
+        setProfileModalOpen(true);
         break;
       case 'download-md':
         downloadCurrentMarkdown();
@@ -1192,6 +1002,22 @@ export default function App() {
       case 'link':
         setPromptModal({ mode: 'link' });
         break;
+      case 'insert-citation':
+        setCitationModalOpen(true);
+        break;
+      case 'insert-footnote':
+        setPromptModal({ mode: 'footnote' });
+        break;
+      case 'insert-equation':
+        setEquationModalState({ open: true, spec: null, editPos: null });
+        break;
+      case 'insert-chart':
+        setChartModalState({ open: true, spec: null, editPos: null });
+        break;
+      case 'page-break':
+        pmRef.current?.insertPageBreak();
+        showToast('Quebra de página inserida');
+        break;
       case 'view-editor':
         setView('editor');
         break;
@@ -1222,9 +1048,18 @@ export default function App() {
       case 'theme-auto':
         setTheme('auto');
         break;
+      case 'assistant-bussola':
+        setRightOpen(true);
+        setAssistantTab('planejar');
+        setPlanningSubTab('bussola');
+        break;
       case 'assistant-live':
         setRightOpen(true);
         setAssistantTab('live');
+        break;
+      case 'assistant-citacoes':
+        setRightOpen(true);
+        setAssistantTab('citacoes');
         break;
       case 'assistant-brainstorm':
         setRightOpen(true);
@@ -1271,6 +1106,11 @@ export default function App() {
         setContextMenu(null);
         setHistoryOpen(false);
         setPromptModal(null);
+        setProfileModalOpen(false);
+        setCitationModalOpen(false);
+        setExportModalOpen(false);
+        setEquationModalState({ open: false, spec: null, editPos: null });
+        setChartModalState({ open: false, spec: null, editPos: null });
         return;
       }
       if (!mod) return;
@@ -1288,20 +1128,11 @@ export default function App() {
       } else if (key === 'k') {
         e.preventDefault();
         setPromptModal({ mode: 'link' });
-      } else if (key === 'b' && document.activeElement === editorRef.current) {
-        e.preventDefault();
-        execEditorCmd('bold');
-      } else if (key === 'i' && document.activeElement === editorRef.current) {
-        e.preventDefault();
-        execEditorCmd('italic');
-      } else if (key === 'u' && document.activeElement === editorRef.current) {
-        e.preventDefault();
-        execEditorCmd('underline');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [execEditorCmd, meta, newDoc, performSave, srOpen, zenMode]);
+  }, [meta, newDoc, performSave, srOpen, zenMode]);
 
   // Panel drag resizers
   const startResize = (side: 'left' | 'right', startX: number) => {
@@ -1313,7 +1144,7 @@ export default function App() {
       latestW =
         side === 'left'
           ? Math.min(440, Math.max(210, initialW + dx))
-          : Math.min(520, Math.max(270, initialW - dx));
+          : Math.min(540, Math.max(280, initialW - dx));
       if (side === 'left') setLeftW(latestW);
       else setRightW(latestW);
     };
@@ -1333,19 +1164,17 @@ export default function App() {
     selectedLevel: number | null;
     selectedLabel: string;
   }>(() => {
-    if (selectedNodeIndex === null || !editorRef.current) {
+    if (selectedNodeIndex === null) {
       return { targetKind: 'root', selectedLevel: null, selectedLabel: 'Documento' };
     }
-    const el = editorRef.current.children[selectedNodeIndex] as HTMLElement | undefined;
-    if (!el) {
+    const node = outline.find((n) => n.indexInParent === selectedNodeIndex);
+    if (!node) {
       return { targetKind: 'root', selectedLevel: null, selectedLabel: 'Documento' };
     }
-    const lvl = getHeadingLevel(el.tagName);
-    const label = (el.textContent || '').trim() || el.tagName;
-    if (lvl !== null) {
-      return { targetKind: 'heading', selectedLevel: lvl, selectedLabel: label };
+    if (node.kind === 'heading') {
+      return { targetKind: 'heading', selectedLevel: node.level, selectedLabel: node.text };
     }
-    return { targetKind: 'body', selectedLevel: null, selectedLabel: label };
+    return { targetKind: 'body', selectedLevel: null, selectedLabel: node.text };
   }, [selectedNodeIndex, outline]);
 
   const paragraphCoach = useMemo(
@@ -1396,6 +1225,26 @@ export default function App() {
       <FormatToolbar
         activeBlockTag={activeBlockTag}
         activeFormats={activeFormats}
+        workMode={projectConfig.mode}
+        orthography={projectConfig.orthography}
+        onChangeWorkMode={(nextMode: WorkModeId) => {
+          setProjectConfig((p) => ({ ...p, mode: nextMode }));
+          const modeObj = DEFAULT_WORK_MODES.find((m) => m.id === nextMode);
+          if (modeObj?.isAcademic) {
+            setRightOpen(true);
+            setAssistantTab('planejar');
+            setPlanningSubTab('bussola');
+          }
+          showToast(`Modo ativo: ${modeObj?.name || nextMode}`);
+        }}
+        onChangeOrthography={(nextOrt: OrthographyMode) => {
+          setProjectConfig((p) => ({ ...p, orthography: nextOrt }));
+          showToast(
+            nextOrt === 'ao90'
+              ? 'Variante pt-PT · Acordo Ortográfico 1990 (ação)'
+              : 'Variante pt-PT · Norma Pré-AO90 (acção)'
+          );
+        }}
         onExecCmd={execEditorCmd}
         onToggleInlineCode={handleToggleInlineCode}
         onIndent={handleIndent}
@@ -1405,6 +1254,14 @@ export default function App() {
         onInsertTaskList={insertTaskList}
         onOpenInsertLink={() => setPromptModal({ mode: 'link' })}
         onOpenInsertImage={() => setPromptModal({ mode: 'image' })}
+        onOpenCitation={() => setCitationModalOpen(true)}
+        onOpenFootnote={() => setPromptModal({ mode: 'footnote' })}
+        onOpenEquation={() => setEquationModalState({ open: true, spec: null, editPos: null })}
+        onOpenChart={() => setChartModalState({ open: true, spec: null, editPos: null })}
+        onInsertPageBreak={() => {
+          pmRef.current?.insertPageBreak();
+          showToast('Quebra de página inserida');
+        }}
         onOpenSearch={() => setSrOpen((v) => !v)}
       />
 
@@ -1426,9 +1283,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setMeta(pendingDraft.meta);
-                setDirty(true);
-                setSaveStatus('draft');
-                loadIntoEditor(pendingDraft.html, pendingDraft.meta);
+                loadIntoEditor(pendingDraft.html, pendingDraft.meta, true);
                 setPendingDraft(null);
                 showToast('Rascunho recuperado');
               }}
@@ -1507,30 +1362,38 @@ export default function App() {
         )}
 
         <EditorWorkspace
-          editorRef={editorRef}
+          pmRef={pmRef}
+          initialHtml={INITIAL_SAMPLE_HTML}
+          docHtml={docHtml}
           view={view}
           numberedSections={numberedSections}
           focusMode={focusMode}
           meta={meta}
+          projectConfig={projectConfig}
+          activeProfile={activeProfile}
+          citations={citations}
+          issues={analysis.issues}
           markdownOutput={markdownOutput}
-          onEditorInput={handleEditorInput}
+          onDocChange={handleDocChange}
+          onSelectionContext={handleSelectionContext}
           onDropFiles={handleImportFiles}
           srOpen={srOpen}
           onCloseSr={() => setSrOpen(false)}
-          onCountMatches={(q) =>
-            editorRef.current ? countOccurrencesInRoot(editorRef.current, q) : 0
-          }
-          onReplaceAll={(q, rep) => {
-            if (!editorRef.current) return 0;
-            const n = replaceAllInTextNodes(editorRef.current, q, rep);
-            if (n > 0) handleEditorInput();
-            return n;
+          onCountMatches={(q) => {
+            const rootEl = pmRef.current?.getRootElement();
+            return rootEl ? countOccurrencesInRoot(rootEl, q) : 0;
           }}
+          onReplaceAll={(q, rep) => pmRef.current?.replaceText(q, rep, true) ?? 0}
           onOpenMetadata={() => {
             setMetaRequireTitle(false);
             setMetaModalOpen(true);
           }}
+          onOpenProfileModal={() => setProfileModalOpen(true)}
           onEditorContextMenu={handleEditorContextMenu}
+          onEditEquation={(spec, editPos) =>
+            setEquationModalState({ open: true, spec, editPos })
+          }
+          onEditChart={(spec, editPos) => setChartModalState({ open: true, spec, editPos })}
         />
 
         {rightOpen && !zenMode && (
@@ -1552,15 +1415,40 @@ export default function App() {
                 referenceSubTab={referenceSubTab}
                 onReferenceSubTabChange={setReferenceSubTab}
                 currentTitle={meta.title || paragraphCtx.precedingHeading || ''}
+                docHtml={docHtml}
+                headings={headings}
+                paragraphs={paragraphs}
+                activeParagraphText={paragraphCtx.paragraphText}
+                outline={outline}
+                projectConfig={projectConfig}
+                activeProfile={activeProfile}
+                citations={citations}
+                readingNotes={readingNotes}
+                checkedChecklistIds={checkedChecklistIds}
                 report={analysis}
                 paragraphCoach={paragraphCoach}
                 activeStyleId={activeStyleId}
                 onStyleChange={setActiveStyleId}
+                onChangeProjectConfig={(updater) => setProjectConfig((prev) => updater(prev))}
                 onJumpToParagraph={handleJumpToParagraph}
                 onApplyQuickFix={handleApplyQuickFix}
                 onInsertConnector={(term) => insertHtmlAtCursor(`${term} `)}
+                onInsertHtml={insertHtmlAtCursor}
                 onApplySchemeHtml={handleApplySchemeHtml}
                 onApplyTwentyQTarget={handleApplyTwentyQTarget}
+                onOpenCitationModal={() => setCitationModalOpen(true)}
+                onInsertCitation={handleInsertCitation}
+                onAddReadingNote={(note) => {
+                  setReadingNotes((prev) => [note, ...prev]);
+                  showToast('Ficha de leitura guardada');
+                }}
+                onDeleteReadingNote={(id) =>
+                  setReadingNotes((prev) => prev.filter((n) => n.id !== id))
+                }
+                onToggleChecklistItem={(id) =>
+                  setCheckedChecklistIds((prev) => ({ ...prev, [id]: !prev[id] }))
+                }
+                onInsertPrismaDiagram={handleInsertPrismaDiagram}
               />
             </div>
           </>
@@ -1606,7 +1494,7 @@ export default function App() {
             setMetaModalOpen(false);
             const wasRequired = metaRequireTitle;
             setMetaRequireTitle(false);
-            syncFromEditor(nextMeta);
+            syncFromHtml(docHtml, nextMeta);
             if (wasRequired) {
               performSave(nextMeta);
             } else {
@@ -1645,15 +1533,14 @@ export default function App() {
         <EditorContextMenu
           menu={contextMenu}
           onClose={() => setContextMenu(null)}
-          onCut={() => execEditorCmd('cut')}
-          onCopy={() => execEditorCmd('copy')}
+          onCut={() => document.execCommand('cut')}
+          onCopy={() => document.execCommand('copy')}
           onPaste={async () => {
-            restoreSavedSelection();
+            pmRef.current?.focus();
             try {
               const txt = await navigator.clipboard.readText();
               if (txt) {
-                document.execCommand('insertText', false, txt);
-                handleEditorInput();
+                pmRef.current?.insertHtml(txt);
                 return;
               }
             } catch {
@@ -1708,10 +1595,10 @@ export default function App() {
             if (promptModal.mode === 'table') {
               const rows = Math.max(2, Math.min(20, Number(f1) || 3));
               const cols = Math.max(1, Math.min(10, Number(f2) || 3));
-              const head = `<thead><tr>${Array.from({ length: cols }, (_, i) => `<th>Coluna ${i + 1}</th>`).join('')}</tr></thead>`;
+              const head = `<thead><tr>${Array.from({ length: cols }, (_, i) => `<th><p>Coluna ${i + 1}</p></th>`).join('')}</tr></thead>`;
               const bodyRows = Array.from(
                 { length: rows - 1 },
-                () => `<tr>${Array.from({ length: cols }, () => '<td>Célula</td>').join('')}</tr>`
+                () => `<tr>${Array.from({ length: cols }, () => '<td><p>Célula</p></td>').join('')}</tr>`
               ).join('');
               insertHtmlAtCursor(`<table>${head}<tbody>${bodyRows}</tbody></table><p><br></p>`);
             } else if (promptModal.mode === 'code') {
@@ -1737,6 +1624,12 @@ export default function App() {
                 const alt = (f2 || '').trim() || 'Imagem do artigo';
                 insertHtmlAtCursor(`<img src="${src}" alt="${alt}" /><p><br></p>`);
               }
+            } else if (promptModal.mode === 'footnote') {
+              const note = (f1 || '').trim();
+              if (note) {
+                pmRef.current?.insertFootnote(note);
+                showToast('Nota de rodapé inserida');
+              }
             } else if (promptModal.mode === 'rename' && promptModal.fileTarget) {
               handleRenameSubmit(promptModal.fileTarget, f1);
             }
@@ -1744,6 +1637,99 @@ export default function App() {
           }}
         />
       )}
+
+      {/* v3 Academic Specialist Modals */}
+      <ProfileCoverModal
+        open={profileModalOpen}
+        activeProfile={activeProfile}
+        allProfiles={allProfiles}
+        academicMeta={projectConfig.academicMeta}
+        docTitle={meta.title}
+        docAuthor={meta.author}
+        onClose={() => setProfileModalOpen(false)}
+        onSelectProfile={(profileId) => {
+          const prof = resolveActiveProfile(profileId, customProfiles);
+          setProjectConfig((p) => ({
+            ...p,
+            profileId,
+            citationStyle: prof.defaultCitationStyle,
+          }));
+          showToast(`Perfil ativo: ${prof.shortName}`);
+        }}
+        onSaveCustomProfile={(profile) => {
+          setCustomProfiles((prev) => {
+            const exists = prev.some((p) => p.id === profile.id);
+            return exists
+              ? prev.map((p) => (p.id === profile.id ? profile : p))
+              : [...prev, profile];
+          });
+        }}
+        onDeleteCustomProfile={(profileId) => {
+          setCustomProfiles((prev) => prev.filter((p) => p.id !== profileId));
+          if (projectConfig.profileId === profileId) {
+            setProjectConfig((p) => ({ ...p, profileId: 'apa-7-student' }));
+          }
+        }}
+        onSaveAcademicMeta={(nextAcademicMeta: AcademicMeta) => {
+          setProjectConfig((p) => ({ ...p, academicMeta: nextAcademicMeta }));
+          showToast('Dados institucionais e capa atualizados');
+        }}
+      />
+
+      <CitationModal
+        open={citationModalOpen}
+        citations={citations}
+        activeStyle={projectConfig.citationStyle}
+        onClose={() => setCitationModalOpen(false)}
+        onInsertCitation={handleInsertCitation}
+        onAddReferences={handleAddReferences}
+        onChangeStyle={(style: CitationStyleId) =>
+          setProjectConfig((p) => ({ ...p, citationStyle: style }))
+        }
+      />
+
+      <EquationModal
+        open={equationModalState.open}
+        initialSpec={equationModalState.spec}
+        onClose={() => setEquationModalState({ open: false, spec: null, editPos: null })}
+        onInsert={(spec, svgDataUrl) => {
+          pmRef.current?.upsertEquation(spec, svgDataUrl, equationModalState.editPos);
+          setEquationModalState({ open: false, spec: null, editPos: null });
+          showToast(
+            equationModalState.editPos !== null
+              ? 'Equação atualizada'
+              : 'Equação inserida no documento'
+          );
+        }}
+      />
+
+      <ChartBuilderModal
+        open={chartModalState.open}
+        initialSpec={chartModalState.spec}
+        onClose={() => setChartModalState({ open: false, spec: null, editPos: null })}
+        onInsert={(spec, svgDataUrl) => {
+          pmRef.current?.upsertChartFigure(spec, svgDataUrl, chartModalState.editPos);
+          setChartModalState({ open: false, spec: null, editPos: null });
+          showToast(
+            chartModalState.editPos !== null
+              ? 'Gráfico atualizado'
+              : 'Figura gráfica inserida no documento'
+          );
+        }}
+      />
+
+      <ExportModal
+        open={exportModalOpen}
+        title={meta.title || headings[0] || 'Documento Scriptorium'}
+        author={meta.author || 'Autor(a)'}
+        docHtml={docHtml}
+        markdownDocument={markdownOutput}
+        profile={activeProfile}
+        config={projectConfig}
+        citations={citations}
+        onClose={() => setExportModalOpen(false)}
+        onExportSuccess={(msg) => showToast(msg)}
+      />
     </div>
   );
 }

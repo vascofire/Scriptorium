@@ -1,27 +1,34 @@
 import React from 'react';
 import {
+  AtSign,
   Bold,
   CheckSquare,
   Code,
   Code2,
   Eraser,
+  FilePlus,
   Image as ImageIcon,
   IndentDecrease,
   IndentIncrease,
   Italic,
+  LineChart,
   Link as LinkIcon,
   List,
   ListOrdered,
+  MessageSquarePlus,
   Minus,
   Pilcrow,
   Quote,
   Redo2,
   Search,
+  Sigma,
   Strikethrough,
   Table,
   Underline,
   Undo2,
 } from 'lucide-react';
+import { DEFAULT_WORK_MODES } from '../data/academicCatalog';
+import type { OrthographyMode, WorkModeId } from '../types/editor';
 
 interface FormatToolbarProps {
   activeBlockTag: string;
@@ -32,6 +39,10 @@ interface FormatToolbarProps {
     strikeThrough: boolean;
     inlineCode: boolean;
   };
+  workMode: WorkModeId;
+  orthography: OrthographyMode;
+  onChangeWorkMode: (m: WorkModeId) => void;
+  onChangeOrthography: (o: OrthographyMode) => void;
   onExecCmd: (cmd: string, value?: string) => void;
   onToggleInlineCode: () => void;
   onIndent: () => void;
@@ -41,12 +52,21 @@ interface FormatToolbarProps {
   onInsertTaskList: () => void;
   onOpenInsertLink: () => void;
   onOpenInsertImage: () => void;
+  onOpenCitation: () => void;
+  onOpenFootnote: () => void;
+  onOpenEquation: () => void;
+  onOpenChart: () => void;
+  onInsertPageBreak: () => void;
   onOpenSearch: () => void;
 }
 
 export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   activeBlockTag,
   activeFormats,
+  workMode,
+  orthography,
+  onChangeWorkMode,
+  onChangeOrthography,
   onExecCmd,
   onToggleInlineCode,
   onIndent,
@@ -56,6 +76,11 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   onInsertTaskList,
   onOpenInsertLink,
   onOpenInsertImage,
+  onOpenCitation,
+  onOpenFootnote,
+  onOpenEquation,
+  onOpenChart,
+  onInsertPageBreak,
   onOpenSearch,
 }) => {
   const cmdBtnClass = (active = false) =>
@@ -312,6 +337,55 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
 
       <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
+      {/* Academic Specialist Insertions */}
+      <button
+        type="button"
+        aria-label="Inserir citação bibliográfica"
+        title="Inserir Citação (@)"
+        onClick={onOpenCitation}
+        className={cmdBtnClass()}
+      >
+        <AtSign className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Inserir nota de rodapé"
+        title="Inserir Nota de Rodapé"
+        onClick={onOpenFootnote}
+        className={cmdBtnClass()}
+      >
+        <MessageSquarePlus className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Editor de equações"
+        title="Inserir / Editar Equação (LaTeX)"
+        onClick={onOpenEquation}
+        className={cmdBtnClass()}
+      >
+        <Sigma className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Construtor de gráficos e eixo numérico"
+        title="Construir Gráfico Cartesiano / Eixo Numérico"
+        onClick={onOpenChart}
+        className={cmdBtnClass()}
+      >
+        <LineChart className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Quebra de página"
+        title="Inserir Quebra de Página"
+        onClick={onInsertPageBreak}
+        className={cmdBtnClass()}
+      >
+        <FilePlus className="w-3.5 h-3.5" />
+      </button>
+
+      <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+
       <button
         type="button"
         aria-label="Procurar e substituir"
@@ -321,6 +395,49 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       >
         <Search className="w-3.5 h-3.5" />
       </button>
+
+      <div className="ml-auto flex items-center gap-1.5">
+        <label htmlFor="workModeSelect" className="sr-only">
+          Modo de trabalho
+        </label>
+        <select
+          id="workModeSelect"
+          value={workMode}
+          onChange={(e) => onChangeWorkMode(e.target.value as WorkModeId)}
+          title="Modo do Documento (Web vs Académico)"
+          className="px-2 py-1 text-[11px] rounded border cursor-pointer"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-hairline)',
+            color: 'var(--text-ink)',
+          }}
+        >
+          {DEFAULT_WORK_MODES.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.shortName}
+            </option>
+          ))}
+        </select>
+
+        <label htmlFor="orthographySelect" className="sr-only">
+          Acordo Ortográfico
+        </label>
+        <select
+          id="orthographySelect"
+          value={orthography}
+          onChange={(e) => onChangeOrthography(e.target.value as OrthographyMode)}
+          title="Variante pt-PT e Acordo Ortográfico"
+          className="px-2 py-1 text-[11px] rounded border cursor-pointer"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-hairline)',
+            color: 'var(--text-ink)',
+          }}
+        >
+          <option value="ao90">pt-PT · AO90</option>
+          <option value="pre-ao90">pt-PT · Pré-AO90</option>
+        </select>
+      </div>
     </div>
   );
 };

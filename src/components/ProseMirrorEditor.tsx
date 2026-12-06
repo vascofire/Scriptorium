@@ -1,0 +1,902 @@
+import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { baseKeymap, setBlockType, toggleMark, wrapIn } from '@tiptap/pm/commands';
+import { dropCursor } from '@tiptap/pm/dropcursor';
+import { gapCursor } from '@tiptap/pm/gapcursor';
+import { history, redo, undo } from '@tiptap/pm/history';
+import { keymap } from '@tiptap/pm/keymap';
+import { liftListItem, sinkListItem, splitListItem, wrapInList } from '@tiptap/pm/schema-list';
+import {
+  EditorState,
+  NodeSelection,
+  Plugin,
+  PluginKey,
+  TextSelection,
+} from '@tiptap/pm/state';
+import { tableEditing } from '@tiptap/pm/tables';
+import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
+import type {
+  ChartBuilderSpec,
+  CitationStyleId,
+  CslReference,
+  DiagnosticIssue,
+  EquationSpec,
+  InsertItemKind,
+} from '../types/editor';
+import { formatInlineCitation } from '../utils/citations';
+import {
+  changeHeadingLevelDOM,
+  computeIndentPx,
+  getHeadingLevel,
+  insertNodeFromPlanDOM,
+  moveBlockDOM,
+  moveSectionDOM,
+  removeNodeFromDOM,
+} from '../utils/outline';
+import {
+  parseHtmlToPmDoc,
+  scriptoriumSchema,
+  serializePmDocToHtml,
+} from '../utils/prosemirrorSchema';
+
+export interface SelectionContextPayload {
+  activeBlockTag: string;
+  activeFormats: {
+    bold: boolean;
+    italic: boolean;
+    underline: boolean;
+    strikeThrough: boolean;
+    inlineCode: boolean;
+  };
+  paragraphCtx: {
+    blockTag: string;
+    paragraphIndex: number;
+    totalParagraphs: number;
+    precedingHeading: string;
+    paragraphText: string;
+    textBeforeCursor: string;
+  };
+}
+
+export interface ProseMirrorController {
+  getRootElement: () => HTMLElement | null;
+  getHtml: () => string;
+  setHtml: (html: string) => void;
+  focus: () => void;
+  execCommand: (cmd: string, val?: string) => void;
+  insertHtml: (html: string) => void;
+  insertCitation: (params: {
+    ref: CslReference;
+    style: CitationStyleId;
+    mode: 'parenthetical' | 'narrative';
+    locator?: string;
+    numericIndex?: number;
+  }) => void;
+  insertFootnote: (note: string) => void;
+  upsertEquation: (spec: EquationSpec, svgDataUrl: string, editPos?: number | null) => void;
+  upsertChartFigure: (spec: ChartBuilderSpec, svgDataUrl: string, editPos?: number | null) => void;
+  insertPageBreak: () => void;
+  replaceText: (query: string, replacement: string, all?: boolean) => number;
+  scrollToBlockIndex: (index: number) => void;
+  moveOutlineSection: (index: number, direction: 'up' | 'down') => boolean;
+  moveOutlineBlock: (index: number, direction: 'up' | 'down') => boolean;
+  changeOutlineHeadingLevel: (index: number, delta: -1 | 1) => boolean;
+  removeOutlineNode: (index: number, includeSectionChildren: boolean) => boolean;
+  insertOutlineItem: (selectedIndex: number | null, kind: InsertItemKind, text: string) => boolean;
+}
+
+interface ProseMirrorEditorProps {
+  initialHtml: string;
+  className?: string;
+  focusMode: boolean;
+  issues: DiagnosticIssue[];
+  citations: CslReference[];
+  citationStyle: CitationStyleId;
+  onDocChange: (html: string) => void;
+  onSelectionContext: (ctx: SelectionContextPayload) => void;
+  onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
+  onEditEquation: (spec: EquationSpec, editPos: number) => void;
+  onEditChart: (spec: ChartBuilderSpec, editPos: number) => void;
+}
+
+const decoPluginKey = new PluginKey<{ focusMode: boolean; issues: DiagnosticIssue[] }>('scriptorium-deco');
+
+function buildEditorDecorations(
+  state: EditorState,
+  focusMode: boolean,
+  issues: DiagnosticIssue[]
+): DecorationSet {
+  const decos: Decoration[] = [];
+  let currentLevel = 1;
+  const topBlocks: { pos: number; size: number; isHeading: boolean; level: number }[] = [];
+
+  state.doc.forEach((node, offset) => {
+    const isH = node.type.name === 'heading';
+    const lvl = isH ? Number(node.attrs.level || 1) : currentLevel;
+    if (isH) currentLevel = lvl;
+    topBlocks.push({ pos: offset, size: node.nodeSize, isHeading: isH, level: lvl });
+
+    const indent = computeIndentPx(lvl);
+    if (indent > 0) {
+      decos.push(
+        Decoration.node(offset, offset + node.nodeSize, {
+          style: `margin-left: ${indent}px;`,
+        })
+      );
+    }
+  });
+
+  if (focusMode && topBlocks.length > 0) {
+    const selPos = state.selection.from;
+    let activeIdx = topBlocks.findIndex((b) => selPos >= b.pos && selPos <= b.pos + b.size);
+    if (activeIdx < 0) activeIdx = 0;
+
+    let sectionStart = activeIdx;
+    if (!topBlocks[activeIdx].isHeading) {
+      for (let i = activeIdx; i >= 0; i--) {
+        if (topBlocks[i].isHeading) {
+          sectionStart = i;
+          break;
+        }
+      }
+    }
+
+    const activeIndices = new Set<number>();
+    if (topBlocks[sectionStart]?.isHeading) {
+      const targetLevel = topBlocks[sectionStart].level;
+      activeIndices.add(sectionStart);
+      for (let i = sectionStart + 1; i < topBlocks.length; i++) {
+        if (topBlocks[i].isHeading && topBlocks[i].level <= targetLevel) break;
+        activeIndices.add(i);
+      }
+    } else {
+      activeIndices.add(activeIdx);
+    }
+
+    topBlocks.forEach((b, idx) => {
+      decos.push(
+        Decoration.node(b.pos, b.pos + b.size, {
+          class: activeIndices.has(idx) ? 'focus-active' : 'focus-dimmed',
+        })
+      );
+    });
+  }
+
+  // Inline issue highlights (first match per diagnostic excerpt to keep performance snappy)
+  if (issues.length > 0) {
+    const snippets = issues
+      .filter((i) => i.excerpt && i.excerpt.length >= 3)
+      .slice(0, 18);
+    if (snippets.length > 0) {
+      state.doc.descendants((node, pos) => {
+        if (!node.isText || !node.text) return true;
+        for (const issue of snippets) {
+          const idx = node.text.toLowerCase().indexOf(issue.excerpt!.toLowerCase());
+          if (idx >= 0) {
+            const cls =
+              issue.severity === 'error'
+                ? 'pm-deco-error'
+                : issue.severity === 'warning'
+                ? 'pm-deco-warn'
+                : 'pm-deco-info';
+            decos.push(
+              Decoration.inline(pos + idx, pos + idx + issue.excerpt!.length, {
+                class: cls,
+                title: issue.title,
+              })
+            );
+          }
+        }
+        return true;
+      });
+    }
+  }
+
+  return DecorationSet.create(state.doc, decos);
+}
+
+export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMirrorEditorProps>(
+  (
+    {
+      initialHtml,
+      className = '',
+      focusMode,
+      issues,
+      citations,
+      citationStyle,
+      onDocChange,
+      onSelectionContext,
+      onContextMenu,
+      onEditEquation,
+      onEditChart,
+    },
+    ref
+  ) => {
+    const mountRef = useRef<HTMLDivElement | null>(null);
+    const viewRef = useRef<EditorView | null>(null);
+    const latestCallbacks = useRef({
+      onDocChange,
+      onSelectionContext,
+      onEditEquation,
+      onEditChart,
+      citations,
+      citationStyle,
+      focusMode,
+      issues,
+    });
+    latestCallbacks.current = {
+      onDocChange,
+      onSelectionContext,
+      onEditEquation,
+      onEditChart,
+      citations,
+      citationStyle,
+      focusMode,
+      issues,
+    };
+
+    const [mentionState, setMentionState] = useState<{
+      query: string;
+      from: number;
+      to: number;
+      top: number;
+      left: number;
+    } | null>(null);
+
+    const emitContext = (view: EditorView) => {
+      const { state } = view;
+      const { selection, schema } = state;
+      const $from = selection.$from;
+      const parent = $from.parent;
+
+      let activeBlockTag = 'P';
+      if (parent.type.name === 'heading') activeBlockTag = `H${parent.attrs.level}`;
+      else if (parent.type.name === 'code_block') activeBlockTag = 'PRE';
+      else {
+        for (let d = $from.depth; d > 0; d--) {
+          const name = $from.node(d).type.name;
+          if (name === 'blockquote') {
+            activeBlockTag = 'BLOCKQUOTE';
+            break;
+          }
+          if (name === 'list_item' || name === 'task_item') {
+            activeBlockTag = 'LI';
+            break;
+          }
+        }
+      }
+
+      const activeMarks = selection.empty
+        ? state.storedMarks || $from.marks()
+        : [];
+      const hasMark = (markName: string) => {
+        const markType = schema.marks[markName];
+        if (!markType) return false;
+        if (selection.empty) return !!markType.isInSet(activeMarks);
+        return state.doc.rangeHasMark(selection.from, selection.to, markType);
+      };
+
+      // Compute paragraph stats
+      const paras: { pos: number; text: string; precedingHeading: string }[] = [];
+      let lastH = '';
+      state.doc.forEach((node, offset) => {
+        if (node.type.name === 'heading') {
+          lastH = node.textContent.trim();
+        } else if (node.type.name === 'paragraph' || node.type.name === 'blockquote') {
+          const txt = node.textContent.trim();
+          if (txt) {
+            paras.push({ pos: offset, text: txt, precedingHeading: lastH });
+          }
+        }
+      });
+
+      const blockPos = $from.depth >= 1 ? $from.before(1) : 0;
+      const pIdx = Math.max(
+        0,
+        paras.findIndex((p) => p.pos === blockPos)
+      );
+
+      const paragraphText = parent.textContent || '';
+      const textBeforeCursor = paragraphText.slice(0, $from.parentOffset);
+
+      latestCallbacks.current.onSelectionContext({
+        activeBlockTag,
+        activeFormats: {
+          bold: hasMark('strong'),
+          italic: hasMark('em'),
+          underline: hasMark('underline'),
+          strikeThrough: hasMark('strike'),
+          inlineCode: hasMark('code'),
+        },
+        paragraphCtx: {
+          blockTag: activeBlockTag,
+          paragraphIndex: pIdx,
+          totalParagraphs: Math.max(1, paras.length),
+          precedingHeading: paras[pIdx]?.precedingHeading || lastH,
+          paragraphText,
+          textBeforeCursor,
+        },
+      });
+
+      // Check @citation trigger in current text before cursor
+      if (selection.empty && parent.isTextblock && parent.type.name !== 'code_block') {
+        const match = /(?:^|\s)@([a-zA-Z0-9_-]{1,24})$/.exec(textBeforeCursor);
+        if (match) {
+          const coords = view.coordsAtPos(selection.from);
+          const query = match[1];
+          const fromPos = selection.from - query.length - 1;
+          setMentionState({
+            query,
+            from: fromPos,
+            to: selection.from,
+            top: coords.bottom + 6,
+            left: Math.max(16, Math.min(coords.left, window.innerWidth - 320)),
+          });
+          return;
+        }
+      }
+      setMentionState(null);
+    };
+
+    useEffect(() => {
+      if (!mountRef.current) return;
+
+      const decoPlugin = new Plugin({
+        key: decoPluginKey,
+        state: {
+          init: () => ({
+            focusMode: latestCallbacks.current.focusMode,
+            issues: latestCallbacks.current.issues,
+          }),
+          apply(tr, prev) {
+            const meta = tr.getMeta(decoPluginKey);
+            return meta ? { ...prev, ...meta } : prev;
+          },
+        },
+        props: {
+          decorations(state) {
+            const ps = decoPluginKey.getState(state);
+            return buildEditorDecorations(
+              state,
+              ps?.focusMode ?? false,
+              ps?.issues ?? []
+            );
+          },
+        },
+      });
+
+      const doc = parseHtmlToPmDoc(initialHtml);
+      const state = EditorState.create({
+        doc,
+        schema: scriptoriumSchema,
+        plugins: [
+          history(),
+          keymap({
+            'Mod-z': undo,
+            'Mod-y': redo,
+            'Shift-Mod-z': redo,
+            'Mod-b': toggleMark(scriptoriumSchema.marks.strong),
+            'Mod-i': toggleMark(scriptoriumSchema.marks.em),
+            'Mod-u': toggleMark(scriptoriumSchema.marks.underline),
+            'Mod-`': toggleMark(scriptoriumSchema.marks.code),
+            Enter: splitListItem(scriptoriumSchema.nodes.list_item),
+            Tab: sinkListItem(scriptoriumSchema.nodes.list_item),
+            'Shift-Tab': liftListItem(scriptoriumSchema.nodes.list_item),
+          }),
+          keymap(baseKeymap),
+          dropCursor({ color: '#B45309', width: 2 }),
+          gapCursor(),
+          tableEditing(),
+          decoPlugin,
+        ],
+      });
+
+      const view = new EditorView(mountRef.current, {
+        state,
+        attributes: {
+          id: 'editorCanvas',
+          role: 'textbox',
+          'aria-multiline': 'true',
+          'aria-label': 'Área de edição do artigo',
+        },
+        dispatchTransaction(tr) {
+          const nextState = view.state.apply(tr);
+          view.updateState(nextState);
+          if (tr.docChanged) {
+            const html = serializePmDocToHtml(nextState.doc);
+            latestCallbacks.current.onDocChange(html);
+          }
+          emitContext(view);
+        },
+        handleDOMEvents: {
+          mousedown(v, event) {
+            const target = event.target as HTMLElement | null;
+            if (target && target.tagName === 'INPUT' && target.getAttribute('type') === 'checkbox') {
+              const li = target.closest('li[data-checked]');
+              if (li) {
+                const pos = v.posAtDOM(li, 0);
+                const resolved = v.state.doc.resolve(Math.max(0, pos - 1));
+                for (let d = resolved.depth; d >= 0; d--) {
+                  const n = resolved.node(d);
+                  if (n.type.name === 'task_item') {
+                    const nodePos = resolved.before(d);
+                    v.dispatch(
+                      v.state.tr.setNodeMarkup(nodePos, undefined, {
+                        ...n.attrs,
+                        checked: !n.attrs.checked,
+                      })
+                    );
+                    event.preventDefault();
+                    return true;
+                  }
+                }
+              }
+            }
+            return false;
+          },
+          dblclick(v, event) {
+            const target = event.target as HTMLElement | null;
+            if (!target) return false;
+            const eqEl = target.closest('[data-type="equation"]') as HTMLElement | null;
+            if (eqEl) {
+              const rawPos = v.posAtDOM(eqEl, 0);
+              let exactPos = rawPos;
+              let node = v.state.doc.nodeAt(exactPos);
+              if ((!node || node.type.name.indexOf('equation') === -1) && rawPos > 0) {
+                const prevNode = v.state.doc.nodeAt(rawPos - 1);
+                if (prevNode && prevNode.type.name.indexOf('equation') !== -1) {
+                  exactPos = rawPos - 1;
+                  node = prevNode;
+                }
+              }
+              const latex = eqEl.getAttribute('data-latex') || node?.attrs?.latex || '';
+              const displayMode = eqEl.getAttribute('data-display') !== 'false';
+              const label = eqEl.getAttribute('data-label') || node?.attrs?.label || '';
+              latestCallbacks.current.onEditEquation(
+                { latex, displayMode, label },
+                Math.max(0, exactPos)
+              );
+              return true;
+            }
+            const chartEl = target.closest('[data-type="chart-figure"]') as HTMLElement | null;
+            if (chartEl) {
+              const rawPos = v.posAtDOM(chartEl, 0);
+              let exactPos = rawPos;
+              let node = v.state.doc.nodeAt(exactPos);
+              if ((!node || node.type.name !== 'chart_figure') && rawPos > 0) {
+                const prevNode = v.state.doc.nodeAt(rawPos - 1);
+                if (prevNode && prevNode.type.name === 'chart_figure') {
+                  exactPos = rawPos - 1;
+                  node = prevNode;
+                }
+              }
+              const specRaw = chartEl.getAttribute('data-spec') || node?.attrs?.specJson;
+              if (specRaw) {
+                try {
+                  const spec = JSON.parse(specRaw) as ChartBuilderSpec;
+                  latestCallbacks.current.onEditChart(spec, Math.max(0, exactPos));
+                  return true;
+                } catch {
+                  // ignore malformed spec
+                }
+              }
+            }
+            return false;
+          },
+        },
+      });
+
+      viewRef.current = view;
+      emitContext(view);
+
+      return () => {
+        view.destroy();
+        viewRef.current = null;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Push decoration updates when focusMode or issues change
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      view.dispatch(view.state.tr.setMeta(decoPluginKey, { focusMode, issues }));
+    }, [focusMode, issues]);
+
+    const applyDomMutatedDoc = (mutator: (container: HTMLElement) => boolean): boolean => {
+      const view = viewRef.current;
+      if (!view) return false;
+      const container = document.createElement('div');
+      container.innerHTML = serializePmDocToHtml(view.state.doc);
+      const changed = mutator(container);
+      if (!changed) return false;
+      const nextDoc = parseHtmlToPmDoc(container.innerHTML);
+      const tr = view.state.tr.replaceWith(0, view.state.doc.content.size, nextDoc.content);
+      view.dispatch(tr);
+      return true;
+    };
+
+    useImperativeHandle(ref, () => ({
+      getRootElement: () => viewRef.current?.dom || null,
+      getHtml: () => {
+        const view = viewRef.current;
+        return view ? serializePmDocToHtml(view.state.doc) : '';
+      },
+      setHtml: (html: string) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const nextDoc = parseHtmlToPmDoc(html);
+        const tr = view.state.tr.replaceWith(0, view.state.doc.content.size, nextDoc.content);
+        tr.setSelection(TextSelection.atStart(tr.doc));
+        view.dispatch(tr);
+      },
+      focus: () => {
+        viewRef.current?.focus();
+      },
+      execCommand: (cmd: string, val?: string) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const { state, dispatch } = view;
+        const { marks, nodes } = scriptoriumSchema;
+        view.focus();
+
+        switch (cmd) {
+          case 'bold':
+            toggleMark(marks.strong)(state, dispatch);
+            break;
+          case 'italic':
+            toggleMark(marks.em)(state, dispatch);
+            break;
+          case 'underline':
+            toggleMark(marks.underline)(state, dispatch);
+            break;
+          case 'strikeThrough':
+            toggleMark(marks.strike)(state, dispatch);
+            break;
+          case 'inlineCode':
+            toggleMark(marks.code)(state, dispatch);
+            break;
+          case 'undo':
+            undo(state, dispatch);
+            break;
+          case 'redo':
+            redo(state, dispatch);
+            break;
+          case 'formatBlock': {
+            const tag = (val || 'P').replace(/[<>]/g, '').toUpperCase();
+            const hLvl = getHeadingLevel(tag);
+            if (hLvl !== null) {
+              setBlockType(nodes.heading, { level: hLvl })(state, dispatch);
+            } else if (tag === 'BLOCKQUOTE') {
+              wrapIn(nodes.blockquote)(state, dispatch);
+            } else if (tag === 'PRE') {
+              setBlockType(nodes.code_block)(state, dispatch);
+            } else {
+              setBlockType(nodes.paragraph)(state, dispatch);
+            }
+            break;
+          }
+          case 'insertUnorderedList':
+            wrapInList(nodes.bullet_list)(state, dispatch);
+            break;
+          case 'insertOrderedList':
+            wrapInList(nodes.ordered_list)(state, dispatch);
+            break;
+          case 'insertTaskList':
+            wrapInList(nodes.task_list)(state, dispatch);
+            break;
+          case 'insertHorizontalRule': {
+            const hr = nodes.horizontal_rule.create();
+            const { $from } = state.selection;
+            if ($from.depth >= 1 && $from.parent.isTextblock && $from.parent.textContent.trim().length > 0) {
+              const afterPos = $from.after(1);
+              dispatch(state.tr.insert(afterPos, hr));
+            } else {
+              dispatch(state.tr.replaceSelectionWith(hr));
+            }
+            break;
+          }
+          case 'createLink':
+            if (val) {
+              toggleMark(marks.link, { href: val })(state, dispatch);
+            }
+            break;
+          case 'removeFormat': {
+            let tr = state.tr;
+            if (state.selection.empty) {
+              tr = tr.setStoredMarks([]);
+            } else {
+              Object.values(marks).forEach((m) => {
+                tr = tr.removeMark(state.selection.from, state.selection.to, m);
+              });
+            }
+            dispatch(tr);
+            break;
+          }
+          case 'indent':
+            if (!sinkListItem(nodes.list_item)(state, dispatch)) {
+              const $from = state.selection.$from;
+              if ($from.parent.type.name === 'heading') {
+                const lvl = Math.min(6, Number($from.parent.attrs.level || 1) + 1);
+                setBlockType(nodes.heading, { level: lvl })(state, dispatch);
+              }
+            }
+            break;
+          case 'outdent':
+            if (!liftListItem(nodes.list_item)(state, dispatch)) {
+              const $from = state.selection.$from;
+              if ($from.parent.type.name === 'heading') {
+                const lvl = Math.max(1, Number($from.parent.attrs.level || 1) - 1);
+                setBlockType(nodes.heading, { level: lvl })(state, dispatch);
+              }
+            }
+            break;
+          default:
+            break;
+        }
+      },
+      insertHtml: (html: string) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const fragDoc = parseHtmlToPmDoc(html);
+        const { state, dispatch } = view;
+        // If single paragraph and inline insertion requested, unwrap inline content
+        if (fragDoc.childCount === 1 && fragDoc.firstChild?.type.name === 'paragraph') {
+          dispatch(state.tr.replaceSelectionWith(fragDoc.firstChild.content as any, false));
+        } else {
+          dispatch(state.tr.replaceSelectionWith(fragDoc.content as any, false));
+        }
+        view.focus();
+      },
+      insertCitation: ({ ref: cslRef, style, mode, locator, numericIndex }) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const displayText = formatInlineCitation(cslRef, {
+          style,
+          mode,
+          locator,
+          numericIndex: numericIndex ?? 1,
+        });
+        const node = scriptoriumSchema.nodes.citation.create({
+          citeKey: cslRef.citeKey,
+          mode,
+          locator: locator || '',
+          displayText,
+        });
+        view.dispatch(view.state.tr.replaceSelectionWith(node).insertText(' '));
+        view.focus();
+      },
+      insertFootnote: (note: string) => {
+        const view = viewRef.current;
+        if (!view) return;
+        let count = 1;
+        view.state.doc.descendants((n) => {
+          if (n.type.name === 'footnote') count++;
+          return true;
+        });
+        const node = scriptoriumSchema.nodes.footnote.create({ note, index: count });
+        view.dispatch(view.state.tr.replaceSelectionWith(node));
+        view.focus();
+      },
+      upsertEquation: (spec: EquationSpec, svgDataUrl: string, editPos?: number | null) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const nodeType = spec.displayMode
+          ? scriptoriumSchema.nodes.equation_block
+          : scriptoriumSchema.nodes.equation_inline;
+        const node = nodeType.create(
+          spec.displayMode
+            ? { latex: spec.latex, label: spec.label, svgDataUrl }
+            : { latex: spec.latex, svgDataUrl }
+        );
+        if (typeof editPos === 'number' && editPos >= 0) {
+          const existing = view.state.doc.nodeAt(editPos);
+          if (existing && (existing.type.name === 'equation_block' || existing.type.name === 'equation_inline')) {
+            view.dispatch(view.state.tr.replaceWith(editPos, editPos + existing.nodeSize, node));
+            view.focus();
+            return;
+          }
+        }
+        if (spec.displayMode) {
+          const { $from } = view.state.selection;
+          if ($from.depth >= 1 && $from.parent.isTextblock && $from.parent.textContent.trim().length > 0) {
+            const afterPos = $from.after(1);
+            view.dispatch(view.state.tr.insert(afterPos, node));
+            view.focus();
+            return;
+          }
+        }
+        view.dispatch(view.state.tr.replaceSelectionWith(node));
+        view.focus();
+      },
+      upsertChartFigure: (spec: ChartBuilderSpec, svgDataUrl: string, editPos?: number | null) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const node = scriptoriumSchema.nodes.chart_figure.create({
+          specJson: JSON.stringify(spec),
+          caption: spec.caption || spec.title || 'Figura',
+          sourceNote: spec.sourceNote || 'Elaboração própria',
+          svgDataUrl,
+        });
+        if (typeof editPos === 'number' && editPos >= 0) {
+          const existing = view.state.doc.nodeAt(editPos);
+          if (existing && existing.type.name === 'chart_figure') {
+            view.dispatch(view.state.tr.replaceWith(editPos, editPos + existing.nodeSize, node));
+            view.focus();
+            return;
+          }
+        }
+        const { $from } = view.state.selection;
+        if ($from.depth >= 1 && $from.parent.isTextblock && $from.parent.textContent.trim().length > 0) {
+          const afterPos = $from.after(1);
+          view.dispatch(view.state.tr.insert(afterPos, node));
+          view.focus();
+          return;
+        }
+        view.dispatch(view.state.tr.replaceSelectionWith(node));
+        view.focus();
+      },
+      insertPageBreak: () => {
+        const view = viewRef.current;
+        if (!view) return;
+        const node = scriptoriumSchema.nodes.page_break.create();
+        const { $from } = view.state.selection;
+        if ($from.depth >= 1 && $from.parent.isTextblock && $from.parent.textContent.trim().length > 0) {
+          const afterPos = $from.after(1);
+          view.dispatch(view.state.tr.insert(afterPos, node));
+          view.focus();
+          return;
+        }
+        view.dispatch(view.state.tr.replaceSelectionWith(node));
+        view.focus();
+      },
+      replaceText: (query: string, replacement: string, all = true) => {
+        const view = viewRef.current;
+        if (!view || !query) return 0;
+        const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const rx = new RegExp(escaped, all ? 'gi' : 'i');
+        const ranges: { from: number; to: number; rep: string }[] = [];
+        view.state.doc.descendants((node, pos) => {
+          if (!node.isText || !node.text) return true;
+          if (all) {
+            let m: RegExpExecArray | null;
+            const localRx = new RegExp(escaped, 'gi');
+            while ((m = localRx.exec(node.text)) !== null) {
+              ranges.push({
+                from: pos + m.index,
+                to: pos + m.index + m[0].length,
+                rep: replacement,
+              });
+            }
+          } else if (ranges.length === 0) {
+            const m = rx.exec(node.text);
+            if (m) {
+              ranges.push({
+                from: pos + m.index,
+                to: pos + m.index + m[0].length,
+                rep: replacement,
+              });
+            }
+          }
+          return true;
+        });
+        if (ranges.length === 0) return 0;
+        const tr = view.state.tr;
+        for (let i = ranges.length - 1; i >= 0; i--) {
+          tr.insertText(ranges[i].rep, ranges[i].from, ranges[i].to);
+        }
+        view.dispatch(tr);
+        return ranges.length;
+      },
+      scrollToBlockIndex: (index: number) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const child = view.dom.children[index] as HTMLElement | undefined;
+        if (child) {
+          child.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          child.classList.add('outline-flash');
+          window.setTimeout(() => child.classList.remove('outline-flash'), 900);
+        }
+      },
+      moveOutlineSection: (index, dir) =>
+        applyDomMutatedDoc((c) => moveSectionDOM(c, index, dir)),
+      moveOutlineBlock: (index, dir) =>
+        applyDomMutatedDoc((c) => moveBlockDOM(c, index, dir)),
+      changeOutlineHeadingLevel: (index, delta) =>
+        applyDomMutatedDoc((c) => changeHeadingLevelDOM(c, index, delta)),
+      removeOutlineNode: (index, includeChildren) =>
+        applyDomMutatedDoc((c) => removeNodeFromDOM(c, index, includeChildren)),
+      insertOutlineItem: (selectedIndex, kind, text) =>
+        applyDomMutatedDoc((c) => !!insertNodeFromPlanDOM(c, selectedIndex, kind, text)),
+    }));
+
+    const matchingCitations = mentionState
+      ? citations
+          .filter((c) => {
+            const q = mentionState.query.toLowerCase();
+            return (
+              c.citeKey.toLowerCase().includes(q) ||
+              c.title.toLowerCase().includes(q) ||
+              c.authors.some((a) => (a.family || '').toLowerCase().includes(q))
+            );
+          })
+          .slice(0, 6)
+      : [];
+
+    const pickMentionCitation = (refItem: CslReference) => {
+      const view = viewRef.current;
+      if (!view || !mentionState) return;
+      const displayText = formatInlineCitation(refItem, {
+        style: citationStyle,
+        mode: 'parenthetical',
+      });
+      const node = scriptoriumSchema.nodes.citation.create({
+        citeKey: refItem.citeKey,
+        mode: 'parenthetical',
+        locator: '',
+        displayText,
+      });
+      const tr = view.state.tr
+        .replaceWith(mentionState.from, mentionState.to, node)
+        .insertText(' ');
+      view.dispatch(tr);
+      setMentionState(null);
+      view.focus();
+    };
+
+    void NodeSelection;
+
+    return (
+      <div className="relative">
+        <div
+          ref={mountRef}
+          onContextMenu={onContextMenu}
+          className={`pm-editor-host ${className}`}
+        />
+        {mentionState && matchingCitations.length > 0 && (
+          <div
+            role="listbox"
+            aria-label="Sugestões de citação rápida"
+            className="fixed z-50 w-80 rounded-lg border shadow-xl overflow-hidden text-xs"
+            style={{
+              top: mentionState.top,
+              left: mentionState.left,
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-ink)',
+            }}
+          >
+            <div
+              className="px-2.5 py-1.5 border-b font-semibold text-[11px] uppercase tracking-wide"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--text-subtle)',
+              }}
+            >
+              Inserir citação (@{mentionState.query})
+            </div>
+            {matchingCitations.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pickMentionCitation(c);
+                }}
+                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] border-b last:border-b-0 cursor-pointer"
+                style={{ borderColor: 'var(--border-hairline)' }}
+              >
+                <div className="font-medium text-[var(--accent-ink)]">
+                  @{c.citeKey} · {c.authors[0]?.family || 'Autor'} ({c.issuedYear})
+                </div>
+                <div className="truncate text-[11px] text-[var(--text-muted)]">{c.title}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+);
+
+ProseMirrorEditor.displayName = 'ProseMirrorEditor';

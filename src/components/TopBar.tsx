@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Columns2,
   Eye,
+  FileDown,
   Focus,
   Maximize2,
   Menu as MenuIcon,
@@ -26,6 +27,8 @@ export type MenuAction =
   | 'open-folder'
   | 'import-md'
   | 'save'
+  | 'export-docx'
+  | 'profile-cover'
   | 'download-md'
   | 'metadata'
   | 'history'
@@ -52,6 +55,11 @@ export type MenuAction =
   | 'code'
   | 'hr'
   | 'link'
+  | 'insert-citation'
+  | 'insert-footnote'
+  | 'insert-equation'
+  | 'insert-chart'
+  | 'page-break'
   | 'view-editor'
   | 'view-preview'
   | 'view-split'
@@ -62,7 +70,9 @@ export type MenuAction =
   | 'theme-light'
   | 'theme-dark'
   | 'theme-auto'
+  | 'assistant-bussola'
   | 'assistant-live'
+  | 'assistant-citacoes'
   | 'assistant-brainstorm'
   | 'assistant-20q'
   | 'assistant-diag'
@@ -106,6 +116,8 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
       { label: 'Importar ficheiro (.md)…', action: 'import-md' },
       { divider: true, label: '' },
       { label: 'Guardar', shortcut: 'Ctrl+S', action: 'save' },
+      { label: 'Exportar Word (.DOCX)…', action: 'export-docx' },
+      { label: 'Norma, Perfil & Capa…', action: 'profile-cover' },
       { label: 'Transferir Markdown (.md)', action: 'download-md' },
       { divider: true, label: '' },
       { label: 'Metadados do artigo…', action: 'metadata' },
@@ -169,6 +181,12 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
     id: 'ferramentas',
     label: 'Ferramentas',
     items: [
+      { label: 'Inserir Citação (@)…', action: 'insert-citation' },
+      { label: 'Inserir Nota de Rodapé…', action: 'insert-footnote' },
+      { label: 'Editor Visual de Equações…', action: 'insert-equation' },
+      { label: 'Gráficos & Eixo Numérico…', action: 'insert-chart' },
+      { label: 'Quebra de Página', action: 'page-break' },
+      { divider: true, label: '' },
       { label: 'Inserir tabela…', action: 'table' },
       { label: 'Inserir bloco de código…', action: 'code' },
       { label: 'Inserir lista de tarefas', action: 'task' },
@@ -180,11 +198,13 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
     id: 'assistente',
     label: 'Assistente',
     items: [
+      { label: 'Bússola de Pesquisa & Metodologia', action: 'assistant-bussola' },
       { label: 'Análise ao vivo do parágrafo', action: 'assistant-live' },
+      { label: 'Citações & Fichamento', action: 'assistant-citacoes' },
       { label: 'Planejar: Chuva de ideias & Ordem', action: 'assistant-brainstorm' },
       { label: 'Planejar: Motor 20Q', action: 'assistant-20q' },
       { label: 'Planejar: Oficina de 14 Esquemas', action: 'assistant-schemes' },
-      { label: 'Revisão geral & Gramática', action: 'assistant-diag' },
+      { label: 'Revisão, Normas & Simulador de Banca', action: 'assistant-diag' },
       { label: 'Referência: Partículas de ligação (64)', action: 'assistant-connectors' },
       { label: 'Referência: Boas práticas e gramática', action: 'assistant-tips' },
     ],
@@ -569,6 +589,20 @@ export const TopBar: React.FC<TopBarProps> = ({
             <PanelRight className="w-4 h-4" />
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={() => onMenuAction('export-docx')}
+          title="Exportar documento Word (.DOCX)"
+          className="px-2.5 py-1.5 text-xs font-medium rounded-md border flex items-center gap-1 whitespace-nowrap cursor-pointer hover:bg-[var(--bg-elevated)]"
+          style={{
+            borderColor: 'var(--border-hairline)',
+            color: 'var(--text-ink)',
+          }}
+        >
+          <FileDown className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
+          <span className="hidden md:inline">DOCX</span>
+        </button>
 
         <button
           type="button"

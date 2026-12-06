@@ -1,39 +1,79 @@
-import React, { useState } from 'react';
-import { Copy, Check, Replace, Search, X } from 'lucide-react';
-import type { DocumentMeta, ViewMode } from '../types/editor';
+import React, { useMemo, useState } from 'react';
+import { BookOpen, Check, Copy, FileCode2, Replace, Search, X } from 'lucide-react';
+import type {
+  ChartBuilderSpec,
+  CslReference,
+  DiagnosticIssue,
+  DocumentMeta,
+  EquationSpec,
+  InstitutionProfile,
+  ProjectConfig,
+  ViewMode,
+} from '../types/editor';
+import { extractDocumentIndices } from '../utils/academicEngine';
+import {
+  extractCitedKeysFromHtml,
+  formatBibliographyEntryHtml,
+  sortBibliography,
+} from '../utils/citations';
+import {
+  ProseMirrorEditor,
+  type ProseMirrorController,
+  type SelectionContextPayload,
+} from './ProseMirrorEditor';
 
 interface EditorWorkspaceProps {
-  editorRef: React.RefObject<HTMLDivElement | null>;
+  pmRef: React.RefObject<ProseMirrorController | null>;
+  initialHtml: string;
+  docHtml: string;
   view: ViewMode;
   numberedSections: boolean;
   focusMode: boolean;
   meta: DocumentMeta;
+  projectConfig: ProjectConfig;
+  activeProfile: InstitutionProfile;
+  citations: CslReference[];
+  issues: DiagnosticIssue[];
   markdownOutput: string;
-  onEditorInput: () => void;
+  onDocChange: (html: string) => void;
+  onSelectionContext: (ctx: SelectionContextPayload) => void;
   onDropFiles: (files: FileList) => void;
   srOpen: boolean;
   onCloseSr: () => void;
   onCountMatches: (query: string) => number;
   onReplaceAll: (query: string, replacement: string) => number;
   onOpenMetadata: () => void;
+  onOpenProfileModal: () => void;
   onEditorContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
+  onEditEquation: (spec: EquationSpec, editPos: number) => void;
+  onEditChart: (spec: ChartBuilderSpec, editPos: number) => void;
 }
 
 export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
-  editorRef,
+  pmRef,
+  initialHtml,
+  docHtml,
   view,
   numberedSections,
   focusMode,
   meta,
+  projectConfig,
+  activeProfile,
+  citations,
+  issues,
   markdownOutput,
-  onEditorInput,
+  onDocChange,
+  onSelectionContext,
   onDropFiles,
   srOpen,
   onCloseSr,
   onCountMatches,
   onReplaceAll,
   onOpenMetadata,
+  onOpenProfileModal,
   onEditorContextMenu,
+  onEditEquation,
+  onEditChart,
 }) => {
   const [findQuery, setFindQuery] = useState('');
   const [replaceText, setReplaceText] = useState('');
@@ -41,6 +81,18 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const [replaceFeedback, setReplaceFeedback] = useState<string>('');
   const [isDragOver, setIsDragOver] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
+  const [previewKind, setPreviewKind] = useState<'paged' | 'markdown'>('paged');
+
+  const indices = useMemo(() => extractDocumentIndices(docHtml), [docHtml]);
+  const sortedRefs = useMemo(() => {
+    const cited = extractCitedKeysFromHtml(docHtml);
+    const libMap = new Map(citations.map((c) => [c.citeKey, c]));
+    const used = Array.from(new Set(cited))
+      .map((k) => libMap.get(k))
+      .filter((x): x is CslReference => !!x);
+    const list = used.length > 0 ? used : citations;
+    return sortBibliography(list, projectConfig.citationStyle, cited);
+  }, [docHtml, citations, projectConfig.citationStyle]);
 
   const handleCount = (q: string) => {
     setFindQuery(q);
@@ -64,6 +116,21 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       // ignore clipboard restrictions
     }
   };
+
+  const runningHeadLabel = useMemo(() => {
+    const short = (
+      projectConfig.academicMeta.runningHeadShort ||
+      activeProfile.pagination.runningHeadText ||
+      meta.title ||
+      ''
+    )
+      .toUpperCase()
+      .slice(0, 50);
+    if (activeProfile.pagination.runningHeadMode === 'apa7-professional') return short;
+    if (activeProfile.pagination.runningHeadMode === 'apa6-prefix') return short;
+    if (activeProfile.pagination.runningHeadMode === 'section-title') return meta.title;
+    return '';
+  }, [projectConfig.academicMeta.runningHeadShort, activeProfile, meta.title]);
 
   return (
     <main
@@ -185,99 +252,349 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
 
       {/* Split / Editor / Preview Container */}
       <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
-        {/* WYSIWYG A4 Page Area */}
+        {/* WYSIWYG A4 ProseMirror Area */}
         <div
           className={`flex-1 min-w-0 overflow-y-auto ${
             view === 'split' ? 'px-3 sm:px-5 py-4 h-1/2 md:h-auto' : 'px-4 sm:px-8 py-6'
           } ${view === 'preview' ? 'hidden' : 'block'}`}
         >
-          {/* Quiet unboxed metadata summary strip above paper */}
+          {/* Quiet unboxed metadata & profile strip above paper */}
           <div className="max-w-[794px] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)]">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span>{meta.category || 'Geral'}</span>
               <span aria-hidden="true">·</span>
-              <span>{meta.output === 'jekyll' ? 'Saída Jekyll' : 'Markdown Livre'}</span>
+              <span>{activeProfile.shortName}</span>
+              <span aria-hidden="true">·</span>
+              <span>{projectConfig.orthography === 'ao90' ? 'pt-PT · AO90' : 'pt-PT · Pré-AO90'}</span>
               {meta.tags.length > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="truncate max-w-[260px]">{meta.tags.join(', ')}</span>
+                  <span className="truncate max-w-[200px]">{meta.tags.join(', ')}</span>
                 </>
               )}
             </div>
-            <button
-              type="button"
-              onClick={onOpenMetadata}
-              className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
-            >
-              Editar metadados
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onOpenProfileModal}
+                className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                Capa & Perfil
+              </button>
+              <button
+                type="button"
+                onClick={onOpenMetadata}
+                className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                Editar metadados
+              </button>
+            </div>
           </div>
 
-          <div
-            ref={editorRef}
-            id="editorCanvas"
-            contentEditable
-            suppressContentEditableWarning
-            role="textbox"
-            aria-multiline="true"
-            aria-label="Área de edição do artigo"
-            onInput={onEditorInput}
+          <ProseMirrorEditor
+            ref={pmRef}
+            initialHtml={initialHtml}
+            focusMode={focusMode}
+            issues={issues}
+            citations={citations}
+            citationStyle={projectConfig.citationStyle}
+            onDocChange={onDocChange}
+            onSelectionContext={onSelectionContext}
             onContextMenu={onEditorContextMenu}
+            onEditEquation={onEditEquation}
+            onEditChart={onEditChart}
             className={`editor-page ${numberedSections ? 'numbered' : ''} ${
               focusMode ? 'focus-mode' : ''
             } ${view === 'split' ? 'split-view' : ''}`}
           />
         </div>
 
-        {/* Markdown Preview Area */}
+        {/* Preview Area: Paged Academic View OR Markdown GFM */}
         {(view === 'preview' || view === 'split') && (
           <section
-            aria-label="Pré-visualização Markdown"
+            aria-label="Pré-visualização do Documento"
             className={`flex flex-col overflow-hidden ${
               view === 'split'
                 ? 'w-full md:w-1/2 h-1/2 md:h-auto border-t md:border-t-0 md:border-l'
                 : 'w-full flex-1 md:border-l'
             }`}
             style={{
-              backgroundColor: 'var(--bg-surface)',
+              backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
             }}
           >
             <div
               className="flex items-center justify-between px-4 py-2 border-b text-xs shrink-0"
-              style={{ borderColor: 'var(--border-hairline)' }}
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+              }}
             >
-              <span className="font-medium text-[var(--text-muted)]">
-                Markdown GFM & Front Matter YAML
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyMarkdown}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs cursor-pointer hover:bg-[var(--bg-elevated)]"
-                style={{
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-ink)',
-                }}
-              >
-                {copiedMd ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[var(--ok-ink)]" />
-                    <span>Copiado</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copiar Markdown</span>
-                  </>
-                )}
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPreviewKind('paged')}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer"
+                  style={{
+                    backgroundColor:
+                      previewKind === 'paged' ? 'var(--accent-ink)' : 'transparent',
+                    borderColor:
+                      previewKind === 'paged' ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                    color: previewKind === 'paged' ? '#FFFFFF' : 'var(--text-ink)',
+                  }}
+                >
+                  <BookOpen className="w-3.5 h-3.5" /> Vista Paginada
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewKind('markdown')}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer"
+                  style={{
+                    backgroundColor:
+                      previewKind === 'markdown' ? 'var(--accent-ink)' : 'transparent',
+                    borderColor:
+                      previewKind === 'markdown' ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                    color: previewKind === 'markdown' ? '#FFFFFF' : 'var(--text-ink)',
+                  }}
+                >
+                  <FileCode2 className="w-3.5 h-3.5" /> Markdown & YAML
+                </button>
+              </div>
+
+              {previewKind === 'markdown' && (
+                <button
+                  type="button"
+                  onClick={handleCopyMarkdown}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs cursor-pointer hover:bg-[var(--bg-elevated)]"
+                  style={{
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-ink)',
+                  }}
+                >
+                  {copiedMd ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[var(--ok-ink)]" />
+                      <span>Copiado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copiar Markdown</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
-            <pre
-              className="flex-1 overflow-auto p-5 font-code text-[12.5px] leading-relaxed whitespace-pre-wrap"
-              style={{ color: 'var(--text-ink)' }}
-            >
-              {markdownOutput}
-            </pre>
+
+            {previewKind === 'markdown' ? (
+              <pre
+                className="flex-1 overflow-auto p-5 font-code text-[12.5px] leading-relaxed whitespace-pre-wrap"
+                style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-ink)' }}
+              >
+                {markdownOutput}
+              </pre>
+            ) : (
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                {/* Page 1: Cover Sheet (when enabled) */}
+                {activeProfile.cover.enabled && (
+                  <div
+                    className="max-w-[740px] mx-auto bg-white text-slate-900 border border-slate-300 shadow-md flex flex-col justify-between min-h-[960px]"
+                    style={{
+                      padding: `${activeProfile.page.marginTopCm}cm ${activeProfile.page.marginRightCm}cm ${activeProfile.page.marginBottomCm}cm ${activeProfile.page.marginLeftCm}cm`,
+                      fontFamily: activeProfile.typography.fontFamily,
+                      fontSize: `${activeProfile.typography.fontSizePt}pt`,
+                      lineHeight: activeProfile.typography.lineSpacing,
+                    }}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-4">
+                        <span>
+                          {activeProfile.pagination.runningHeadMode === 'apa6-prefix' && runningHeadLabel
+                            ? `Running head: ${runningHeadLabel}`
+                            : activeProfile.pagination.runningHeadMode === 'apa7-professional'
+                            ? runningHeadLabel
+                            : ''}
+                        </span>
+                        <span>{activeProfile.pagination.coverNumbered ? '1' : ''}</span>
+                      </div>
+
+                      {(activeProfile.cover.countryInsigniaDataUrl ||
+                        activeProfile.cover.institutionInsigniaDataUrl) && (
+                        <div
+                          className={`mb-5 ${
+                            activeProfile.cover.insigniaLayout === 'split-top'
+                              ? 'flex items-center justify-between'
+                              : activeProfile.cover.insigniaLayout === 'left-header'
+                              ? 'flex items-center gap-4 text-left'
+                              : 'flex flex-col items-center gap-3'
+                          }`}
+                        >
+                          {activeProfile.cover.countryInsigniaDataUrl && (
+                            <img
+                              src={activeProfile.cover.countryInsigniaDataUrl}
+                              alt="Insígnia Nacional"
+                              style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
+                              className="w-auto object-contain"
+                            />
+                          )}
+                          {activeProfile.cover.institutionInsigniaDataUrl && (
+                            <img
+                              src={activeProfile.cover.institutionInsigniaDataUrl}
+                              alt="Insígnia Institucional"
+                              style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
+                              className="w-auto object-contain"
+                            />
+                          )}
+                          {activeProfile.cover.insigniaLayout === 'left-header' && (
+                            <div className="font-bold uppercase text-sm">
+                              {projectConfig.academicMeta.institution}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {activeProfile.cover.insigniaLayout !== 'left-header' && (
+                        <div className="text-center font-bold uppercase tracking-wide">
+                          {projectConfig.academicMeta.institution}
+                          {projectConfig.academicMeta.faculty && (
+                            <div className="font-normal normal-case text-sm mt-1">
+                              {projectConfig.academicMeta.faculty}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="text-center my-auto space-y-3">
+                      <h1 className="text-xl font-bold">{meta.title || 'Sem título'}</h1>
+                      {meta.subtitle && <p className="text-sm text-slate-600">{meta.subtitle}</p>}
+                      <div className="pt-4 font-medium">{meta.author || 'Autor(a)'}</div>
+                      {projectConfig.academicMeta.course && (
+                        <div className="text-sm text-slate-700">{projectConfig.academicMeta.course}</div>
+                      )}
+                      {projectConfig.academicMeta.advisor && (
+                        <div className="text-sm text-slate-700">
+                          Orientação: {projectConfig.academicMeta.advisor}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="text-center text-sm">
+                      {[
+                        projectConfig.academicMeta.city,
+                        projectConfig.academicMeta.country,
+                        projectConfig.academicMeta.year,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  </div>
+                )}
+
+                {/* Page 2: Pre-textual (Abstract & Auto Indices) */}
+                {(activeProfile.cover.includeAbstract || activeProfile.cover.includeToc) && (
+                  <div
+                    className="max-w-[740px] mx-auto bg-white text-slate-900 border border-slate-300 shadow-md space-y-5"
+                    style={{
+                      padding: `${activeProfile.page.marginTopCm}cm ${activeProfile.page.marginRightCm}cm ${activeProfile.page.marginBottomCm}cm ${activeProfile.page.marginLeftCm}cm`,
+                      fontFamily: activeProfile.typography.fontFamily,
+                      fontSize: `${activeProfile.typography.fontSizePt}pt`,
+                      lineHeight: activeProfile.typography.lineSpacing,
+                    }}
+                  >
+                    <div className="flex items-center justify-between text-[10pt] text-slate-500">
+                      <span>{runningHeadLabel}</span>
+                      <span>
+                        {activeProfile.pagination.preTextualNumbering === 'roman-lower'
+                          ? 'ii'
+                          : activeProfile.pagination.preTextualNumbering === 'arabic-continuous'
+                          ? '2'
+                          : ''}
+                      </span>
+                    </div>
+                    {activeProfile.cover.includeAbstract && projectConfig.academicMeta.abstractPt && (
+                      <div>
+                        <h2 className="font-bold text-center mb-2">Resumo</h2>
+                        <p className="text-justify">{projectConfig.academicMeta.abstractPt}</p>
+                        {projectConfig.academicMeta.keywords.length > 0 && (
+                          <p className="mt-2">
+                            <strong>Palavras-chave:</strong>{' '}
+                            {projectConfig.academicMeta.keywords.join('; ')}.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {activeProfile.cover.includeToc && indices.toc.length > 0 && (
+                      <div>
+                        <h2 className="font-bold text-center mb-2">Sumário Automático</h2>
+                        <ul className="space-y-1 text-sm">
+                          {indices.toc.map((t, i) => (
+                            <li key={i} style={{ paddingLeft: `${(t.level - 1) * 16}px` }}>
+                              <span className="font-semibold mr-2">{t.numberLabel}</span>
+                              <span>{t.title}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {indices.figures.length > 0 && (
+                      <div>
+                        <h3 className="font-bold text-sm mb-1">Lista de Figuras</h3>
+                        <ul className="text-xs space-y-0.5">
+                          {indices.figures.map((f) => (
+                            <li key={f.index}>
+                              Fig. {f.index} — {f.caption}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Body Page Preview + Formatted References */}
+                <div
+                  className="max-w-[740px] mx-auto bg-white text-slate-900 border border-slate-300 shadow-md paged-body-preview"
+                  style={{
+                    padding: `${activeProfile.page.marginTopCm}cm ${activeProfile.page.marginRightCm}cm ${activeProfile.page.marginBottomCm}cm ${activeProfile.page.marginLeftCm}cm`,
+                    fontFamily: activeProfile.typography.fontFamily,
+                    fontSize: `${activeProfile.typography.fontSizePt}pt`,
+                    lineHeight: activeProfile.typography.lineSpacing,
+                  }}
+                >
+                  <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-4 border-b border-slate-100 pb-1">
+                    <span>{runningHeadLabel}</span>
+                    <span>
+                      {activeProfile.pagination.bodyStartNumberAtOne ? '1' : '3'}
+                    </span>
+                  </div>
+                  <div
+                    className={`prose-paged ${numberedSections ? 'numbered' : ''}`}
+                    dangerouslySetInnerHTML={{ __html: docHtml }}
+                  />
+                  {sortedRefs.length > 0 && (
+                    <div className="mt-8 pt-4 border-t border-slate-300">
+                      <h2 className="font-bold mb-3">Referências</h2>
+                      <div className="space-y-2">
+                        {sortedRefs.map((ref, idx) => (
+                          <p
+                            key={ref.id}
+                            style={{ paddingLeft: '1.27cm', textIndent: '-1.27cm' }}
+                            dangerouslySetInnerHTML={{
+                              __html: formatBibliographyEntryHtml(
+                                ref,
+                                projectConfig.citationStyle,
+                                idx + 1
+                              ),
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </section>
         )}
       </div>

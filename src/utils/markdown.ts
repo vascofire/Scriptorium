@@ -184,6 +184,23 @@ function renderInlineMarkdown(text: string): string {
   // Underline __text__
   out = out.replace(/__([^_]+)__/g, '<u>$1</u>');
 
+  // Pandoc citations [@key] or [@key, p. 12]
+  out = out.replace(/\[@([a-zA-Z0-9_:-]+)(?:,\s*([^\]]+))?\]/g, (_m, key, loc) => {
+    const locAttr = loc ? ` data-locator="${loc}"` : '';
+    const label = loc ? `(@${key}, ${loc})` : `(@${key})`;
+    return `<span data-type="citation" data-cite-key="${key}" data-mode="parenthetical"${locAttr}>${label}</span>`;
+  });
+
+  // Inline footnotes [^note]
+  out = out.replace(/\[\^([^\]]+)\]/g, (_m, note) => {
+    return `<sup data-type="footnote" data-note="${note}">[*]</sup>`;
+  });
+
+  // Inline LaTeX $...$
+  out = out.replace(/(^|[^\\$])\$([^$\n]+)\$/g, (_m, prefix, latex) => {
+    return `${prefix}<span data-type="equation" data-display="false" data-latex="${latex}">$${latex}$</span>`;
+  });
+
   // Restore inline code
   out = out.replace(/@@CODE_(\d+)@@/g, (_m, idx) => codeSlots[Number(idx)] ?? '');
 
@@ -226,6 +243,37 @@ export function markdownToHtml(md: string): string {
       i++; // skip closing fence
       const langAttr = lang ? ` data-lang="${escapeHtml(lang)}"` : '';
       blocks.push(`<pre${langAttr}><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+      continue;
+    }
+
+    // Explicit page break
+    if (/^\s*\\newpage\s*$/i.test(line) || /^\s*<!--\s*pagebreak\s*-->\s*$/i.test(line)) {
+      blocks.push('<div data-type="page-break" class="page-break-marker">Quebra de página</div>');
+      i++;
+      continue;
+    }
+
+    // Display equation block $$...$$
+    if (/^\s*\$\$/.test(line)) {
+      const single = line.trim().match(/^\$\$(.+)\$\$$/);
+      if (single) {
+        blocks.push(
+          `<div data-type="equation" data-display="true" data-latex="${escapeHtml(single[1].trim())}" data-label="">$$${escapeHtml(single[1].trim())}$$</div>`
+        );
+        i++;
+        continue;
+      }
+      const eqLines: string[] = [];
+      i++;
+      while (i < lines.length && !/^\s*\$\$\s*$/.test(lines[i])) {
+        eqLines.push(lines[i]);
+        i++;
+      }
+      i++;
+      const latex = eqLines.join('\n').trim();
+      blocks.push(
+        `<div data-type="equation" data-display="true" data-latex="${escapeHtml(latex)}" data-label="">$$${escapeHtml(latex)}$$</div>`
+      );
       continue;
     }
 
@@ -438,6 +486,28 @@ function inlineNodeToMd(node: Node): string {
       const alt = el.getAttribute('alt') || '';
       return src ? `![${alt}](${src})` : '';
     }
+    case 'span':
+    case 'sup': {
+      const dt = el.getAttribute('data-type');
+      if (dt === 'citation') {
+        const key = el.getAttribute('data-cite-key') || 'ref';
+        const loc = el.getAttribute('data-locator') || '';
+        const mode = el.getAttribute('data-mode') || 'parenthetical';
+        if (mode === 'narrative') {
+          return loc ? `@${key} [${loc}]` : `@${key}`;
+        }
+        return loc ? `[@${key}, ${loc}]` : `[@${key}]`;
+      }
+      if (dt === 'footnote') {
+        const note = el.getAttribute('data-note') || el.textContent || '';
+        return `[^${note}]`;
+      }
+      if (dt === 'equation') {
+        const latex = el.getAttribute('data-latex') || '';
+        return `$${latex}$`;
+      }
+      return inlineChildrenToMd(el);
+    }
     default:
       return inlineChildrenToMd(el);
   }
@@ -503,6 +573,20 @@ function blockNodeToMd(node: Node): string {
     const level = Number(tag[1]);
     const text = inlineChildrenToMd(el).replace(/\s+/g, ' ').trim();
     return text ? `${'#'.repeat(level)} ${text}` : '';
+  }
+
+  if (tag === 'div') {
+    const dt = el.getAttribute('data-type');
+    if (dt === 'page-break') return '\\newpage';
+    if (dt === 'equation') {
+      const latex = el.getAttribute('data-latex') || '';
+      return `$$\n${latex}\n$$`;
+    }
+    if (dt === 'chart-figure') {
+      const caption = el.getAttribute('data-caption') || 'Figura';
+      const src = el.getAttribute('data-svg') || el.querySelector('img')?.getAttribute('src') || '';
+      return src ? `![${caption}](${src})` : `> [Figura: ${caption}]`;
+    }
   }
 
   if (tag === 'p' || tag === 'div') {

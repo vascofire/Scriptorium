@@ -1,0 +1,693 @@
+import {
+  DEFAULT_METHODOLOGIES,
+  DEFAULT_WORK_MODES,
+  JURY_QUESTION_BANK,
+  SOURCE_REFS,
+} from '../data/academicCatalog';
+import type {
+  AcademicMeta,
+  CslReference,
+  InstitutionProfile,
+  JuryQuestion,
+  MethodologyId,
+  OutlineNode,
+  ProjectCompass,
+  ProjectConfig,
+  WorkModeId,
+  WritingAnalysisReport,
+} from '../types/editor';
+import { validateCitations } from './citations';
+
+export interface CompassDriftReport {
+  overallScore: number;
+  alignedObjectivesCount: number;
+  totalObjectivesCount: number;
+  activeDriftWarning: string | null;
+  objectiveCoverage: {
+    id: string;
+    text: string;
+    coveredInBody: boolean;
+    matchedTerms: string[];
+  }[];
+  missingCoreElements: string[];
+}
+
+export interface ReverseOutlineRow {
+  sectionTitle: string;
+  paragraphIndex: number;
+  wordCount: number;
+  roleGuess: 'introducao' | 'evidencia' | 'argumento' | 'metodologia' | 'conclusao';
+  summarySentence: string;
+  balanceNote?: string;
+}
+
+export interface AlignmentMatrixRow {
+  objectiveId: string;
+  objectiveText: string;
+  linkedSection: string;
+  detectedCoverage: 'completo' | 'parcial' | 'ausente';
+  evidenceHint: string;
+}
+
+export interface NormAuditItem {
+  id: string;
+  severity: 'error' | 'warning' | 'info';
+  title: string;
+  detail: string;
+  ruleCitation: string;
+}
+
+export interface DocumentIndices {
+  toc: { level: number; title: string; numberLabel: string }[];
+  figures: { index: number; caption: string; source: string }[];
+  tables: { index: number; caption: string }[];
+  equations: { index: number; label: string; latex: string }[];
+  footnotes: { index: number; text: string }[];
+}
+
+function extractSignificantTerms(text: string): string[] {
+  const stop = new Set([
+    'para',
+    'como',
+    'sobre',
+    'entre',
+    'através',
+    'pelos',
+    'pelas',
+    'dados',
+    'estudo',
+    'análise',
+    'analisar',
+    'investigar',
+    'avaliar',
+    'identificar',
+    'comparar',
+    'compreender',
+    'contexto',
+    'forma',
+    'deste',
+    'desta',
+    'nesse',
+    'nessa',
+    'outros',
+    'outras',
+  ]);
+  return (text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 5 && !stop.has(w));
+}
+
+export function evaluateCompassDrift(
+  compass: ProjectCompass,
+  headings: string[],
+  paragraphs: string[],
+  activeParagraphText: string,
+  modeId: WorkModeId
+): CompassDriftReport {
+  const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === modeId);
+  if (!modeDef?.isAcademic && !compass.generalObjective.trim()) {
+    return {
+      overallScore: 100,
+      alignedObjectivesCount: 0,
+      totalObjectivesCount: 0,
+      activeDriftWarning: null,
+      objectiveCoverage: [],
+      missingCoreElements: [],
+    };
+  }
+
+  const missingCoreElements: string[] = [];
+  if (!compass.problem.trim()) missingCoreElements.push('Problema de investigação por definir.');
+  if (!compass.researchQuestion.trim()) missingCoreElements.push('Pergunta de partida por definir.');
+  if (!compass.generalObjective.trim()) missingCoreElements.push('Objetivo geral por definir.');
+
+  const corpusNorm = [...headings, ...paragraphs]
+    .join(' ')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  const objectiveCoverage = compass.specificObjectives.map((obj) => {
+    const terms = extractSignificantTerms(obj.text);
+    const matched = terms.filter((t) => corpusNorm.includes(t));
+    const ratio = terms.length > 0 ? matched.length / terms.length : 0;
+    return {
+      id: obj.id,
+      text: obj.text,
+      coveredInBody: ratio >= 0.35 || matched.length >= 2,
+      matchedTerms: matched.slice(0, 4),
+    };
+  });
+
+  const alignedCount = objectiveCoverage.filter((o) => o.coveredInBody).length;
+  const totalCount = objectiveCoverage.length;
+
+  // Drift check on currently edited paragraph if long enough (> 25 words)
+  let activeDriftWarning: string | null = null;
+  const activeWords = activeParagraphText.trim().split(/\s+/).filter(Boolean);
+  if (activeWords.length >= 25 && (compass.generalObjective || compass.problem)) {
+    const anchorTerms = extractSignificantTerms(
+      `${compass.problem} ${compass.generalObjective} ${compass.specificObjectives.map((o) => o.text).join(' ')}`
+    );
+    const activeNorm = activeParagraphText
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const overlap = anchorTerms.filter((t) => activeNorm.includes(t));
+    if (anchorTerms.length >= 4 && overlap.length === 0) {
+      activeDriftWarning =
+        'Possível desvio de foco (Anti-Drift): o parágrafo atual não retoma termos-chave do Problema nem dos Objetivos da Bússola. Verifique se contribui diretamente para a pergunta central.';
+    }
+  }
+
+  const corePenalty = missingCoreElements.length * 14;
+  const objScore =
+    totalCount > 0 ? Math.round((alignedCount / totalCount) * 70) + 30 : 100;
+  const overallScore = Math.max(0, Math.min(100, objScore - corePenalty));
+
+  return {
+    overallScore,
+    alignedObjectivesCount: alignedCount,
+    totalObjectivesCount: totalCount,
+    activeDriftWarning,
+    objectiveCoverage,
+    missingCoreElements,
+  };
+}
+
+export function evaluateAlignmentMatrix(
+  compass: ProjectCompass,
+  outlineNodes: OutlineNode[],
+  docHtml: string
+): AlignmentMatrixRow[] {
+  const plainText = docHtml
+    .replace(/<[^>]+>/g, ' ')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  const headings = outlineNodes.filter((n) => n.kind === 'heading').map((n) => n.text);
+
+  return compass.specificObjectives.map((obj) => {
+    const terms = extractSignificantTerms(obj.text);
+    const matched = terms.filter((t) => plainText.includes(t));
+    const ratio = terms.length > 0 ? matched.length / terms.length : 0;
+
+    const candidateHeading =
+      obj.linkedSectionTitle ||
+      headings.find((h) => {
+        const hn = h.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return terms.some((t) => hn.includes(t));
+      }) ||
+      '(Por associar a secção)';
+
+    const detectedCoverage: AlignmentMatrixRow['detectedCoverage'] =
+      ratio >= 0.5 ? 'completo' : matched.length >= 1 ? 'parcial' : 'ausente';
+
+    return {
+      objectiveId: obj.id,
+      objectiveText: obj.text,
+      linkedSection: candidateHeading,
+      detectedCoverage,
+      evidenceHint:
+        matched.length > 0
+          ? `Termos encontrados: ${matched.slice(0, 4).join(', ')}`
+          : 'Sem evidência textual correspondente ainda.',
+    };
+  });
+}
+
+export function generateReverseOutline(docHtml: string): ReverseOutlineRow[] {
+  if (typeof DOMParser === 'undefined') return [];
+  const doc = new DOMParser().parseFromString(`<div>${docHtml}</div>`, 'text/html');
+  const root = doc.body.firstElementChild;
+  if (!root) return [];
+
+  const rows: ReverseOutlineRow[] = [];
+  let currentSection = 'Abertura (Sem subtítulo)';
+  let pCounter = 0;
+
+  Array.from(root.children).forEach((el) => {
+    const tag = el.tagName.toUpperCase();
+    if (/^H[1-6]$/.test(tag)) {
+      currentSection = (el.textContent || '').trim() || currentSection;
+      return;
+    }
+    if (tag === 'P' || tag === 'BLOCKQUOTE') {
+      const txt = (el.textContent || '').trim();
+      if (!txt) return;
+      pCounter++;
+      const words = txt.split(/\s+/).filter(Boolean);
+      const firstSentence = txt.split(/(?<=[.!?])\s+/)[0] || txt;
+      const lower = txt.toLowerCase();
+
+      let roleGuess: ReverseOutlineRow['roleGuess'] = 'argumento';
+      if (/amostra|participantes|questionário|entrevista|protocolo|instrumento/.test(lower)) {
+        roleGuess = 'metodologia';
+      } else if (/conclui-se|em síntese|portanto|por fim|em virtude/.test(lower)) {
+        roleGuess = 'conclusao';
+      } else if (/%|tabela|figura|dados|segundo|conforme|evidência/.test(lower)) {
+        roleGuess = 'evidencia';
+      } else if (pCounter <= 2) {
+        roleGuess = 'introducao';
+      }
+
+      let balanceNote: string | undefined;
+      if (words.length > 170) balanceNote = 'Parágrafo muito extenso (>170 palavras): considere dividir.';
+      else if (words.length < 22) balanceNote = 'Parágrafo muito curto (<22 palavras): desenvolva evidência.';
+
+      rows.push({
+        sectionTitle: currentSection,
+        paragraphIndex: pCounter,
+        wordCount: words.length,
+        roleGuess,
+        summarySentence:
+          firstSentence.length > 110 ? `${firstSentence.slice(0, 107)}…` : firstSentence,
+        balanceNote,
+      });
+    }
+  });
+
+  return rows;
+}
+
+export function extractDocumentIndices(docHtml: string): DocumentIndices {
+  const toc: DocumentIndices['toc'] = [];
+  const figures: DocumentIndices['figures'] = [];
+  const tables: DocumentIndices['tables'] = [];
+  const equations: DocumentIndices['equations'] = [];
+  const footnotes: DocumentIndices['footnotes'] = [];
+
+  if (typeof DOMParser === 'undefined') {
+    return { toc, figures, tables, equations, footnotes };
+  }
+
+  const doc = new DOMParser().parseFromString(`<div>${docHtml}</div>`, 'text/html');
+  const root = doc.body.firstElementChild;
+  if (!root) return { toc, figures, tables, equations, footnotes };
+
+  const counters = [0, 0, 0, 0, 0, 0];
+  root.querySelectorAll('h1, h2, h3').forEach((el) => {
+    const lvl = Number(el.tagName[1]);
+    counters[lvl - 1]++;
+    for (let i = lvl; i < 6; i++) counters[i] = 0;
+    const num = counters.slice(0, lvl).join('.');
+    const title = (el.textContent || '').trim();
+    if (title) {
+      toc.push({ level: lvl, title, numberLabel: num });
+    }
+  });
+
+  root.querySelectorAll('[data-type="chart-figure"], figure').forEach((el, idx) => {
+    const caption =
+      el.getAttribute('data-caption') ||
+      el.querySelector('figcaption')?.textContent?.trim() ||
+      `Figura ${idx + 1}`;
+    const source = el.getAttribute('data-source') || 'Elaboração própria';
+    figures.push({ index: idx + 1, caption, source });
+  });
+
+  root.querySelectorAll('table').forEach((el, idx) => {
+    const caption = el.querySelector('caption')?.textContent?.trim() || `Tabela ${idx + 1}`;
+    tables.push({ index: idx + 1, caption });
+  });
+
+  root.querySelectorAll('[data-type="equation"]').forEach((el, idx) => {
+    equations.push({
+      index: idx + 1,
+      label: el.getAttribute('data-label') || `(${idx + 1})`,
+      latex: el.getAttribute('data-latex') || '',
+    });
+  });
+
+  root.querySelectorAll('[data-type="footnote"]').forEach((el, idx) => {
+    footnotes.push({
+      index: idx + 1,
+      text: el.getAttribute('data-note') || el.textContent || '',
+    });
+  });
+
+  return { toc, figures, tables, equations, footnotes };
+}
+
+export function buildAcademicSkeletonHtml(params: {
+  title: string;
+  modeId: WorkModeId;
+  methodologyId: MethodologyId;
+  compass: ProjectCompass;
+}): string {
+  const { title, modeId, methodologyId, compass } = params;
+  const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === modeId) || DEFAULT_WORK_MODES[0];
+  const methodDef =
+    DEFAULT_METHODOLOGIES.find((m) => m.id === methodologyId) || DEFAULT_METHODOLOGIES[0];
+
+  const safeTitle = title.trim() || `${modeDef.name}: Título da Investigação`;
+  const parts: string[] = [`<h1>${safeTitle}</h1>`];
+
+  if (modeId === 'web' || modeId === 'livre') {
+    parts.push(
+      `<p>${compass.problem || '[Apresentação do tema e tese principal em frase clara e completa.]'}</p>`
+    );
+    modeDef.requiredSections.forEach((sec) => {
+      parts.push(`<h2>${sec}</h2>`);
+      parts.push(`<p>[Desenvolva a secção "${sec}" articulando evidências e exemplos concretos.]</p>`);
+    });
+    return parts.join('\n');
+  }
+
+  // Academic modes: guided CARS introduction + methodology recommended sections + discussion + conclusion
+  parts.push(`<h2>1. Introdução</h2>`);
+  parts.push(
+    `<p><strong>[Movimento 1 CARS — Território]</strong> Contextualize a relevância do tema. ${compass.problem || ''}</p>`
+  );
+  parts.push(
+    `<p><strong>[Movimento 2 CARS — Nicho]</strong> Contudo, permanece por esclarecer: ${compass.researchQuestion || '[indique a lacuna ou controvérsia na literatura]'}</p>`
+  );
+  parts.push(
+    `<p><strong>[Movimento 3 CARS — Ocupação do Nicho]</strong> Face ao exposto, este estudo tem como objetivo geral ${compass.generalObjective || '[definir objetivo geral]'}. ${
+      compass.specificObjectives.length > 0
+        ? `Especificamente, procura-se: ${compass.specificObjectives.map((o) => o.text).join('; ')}.`
+        : ''
+    }</p>`
+  );
+
+  if (modeId !== 'artigo-cientifico') {
+    parts.push(`<h2>2. Enquadramento Teórico e Estado da Arte</h2>`);
+    parts.push(
+      `<p>[Organize por eixos conceptuais e confronte autores em vez de resumir um artigo por parágrafo. Utilize o Laboratório de Síntese Comparativa no separador Ao Vivo.]</p>`
+    );
+  }
+
+  parts.push(
+    `<h2>${modeId === 'artigo-cientifico' ? '2' : '3'}. Metodologia (${methodDef.name})</h2>`
+  );
+  parts.push(
+    `<p>Adota-se uma abordagem ${methodDef.approach} segundo as diretrizes de relato <strong>${methodDef.reportingGuidelineName}</strong>. ${compass.methodSummary || methodDef.summary}</p>`
+  );
+  methodDef.recommendedSections.forEach((sub) => {
+    parts.push(`<h3>${sub.title}</h3>`);
+    parts.push(`<p>[Guia: ${sub.prompt}]</p>`);
+  });
+
+  if (modeId === 'projeto-pesquisa') {
+    parts.push(`<h2>4. Cronograma e Viabilidade</h2>`);
+    parts.push(
+      `<p>[Detalhe as etapas trimestrais/mensais previstas, recursos necessários e considerações éticas.]</p>`
+    );
+  } else {
+    parts.push(`<h2>${modeId === 'artigo-cientifico' ? '3' : '4'}. Resultados</h2>`);
+    parts.push(
+      `<p>[Apresente os achados de forma objetiva, articulando tabelas, gráficos e citações de evidências.]</p>`
+    );
+    parts.push(`<h2>${modeId === 'artigo-cientifico' ? '4' : '5'}. Discussão</h2>`);
+    parts.push(
+      `<p>[Confronte os resultados com o estado da arte, avalie hipóteses (${compass.hypothesis || 'se aplicável'}) e declare limitações metodológicas.]</p>`
+    );
+    parts.push(`<h2>${modeId === 'artigo-cientifico' ? '5' : '6'}. Conclusões</h2>`);
+    parts.push(
+      `<p>[Responda diretamente à pergunta de investigação (${compass.researchQuestion || 'questão central'}) e sintetize o cumprimento de cada objetivo específico.]</p>`
+    );
+  }
+
+  parts.push(`<h2>Referências</h2>`);
+  parts.push(`<p>[As referências citadas no texto serão compiladas e formatadas aqui segundo a norma escolhida.]</p>`);
+
+  return parts.join('\n');
+}
+
+export interface MethodTwentyQAnswers {
+  hasIntervention?: 'sim' | 'nao' | null;
+  goalType?: 'medir' | 'compreender' | 'construir' | 'sintetizar' | null;
+  usesNumbersAndTexts?: 'ambos' | 'numeros' | 'textos' | null;
+  boundedCase?: 'sim' | 'nao' | null;
+}
+
+export function recommendMethodologyFromAnswers(answers: MethodTwentyQAnswers): {
+  methodologyId: MethodologyId;
+  rationale: string;
+} {
+  if (answers.goalType === 'sintetizar') {
+    return {
+      methodologyId: answers.hasIntervention === 'sim' ? 'revisao-sistematica' : 'revisao-escopo',
+      rationale: 'Para sintetizar evidência existente de forma reprodutível, recomenda-se protocolo PRISMA 2020 ou PRISMA-ScR.',
+    };
+  }
+  if (answers.goalType === 'construir') {
+    return {
+      methodologyId: 'design-science',
+      rationale: 'Quando o foco é conceber e validar um artefacto (sistema, modelo, protocolo), Design Science Research (Peffers et al.) é o desenho padrão.',
+    };
+  }
+  if (answers.usesNumbersAndTexts === 'ambos') {
+    return {
+      methodologyId: 'mista',
+      rationale: 'A integração intencional de métricas e discursos requer Métodos Mistos segundo diretrizes GRAMMS.',
+    };
+  }
+  if (answers.goalType === 'compreender' || answers.usesNumbersAndTexts === 'textos') {
+    if (answers.boundedCase === 'sim') {
+      return {
+        methodologyId: 'estudo-de-caso',
+        rationale: 'Fenómeno contemporâneo delimitado a uma organização/contexto sugere Estudo de Caso (Yin).',
+      };
+    }
+    return {
+      methodologyId: 'qualitativa',
+      rationale: 'Exploração aprofundada de significados e experiências segue desenho Qualitativo (COREQ/SRQR).',
+    };
+  }
+  if (answers.hasIntervention === 'sim') {
+    return {
+      methodologyId: 'experimental',
+      rationale: 'Manipulação de intervenção com avaliação de efeito causal segue desenho Experimental (CONSORT 2010).',
+    };
+  }
+  return {
+    methodologyId: 'observacional',
+    rationale: 'Análise quantitativa sem manipulação direta da variável independente segue protocolo Observacional (STROBE) ou Inquérito (Survey).',
+  };
+}
+
+export interface PrismaCounts {
+  identified: number;
+  duplicatesRemoved: number;
+  screened: number;
+  excludedScreening: number;
+  fullTextAssessed: number;
+  excludedFullText: number;
+  included: number;
+}
+
+export function buildPrismaSvg(counts: PrismaCounts): string {
+  const esc = (n: number) => String(Math.max(0, Math.round(n)));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 420" width="680" height="420" style="font-family: Georgia, serif; background:#FFFFFF;">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E293B"/>
+    </marker>
+  </defs>
+  <rect x="2" y="2" width="676" height="416" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="340" y="26" text-anchor="middle" font-size="13" font-weight="bold" fill="#0F172A">Diagrama de Fluxo PRISMA 2020</text>
+  <!-- Identification -->
+  <rect x="30" y="48" width="270" height="62" rx="4" fill="#F8FAFC" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="165" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#0F172A">Identificação em bases de dados</text>
+  <text x="165" y="92" text-anchor="middle" font-size="11" fill="#334155">Registos identificados (n = ${esc(counts.identified)})</text>
+
+  <rect x="370" y="48" width="275" height="62" rx="4" fill="#FEF2F2" stroke="#991B1B" stroke-width="1.2"/>
+  <text x="507" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#7F1D1D">Removidos antes da triagem</text>
+  <text x="507" y="92" text-anchor="middle" font-size="11" fill="#7F1D1D">Duplicados removidos (n = ${esc(counts.duplicatesRemoved)})</text>
+  <line x1="300" y1="79" x2="368" y2="79" stroke="#1E293B" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+  <!-- Screening -->
+  <line x1="165" y1="110" x2="165" y2="144" stroke="#1E293B" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <rect x="30" y="146" width="270" height="62" rx="4" fill="#F8FAFC" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="165" y="170" text-anchor="middle" font-size="11" font-weight="bold" fill="#0F172A">Triagem (Título e Resumo)</text>
+  <text x="165" y="190" text-anchor="middle" font-size="11" fill="#334155">Registos triados (n = ${esc(counts.screened)})</text>
+
+  <rect x="370" y="146" width="275" height="62" rx="4" fill="#FEF2F2" stroke="#991B1B" stroke-width="1.2"/>
+  <text x="507" y="170" text-anchor="middle" font-size="11" font-weight="bold" fill="#7F1D1D">Excluídos na triagem</text>
+  <text x="507" y="190" text-anchor="middle" font-size="11" fill="#7F1D1D">Fora do escopo/critérios (n = ${esc(counts.excludedScreening)})</text>
+  <line x1="300" y1="177" x2="368" y2="177" stroke="#1E293B" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+  <!-- Eligibility -->
+  <line x1="165" y1="208" x2="165" y2="242" stroke="#1E293B" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <rect x="30" y="244" width="270" height="62" rx="4" fill="#F8FAFC" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="165" y="268" text-anchor="middle" font-size="11" font-weight="bold" fill="#0F172A">Elegibilidade (Texto Completo)</text>
+  <text x="165" y="288" text-anchor="middle" font-size="11" fill="#334155">Artigos avaliados (n = ${esc(counts.fullTextAssessed)})</text>
+
+  <rect x="370" y="244" width="275" height="62" rx="4" fill="#FEF2F2" stroke="#991B1B" stroke-width="1.2"/>
+  <text x="507" y="268" text-anchor="middle" font-size="11" font-weight="bold" fill="#7F1D1D">Excluídos após leitura integral</text>
+  <text x="507" y="288" text-anchor="middle" font-size="11" fill="#7F1D1D">Sem dados/desenho elegível (n = ${esc(counts.excludedFullText)})</text>
+  <line x1="300" y1="275" x2="368" y2="275" stroke="#1E293B" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+  <!-- Included -->
+  <line x1="165" y1="306" x2="165" y2="340" stroke="#1E293B" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <rect x="30" y="342" width="270" height="58" rx="4" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.6"/>
+  <text x="165" y="366" text-anchor="middle" font-size="11" font-weight="bold" fill="#1E3A8A">Estudos Incluídos na Síntese</text>
+  <text x="165" y="385" text-anchor="middle" font-size="11" fill="#1E3A8A">Corpus final incluído (n = ${esc(counts.included)})</text>
+</svg>`;
+}
+
+export function auditNormCompliance(params: {
+  profile: InstitutionProfile;
+  meta: AcademicMeta;
+  title: string;
+  docHtml: string;
+  analysis: WritingAnalysisReport;
+  library: CslReference[];
+  modeId: WorkModeId;
+}): NormAuditItem[] {
+  const { profile, meta, title, docHtml, library, modeId } = params;
+  const items: NormAuditItem[] = [];
+  const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === modeId);
+
+  const titleWords = title.trim().split(/\s+/).filter(Boolean).length;
+  if (profile.limits?.titleMaxWords && titleWords > profile.limits.titleMaxWords) {
+    items.push({
+      id: 'norm-title-len',
+      severity: 'warning',
+      title: `Título com ${titleWords} palavras (recomendado até ${profile.limits.titleMaxWords})`,
+      detail: 'A APA recomenda títulos concisos e informativos (idealmente até 12–15 palavras).',
+      ruleCitation: profile.sourceRef.citation,
+    });
+  }
+
+  const abstractWords = (meta.abstractPt || '').trim().split(/\s+/).filter(Boolean).length;
+  if (profile.cover.includeAbstract && modeDef?.isAcademic) {
+    if (abstractWords === 0) {
+      items.push({
+        id: 'norm-abstract-empty',
+        severity: 'warning',
+        title: 'Resumo / Abstract não preenchido',
+        detail: 'Abra "Norma, Perfil & Capa" para redigir o Resumo e palavras-chave.',
+        ruleCitation: profile.sourceRef.citation,
+      });
+    } else if (profile.limits?.abstractMaxWords && abstractWords > profile.limits.abstractMaxWords) {
+      items.push({
+        id: 'norm-abstract-len',
+        severity: 'warning',
+        title: `Resumo excede limite (${abstractWords}/${profile.limits.abstractMaxWords} palavras)`,
+        detail: `O perfil "${profile.shortName}" estabelece teto de ${profile.limits.abstractMaxWords} palavras para o Resumo.`,
+        ruleCitation: profile.sourceRef.citation,
+      });
+    }
+  }
+
+  if (
+    (profile.pagination.runningHeadMode === 'apa7-professional' ||
+      profile.pagination.runningHeadMode === 'apa6-prefix') &&
+    (meta.runningHeadShort || profile.pagination.runningHeadText).length > 50
+  ) {
+    items.push({
+      id: 'norm-running-head-len',
+      severity: 'warning',
+      title: 'Cabeçalho corrente (Running Head) ultrapassa 50 caracteres',
+      detail: 'APA 6 e APA 7 Profissional limitam o running head abreviado a no máximo 50 caracteres (incluindo espaços).',
+      ruleCitation: SOURCE_REFS.APA7.citation,
+    });
+  }
+
+  // Required sections check for academic modes
+  if (modeDef?.isAcademic) {
+    const plainHeadings = Array.from(docHtml.matchAll(/<h[1-6][^>]*>(.*?)<\/h[1-6]>/gi))
+      .map((m) =>
+        m[1]
+          .replace(/<[^>]+>/g, '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+      );
+
+    modeDef.requiredSections.forEach((sec) => {
+      const token = sec
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .split(/\s+/)[0];
+      if (token && !plainHeadings.some((h) => h.includes(token))) {
+        items.push({
+          id: `norm-sec-${token}`,
+          severity: 'warning',
+          title: `Secção esperada em ${modeDef.shortName} ausente: "${sec}"`,
+          detail: `Considere inserir a secção "${sec}" para cumprir a estrutura típica deste género académico.`,
+          ruleCitation: modeDef.sourceRef.citation,
+        });
+      }
+    });
+  }
+
+  // Citation validation audit
+  const citeIssues = validateCitations(docHtml, library);
+  citeIssues.forEach((ci) => {
+    items.push({
+      id: ci.id,
+      severity: ci.severity,
+      title: ci.title,
+      detail: ci.detail,
+      ruleCitation: SOURCE_REFS.APA7.citation,
+    });
+  });
+
+  return items;
+}
+
+export function buildContextualJuryQuestions(params: {
+  config: ProjectConfig;
+  docHtml: string;
+  library: CslReference[];
+  checkedIds: Record<string, boolean>;
+}): JuryQuestion[] {
+  const { config, docHtml, library, checkedIds } = params;
+  const questions: JuryQuestion[] = [...JURY_QUESTION_BANK];
+  const plain = docHtml.replace(/<[^>]+>/g, ' ').toLowerCase();
+  const methodDef = DEFAULT_METHODOLOGIES.find((m) => m.id === config.methodology);
+
+  if (
+    (config.methodology === 'observacional' || config.methodology === 'qualitativa') &&
+    /\b(causa|provou que|determina definitivamente|comprova causalidade)\b/i.test(plain)
+  ) {
+    questions.unshift({
+      id: 'jury-dyn-causal',
+      category: 'evidencia',
+      question:
+        'O texto usa expressões de causalidade forte apesar de o desenho metodológico selecionado não ser experimental. Como justifica essa inferência?',
+      whyAsked:
+        'Bancas censuram sistematicamente saltos causais em estudos observacionais ou qualitativos.',
+      howToDefend:
+        'Adote modalizadores epistémicos ("associa-se", "sugere", "na amostra observada") para manter coerência epistemológica.',
+      sourceRef: SOURCE_REFS.STROBE_2007,
+    });
+  }
+
+  if (library.length < 3 && config.mode !== 'web' && config.mode !== 'livre') {
+    questions.unshift({
+      id: 'jury-dyn-refs',
+      category: 'normas',
+      question:
+        'A base bibliográfica atual contém menos de 3 referências estruturadas. Que autores seminais e estudos recentes dos últimos 5 anos sustentam o estado da arte?',
+      whyAsked: 'Trabalhos académicos exigem diálogo atualizado com literatura primária indexada.',
+      howToDefend:
+        'Importe artigos via DOI ou BibTeX no separador Citações e integre sínteses comparativas no texto.',
+      sourceRef: SOURCE_REFS.ECO_TESE,
+    });
+  }
+
+  if (methodDef) {
+    const unchecked = methodDef.checklistItems.filter((c) => !checkedIds[c.id]);
+    if (unchecked.length > 0) {
+      questions.push({
+        id: 'jury-dyn-equator',
+        category: 'metodo',
+        question: `Falta confirmar o critério "${unchecked[0].label}" (${methodDef.reportingGuidelineName}). Onde está documentado no manuscrito?`,
+        whyAsked: `Avaliadores utilizam diretrizes ${methodDef.reportingGuidelineName} para verificar reprodutibilidade e rigor metodológico.`,
+        howToDefend: `Revise a secção "${unchecked[0].sectionHint}" e confirme a checklist ${methodDef.reportingGuidelineName} no separador Banca.`,
+        sourceRef: methodDef.sourceRef,
+      });
+    }
+  }
+
+  return questions;
+}
