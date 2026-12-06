@@ -1,4 +1,5 @@
 import {
+  FootnoteReferenceRun,
   AlignmentType,
   BorderStyle,
   Document,
@@ -38,7 +39,7 @@ import {
 import { extractDocumentIndices } from './academicEngine';
 import { svgStringToPngBytes } from './mathSvg';
 
-export type DocxEngineMode = 'auto' | 'ast' | 'template' | 'pandoc';
+export type DocxEngineMode = 'auto' | 'ast' | 'template';
 
 export interface DocxExportParams {
   title: string;
@@ -56,13 +57,16 @@ export interface DocxExportParams {
 export interface DocxExportResult {
   bytes: Uint8Array;
   filename: string;
-  engineUsed: 'pandoc' | 'ast' | 'template';
+  engineUsed: 'ast' | 'template';
   note?: string;
 }
 
 const cmToTwips = (cm: number) => Math.max(0, Math.round(cm * 566.929));
 const ptToHalfPt = (pt: number) => Math.max(12, Math.round(pt * 2));
 const cmToPx = (cm: number) => Math.max(24, Math.round(cm * 37.795));
+
+/** Notas de rodapé recolhidas durante a conversão (viram notas nativas do Word). */
+let footnoteSink: string[] | null = null;
 
 function decodeBase64ToBytes(b64: string): Uint8Array {
   const clean = b64.includes(',') ? b64.split(',')[1] : b64;
@@ -297,6 +301,13 @@ function collectInlineRunsFromHtmlNode(
     return runs;
   }
 
+  if (tag === 'sup' && el.getAttribute('data-type') === 'footnote' && footnoteSink) {
+    const note = (el.getAttribute('data-note') || el.getAttribute('title') || '').trim();
+    const id = footnoteSink.push(note || '(sem texto)');
+    runs.push(new FootnoteReferenceRun(id));
+    return runs;
+  }
+
   if (tag === 'sup' && el.getAttribute('data-type') === 'footnote') {
     const idx = el.getAttribute('data-index') || '*';
     runs.push(
@@ -328,6 +339,15 @@ function collectInlineRunsFromHtmlNode(
 }
 
 export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
+  footnoteSink = [];
+  try {
+    return await buildDocxViaAst(params);
+  } finally {
+    footnoteSink = null;
+  }
+}
+
+async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   const { title, author, docHtml, profile, meta, modeId, citationStyle, citations } = params;
   const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === modeId);
   const isAcademic = !!modeDef?.isAcademic;
@@ -555,6 +575,7 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
             text: title || 'Título do Trabalho Académico',
             bold: true,
             font: profile.typography.headingFontFamily,
+                color: '000000',
             size: ptToHalfPt(profile.typography.fontSizePt + 2),
           }),
         ],
@@ -665,6 +686,7 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
               text: 'FOLHA DE APROVAÇÃO',
               bold: true,
               font: profile.typography.headingFontFamily,
+                color: '000000',
               size: ptToHalfPt(profile.typography.fontSizePt + 1),
             }),
           ],
@@ -705,6 +727,7 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
               text: 'Resumo',
               bold: true,
               font: profile.typography.headingFontFamily,
+                color: '000000',
               size: ptToHalfPt(profile.typography.fontSizePt),
             }),
           ],
@@ -755,6 +778,7 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
                 text: 'Abstract',
                 bold: true,
                 font: profile.typography.headingFontFamily,
+                color: '000000',
                 size: ptToHalfPt(profile.typography.fontSizePt),
               }),
             ],
@@ -785,6 +809,7 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
               text: 'Sumário / Índice Geral',
               bold: true,
               font: profile.typography.headingFontFamily,
+                color: '000000',
               size: ptToHalfPt(profile.typography.fontSizePt + 1),
             }),
           ],
@@ -870,6 +895,7 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
                 bold: profile.headings.h1Bold,
                 italics: lvl === 3 && profile.standardFamily.startsWith('apa'),
                 font: profile.typography.headingFontFamily,
+                color: '000000',
                 size: ptToHalfPt(
                   lvl === 1 ? profile.typography.fontSizePt + 2 : profile.typography.fontSizePt
                 ),
@@ -1146,6 +1172,7 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
             text: 'Referências',
             bold: true,
             font: profile.typography.headingFontFamily,
+                color: '000000',
             size: ptToHalfPt(profile.typography.fontSizePt + 1),
           }),
         ],
@@ -1174,7 +1201,7 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
 
   // Footnotes section if document contains footnotes
   const docIndices = extractDocumentIndices(docHtml);
-  if (docIndices.footnotes.length > 0) {
+  if (docIndices.footnotes.length > 0 && (footnoteSink?.length ?? 0) === 0) {
     bodyChildren.push(
       new Paragraph({
         spacing: { before: 240, after: 120 },
@@ -1183,6 +1210,7 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
             text: 'Notas',
             bold: true,
             font: profile.typography.headingFontFamily,
+                color: '000000',
             size: ptToHalfPt(profile.typography.fontSizePt),
           }),
         ],
@@ -1226,6 +1254,24 @@ export async function exportDocxViaAst(params: DocxExportParams): Promise<Uint8A
     creator: author || 'Scriptorium',
     title: title || 'Documento Académico',
     description: meta.abstractPt || '',
+    footnotes: Object.fromEntries(
+      (footnoteSink || []).map((text, i) => [
+        String(i + 1),
+        {
+          children: [
+            new Paragraph({
+              children: [
+                new TextRun({
+                  text,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(Math.max(9, profile.typography.fontSizePt - 2)),
+                }),
+              ],
+            }),
+          ],
+        },
+      ])
+    ),
     sections,
   });
 
@@ -1303,25 +1349,6 @@ export async function exportDocxViaTemplatePatcher(
   return await tplZip.generateAsync({ type: 'uint8array' });
 }
 
-export async function checkPandocAvailability(): Promise<{
-  available: boolean;
-  version?: string;
-}> {
-  try {
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 750);
-    const res = await fetch('/api/pandoc/status', { signal: ctrl.signal });
-    window.clearTimeout(timer);
-    if (!res.ok) return { available: false };
-    const ct = res.headers.get('content-type') || '';
-    if (!ct.includes('application/json')) return { available: false };
-    const data = await res.json();
-    return { available: !!data?.available, version: data?.version };
-  } catch {
-    return { available: false };
-  }
-}
-
 export async function exportDocxHybrid(params: DocxExportParams): Promise<DocxExportResult> {
   const safeName = (params.title || 'documento')
     .normalize('NFD')
@@ -1331,34 +1358,6 @@ export async function exportDocxHybrid(params: DocxExportParams): Promise<DocxEx
     .replace(/^-+|-+$/g, '');
   const filename = `${safeName || 'documento'}.docx`;
   const requested = params.engine || 'auto';
-
-  if (requested === 'pandoc' || requested === 'auto') {
-    const pandocStatus = await checkPandocAvailability();
-    if (pandocStatus.available) {
-      try {
-        const res = await fetch('/api/pandoc/export', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            markdown: params.markdownDocument,
-            title: params.title,
-            templateDocxBase64: params.profile.templateDocxBase64,
-          }),
-        });
-        if (res.ok) {
-          const buf = await res.arrayBuffer();
-          return {
-            bytes: new Uint8Array(buf),
-            filename,
-            engineUsed: 'pandoc',
-            note: `Pandoc local (${pandocStatus.version || 'ativo'})`,
-          };
-        }
-      } catch {
-        // Transparent fallback to TypeScript OpenXML engines
-      }
-    }
-  }
 
   if (requested === 'template' || params.profile.templateDocxBase64) {
     const bytes = await exportDocxViaTemplatePatcher(params);

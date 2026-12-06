@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { LineChart, Plus, Trash2, X } from 'lucide-react';
 import type { ChartBuilderSpec } from '../types/editor';
 import { createDefaultChartSpec, renderChartSpecToSvg } from '../utils/chartSvg';
-import { svgToDataUrl } from '../utils/mathSvg';
+import { svgToDataUrl } from '../utils/svgUtil';
 
 interface ChartBuilderModalProps {
   open: boolean;

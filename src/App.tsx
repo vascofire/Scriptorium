@@ -1,10 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChartBuilderModal } from './components/ChartBuilderModal';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CitationModal } from './components/CitationModal';
 import { type ContextMenuState, EditorContextMenu } from './components/EditorContextMenu';
 import { EditorWorkspace } from './components/EditorWorkspace';
-import { EquationModal } from './components/EquationModal';
-import { ExportModal } from './components/ExportModal';
 import { FormatToolbar } from './components/FormatToolbar';
 import { LeftSidebar } from './components/LeftSidebar';
 import {
@@ -112,6 +109,17 @@ import {
   analyzeParagraphContext,
   buildSchemeDraftHtml,
 } from './utils/writingAssistant';
+
+// Carregados sob demanda: MathJax e docx são pesados e só são precisos quando o utilizador os abre.
+const ChartBuilderModal = lazy(() =>
+  import('./components/ChartBuilderModal').then((m) => ({ default: m.ChartBuilderModal }))
+);
+const EquationModal = lazy(() =>
+  import('./components/EquationModal').then((m) => ({ default: m.EquationModal }))
+);
+const ExportModal = lazy(() =>
+  import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
 
 export default function App() {
   const initialPrefs = useMemo(() => loadPreferences(), []);
@@ -1688,6 +1696,8 @@ export default function App() {
         }
       />
 
+      <Suspense fallback={null}>
+      {equationModalState.open && (
       <EquationModal
         open={equationModalState.open}
         initialSpec={equationModalState.spec}
@@ -1702,7 +1712,9 @@ export default function App() {
           );
         }}
       />
+      )}
 
+      {chartModalState.open && (
       <ChartBuilderModal
         open={chartModalState.open}
         initialSpec={chartModalState.spec}
@@ -1717,7 +1729,9 @@ export default function App() {
           );
         }}
       />
+      )}
 
+      {exportModalOpen && (
       <ExportModal
         open={exportModalOpen}
         title={meta.title || headings[0] || 'Documento Scriptorium'}
@@ -1730,6 +1744,8 @@ export default function App() {
         onClose={() => setExportModalOpen(false)}
         onExportSuccess={(msg) => showToast(msg)}
       />
+      )}
+      </Suspense>
     </div>
   );
 }

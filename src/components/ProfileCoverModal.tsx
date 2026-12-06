@@ -10,6 +10,7 @@ import type {
   RunningHeadMode,
 } from '../types/editor';
 import { parseImportedProfileJson } from '../utils/projectStorage';
+import { SourceTag } from './SourceTag';
 
 interface ProfileCoverModalProps {
   open: boolean;
@@ -329,7 +330,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                           {prof.typography.fontFamily} {prof.typography.fontSizePt}pt · Entrelinha {prof.typography.lineSpacing}
                         </div>
                         <div className="text-[10px] text-[var(--text-subtle)] truncate">
-                          Fonte: {prof.sourceRef.citation}
+                          <SourceTag src={prof.sourceRef} prefix="Fonte: " />
                         </div>
                       </div>
                     </div>

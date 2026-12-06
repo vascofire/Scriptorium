@@ -39,8 +39,10 @@ function formatAuthorsInline(
     return upper ? raw.toUpperCase() : raw;
   };
 
+  // ABNT NBR 10520 e NP ISO 690: apelido em maiúsculas dentro de parênteses.
   const upper =
-    mode === 'parenthetical' && (style === 'np-iso-690-2024' || style === 'np-405');
+    mode === 'parenthetical' &&
+    (style === 'np-iso-690-2024' || style === 'np-405' || style === 'abnt-2023');
   const amp = mode === 'parenthetical' && (style === 'apa-7' || style === 'apa-6' || style === 'np-405')
     ? '&'
     : style === 'abnt-2023' || style === 'np-iso-690-2024'
@@ -225,6 +227,12 @@ function formatAuthorsForReferenceList(authors: CslAuthor[], style: CitationStyl
   return `${head}, e ${formatSingle(authors[authors.length - 1])}`;
 }
 
+/** Garante um único ponto final (evita «et al..» e «Autor Desconhecido..»). */
+function endWithDot(text: string): string {
+  const t = text.trimEnd();
+  return t.endsWith('.') ? t : `${t}.`;
+}
+
 export function formatBibliographyEntryHtml(
   ref: CslReference,
   style: CitationStyleId,
@@ -278,12 +286,12 @@ export function formatBibliographyEntryHtml(
       const pagesPart = pages ? `, p. ${pages}` : '';
       const doiPart = doiLink ? ` DOI: ${doiLink}.` : url ? ` Disponível em: ${url}.` : '';
       const accessPart = ref.accessedDate ? ` Acesso em: ${esc(ref.accessedDate)}.` : '';
-      return `${authorsStr}. ${title}. <b>${container || 'Periódico'}</b>${volPart}${issuePart}${pagesPart}, ${year}.${doiPart}${accessPart}`.trim();
+      return `${endWithDot(authorsStr)} ${title}. <b>${container || 'Periódico'}</b>${volPart}${issuePart}${pagesPart}, ${year}.${doiPart}${accessPart}`.trim();
     }
     const edPart = ref.edition ? ` ${esc(ref.edition)}.` : '';
     const localPub = `${place || '[S.l.]'}: ${pub || '[s.n.]'}, ${year}.`;
     const linkPart = url ? ` Disponível em: ${url}.` : '';
-    return `${authorsStr}. <b>${title}</b>.${edPart} ${localPub}${linkPart}`.trim();
+    return `${endWithDot(authorsStr)} <b>${title}</b>.${edPart} ${localPub}${linkPart}`.trim();
   }
 
   if (style === 'np-iso-690-2024' || style === 'np-405') {
@@ -304,9 +312,9 @@ export function formatBibliographyEntryHtml(
       const volIssue = vol ? `;${vol}${issue ? `(${issue})` : ''}` : '';
       const pagesPart = pages ? `:${pages}` : '';
       const doiPart = doiLink ? ` doi:${esc(ref.doi!.replace(/^https?:\/\/doi\.org\//i, ''))}` : '';
-      return `${numericIndex}. ${authorsStr}. ${title}. ${container || 'Journal'}. ${year}${volIssue}${pagesPart}.${doiPart}`.trim();
+      return `${numericIndex}. ${endWithDot(authorsStr)} ${title}. ${container || 'Journal'}. ${year}${volIssue}${pagesPart}.${doiPart}`.trim();
     }
-    return `${numericIndex}. ${authorsStr}. ${title}. ${place ? `${place}: ` : ''}${pub || 'Publisher'}; ${year}.`.trim();
+    return `${numericIndex}. ${endWithDot(authorsStr)} ${title}. ${place ? `${place}: ` : ''}${pub || 'Publisher'}; ${year}.`.trim();
   }
 
   if (style === 'ieee') {
@@ -326,7 +334,7 @@ export function formatBibliographyEntryHtml(
     const pagesPart = pages ? `: ${pages}` : '';
     return `${authorsStr}. ${year}. "${title}." <i>${container || 'Journal'}</i>${volIssue}${pagesPart}. ${doiLink}`.trim();
   }
-  return `${authorsStr}. ${year}. <i>${title}</i>. ${place ? `${place}: ` : ''}${pub || ''}.`.trim();
+  return `${endWithDot(authorsStr)} ${year}. <i>${title}</i>. ${place ? `${place}: ` : ''}${pub || ''}.`.trim();
 }
 
 export function formatBibliographyEntryText(
@@ -334,7 +342,11 @@ export function formatBibliographyEntryText(
   style: CitationStyleId,
   numericIndex = 1
 ): string {
-  return formatBibliographyEntryHtml(ref, style, numericIndex).replace(/<[^>]+>/g, '');
+  return formatBibliographyEntryHtml(ref, style, numericIndex)
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
 }
 
 export function sortBibliography(
