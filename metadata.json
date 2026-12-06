@@ -1,0 +1,6 @@
+{
+  "name": "Scriptorium — Editor de Artigos & Redação",
+  "description": "Editor visual WYSIWYG de artigos em Markdown com árvore de estrutura, gestão de ficheiros e assistente local inteligente baseado em Técnicas de Redação.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

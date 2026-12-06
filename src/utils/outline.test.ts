@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  computeHierarchicalInsertPlan,
+  computeIndentPx,
+  getAllowedInsertKinds,
+  getHeadingLevel,
+  getSectionRange,
+  moveSectionInArray,
+  removeBlockOrSectionInArray,
+} from './outline';
+
+test('computeIndentPx applies 24px per heading level step', () => {
+  assert.equal(computeIndentPx(1), 0);
+  assert.equal(computeIndentPx(2), 24);
+  assert.equal(computeIndentPx(3), 48);
+  assert.equal(computeIndentPx(4), 72);
+});
+
+test('getHeadingLevel extracts H1-H6 levels accurately', () => {
+  assert.equal(getHeadingLevel('H1'), 1);
+  assert.equal(getHeadingLevel('h3'), 3);
+  assert.equal(getHeadingLevel('P'), null);
+});
+
+test('getSectionRange and moveSectionInArray reorder full sections with child blocks', () => {
+  const blocks = [
+    { tagName: 'H1', id: 'title' },
+    { tagName: 'H2', id: 's1' },
+    { tagName: 'P', id: 's1-p1' },
+    { tagName: 'H3', id: 's1-sub' },
+    { tagName: 'P', id: 's1-sub-p' },
+    { tagName: 'H2', id: 's2' },
+    { tagName: 'P', id: 's2-p1' },
+  ];
+
+  const s1Range = getSectionRange(blocks, 1);
+  assert.deepEqual(s1Range, { start: 1, end: 5 });
+
+  // Move section 2 up before section 1
+  const movedUp = moveSectionInArray(blocks, 5, 'up');
+  assert.deepEqual(
+    movedUp.map((b) => b.id),
+    ['title', 's2', 's2-p1', 's1', 's1-p1', 's1-sub', 's1-sub-p']
+  );
+
+  // Move section 1 down after section 2
+  const movedDown = moveSectionInArray(blocks, 1, 'down');
+  assert.deepEqual(
+    movedDown.map((b) => b.id),
+    ['title', 's2', 's2-p1', 's1', 's1-p1', 's1-sub', 's1-sub-p']
+  );
+});
+
+test('removeBlockOrSectionInArray deletes either single node or entire heading section', () => {
+  const blocks = [
+    { tagName: 'H1', id: 'title' },
+    { tagName: 'H2', id: 's1' },
+    { tagName: 'P', id: 's1-p1' },
+    { tagName: 'H3', id: 's1-sub' },
+    { tagName: 'H2', id: 's2' },
+  ];
+
+  const singleRemoved = removeBlockOrSectionInArray(blocks, 1, false);
+  assert.deepEqual(
+    singleRemoved.map((b) => b.id),
+    ['title', 's1-p1', 's1-sub', 's2']
+  );
+
+  const sectionRemoved = removeBlockOrSectionInArray(blocks, 1, true);
+  assert.deepEqual(
+    sectionRemoved.map((b) => b.id),
+    ['title', 's2']
+  );
+});
+
+test('getAllowedInsertKinds enforces strict root, heading, and body rules', () => {
+  assert.deepEqual(getAllowedInsertKinds('root', null), ['title']);
+  assert.deepEqual(getAllowedInsertKinds('heading', 1), ['subtitle', 'body']);
+  assert.deepEqual(getAllowedInsertKinds('heading', 2), ['subtitle', 'body']);
+  assert.deepEqual(getAllowedInsertKinds('heading', 6), ['body']);
+  assert.deepEqual(getAllowedInsertKinds('body', null), []);
+});
+
+test('computeHierarchicalInsertPlan inserts items at end of selected hierarchy and blocks invalid insertions', () => {
+  const blocks = [
+    { tagName: 'H1' }, // 0: Título 1
+    { tagName: 'P' },  // 1: Corpo de Título 1
+    { tagName: 'H2' }, // 2: Subtítulo 1.1
+    { tagName: 'P' },  // 3: Corpo de Subtítulo 1.1
+    { tagName: 'H1' }, // 4: Título 2
+    { tagName: 'P' },  // 5: Corpo de Título 2
+  ];
+
+  // Root selected: only H1 allowed, appended at end of entire document (index 6)
+  assert.deepEqual(computeHierarchicalInsertPlan(blocks, null, 'title'), {
+    tagName: 'H1',
+    insertAt: 6,
+  });
+  assert.equal(computeHierarchicalInsertPlan(blocks, null, 'subtitle'), null);
+  assert.equal(computeHierarchicalInsertPlan(blocks, null, 'body'), null);
+
+  // H1 (index 0) selected: title disallowed; subtitle creates H2 at end of H1's full hierarchy (4); body creates P at end of direct body (2)
+  assert.equal(computeHierarchicalInsertPlan(blocks, 0, 'title'), null);
+  assert.deepEqual(computeHierarchicalInsertPlan(blocks, 0, 'subtitle'), {
+    tagName: 'H2',
+    insertAt: 4,
+  });
+  assert.deepEqual(computeHierarchicalInsertPlan(blocks, 0, 'body'), {
+    tagName: 'P',
+    insertAt: 2,
+  });
+
+  // H2 (index 2) selected: title disallowed; subtitle creates H3 at end of H2's hierarchy (4); body creates P at end of H2's body (4)
+  assert.equal(computeHierarchicalInsertPlan(blocks, 2, 'title'), null);
+  assert.deepEqual(computeHierarchicalInsertPlan(blocks, 2, 'subtitle'), {
+    tagName: 'H3',
+    insertAt: 4,
+  });
+  assert.deepEqual(computeHierarchicalInsertPlan(blocks, 2, 'body'), {
+    tagName: 'P',
+    insertAt: 4,
+  });
+
+  // Body (index 1) selected: nothing can be inserted
+  assert.equal(computeHierarchicalInsertPlan(blocks, 1, 'title'), null);
+  assert.equal(computeHierarchicalInsertPlan(blocks, 1, 'subtitle'), null);
+  assert.equal(computeHierarchicalInsertPlan(blocks, 1, 'body'), null);
+});
+
+

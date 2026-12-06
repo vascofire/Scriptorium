@@ -1,0 +1,468 @@
+import type { InsertItemKind, OutlineNode, OutlineTargetKind } from '../types/editor';
+
+export const INDENT_PX_PER_LEVEL = 24;
+
+export function getHeadingLevel(tagName: string): number | null {
+  const m = /^H([1-6])$/i.exec(tagName);
+  return m ? Number(m[1]) : null;
+}
+
+export function getAllowedInsertKinds(
+  targetKind: OutlineTargetKind,
+  headingLevel: number | null
+): InsertItemKind[] {
+  if (targetKind === 'root') {
+    return ['title'];
+  }
+  if (targetKind === 'heading' && headingLevel !== null) {
+    return headingLevel < 6 ? ['subtitle', 'body'] : ['body'];
+  }
+  // Body blocks cannot contain nested headings or sub-blocks
+  return [];
+}
+
+export function computeIndentPx(level: number): number {
+  return Math.max(0, level - 1) * INDENT_PX_PER_LEVEL;
+}
+
+export function applyIndentation(root: HTMLElement): void {
+  let currentLevel = 1;
+  Array.from(root.children).forEach((child) => {
+    const el = child as HTMLElement;
+    const hLevel = getHeadingLevel(el.tagName);
+    if (hLevel !== null) {
+      currentLevel = hLevel;
+      el.style.marginLeft = `${computeIndentPx(hLevel)}px`;
+    } else {
+      el.style.marginLeft = `${computeIndentPx(currentLevel)}px`;
+    }
+  });
+}
+
+export function extractOutlineFromRoot(root: HTMLElement): OutlineNode[] {
+  const nodes: OutlineNode[] = [];
+  let currentHeadingLevel = 1;
+
+  Array.from(root.children).forEach((child, idx) => {
+    const el = child as HTMLElement;
+    const hLevel = getHeadingLevel(el.tagName);
+    const rawText = (el.textContent || '').trim();
+
+    if (hLevel !== null) {
+      currentHeadingLevel = hLevel;
+      nodes.push({
+        id: `node-${idx}`,
+        kind: 'heading',
+        level: hLevel,
+        tagName: el.tagName.toUpperCase(),
+        text: rawText || `(Sem título H${hLevel})`,
+        excerpt: rawText,
+        indexInParent: idx,
+      });
+    } else if (rawText.length > 0 || el.tagName === 'TABLE' || el.tagName === 'PRE') {
+      const label =
+        el.tagName === 'TABLE'
+          ? '[Tabela]'
+          : el.tagName === 'PRE'
+          ? '[Bloco de código]'
+          : rawText.slice(0, 68) + (rawText.length > 68 ? '…' : '');
+      nodes.push({
+        id: `node-${idx}`,
+        kind: 'body',
+        level: currentHeadingLevel,
+        tagName: el.tagName.toUpperCase(),
+        text: label,
+        excerpt: label,
+        indexInParent: idx,
+      });
+    }
+  });
+
+  // Mark headings that have following child nodes (subheadings or body)
+  for (let i = 0; i < nodes.length; i++) {
+    if (nodes[i].kind === 'heading') {
+      const next = nodes[i + 1];
+      nodes[i].hasChildren =
+        !!next && (next.kind === 'body' || (next.kind === 'heading' && next.level > nodes[i].level));
+    }
+  }
+
+  return nodes;
+}
+
+// Pure index-based section range calculation (testable in Node without DOM)
+export interface PureBlockDescriptor {
+  tagName: string;
+}
+
+export function getSectionRange(
+  blocks: PureBlockDescriptor[],
+  headingIndex: number
+): { start: number; end: number } | null {
+  if (headingIndex < 0 || headingIndex >= blocks.length) return null;
+  const hLevel = getHeadingLevel(blocks[headingIndex].tagName);
+  if (hLevel === null) return null;
+
+  let end = headingIndex + 1;
+  while (end < blocks.length) {
+    const nextLvl = getHeadingLevel(blocks[end].tagName);
+    if (nextLvl !== null && nextLvl <= hLevel) break;
+    end++;
+  }
+  return { start: headingIndex, end }; // [start, end)
+}
+
+export function moveSectionInArray<T extends PureBlockDescriptor>(
+  blocks: T[],
+  headingIndex: number,
+  direction: 'up' | 'down'
+): T[] {
+  const range = getSectionRange(blocks, headingIndex);
+  if (!range) return blocks;
+
+  const hLevel = getHeadingLevel(blocks[headingIndex].tagName)!;
+  const sectionSlice = blocks.slice(range.start, range.end);
+
+  if (direction === 'up') {
+    // Find previous heading with level <= hLevel, or fallback to previous block
+    let prevHeadingIdx = -1;
+    for (let i = range.start - 1; i >= 0; i--) {
+      const lvl = getHeadingLevel(blocks[i].tagName);
+      if (lvl !== null && lvl <= hLevel) {
+        prevHeadingIdx = i;
+        break;
+      }
+    }
+    const insertAt = prevHeadingIdx >= 0 ? prevHeadingIdx : Math.max(0, range.start - 1);
+    if (insertAt === range.start) return blocks;
+
+    const before = blocks.slice(0, insertAt);
+    const between = blocks.slice(insertAt, range.start);
+    const after = blocks.slice(range.end);
+    return [...before, ...sectionSlice, ...between, ...after];
+  } else {
+    // Down: find next section range after range.end
+    if (range.end >= blocks.length) return blocks;
+    const nextLvl = getHeadingLevel(blocks[range.end].tagName);
+    let afterNextEnd = range.end + 1;
+    if (nextLvl !== null) {
+      const nextRange = getSectionRange(blocks, range.end);
+      if (nextRange) afterNextEnd = nextRange.end;
+    }
+    const before = blocks.slice(0, range.start);
+    const middle = blocks.slice(range.end, afterNextEnd);
+    const tail = blocks.slice(afterNextEnd);
+    return [...before, ...middle, ...sectionSlice, ...tail];
+  }
+}
+
+export function moveSectionDOM(
+  root: HTMLElement,
+  headingIndex: number,
+  direction: 'up' | 'down'
+): boolean {
+  const children = Array.from(root.children);
+  const range = getSectionRange(children, headingIndex);
+  if (!range) return false;
+
+  const hLevel = getHeadingLevel(children[headingIndex].tagName)!;
+  const sectionEls = children.slice(range.start, range.end);
+
+  if (direction === 'up') {
+    if (range.start === 0) return false;
+    let prevHeadingIdx = -1;
+    for (let i = range.start - 1; i >= 0; i--) {
+      const lvl = getHeadingLevel(children[i].tagName);
+      if (lvl !== null && lvl <= hLevel) {
+        prevHeadingIdx = i;
+        break;
+      }
+    }
+    const targetIdx = prevHeadingIdx >= 0 ? prevHeadingIdx : range.start - 1;
+    const refNode = children[targetIdx];
+    sectionEls.forEach((el) => root.insertBefore(el, refNode));
+    return true;
+  } else {
+    if (range.end >= children.length) return false;
+    const nextEl = children[range.end];
+    const nextLvl = getHeadingLevel(nextEl.tagName);
+    let insertBeforeNode: ChildNode | null = null;
+    if (nextLvl !== null) {
+      const nextRange = getSectionRange(children, range.end);
+      insertBeforeNode = nextRange && nextRange.end < children.length ? children[nextRange.end] : null;
+    } else {
+      insertBeforeNode = range.end + 1 < children.length ? children[range.end + 1] : null;
+    }
+    sectionEls.forEach((el) => root.insertBefore(el, insertBeforeNode));
+    return true;
+  }
+}
+
+export function moveBlockDOM(
+  root: HTMLElement,
+  blockIndex: number,
+  direction: 'up' | 'down'
+): boolean {
+  const children = Array.from(root.children);
+  if (blockIndex < 0 || blockIndex >= children.length) return false;
+  const el = children[blockIndex];
+  if (direction === 'up') {
+    if (blockIndex === 0) return false;
+    root.insertBefore(el, children[blockIndex - 1]);
+    return true;
+  } else {
+    if (blockIndex >= children.length - 1) return false;
+    const afterNext = blockIndex + 2 < children.length ? children[blockIndex + 2] : null;
+    root.insertBefore(el, afterNext);
+    return true;
+  }
+}
+
+// Guarded heading level change (prevents stale element replaceChild null error)
+export function changeHeadingLevelDOM(
+  root: HTMLElement,
+  headingIndex: number,
+  delta: -1 | 1
+): boolean {
+  const el = root.children[headingIndex] as HTMLElement | undefined;
+  if (!el || el.parentElement !== root) return false;
+  const currentLvl = getHeadingLevel(el.tagName);
+  if (currentLvl === null) return false;
+  const nextLvl = Math.min(6, Math.max(1, currentLvl + delta));
+  if (nextLvl === currentLvl) return false;
+
+  const replacement = document.createElement(`h${nextLvl}`);
+  replacement.innerHTML = el.innerHTML;
+  root.replaceChild(replacement, el);
+  return true;
+}
+
+export function removeBlockOrSectionInArray<T extends PureBlockDescriptor>(
+  blocks: T[],
+  index: number,
+  includeSectionChildren: boolean
+): T[] {
+  if (index < 0 || index >= blocks.length) return blocks;
+  if (includeSectionChildren) {
+    const range = getSectionRange(blocks, index);
+    if (range) {
+      return [...blocks.slice(0, range.start), ...blocks.slice(range.end)];
+    }
+  }
+  return [...blocks.slice(0, index), ...blocks.slice(index + 1)];
+}
+
+export function removeNodeFromDOM(
+  root: HTMLElement,
+  indexInParent: number,
+  includeSectionChildren: boolean
+): boolean {
+  const children = Array.from(root.children);
+  if (indexInParent < 0 || indexInParent >= children.length) return false;
+  const target = children[indexInParent];
+  const isHeading = getHeadingLevel(target.tagName) !== null;
+
+  if (isHeading && includeSectionChildren) {
+    const range = getSectionRange(children, indexInParent);
+    if (range) {
+      for (let i = range.end - 1; i >= range.start; i--) {
+        children[i].remove();
+      }
+      if (root.children.length === 0) {
+        root.innerHTML = '<p><br></p>';
+      }
+      return true;
+    }
+  }
+
+  target.remove();
+  if (root.children.length === 0) {
+    root.innerHTML = '<p><br></p>';
+  }
+  return true;
+}
+
+export function computeHierarchicalInsertPlan(
+  blocks: PureBlockDescriptor[],
+  selectedIndex: number | null,
+  insertKind: InsertItemKind
+): { tagName: string; insertAt: number } | null {
+  // Rule 4 & Rule 5: Titles (H1) can ONLY be inserted from Documento root, at the end of the document
+  if (selectedIndex === null) {
+    if (insertKind !== 'title') return null;
+    return { tagName: 'H1', insertAt: blocks.length };
+  }
+
+  if (selectedIndex < 0 || selectedIndex >= blocks.length) {
+    return null;
+  }
+
+  const selectedLevel = getHeadingLevel(blocks[selectedIndex].tagName);
+  // Rule 2: Body blocks cannot insert any child/nested item
+  if (selectedLevel === null) {
+    return null;
+  }
+
+  // Rule 1 & Rule 3: Titles (H1) cannot be inserted inside a Título or Subtítulo
+  if (insertKind === 'title') {
+    return null;
+  }
+
+  const range = getSectionRange(blocks, selectedIndex);
+  if (!range) return null;
+
+  if (insertKind === 'subtitle') {
+    if (selectedLevel >= 6) return null;
+    // Subtitle (strictly one level deeper) goes at the end of the selected heading's hierarchy
+    return {
+      tagName: `H${selectedLevel + 1}`,
+      insertAt: range.end,
+    };
+  }
+
+  // Body block goes at the end of the selected heading's direct body (before any nested subheadings)
+  let directEnd = selectedIndex + 1;
+  while (directEnd < range.end) {
+    if (getHeadingLevel(blocks[directEnd].tagName) !== null) break;
+    directEnd++;
+  }
+  return {
+    tagName: 'P',
+    insertAt: directEnd,
+  };
+}
+
+export function insertNodeFromPlanDOM(
+  root: HTMLElement,
+  selectedIndex: number | null,
+  insertKind: InsertItemKind,
+  text: string
+): HTMLElement | null {
+  let children = Array.from(root.children);
+  // Clean single blank placeholder paragraph when inserting first title from root
+  if (
+    selectedIndex === null &&
+    insertKind === 'title' &&
+    children.length === 1 &&
+    getHeadingLevel(children[0].tagName) === null &&
+    (children[0].textContent || '').trim() === ''
+  ) {
+    children[0].remove();
+    children = [];
+  }
+
+  const plan = computeHierarchicalInsertPlan(children, selectedIndex, insertKind);
+  if (!plan) return null;
+
+  const newEl = document.createElement(plan.tagName.toLowerCase());
+  const hLevel = getHeadingLevel(plan.tagName);
+  if (hLevel !== null) {
+    newEl.textContent =
+      text.trim() || (hLevel === 1 ? 'Novo título' : `Subtítulo H${hLevel}`);
+  } else {
+    newEl.textContent = text.trim() || 'Novo parágrafo de texto.';
+  }
+
+  const refNode = plan.insertAt < children.length ? children[plan.insertAt] : null;
+  root.insertBefore(newEl, refNode);
+  return newEl;
+}
+
+export function applyFocusModeClasses(
+  root: HTMLElement,
+  focusMode: boolean,
+  selectionNode: Node | null
+): void {
+  const children = Array.from(root.children) as HTMLElement[];
+  if (!focusMode) {
+    children.forEach((el) => {
+      el.classList.remove('focus-dimmed', 'focus-active');
+    });
+    return;
+  }
+
+  let activeIdx = -1;
+  if (selectionNode) {
+    let cur: Node | null = selectionNode;
+    while (cur && cur.parentElement !== root) {
+      cur = cur.parentElement;
+    }
+    if (cur && cur.parentElement === root) {
+      activeIdx = children.indexOf(cur as HTMLElement);
+    }
+  }
+  if (activeIdx === -1) activeIdx = 0;
+
+  // Find owning heading of activeIdx (search backward including activeIdx)
+  let sectionStart = activeIdx;
+  const activeIsHeading = children[activeIdx] && getHeadingLevel(children[activeIdx].tagName) !== null;
+  if (!activeIsHeading) {
+    for (let i = activeIdx; i >= 0; i--) {
+      if (getHeadingLevel(children[i].tagName) !== null) {
+        sectionStart = i;
+        break;
+      }
+    }
+  }
+
+  const startIsHeading = children[sectionStart] && getHeadingLevel(children[sectionStart].tagName) !== null;
+  let activeRange = new Set<number>();
+  if (startIsHeading) {
+    const range = getSectionRange(children, sectionStart);
+    if (range) {
+      for (let i = range.start; i < range.end; i++) {
+        activeRange.add(i);
+      }
+    }
+  } else {
+    activeRange.add(activeIdx);
+  }
+
+  children.forEach((el, idx) => {
+    if (activeRange.has(idx)) {
+      el.classList.add('focus-active');
+      el.classList.remove('focus-dimmed');
+    } else {
+      el.classList.add('focus-dimmed');
+      el.classList.remove('focus-active');
+    }
+  });
+}
+
+export function countOccurrencesInRoot(root: HTMLElement, query: string): number {
+  if (!query) return 0;
+  const text = root.textContent || '';
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matches = text.match(new RegExp(escaped, 'gi'));
+  return matches ? matches.length : 0;
+}
+
+// Replaces occurrences only inside Text nodes (never breaking HTML tags)
+export function replaceAllInTextNodes(
+  root: HTMLElement,
+  query: string,
+  replacement: string
+): number {
+  if (!query) return 0;
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(escaped, 'gi');
+  let count = 0;
+
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  const textNodes: Text[] = [];
+  let current = walker.nextNode();
+  while (current) {
+    textNodes.push(current as Text);
+    current = walker.nextNode();
+  }
+
+  for (const node of textNodes) {
+    const val = node.nodeValue || '';
+    const matches = val.match(regex);
+    if (matches && matches.length > 0) {
+      count += matches.length;
+      node.nodeValue = val.replace(regex, replacement);
+    }
+  }
+  return count;
+}

@@ -1,0 +1,1967 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  BookMarked,
+  BrainCircuit,
+  CheckCircle2,
+  Circle,
+  Compass,
+  Info,
+  Layers,
+  Lightbulb,
+  ListOrdered,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trash2,
+  Wand2,
+} from 'lucide-react';
+import {
+  BEST_PRACTICES,
+  CONNECTOR_GROUPS,
+  DISSERTATION_SCHEMES,
+  GRAMMAR_CARDS,
+  WRITING_STYLES,
+} from '../data/editorialData';
+import type {
+  BrainstormCard,
+  BrainstormCategory,
+  ConnectorItem,
+  ParagraphCoachReport,
+  ParagraphRole,
+  SchemeId,
+  TwentyQAnswer,
+  TwentyQTargetId,
+  WritingAnalysisReport,
+  WritingStyleId,
+} from '../types/editor';
+import {
+  BRAINSTORM_CATEGORY_META,
+  buildDraftFromBrainstorm,
+  buildSchemeDraftHtml,
+  computeIdealCardOrder,
+  evaluateTwentyQ,
+  findConnectorDetails,
+  generateBrainstormPrompts,
+  mapBrainstormCardsToSchemeFields,
+  pickNextTwentyQQuestion,
+  styleIdToSchemeId,
+  suggestSchemeFromCards,
+} from '../utils/writingAssistant';
+
+export type AssistantTab = 'planejar' | 'live' | 'revisao' | 'referencia';
+export type PlanningSubTab = 'ideias' | '20q' | 'esquemas';
+export type ReferenceSubTab = 'conectivos' | 'guia';
+
+const BRAINSTORM_STORAGE_KEY = 'scriptorium-brainstorm-v1';
+
+interface RightAssistantProps {
+  width: number;
+  activeTab: AssistantTab;
+  onTabChange: (t: AssistantTab) => void;
+  planningSubTab: PlanningSubTab;
+  onPlanningSubTabChange: (s: PlanningSubTab) => void;
+  referenceSubTab: ReferenceSubTab;
+  onReferenceSubTabChange: (s: ReferenceSubTab) => void;
+  currentTitle: string;
+  report: WritingAnalysisReport;
+  paragraphCoach: ParagraphCoachReport;
+  activeStyleId: WritingStyleId;
+  onStyleChange: (styleId: WritingStyleId) => void;
+  onJumpToParagraph: (paragraphIndex: number) => void;
+  onApplyQuickFix: (find: string, replace: string) => void;
+  onInsertConnector: (term: string) => void;
+  onApplySchemeHtml: (title: string, html: string) => void;
+  onApplyTwentyQTarget: (targetId: TwentyQTargetId, mode: 'style' | 'draft') => void;
+}
+
+function categoriesForParagraphRole(role: ParagraphRole): BrainstormCategory[] {
+  if (role === 'introducao' || role === 'titulo') return ['tese'];
+  if (role === 'conclusao') return ['conclusao'];
+  return ['argumento', 'causa', 'evidencia', 'consequencia', 'contraponto'];
+}
+
+export const RightAssistant: React.FC<RightAssistantProps> = ({
+  width,
+  activeTab,
+  onTabChange,
+  planningSubTab,
+  onPlanningSubTabChange,
+  referenceSubTab,
+  onReferenceSubTabChange,
+  currentTitle,
+  report,
+  paragraphCoach,
+  activeStyleId,
+  onStyleChange,
+  onJumpToParagraph,
+  onApplyQuickFix,
+  onInsertConnector,
+  onApplySchemeHtml,
+  onApplyTwentyQTarget,
+}) => {
+  const [connectorQuery, setConnectorQuery] = useState('');
+  const [activeInfo, setActiveInfo] = useState<ConnectorItem | null>(null);
+  const [liveExpandedConnectorId, setLiveExpandedConnectorId] = useState<string | null>(null);
+  const [highlightedGrammarTitle, setHighlightedGrammarTitle] = useState<string | null>(null);
+
+  const [selectedSchemeId, setSelectedSchemeId] = useState<SchemeId>(() =>
+    styleIdToSchemeId(activeStyleId)
+  );
+  const [schemeValues, setSchemeValues] = useState<Record<string, string>>({});
+
+  // Sync manual scheme selector when activeStyleId changes from outside (e.g. 20Q or Ao Vivo)
+  useEffect(() => {
+    setSelectedSchemeId(styleIdToSchemeId(activeStyleId));
+  }, [activeStyleId]);
+
+  const [twentyQAnswers, setTwentyQAnswers] = useState<Record<string, TwentyQAnswer>>({});
+  const [twentyQHistory, setTwentyQHistory] = useState<string[]>([]);
+
+  // Brainstorming Workshop persisted state
+  const [brainstormTopic, setBrainstormTopic] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(BRAINSTORM_STORAGE_KEY);
+      if (raw) return JSON.parse(raw).topic || '';
+    } catch {
+      // ignore
+    }
+    return '';
+  });
+  const [brainstormCards, setBrainstormCards] = useState<BrainstormCard[]>(() => {
+    try {
+      const raw = localStorage.getItem(BRAINSTORM_STORAGE_KEY);
+      if (raw) return JSON.parse(raw).cards || [];
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const [ideaOrderMode, setIdeaOrderMode] = useState<'active' | 'auto'>('active');
+  const [ideaCategory, setIdeaCategory] = useState<BrainstormCategory>('argumento');
+  const [ideaText, setIdeaText] = useState('');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        BRAINSTORM_STORAGE_KEY,
+        JSON.stringify({ topic: brainstormTopic, cards: brainstormCards })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [brainstormTopic, brainstormCards]);
+
+  const brainstormSchemeSuggestion = useMemo(
+    () => suggestSchemeFromCards(brainstormCards),
+    [brainstormCards]
+  );
+
+  const effectiveIdeaStyle: WritingStyleId =
+    ideaOrderMode === 'auto' && brainstormCards.length > 0
+      ? brainstormSchemeSuggestion.schemeId
+      : activeStyleId;
+
+  const brainstormPrompts = useMemo(
+    () =>
+      generateBrainstormPrompts(
+        brainstormTopic || currentTitle,
+        effectiveIdeaStyle,
+        brainstormCards,
+        report.issues
+      ),
+    [brainstormTopic, currentTitle, effectiveIdeaStyle, brainstormCards, report.issues]
+  );
+
+  const idealCardOrder = useMemo(
+    () =>
+      computeIdealCardOrder(
+        brainstormCards,
+        ideaOrderMode === 'auto' ? undefined : activeStyleId
+      ),
+    [brainstormCards, ideaOrderMode, activeStyleId]
+  );
+
+  // Build map of ideal 1-based position for each card so user sees where misplaced cards fit
+  const idealRankById = useMemo(() => {
+    const m = new Map<string, number>();
+    idealCardOrder.orderedCards.forEach((c, i) => m.set(c.id, i + 1));
+    return m;
+  }, [idealCardOrder]);
+
+  const selectedScheme = useMemo(
+    () => DISSERTATION_SCHEMES.find((s) => s.id === selectedSchemeId) || DISSERTATION_SCHEMES[0],
+    [selectedSchemeId]
+  );
+
+  const activeStyleMeta = useMemo(
+    () => WRITING_STYLES.find((s) => s.id === activeStyleId) || WRITING_STYLES[0],
+    [activeStyleId]
+  );
+
+  const matchingBrainstormForRole = useMemo(() => {
+    const cats = new Set(categoriesForParagraphRole(paragraphCoach.role));
+    return idealCardOrder.orderedCards.filter((c) => cats.has(c.category));
+  }, [idealCardOrder.orderedCards, paragraphCoach.role]);
+
+  const filteredGroups = useMemo(() => {
+    const q = connectorQuery.trim().toLowerCase();
+    if (!q) return CONNECTOR_GROUPS;
+    return CONNECTOR_GROUPS.map((g) => ({
+      ...g,
+      items: g.items.filter(
+        (it) =>
+          it.term.toLowerCase().includes(q) ||
+          it.meaning.toLowerCase().includes(q) ||
+          it.examples.some((ex) => ex.toLowerCase().includes(q)) ||
+          it.synonyms.some((s) => s.toLowerCase().includes(q))
+      ),
+    })).filter((g) => g.items.length > 0);
+  }, [connectorQuery]);
+
+  const twentyQResult = useMemo(() => evaluateTwentyQ(twentyQAnswers), [twentyQAnswers]);
+  const nextQuestion = useMemo(() => pickNextTwentyQQuestion(twentyQAnswers), [twentyQAnswers]);
+
+  const errorCount = report.issues.filter((i) => i.severity === 'error').length;
+  const warnCount = report.issues.filter((i) => i.severity === 'warning').length;
+  const totalAlertCount = errorCount + warnCount;
+  const doneSteps = paragraphCoach.steps.filter((s) => s.done).length;
+
+  const handleGenerateScheme = (e: React.FormEvent) => {
+    e.preventDefault();
+    const { title, html } = buildSchemeDraftHtml(selectedSchemeId, schemeValues);
+    onStyleChange(selectedSchemeId);
+    onApplySchemeHtml(title, html);
+  };
+
+  const handleAnswer20Q = (questionId: string, answer: TwentyQAnswer) => {
+    setTwentyQAnswers((prev) => ({ ...prev, [questionId]: answer }));
+    setTwentyQHistory((prev) => [...prev, questionId]);
+  };
+
+  const handleUndo20Q = () => {
+    if (twentyQHistory.length === 0) return;
+    const lastId = twentyQHistory[twentyQHistory.length - 1];
+    setTwentyQHistory((prev) => prev.slice(0, -1));
+    setTwentyQAnswers((prev) => {
+      const next = { ...prev };
+      delete next[lastId];
+      return next;
+    });
+  };
+
+  const handleReset20Q = () => {
+    setTwentyQAnswers({});
+    setTwentyQHistory([]);
+  };
+
+  const handleAddIdeaCard = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = ideaText.trim();
+    if (!trimmed) return;
+    const newCard: BrainstormCard = {
+      id: `idea-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      category: ideaCategory,
+      text: trimmed,
+      createdAt: Date.now(),
+    };
+    setBrainstormCards((prev) => [...prev, newCard]);
+    setIdeaText('');
+  };
+
+  const handleMoveIdeaCard = (idx: number, dir: -1 | 1) => {
+    setBrainstormCards((prev) => {
+      const nextIdx = idx + dir;
+      if (nextIdx < 0 || nextIdx >= prev.length) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(nextIdx, 0, item);
+      return copy;
+    });
+  };
+
+  const handleApplyIdealOrder = () => {
+    if (!idealCardOrder.changed) return;
+    setBrainstormCards(idealCardOrder.orderedCards);
+  };
+
+  const handleBuildBrainstormDraft = () => {
+    if (brainstormCards.length === 0) return;
+    const { title, html, schemeId } = buildDraftFromBrainstorm(
+      brainstormTopic || currentTitle,
+      brainstormCards,
+      effectiveIdeaStyle
+    );
+    onStyleChange(schemeId);
+    onApplySchemeHtml(title, html);
+  };
+
+  const handleSendIdeasToSchemeBuilder = () => {
+    const targetScheme = idealCardOrder.schemeId;
+    const mapped = mapBrainstormCardsToSchemeFields(
+      brainstormTopic || currentTitle,
+      idealCardOrder.orderedCards,
+      targetScheme
+    );
+    setSelectedSchemeId(targetScheme);
+    setSchemeValues(mapped);
+    onStyleChange(targetScheme);
+    onTabChange('planejar');
+    onPlanningSubTabChange('esquemas');
+  };
+
+  const handleJumpToRuleInGuia = (ruleRef: string) => {
+    const low = ruleRef.toLowerCase();
+    let matchTitle: string | null = null;
+    if (low.includes('mas') || low.includes('mais')) matchTitle = 'Más / Mas / Mais';
+    else if (low.includes('porqu')) matchTitle = 'Por que / Por quê / Porque / Porquê';
+    else if (low.includes('mau') || low.includes('mal')) matchTitle = 'Mau / Mal';
+    else if (low.includes('pontua') || low.includes('vírgula')) matchTitle = 'Vírgulas e Enumeração';
+    else if (low.includes('acentua') || low.includes('ortograf')) matchTitle = 'Acentuação e Ortografia';
+
+    setHighlightedGrammarTitle(matchTitle);
+    onTabChange('referencia');
+    onReferenceSubTabChange('guia');
+  };
+
+  const handleJumpToBrainstormCategory = (category: BrainstormCategory, starterHint?: string) => {
+    setIdeaCategory(category);
+    if (starterHint && !ideaText.trim()) setIdeaText(starterHint);
+    onTabChange('planejar');
+    onPlanningSubTabChange('ideias');
+  };
+
+  return (
+    <aside
+      aria-label="Assistente inteligente de redação"
+      className="zen-hide flex flex-col border-l shrink-0 overflow-hidden h-full"
+      style={{
+        width: `${width}px`,
+        backgroundColor: 'var(--bg-surface)',
+        borderColor: 'var(--border-hairline)',
+      }}
+    >
+      {/* Unified 4-Tab Primary Bar (Workflow-Grouped) */}
+      <div
+        className="grid grid-cols-4 border-b shrink-0"
+        style={{ borderColor: 'var(--border-hairline)' }}
+        role="tablist"
+        aria-label="Secções do assistente"
+      >
+        {(
+          [
+            { id: 'planejar', label: 'Planejar' },
+            { id: 'live', label: 'Ao Vivo' },
+            {
+              id: 'revisao',
+              label: totalAlertCount > 0 ? `Revisão (${totalAlertCount})` : 'Revisão',
+            },
+            { id: 'referencia', label: 'Referência' },
+          ] as { id: AssistantTab; label: string }[]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            onClick={() => onTabChange(tab.id)}
+            className={`py-2.5 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap px-1 truncate ${
+              activeTab === tab.id
+                ? 'border-[var(--accent-ink)] text-[var(--text-ink)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Persistent Unified Context Strip (Connects Style, Ideas, Cohesion, and Active Scheme) */}
+      <div
+        className="px-3 py-1.5 border-b text-[10.5px] flex items-center justify-between gap-2 shrink-0"
+        style={{
+          backgroundColor: 'var(--bg-canvas)',
+          borderColor: 'var(--border-hairline)',
+        }}
+      >
+        <div className="min-w-0 truncate text-[var(--text-muted)]">
+          <span className="font-semibold text-[var(--text-ink)]">
+            {activeStyleMeta.label.split('—')[0].trim()}
+          </span>
+          <span className="mx-1.5 text-[var(--text-subtle)]">·</span>
+          <span className="font-code">{report.themeEval.keywordCoveragePct}% coesão</span>
+          {brainstormCards.length > 0 && (
+            <>
+              <span className="mx-1.5 text-[var(--text-subtle)]">·</span>
+              <span>{brainstormCards.length} ideias</span>
+            </>
+          )}
+        </div>
+        {report.detectedScheme.confidence === 'alta' &&
+          report.detectedScheme.id !== styleIdToSchemeId(activeStyleId) && (
+            <button
+              type="button"
+              onClick={() => onStyleChange(report.detectedScheme.id)}
+              className="text-[10px] font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              title={`Sincronizar guia com o esquema detetado (${report.detectedScheme.label})`}
+            >
+              Sincronizar estilo
+            </button>
+          )}
+      </div>
+
+      {/* TAB 1: PLANEJAR (Ideias + Motor 20Q + Oficina de Esquemas) */}
+      {activeTab === 'planejar' && (
+        <div className="flex-1 flex flex-col min-h-0">
+          {/* Sub-tabs inside Planejar */}
+          <div
+            className="px-3 pt-2.5 pb-2 border-b shrink-0"
+            style={{ borderColor: 'var(--border-hairline)' }}
+          >
+            <div
+              className="grid grid-cols-3 p-0.5 rounded-md border text-[11px]"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-hairline)',
+              }}
+              role="tablist"
+              aria-label="Ferramentas de planeamento"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={planningSubTab === 'ideias'}
+                onClick={() => onPlanningSubTabChange('ideias')}
+                className={`py-1.5 px-1.5 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  planningSubTab === 'ideias'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <Lightbulb className="w-3 h-3 shrink-0" />
+                <span>Ideias</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={planningSubTab === '20q'}
+                onClick={() => onPlanningSubTabChange('20q')}
+                className={`py-1.5 px-1.5 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  planningSubTab === '20q'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <BrainCircuit className="w-3 h-3 shrink-0" />
+                <span>Motor 20Q</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={planningSubTab === 'esquemas'}
+                onClick={() => onPlanningSubTabChange('esquemas')}
+                className={`py-1.5 px-1.5 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  planningSubTab === 'esquemas'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <Layers className="w-3 h-3 shrink-0" />
+                <span>Esquemas</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+            {/* SUB-TAB 1A: IDEIAS (Brainstorming + Ordem Ideal de Apresentação) */}
+            {planningSubTab === 'ideias' && (
+              <>
+                <section className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="brainstormTopicInput"
+                      className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1"
+                    >
+                      <Lightbulb className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
+                      <span>Tema ou assunto a explorar</span>
+                    </label>
+                    {currentTitle && (
+                      <button
+                        type="button"
+                        onClick={() => setBrainstormTopic(currentTitle)}
+                        className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                      >
+                        Usar título atual
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    id="brainstormTopicInput"
+                    type="text"
+                    value={brainstormTopic}
+                    onChange={(e) => setBrainstormTopic(e.target.value)}
+                    placeholder="Ex.: Os desafios da mobilidade urbana"
+                    className="w-full px-2.5 py-1.5 rounded border text-xs"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--text-ink)',
+                    }}
+                  />
+                </section>
+
+                {/* Sequencing Strategy Selector */}
+                <section
+                  className="p-2.5 rounded border space-y-1.5"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[var(--text-ink)] flex items-center gap-1.5">
+                      <ListOrdered className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
+                      <span>Ordem ideal de apresentação</span>
+                    </span>
+                    <select
+                      aria-label="Critério de ordenação das sugestões"
+                      value={ideaOrderMode}
+                      onChange={(e) => setIdeaOrderMode(e.target.value as 'active' | 'auto')}
+                      className="px-2 py-0.5 rounded border text-[10.5px] cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--bg-paper)',
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-ink)',
+                      }}
+                    >
+                      <option value="active">Seguir estilo ativo</option>
+                      <option value="auto">Inferir pelos cartões</option>
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                    {idealCardOrder.rationale}
+                  </p>
+                </section>
+
+                {/* Ordered Guided Provocation Angles */}
+                <section className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                      Sugestões na ordem recomendada (1º ao {brainstormPrompts.length}º)
+                    </h4>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {brainstormPrompts.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setIdeaCategory(p.category);
+                          setIdeaText(p.starter);
+                        }}
+                        className="w-full text-left p-2.5 rounded border hover:border-[var(--accent-ink)] transition-colors cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          borderColor: p.fromDiagnostic
+                            ? 'var(--warn-ink)'
+                            : 'var(--border-hairline)',
+                        }}
+                      >
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-[var(--accent-ink)]">
+                            <span className="font-code mr-1.5 text-[var(--text-ink)]">
+                              {p.orderIndex}º
+                            </span>
+                            {p.label}
+                          </span>
+                          <span className="text-[10px] font-code text-[var(--text-subtle)] shrink-0">
+                            {BRAINSTORM_CATEGORY_META[p.category].badge}
+                            {p.covered ? ' · ✓ No mural' : ''}
+                          </span>
+                        </div>
+                        {p.fromDiagnostic && (
+                          <div className="text-[10px] font-semibold text-[var(--warn-ink)] mt-0.5">
+                            Recomendado pela Revisão do texto atual
+                          </div>
+                        )}
+                        <p className="text-[11px] text-[var(--text-ink)] mt-0.5 leading-snug">
+                          {p.question}
+                        </p>
+                        <p className="text-[10.5px] text-[var(--text-subtle)] mt-1 leading-snug">
+                          Porquê nesta posição: {p.orderRationale}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Quick Idea Card Composer */}
+                <form
+                  onSubmit={handleAddIdeaCard}
+                  className="p-2.5 rounded-md border space-y-2"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-strong)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="ideaCategorySelect"
+                      className="text-[11px] font-semibold text-[var(--text-ink)]"
+                    >
+                      Novo cartão de ideia
+                    </label>
+                    <select
+                      id="ideaCategorySelect"
+                      value={ideaCategory}
+                      onChange={(e) => setIdeaCategory(e.target.value as BrainstormCategory)}
+                      className="px-2 py-1 rounded border text-[11px] cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--bg-paper)',
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-ink)',
+                      }}
+                    >
+                      {(Object.keys(BRAINSTORM_CATEGORY_META) as BrainstormCategory[]).map((cat) => (
+                        <option key={cat} value={cat}>
+                          {BRAINSTORM_CATEGORY_META[cat].label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <textarea
+                    id="ideaTextInput"
+                    rows={2}
+                    value={ideaText}
+                    onChange={(e) => setIdeaText(e.target.value)}
+                    placeholder="Registe uma tese, razão, causa, facto público ou contraponto…"
+                    className="w-full px-2.5 py-1.5 rounded border text-xs resize-y"
+                    style={{
+                      backgroundColor: 'var(--bg-paper)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!ideaText.trim()}
+                    className="w-full py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Adicionar cartão ao mural</span>
+                  </button>
+                </form>
+
+                {/* Collected Idea Cards + Ideal Sequence Optimizer */}
+                <section className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                      Mural de ideias ({brainstormCards.length})
+                    </h4>
+                    {brainstormCards.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setBrainstormCards([])}
+                        className="text-[10.5px] text-[var(--danger-ink)] hover:underline cursor-pointer"
+                      >
+                        Limpar mural
+                      </button>
+                    )}
+                  </div>
+
+                  {brainstormCards.length === 0 ? (
+                    <p
+                      className="text-[11px] text-[var(--text-subtle)] p-2.5 rounded border border-dashed"
+                      style={{ borderColor: 'var(--border-hairline)' }}
+                    >
+                      Clique numa sugestão ordenada acima ou escreva ideias para organizar a sequência do artigo antes de redigir.
+                    </p>
+                  ) : (
+                    <>
+                      {/* Ideal Presentation Order Sequence Summary */}
+                      {idealCardOrder.sequenceSteps.length > 0 && (
+                        <div
+                          className="p-2.5 rounded border space-y-1.5 text-[11px]"
+                          style={{
+                            backgroundColor: 'var(--bg-elevated)',
+                            borderColor: idealCardOrder.changed
+                              ? 'var(--accent-ink)'
+                              : 'var(--border-hairline)',
+                          }}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-[var(--text-ink)]">
+                              Sequência sugerida ({idealCardOrder.schemeTitle.split('(')[0].trim()})
+                            </span>
+                            {!idealCardOrder.changed && (
+                              <span className="font-code text-[10px] text-[var(--ok-ink)]">
+                                ✓ Ordem ideal
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[var(--text-muted)] leading-relaxed font-medium">
+                            {idealCardOrder.sequenceSteps
+                              .map((st, idx) => `${idx + 1}. ${st.label}${st.count > 1 ? ` (${st.count})` : ''}`)
+                              .join(' → ')}
+                          </div>
+                          {idealCardOrder.changed && (
+                            <button
+                              type="button"
+                              onClick={handleApplyIdealOrder}
+                              className="mt-1 w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--accent-soft)]"
+                              style={{
+                                borderColor: 'var(--accent-ink)',
+                                color: 'var(--accent-ink)',
+                              }}
+                            >
+                              <ListOrdered className="w-3.5 h-3.5" />
+                              <span>Aplicar ordem ideal ao mural</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="space-y-1.5">
+                        {brainstormCards.map((card, idx) => {
+                          const idealPos = idealRankById.get(card.id) ?? idx + 1;
+                          const isOutOfOrder = idealPos !== idx + 1;
+                          return (
+                            <div
+                              key={card.id}
+                              className="p-2.5 rounded border text-xs space-y-1"
+                              style={{
+                                backgroundColor: 'var(--bg-elevated)',
+                                borderColor: 'var(--border-hairline)',
+                              }}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="text-[10.5px] font-semibold text-[var(--accent-ink)]">
+                                  <span className="font-code text-[var(--text-subtle)] mr-1.5">
+                                    #{idx + 1}
+                                  </span>
+                                  <span>{BRAINSTORM_CATEGORY_META[card.category].badge}</span>
+                                  {isOutOfOrder && (
+                                    <span className="ml-1.5 font-normal text-[var(--warn-ink)]">
+                                      · ideal {idealPos}º
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-0.5">
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={() => handleMoveIdeaCard(idx, -1)}
+                                    aria-label="Mover ideia para cima"
+                                    className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer"
+                                  >
+                                    <ArrowUp className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === brainstormCards.length - 1}
+                                    onClick={() => handleMoveIdeaCard(idx, 1)}
+                                    aria-label="Mover ideia para baixo"
+                                    className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer"
+                                  >
+                                    <ArrowDown className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setBrainstormCards((prev) =>
+                                        prev.filter((c) => c.id !== card.id)
+                                      )
+                                    }
+                                    aria-label="Remover cartão de ideia"
+                                    className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--danger-ink)] cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                              <p className="text-[11.5px] text-[var(--text-ink)] leading-snug">
+                                {card.text}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div
+                        className="p-2.5 rounded border space-y-2"
+                        style={{
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--border-strong)',
+                        }}
+                      >
+                        <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                          {brainstormSchemeSuggestion.reason}
+                        </p>
+                        <div className="space-y-1.5">
+                          <button
+                            type="button"
+                            onClick={handleBuildBrainstormDraft}
+                            className="w-full py-2 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+                            style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
+                          >
+                            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Gerar rascunho na ordem ideal</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSendIdeasToSchemeBuilder}
+                            className="w-full py-1.5 px-3 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                            style={{
+                              borderColor: 'var(--border-strong)',
+                              color: 'var(--text-ink)',
+                            }}
+                          >
+                            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Preencher Oficina de Esquemas</span>
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </section>
+              </>
+            )}
+
+            {/* SUB-TAB 1B: MOTOR 20Q */}
+            {planningSubTab === '20q' && (
+              <div className="space-y-3">
+                <div
+                  className="p-3 rounded-md border space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-strong)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-code text-[10.5px] font-semibold text-[var(--accent-ink)]">
+                      MOTOR 20Q · PERGUNTA {twentyQResult.answeredCount + (nextQuestion ? 1 : 0)}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {twentyQHistory.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleUndo20Q}
+                          className="text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                        >
+                          Voltar
+                        </button>
+                      )}
+                      {twentyQResult.answeredCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleReset20Q}
+                          className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+                          title="Reiniciar questionário 20Q"
+                          aria-label="Reiniciar questionário 20Q"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {nextQuestion ? (
+                    <>
+                      <h4 className="text-xs font-semibold text-[var(--text-ink)] leading-snug">
+                        {nextQuestion.text}
+                      </h4>
+                      <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                        {nextQuestion.hint}
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5 pt-1">
+                        {(
+                          [
+                            { ans: 'sim', label: 'Sim' },
+                            { ans: 'parcial', label: 'Parcialmente' },
+                            { ans: 'nao', label: 'Não' },
+                            { ans: 'incerto', label: 'Não sei' },
+                          ] as { ans: TwentyQAnswer; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.ans}
+                            type="button"
+                            onClick={() => handleAnswer20Q(nextQuestion.id, opt.ans)}
+                            className="py-1.5 px-2.5 rounded border text-xs font-medium hover:bg-[var(--accent-soft)] hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)] cursor-pointer transition-colors"
+                            style={{
+                              borderColor: 'var(--border-hairline)',
+                              color: 'var(--text-ink)',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-xs space-y-1.5">
+                      <p className="font-semibold text-[var(--ok-ink)]">
+                        Diagnóstico 20Q concluído!
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        A estrutura mais indicada está em 1º lugar abaixo. Ative-a no Ao Vivo, abra na Oficina ou gere a estrutura no editor.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Ranked Candidates */}
+                <div className="space-y-2">
+                  <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                    Estruturas mais indicadas (14 modelos disponíveis)
+                  </h4>
+                  {twentyQResult.candidates.slice(0, 3).map((cand, idx) => (
+                    <div
+                      key={cand.id}
+                      className="p-2.5 rounded border space-y-1.5 text-xs"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: idx === 0 ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[var(--text-ink)]">
+                            {idx + 1}. {cand.title}
+                          </div>
+                          <div className="text-[10.5px] text-[var(--text-subtle)]">
+                            {cand.subtitle}
+                          </div>
+                        </div>
+                        <span className="font-code text-[11px] font-semibold text-[var(--accent-ink)] shrink-0">
+                          {cand.probability}%
+                        </span>
+                      </div>
+
+                      <div
+                        className="w-full h-1.5 rounded-full overflow-hidden"
+                        style={{ backgroundColor: 'var(--bg-canvas)' }}
+                      >
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.max(6, cand.probability)}%`,
+                            backgroundColor: 'var(--accent-ink)',
+                          }}
+                        />
+                      </div>
+
+                      <p className="text-[11px] text-[var(--text-muted)] leading-snug">{cand.why}</p>
+
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => onApplyTwentyQTarget(cand.id, 'style')}
+                          className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                          style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
+                        >
+                          Ativar guia ao vivo
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onStyleChange(cand.id);
+                            setSelectedSchemeId(cand.id);
+                            onPlanningSubTabChange('esquemas');
+                          }}
+                          className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                          style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
+                        >
+                          Editar na Oficina
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onApplyTwentyQTarget(cand.id, 'draft')}
+                          className="px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer hover:opacity-90"
+                          style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
+                        >
+                          Gerar estrutura
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* SUB-TAB 1C: OFICINA DOS 14 ESQUEMAS */}
+            {planningSubTab === 'esquemas' && (
+              <>
+                <div>
+                  <label
+                    htmlFor="schemeSelector"
+                    className="block text-[11px] font-semibold text-[var(--text-subtle)] mb-1"
+                  >
+                    Escolha o esquema estrutural (14 modelos):
+                  </label>
+                  <select
+                    id="schemeSelector"
+                    value={selectedSchemeId}
+                    onChange={(e) => {
+                      const nextId = e.target.value as SchemeId;
+                      setSelectedSchemeId(nextId);
+                      setSchemeValues({});
+                      onStyleChange(nextId);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--text-ink)',
+                    }}
+                  >
+                    {DISSERTATION_SCHEMES.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.number} — {s.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div
+                  className="p-3 rounded border space-y-2 text-xs"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <div className="text-[11px] font-medium text-[var(--accent-ink)]">
+                    {selectedScheme.chapter}
+                  </div>
+                  <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
+                    {selectedScheme.whenToUse}
+                  </p>
+                  <ul
+                    className="space-y-1 pt-1 border-t text-[11px] text-[var(--text-ink)]"
+                    style={{ borderColor: 'var(--border-hairline)' }}
+                  >
+                    {selectedScheme.structure.map((step, idx) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <Layers className="w-3 h-3 mt-0.5 text-[var(--text-subtle)] shrink-0" />
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {brainstormCards.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSchemeValues(
+                        mapBrainstormCardsToSchemeFields(
+                          brainstormTopic || currentTitle,
+                          idealCardOrder.orderedCards,
+                          selectedSchemeId
+                        )
+                      )
+                    }
+                    className="w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                    style={{
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--accent-ink)',
+                    }}
+                  >
+                    <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Importar ideias do mural ({brainstormCards.length}) para os campos</span>
+                  </button>
+                )}
+
+                <form onSubmit={handleGenerateScheme} className="space-y-2.5">
+                  {selectedScheme.fields.map((field) => (
+                    <div key={field.key}>
+                      <label
+                        htmlFor={`scheme-${field.key}`}
+                        className="block text-[11px] font-medium text-[var(--text-ink)] mb-1"
+                      >
+                        {field.label}
+                      </label>
+                      <textarea
+                        id={`scheme-${field.key}`}
+                        rows={field.key === 'title' ? 1 : 2}
+                        value={schemeValues[field.key] || ''}
+                        onChange={(e) =>
+                          setSchemeValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                        }
+                        placeholder={field.placeholder}
+                        className="w-full px-2.5 py-1.5 rounded border text-xs resize-y"
+                        style={{
+                          backgroundColor: 'var(--bg-paper)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--text-ink)',
+                        }}
+                      />
+                    </div>
+                  ))}
+
+                  <button
+                    type="submit"
+                    className="w-full py-2 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+                    style={{
+                      backgroundColor: 'var(--accent-ink)',
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Gerar rascunho estruturado no editor</span>
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: AO VIVO (Analisador & Sugestor Integrado ao Cursor) */}
+      {activeTab === 'live' && (
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+          {/* Style selector + 20Q bridge */}
+          <section className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="liveStyleSelect"
+                className="text-[11px] font-semibold text-[var(--text-subtle)]"
+              >
+                Estilo orientador ao vivo
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  onTabChange('planejar');
+                  onPlanningSubTabChange('20q');
+                }}
+                className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+              >
+                Descobrir via 20Q
+              </button>
+            </div>
+            <select
+              id="liveStyleSelect"
+              value={activeStyleId}
+              onChange={(e) => onStyleChange(e.target.value as WritingStyleId)}
+              className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-ink)',
+              }}
+            >
+              {WRITING_STYLES.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.label}
+                </option>
+              ))}
+            </select>
+          </section>
+
+          {/* Active Paragraph Role & Next Move */}
+          <section
+            className="p-3 rounded-md border space-y-1.5"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">
+                {paragraphCoach.roleLabel}
+              </span>
+              <span className="font-code text-[10.5px] text-[var(--text-subtle)] shrink-0">
+                {paragraphCoach.wordCount} pal. · {doneSteps}/{paragraphCoach.steps.length} passos
+              </span>
+            </div>
+            <p className="text-[11.5px] text-[var(--text-ink)] leading-relaxed font-medium">
+              {paragraphCoach.nextMoveSummary}
+            </p>
+          </section>
+
+          {/* Contextual Bridge: Matching Brainstorm Cards for Active Paragraph */}
+          {matchingBrainstormForRole.length > 0 && (
+            <section className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                  Do seu mural de ideias para este bloco
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTabChange('planejar');
+                    onPlanningSubTabChange('ideias');
+                  }}
+                  className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                >
+                  Editar ideias
+                </button>
+              </div>
+              <div className="space-y-1">
+                {matchingBrainstormForRole.slice(0, 3).map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => onInsertConnector(card.text)}
+                    className="w-full text-left p-2 rounded border hover:border-[var(--accent-ink)] transition-colors cursor-pointer flex items-start justify-between gap-2"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                    }}
+                    title="Inserir ideia no cursor"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-semibold text-[var(--accent-ink)] block">
+                        {BRAINSTORM_CATEGORY_META[card.category].badge}
+                      </span>
+                      <span className="text-[11px] text-[var(--text-ink)] line-clamp-2">
+                        {card.text}
+                      </span>
+                    </div>
+                    <Plus className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0 mt-0.5" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Real-time Connector & Path Suggester with inline (i) detail expansion */}
+          <section className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                Sugestor de conectivos no cursor
+              </h4>
+              <button
+                type="button"
+                onClick={() => {
+                  onTabChange('referencia');
+                  onReferenceSubTabChange('conectivos');
+                }}
+                className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+              >
+                Ver todos (64)
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {paragraphCoach.suggestions.map((sug) => {
+                const infoMatch = findConnectorDetails(sug.connector);
+                const isExpanded = liveExpandedConnectorId === sug.id;
+                return (
+                  <div
+                    key={sug.id}
+                    className="rounded border transition-colors"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: isExpanded ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                    }}
+                  >
+                    <div className="p-2.5 flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onInsertConnector(sug.connector)}
+                        className="flex-1 min-w-0 text-left cursor-pointer group"
+                      >
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-xs font-semibold text-[var(--accent-ink)] group-hover:underline">
+                            “{sug.connector.trim()}”
+                          </span>
+                          <span className="text-[10px] font-medium text-[var(--text-subtle)] shrink-0">
+                            {sug.pathLabel}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                          {sug.why}
+                        </p>
+                        {sug.exampleSnippet && (
+                          <p className="mt-1.5 text-[11px] font-editorial-prose italic text-[var(--text-ink)] leading-snug">
+                            <span className="not-italic font-sans font-semibold text-[10px] text-[var(--text-subtle)] mr-1">
+                              Ex.:
+                            </span>
+                            “{sug.exampleSnippet}”
+                          </p>
+                        )}
+                      </button>
+
+                      <div className="flex flex-col items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onInsertConnector(sug.connector)}
+                          aria-label={`Inserir ${sug.connector.trim()}`}
+                          title="Inserir no cursor"
+                          className="p-1 rounded text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                        {infoMatch && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLiveExpandedConnectorId(isExpanded ? null : sug.id)
+                            }
+                            aria-label={`Significado, exemplos e sinónimos de ${sug.connector.trim()}`}
+                            title="Significado, exemplos e sinónimos"
+                            className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
+                          >
+                            <Info className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isExpanded && infoMatch && (
+                      <div
+                        className="px-2.5 pb-2.5 pt-2 border-t text-[11px] space-y-1"
+                        style={{
+                          borderColor: 'var(--border-hairline)',
+                          backgroundColor: 'var(--bg-canvas)',
+                        }}
+                      >
+                        <div>
+                          <span className="font-semibold text-[var(--text-ink)]">
+                            Significado:{' '}
+                          </span>
+                          <span className="text-[var(--text-muted)]">{infoMatch.meaning}</span>
+                        </div>
+                        <div>
+                          <span className="font-semibold text-[var(--text-ink)]">
+                            Sinónimos:{' '}
+                          </span>
+                          <span className="text-[var(--text-muted)]">
+                            {infoMatch.synonyms.join(' · ')}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Paragraph Step-by-Step Checklist */}
+          <section className="space-y-1.5">
+            <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              Passos para construir este parágrafo
+            </h4>
+            <div className="space-y-1.5">
+              {paragraphCoach.steps.map((step) => (
+                <div
+                  key={step.id}
+                  className="p-2.5 rounded border text-xs space-y-1"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: step.done ? 'var(--ok-ink)' : 'var(--border-hairline)',
+                  }}
+                >
+                  <div className="flex items-start gap-2">
+                    {step.done ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0 mt-0.5" />
+                    ) : (
+                      <Circle className="w-3.5 h-3.5 text-[var(--text-subtle)] shrink-0 mt-0.5" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-[var(--text-ink)] leading-snug">
+                        {step.label}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                        {step.hint}
+                      </p>
+                      {!step.done && step.insertSample && (
+                        <button
+                          type="button"
+                          onClick={() => onInsertConnector(step.insertSample!)}
+                          className="mt-1.5 px-2 py-0.5 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                          style={{
+                            borderColor: 'var(--accent-ink)',
+                            color: 'var(--accent-ink)',
+                          }}
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Inserir arranque sugerido</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Active Paragraph Warnings / Errors to Avoid */}
+          {paragraphCoach.warnings.length > 0 && (
+            <section className="space-y-1.5">
+              <h4 className="text-[11px] font-semibold text-[var(--danger-ink)]">
+                Atenção neste parágrafo
+              </h4>
+              <div className="space-y-1.5">
+                {paragraphCoach.warnings.map((w) => (
+                  <div
+                    key={w.id}
+                    className="p-2.5 rounded border text-xs space-y-1.5"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--warn-ink)',
+                    }}
+                  >
+                    <div className="font-semibold text-[var(--text-ink)]">{w.title}</div>
+                    <p className="text-[11px] text-[var(--text-muted)]">{w.detail}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {w.fixAction && (
+                        <button
+                          type="button"
+                          onClick={() => onApplyQuickFix(w.fixAction!.find, w.fixAction!.replace)}
+                          className="px-2 py-0.5 rounded text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-ink)',
+                          }}
+                        >
+                          <Wand2 className="w-3 h-3" />
+                          <span>{w.fixAction.label}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleJumpToRuleInGuia(w.ruleRef)}
+                        className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
+                      >
+                        Ver regra →
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: REVISÃO (Diagnóstico Integrado + Ações Cruzadas) */}
+      {activeTab === 'revisao' && (
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+          <section
+            className="p-3 rounded-md border space-y-2"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-medium text-[var(--text-subtle)]">
+                  Esquema identificado · Confiança {report.detectedScheme.confidence}
+                </div>
+                <h3 className="text-xs font-semibold text-[var(--text-ink)] mt-0.5">
+                  {report.detectedScheme.label}
+                </h3>
+              </div>
+              <Compass className="w-4 h-4 text-[var(--accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
+            </div>
+            <p className="text-[11.5px] leading-relaxed text-[var(--text-muted)]">
+              {report.detectedScheme.reason}
+            </p>
+            {report.detectedScheme.id !== styleIdToSchemeId(activeStyleId) && (
+              <button
+                type="button"
+                onClick={() => onStyleChange(report.detectedScheme.id)}
+                className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer inline-flex items-center gap-1"
+              >
+                <span>Ativar este estilo no Ao Vivo e Ideias</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            )}
+            <div
+              className="pt-2 border-t grid grid-cols-2 gap-2 text-[11px]"
+              style={{ borderColor: 'var(--border-hairline)' }}
+            >
+              <div>
+                <span className="text-[var(--text-subtle)] block">Coesão ao Tema</span>
+                <span className="font-code font-medium text-[var(--text-ink)]">
+                  {report.themeEval.keywordCoveragePct}%
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--text-subtle)] block">Pessoa gramatical</span>
+                <span className="font-code font-medium text-[var(--text-ink)]">
+                  {report.personVoice.firstPluralCount} plural · {report.personVoice.firstSingularCount} sing.
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-1.5">
+            <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              Título vs. Tema (Cap. VII)
+            </h4>
+            <div
+              className="p-2.5 rounded border text-[11.5px] space-y-1"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <div className="flex items-center gap-1.5 font-medium text-[var(--text-ink)]">
+                {report.titleEval.hasVerbWarning || !report.titleEval.hasTitle ? (
+                  <AlertTriangle className="w-3.5 h-3.5 text-[var(--warn-ink)] shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0" />
+                )}
+                <span>{report.titleEval.message}</span>
+              </div>
+              <p className="text-[var(--text-muted)]">{report.themeEval.message}</p>
+              <p className="font-code text-[10.5px] text-[var(--text-subtle)]">
+                {report.structureEval.summary}
+              </p>
+            </div>
+          </section>
+
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] whitespace-nowrap">
+                Revisão Cap. XIV &amp; Gramática
+              </h4>
+              <span className="font-code text-[10.5px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
+                {errorCount} crítico(s) · {warnCount} alerta(s)
+              </span>
+            </div>
+
+            {report.issues.length === 0 ? (
+              <div
+                className="p-3 rounded border text-xs flex items-start gap-2"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                <CheckCircle2 className="w-4 h-4 text-[var(--ok-ink)] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-[var(--text-ink)]">
+                    Texto alinhado às Técnicas de Redação
+                  </p>
+                  <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
+                    Sem desvios de registo, 1ª pessoa do singular ou erros gramaticais críticos detetados.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {report.issues.map((issue) => {
+                  const isUnilateral = /absolutos|contraponto/i.test(issue.title);
+                  const isGrammar = issue.category === 'gramatica';
+                  return (
+                    <article
+                      key={issue.id}
+                      className="p-2.5 rounded border text-xs space-y-1.5"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-start gap-1.5">
+                        {issue.severity === 'error' ? (
+                          <AlertCircle
+                            className="w-3.5 h-3.5 text-[var(--danger-ink)] shrink-0 mt-0.5"
+                            aria-label="Crítico"
+                          />
+                        ) : issue.severity === 'warning' ? (
+                          <AlertTriangle
+                            className="w-3.5 h-3.5 text-[var(--warn-ink)] shrink-0 mt-0.5"
+                            aria-label="Alerta"
+                          />
+                        ) : (
+                          <Info
+                            className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0 mt-0.5"
+                            aria-label="Sugestão"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10.5px] text-[var(--text-subtle)]">
+                            {issue.ruleRef}
+                          </div>
+                          <h5 className="font-semibold text-[var(--text-ink)] leading-snug">
+                            {issue.title}
+                          </h5>
+                        </div>
+                      </div>
+
+                      <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
+                        {issue.detail}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {typeof issue.paragraphIndex === 'number' && (
+                          <button
+                            type="button"
+                            onClick={() => onJumpToParagraph(issue.paragraphIndex!)}
+                            className="px-2 py-0.5 rounded border text-[11px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                            style={{ borderColor: 'var(--border-hairline)' }}
+                          >
+                            Ir ao parágrafo {issue.paragraphIndex + 1}
+                          </button>
+                        )}
+
+                        {issue.fixAction && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onApplyQuickFix(issue.fixAction!.find, issue.fixAction!.replace)
+                            }
+                            className="px-2 py-0.5 rounded text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--accent-soft)',
+                              color: 'var(--accent-ink)',
+                            }}
+                          >
+                            <Wand2 className="w-3 h-3" aria-hidden="true" />
+                            <span>{issue.fixAction.label}</span>
+                          </button>
+                        )}
+
+                        {isUnilateral && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleJumpToBrainstormCategory(
+                                'contraponto',
+                                'Por outro lado, importa ponderar limitações e outros ângulos antes de concluir.'
+                              )
+                            }
+                            className="px-2 py-0.5 rounded border text-[11px] font-medium text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                            style={{ borderColor: 'var(--accent-ink)' }}
+                          >
+                            Gerar contraponto em Ideias →
+                          </button>
+                        )}
+
+                        {isGrammar && (
+                          <button
+                            type="button"
+                            onClick={() => handleJumpToRuleInGuia(issue.ruleRef)}
+                            className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
+                          >
+                            Ver regra no Guia →
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {report.repetitions.length > 0 && (
+            <section className="space-y-1.5">
+              <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                Radar de Repetições &amp; Sinónimos (Cap. XIV)
+              </h4>
+              <div
+                className="p-2.5 rounded border divide-y text-xs"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                {report.repetitions.map((rep) => (
+                  <div
+                    key={rep.word}
+                    className="py-1.5 first:pt-0 last:pb-0"
+                    style={{ borderColor: 'var(--border-hairline)' }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-[var(--text-ink)]">{rep.word}</span>
+                      <span className="font-code text-[11px] text-[var(--warn-ink)]">
+                        {rep.count}x
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                      Sinónimos: {rep.synonyms.join(', ')}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: REFERÊNCIA (Conectivos 64 + Guia & Gramática) */}
+      {activeTab === 'referencia' && (
+        <div className="flex-1 flex flex-col min-h-0">
+          <div
+            className="px-3 pt-2.5 pb-2 border-b shrink-0"
+            style={{ borderColor: 'var(--border-hairline)' }}
+          >
+            <div
+              className="grid grid-cols-2 p-0.5 rounded-md border text-[11px]"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-hairline)',
+              }}
+              role="tablist"
+              aria-label="Acervo de referência"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={referenceSubTab === 'conectivos'}
+                onClick={() => onReferenceSubTabChange('conectivos')}
+                className={`py-1.5 px-2 rounded font-semibold cursor-pointer transition-colors ${
+                  referenceSubTab === 'conectivos'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                Conectivos (64)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={referenceSubTab === 'guia'}
+                onClick={() => onReferenceSubTabChange('guia')}
+                className={`py-1.5 px-2 rounded font-semibold cursor-pointer transition-colors ${
+                  referenceSubTab === 'guia'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                Guia &amp; Gramática
+              </button>
+            </div>
+          </div>
+
+          {referenceSubTab === 'conectivos' ? (
+            <div className="flex-1 flex flex-col min-h-0">
+              <div
+                className="p-3 border-b space-y-2 shrink-0"
+                style={{ borderColor: 'var(--border-hairline)' }}
+              >
+                <div className="relative">
+                  <Search
+                    className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-subtle)]"
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="connectorSearch" className="sr-only">
+                    Filtrar partículas de ligação
+                  </label>
+                  <input
+                    id="connectorSearch"
+                    type="text"
+                    value={connectorQuery}
+                    onChange={(e) => setConnectorQuery(e.target.value)}
+                    placeholder="Filtrar 64 conectivos por palavra ou uso…"
+                    className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  />
+                </div>
+
+                {activeInfo && (
+                  <div
+                    id="connectorInfoPanel"
+                    className="p-2.5 rounded border text-[11.5px] space-y-1.5"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--accent-ink)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-[var(--accent-ink)] text-xs">{activeInfo.term}</strong>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onInsertConnector(activeInfo.term)}
+                          className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                        >
+                          Inserir
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveInfo(null)}
+                          className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+                        >
+                          Fechar
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 1. Significado */}
+                    <div>
+                      <span className="font-semibold text-[var(--text-ink)]">Significado: </span>
+                      <span className="text-[var(--text-muted)]">{activeInfo.meaning}</span>
+                    </div>
+
+                    {/* 2. Exemplos de uso */}
+                    <div>
+                      <span className="font-semibold text-[var(--text-ink)] block">
+                        Exemplos de uso:
+                      </span>
+                      <ul className="mt-0.5 space-y-1 pl-2 text-[var(--text-ink)] font-editorial-prose italic">
+                        {activeInfo.examples.map((ex, i) => (
+                          <li key={i}>“{ex}”</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {/* 3. Sinónimos */}
+                    <div>
+                      <span className="font-semibold text-[var(--text-ink)]">Sinónimos: </span>
+                      <span className="text-[var(--text-muted)]">
+                        {activeInfo.synonyms.join(' · ')}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                {filteredGroups.map((group, idx) => (
+                  <details
+                    key={group.id}
+                    open={idx < 2 || connectorQuery.trim().length > 0}
+                    className="rounded border"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                    }}
+                  >
+                    <summary className="px-2.5 py-2 text-xs font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between">
+                      <span>{group.name}</span>
+                      <span className="font-code text-[10px] text-[var(--text-subtle)]">
+                        {group.items.length}
+                      </span>
+                    </summary>
+                    <div
+                      className="px-2 pb-2 pt-1 space-y-1 border-t"
+                      style={{ borderColor: 'var(--border-hairline)' }}
+                    >
+                      {group.items.map((item) => (
+                        <div
+                          key={item.term}
+                          className="flex items-center justify-between gap-1 rounded px-1.5 py-1 hover:bg-[var(--bg-surface)]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onInsertConnector(item.term)}
+                            className="text-left text-xs text-[var(--text-ink)] hover:text-[var(--accent-ink)] flex-1 min-w-0 truncate cursor-pointer"
+                            title={`Inserir "${item.term}" no cursor`}
+                          >
+                            {item.term}
+                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              aria-label={`Significado, exemplos e sinónimos de ${item.term}`}
+                              title="Significado, exemplos e sinónimos"
+                              onClick={() => setActiveInfo(item)}
+                              className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
+                            >
+                              <Info className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Inserir ${item.term}`}
+                              title="Inserir no cursor"
+                              onClick={() => onInsertConnector(item.term)}
+                              className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+              <section className="space-y-2">
+                <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                  Lembretes Gramaticais do Guia
+                </h4>
+                <div className="space-y-2">
+                  {GRAMMAR_CARDS.map((card) => {
+                    const isHighlighted = highlightedGrammarTitle === card.title;
+                    return (
+                      <details
+                        key={card.title}
+                        open={isHighlighted || undefined}
+                        className="rounded border"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          borderColor: isHighlighted
+                            ? 'var(--accent-ink)'
+                            : 'var(--border-hairline)',
+                        }}
+                      >
+                        <summary className="px-2.5 py-2 text-xs font-semibold text-[var(--text-ink)] cursor-pointer flex items-center justify-between">
+                          <span>{card.title}</span>
+                          <span className="font-code text-[10px] text-[var(--text-subtle)]">
+                            {card.chapter}
+                          </span>
+                        </summary>
+                        <div
+                          className="px-2.5 pb-2.5 pt-2 border-t text-[11.5px] space-y-1.5"
+                          style={{ borderColor: 'var(--border-hairline)' }}
+                        >
+                          <p className="text-[var(--text-muted)]">{card.summary}</p>
+                          <ul className="space-y-1 text-[var(--text-ink)] font-editorial-prose italic">
+                            {card.examples.map((ex) => (
+                              <li key={ex}>“{ex}”</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="space-y-2">
+                <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1.5">
+                  <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>12 Boas Práticas de Redação</span>
+                </h4>
+                <div className="space-y-1.5">
+                  {BEST_PRACTICES.map((tip, i) => (
+                    <div
+                      key={tip.id}
+                      className="p-2.5 rounded border text-xs space-y-1"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--text-ink)]">
+                          {String(i + 1).padStart(2, '0')}. {tip.title}
+                        </span>
+                        <span className="font-code text-[10px] text-[var(--text-subtle)] shrink-0">
+                          {tip.chapter}
+                        </span>
+                      </div>
+                      <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
+                        {tip.detail}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
+        </div>
+      )}
+    </aside>
+  );
+};
