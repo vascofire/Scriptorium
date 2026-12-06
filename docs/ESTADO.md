@@ -4,7 +4,7 @@ Legenda: ✔ feito · ◐ parcial · ✗ por fazer.
 
 ## Fase 0 · Fundamentos
 - ✔ Instalação limpa com `npm install` (conflito esbuild/vite resolvido), `engines`, nome do pacote, dependências sem uso removidas.
-- ✔ Runner de testes (`npm test`), CI em `.github/workflows/ci.yml`, `sourceRef` com estados `verificado` / `a_confirmar`.
+- ✔ Runner de testes (`npm test`), CI pronto em `docs/ci.yml.exemplo` (copiar para `.github/workflows/ci.yml`; exige token com permissão de workflows), `sourceRef` com estados `verificado` / `a_confirmar`.
 - ◐ `App.tsx` e `RightAssistant.tsx` ainda são muito grandes; `i18n.ts` existe mas nenhum componente o usa.
 
 ## Fase 1 · Editor e projeto
