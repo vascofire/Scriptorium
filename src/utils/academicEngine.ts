@@ -13,6 +13,7 @@ import type {
   OutlineNode,
   ProjectCompass,
   ProjectConfig,
+  SourceRef,
   WorkModeId,
   WritingAnalysisReport,
 } from '../types/editor';
@@ -690,4 +691,120 @@ export function buildContextualJuryQuestions(params: {
   }
 
   return questions;
+}
+
+
+// ============================================================================
+// «Estou preso»: cascata de caminhos para destravar a escrita, sem nunca fechar
+// a saída e sempre ancorada na bússola (objetivos) do projeto.
+// ============================================================================
+
+export type UnstuckBlocker = 'dados' | 'leitura' | 'estrutura' | 'decisao';
+
+export interface UnstuckStep {
+  id: string;
+  kind: 'question' | 'freewrite' | 'skeleton' | 'placeholder' | 'switch' | 'review';
+  title: string;
+  body: string;
+  /** HTML que o utilizador pode inserir no texto (opcional). */
+  insertHtml?: string;
+  /** Duração em segundos, para passos cronometrados. */
+  timerSeconds?: number;
+  sourceRef: SourceRef;
+}
+
+export function buildUnstuckSteps(params: {
+  compass: ProjectCompass;
+  drift: CompassDriftReport;
+  activeParagraphText: string;
+  blocker?: UnstuckBlocker | null;
+}): UnstuckStep[] {
+  const { compass, drift, activeParagraphText, blocker } = params;
+  const uncovered = drift.objectiveCoverage.filter((o) => !o.coveredInBody);
+  const target = uncovered[0];
+  const focusText =
+    target?.text ||
+    compass.researchQuestion.trim() ||
+    compass.generalObjective.trim() ||
+    compass.problem.trim();
+
+  // 1) Pergunta de destrave (do que falta na bússola ou do objetivo ainda sem cobertura)
+  let question: string;
+  if (!compass.problem.trim()) {
+    question = 'Numa frase: o que não se sabe, não funciona ou está mal compreendido no seu tema? Essa frase é o seu problema.';
+  } else if (!compass.researchQuestion.trim()) {
+    question = 'Que pergunta, se fosse respondida, resolveria esse problema? Escreva-a como pergunta, com ponto de interrogação.';
+  } else if (!compass.generalObjective.trim()) {
+    question = 'O que pretende conseguir fazer para responder à pergunta? Comece por um verbo no infinitivo (analisar, comparar, identificar…).';
+  } else if (target) {
+    question = `Que dados, argumentos ou fontes teria de mostrar para cumprir «${target.text}»? Escreva três tópicos, sem frases completas.`;
+  } else if (activeParagraphText.trim().length > 0) {
+    question = 'Qual é a afirmação mais importante deste parágrafo e que dado ou fonte a sustenta?';
+  } else {
+    question = 'O que quer que o leitor saiba no fim desta secção que não sabia no início? Responda numa frase.';
+  }
+
+  const steps: Record<UnstuckStep['kind'], UnstuckStep> = {
+    question: {
+      id: 'unstuck-question',
+      kind: 'question',
+      title: 'Responda a uma pergunta curta',
+      body: question,
+      sourceRef: SOURCE_REFS.BOOTH_CRAFT,
+    },
+    freewrite: {
+      id: 'unstuck-freewrite',
+      kind: 'freewrite',
+      title: 'Escrita livre de 5 minutos',
+      body: `Escreva sem parar nem corrigir sobre: «${focusText || 'o seu tema'}». Depois selecione o que serve e deixe o resto.`,
+      timerSeconds: 300,
+      sourceRef: SOURCE_REFS.ELBOW_FREEWRITING,
+    },
+    skeleton: {
+      id: 'unstuck-skeleton',
+      kind: 'skeleton',
+      title: 'Monte o esqueleto da secção',
+      body: 'Insira um esqueleto com a afirmação principal, a evidência e a ligação ao objetivo, e preencha por pontos.',
+      insertHtml:
+        `<h2>${target ? target.id.toUpperCase() + ' — ' : ''}Secção por escrever</h2>` +
+        '<p>[Afirmação principal da secção]</p><p>[Evidência ou fonte que a sustenta]</p><p>[Como isto responde ao objetivo]</p>',
+      sourceRef: SOURCE_REFS.BOOTH_CRAFT,
+    },
+    placeholder: {
+      id: 'unstuck-placeholder',
+      kind: 'placeholder',
+      title: 'Escreva a frase mais fraca',
+      body: 'Escreva a versão imperfeita, ou deixe uma marca […] onde falta algo e avance. Pode voltar depois; o rascunho vale mais do que a página em branco.',
+      insertHtml: '<p>[…]</p>',
+      sourceRef: SOURCE_REFS.BOICE_SESSIONS,
+    },
+    switch: {
+      id: 'unstuck-switch',
+      kind: 'switch',
+      title: 'Mude para uma parte mais fácil',
+      body:
+        uncovered.length > 1
+          ? `Avance para «${uncovered[1].text}» e volte a esta parte depois.`
+          : 'Passe para uma secção que já saiba escrever (métodos, descrição dos dados, referências) e retome esta mais tarde.',
+      sourceRef: SOURCE_REFS.BOICE_SESSIONS,
+    },
+    review: {
+      id: 'unstuck-review',
+      kind: 'review',
+      title: 'Reveja as suas fichas e leituras',
+      body: `Abra a aba Citações e releia as fichas ligadas a «${focusText || 'este tema'}». Se não houver fichas, o bloqueio é falta de leitura: escolha duas fontes e faça duas fichas.`,
+      sourceRef: SOURCE_REFS.BOICE_SESSIONS,
+    },
+  };
+
+  const defaultOrder: UnstuckStep['kind'][] = ['question', 'freewrite', 'skeleton', 'placeholder', 'switch', 'review'];
+  const byBlocker: Record<UnstuckBlocker, UnstuckStep['kind'][]> = {
+    dados: ['switch', 'placeholder', 'review'],
+    leitura: ['review', 'switch', 'freewrite'],
+    estrutura: ['skeleton', 'question', 'placeholder'],
+    decisao: ['question', 'freewrite', 'placeholder'],
+  };
+  const first = blocker ? byBlocker[blocker] : [];
+  const order = [...first, ...defaultOrder.filter((k) => !first.includes(k))];
+  return order.map((k) => steps[k]);
 }

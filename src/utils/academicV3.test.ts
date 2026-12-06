@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
+import { JSDOM } from 'jsdom';
 import * as CATALOG from '../data/academicCatalog';
 import {
   BUILT_IN_PROFILES,
@@ -13,6 +14,7 @@ import {
   buildAcademicSkeletonHtml,
   buildContextualJuryQuestions,
   buildPrismaSvg,
+  buildUnstuckSteps,
   evaluateCompassDrift,
   recommendMethodologyFromAnswers,
 } from './academicEngine';
@@ -29,6 +31,9 @@ import { exportDocxViaAst, exportDocxViaTemplatePatcher } from './docxExport';
 import { renderLatexToSvg } from './mathSvg';
 import { checkOrthographyConsistency } from './orthography';
 import { analyzeDissertation } from './writingAssistant';
+
+// O exportador usa DOMParser (existe no navegador); em Node usamos o do jsdom.
+(globalThis as any).DOMParser ??= new JSDOM('').window.DOMParser;
 
 test('all academic catalog entries carry valid traceable sourceRef metadata', () => {
   const res = verifyAllCatalogSourceRefs();
@@ -228,6 +233,14 @@ test('dual TypeScript OpenXML DOCX exporters produce valid PK ZIP packages with 
   const docXml = await astZip.file('word/document.xml')?.async('string');
   assert.ok(docXml && docXml.toUpperCase().includes('UNIVERSIDADE DE LISBOA') && docXml.includes('Análise Experimental'));
 
+  // Notas de rodapé nativas do Word (não uma lista «Notas» no fim)
+  assert.ok(docXml.includes('footnoteReference'), 'document.xml deve ter referência de nota nativa');
+  const fnXml = await astZip.file('word/footnotes.xml')?.async('string');
+  assert.ok(fnXml && fnXml.includes('Nota explicativa.'), 'footnotes.xml deve conter o texto da nota');
+  assert.equal(docXml.includes('[1] Nota explicativa.'), false, 'não deve repetir a nota como lista no fim');
+  // Títulos a preto (APA/ABNT): sem a cor azul predefinida do Word
+  assert.ok(/<w:color w:val="000000"\/>/.test(docXml), 'títulos devem ter cor preta explícita');
+
   const tplBytes = await exportDocxViaTemplatePatcher({
     title: 'Análise Experimental em Educação',
     author: 'Joana Almeida',
@@ -272,4 +285,29 @@ test('catalog: only sources actually checked are marked verificado; the rest sta
     if (ref.status === 'verificado') assert.ok(ref.verifiedDate, `${ref.id} sem verifiedDate`);
     else assert.equal(ref.verifiedDate, undefined, `${ref.id} a_confirmar não deve ter verifiedDate`);
   }
+});
+
+test('«Estou preso» devolve sempre um caminho, ancorado na bússola e com fonte', () => {
+  const empty = DEFAULT_PROJECT_CONFIG();
+  empty.compass.problem = ''; empty.compass.researchQuestion = ''; empty.compass.generalObjective = '';
+  empty.compass.specificObjectives = [];
+  const drift0 = evaluateCompassDrift(empty.compass, [], [], '', 'dissertacao');
+  const s0 = buildUnstuckSteps({ compass: empty.compass, drift: drift0, activeParagraphText: '' });
+  assert.ok(s0.length >= 5);
+  assert.equal(s0[0].kind, 'question');
+  assert.ok(/problema/i.test(s0[0].body));
+  s0.forEach((s) => assert.ok(s.sourceRef?.citation, `${s.id} sem sourceRef`));
+
+  const cfg = DEFAULT_PROJECT_CONFIG();
+  cfg.compass.problem = 'Congestionamento urbano agrava desigualdades de acesso';
+  cfg.compass.researchQuestion = 'Como o congestionamento afeta o acesso aos serviços?';
+  cfg.compass.generalObjective = 'Analisar o impacto do congestionamento no acesso aos serviços';
+  cfg.compass.specificObjectives = [{ id: 'o1', text: 'Mapear tempos de deslocação até hospitais regionais' }];
+  const drift1 = evaluateCompassDrift(cfg.compass, ['Introdução'], ['Texto sem relação.'], '', 'dissertacao');
+  const s1 = buildUnstuckSteps({ compass: cfg.compass, drift: drift1, activeParagraphText: '' });
+  assert.ok(s1[0].body.includes('Mapear tempos'), s1[0].body);
+  // o bloqueio declarado reordena a cascata mas não remove nenhuma via
+  const s2 = buildUnstuckSteps({ compass: cfg.compass, drift: drift1, activeParagraphText: '', blocker: 'leitura' });
+  assert.equal(s2[0].kind, 'review');
+  assert.equal(s2.length, s1.length);
 });

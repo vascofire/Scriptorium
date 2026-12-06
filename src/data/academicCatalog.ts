@@ -17,6 +17,24 @@ import type {
 // ============================================================================
 
 export const SOURCE_REFS: Record<string, SourceRef> = {
+  BOOTH_CRAFT: {
+    id: 'src-booth-craft',
+    type: 'livro',
+    citation: 'Booth, W. C., Colomb, G. G., & Williams, J. M. The Craft of Research (tema → pergunta → problema → afirmação).',
+    status: 'a_confirmar',
+  },
+  ELBOW_FREEWRITING: {
+    id: 'src-elbow-freewriting',
+    type: 'livro',
+    citation: 'Elbow, P. (1973). Writing Without Teachers (escrita livre).',
+    status: 'a_confirmar',
+  },
+  BOICE_SESSIONS: {
+    id: 'src-boice-sessions',
+    type: 'livro',
+    citation: 'Boice, R. (1990). Professors as Writers (sessões curtas e regulares de escrita).',
+    status: 'a_confirmar',
+  },
   APA7: {
     id: 'src-apa7',
     type: 'norma',
