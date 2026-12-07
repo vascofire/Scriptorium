@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  Check,
   ChevronDown,
   ChevronRight,
-  Columns2,
-  Eye,
+  Contrast,
   FileDown,
   Focus,
   Maximize2,
@@ -14,12 +14,12 @@ import {
   Moon,
   PanelLeft,
   PanelRight,
-  PenLine,
   Save,
   Sun,
 } from 'lucide-react';
 import { ARTICLE_TEMPLATES } from '../data/editorialData';
-import type { ThemeMode, ViewMode } from '../types/editor';
+import type { PreviewKind, ThemeMode, UiLocale, ViewMode } from '../types/editor';
+import { t } from '../utils/i18n';
 
 export type MenuAction =
   | 'new'
@@ -30,17 +30,28 @@ export type MenuAction =
   | 'export-docx'
   | 'profile-cover'
   | 'download-md'
+  | 'print'
   | 'metadata'
   | 'history'
+  | 'settings'
   | 'undo'
   | 'redo'
+  | 'select-all'
   | 'find'
+  | 'transform-case'
   | 'clear-format'
   | 'bold'
   | 'italic'
   | 'underline'
   | 'strike'
+  | 'superscript'
+  | 'subscript'
+  | 'highlight'
   | 'inline-code'
+  | 'align-left'
+  | 'align-center'
+  | 'align-right'
+  | 'align-justify'
   | 'h1'
   | 'h2'
   | 'h3'
@@ -63,12 +74,21 @@ export type MenuAction =
   | 'view-editor'
   | 'view-preview'
   | 'view-split'
+  | 'view-markdown'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'zoom-reset'
+  | 'zoom-75'
+  | 'zoom-125'
+  | 'zoom-150'
   | 'toggle-left'
   | 'toggle-right'
   | 'toggle-zen'
   | 'toggle-focus'
   | 'theme-light'
+  | 'theme-soft-gray'
   | 'theme-dark'
+  | 'theme-high-contrast'
   | 'theme-auto'
   | 'assistant-bussola'
   | 'assistant-live'
@@ -82,9 +102,11 @@ export type MenuAction =
 
 interface TopBarProps {
   view: ViewMode;
-  onViewChange: (v: ViewMode) => void;
+  previewKind: PreviewKind;
   theme: ThemeMode;
   onThemeChange: (t: ThemeMode) => void;
+  zoom: number;
+  uiLocale?: UiLocale;
   focusMode: boolean;
   onToggleFocus: () => void;
   zenMode: boolean;
@@ -119,9 +141,12 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
       { label: 'Exportar Word (.DOCX)…', action: 'export-docx' },
       { label: 'Norma, Perfil & Capa…', action: 'profile-cover' },
       { label: 'Transferir Markdown (.md)', action: 'download-md' },
+      { label: 'Imprimir / Guardar PDF…', shortcut: 'Ctrl+P', action: 'print' },
       { divider: true, label: '' },
       { label: 'Metadados do artigo…', action: 'metadata' },
       { label: 'Histórico de versões…', action: 'history' },
+      { divider: true, label: '' },
+      { label: 'Opções e Configurações…', shortcut: 'Ctrl+,', action: 'settings' },
     ],
   },
   {
@@ -131,7 +156,9 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
       { label: 'Desfazer', shortcut: 'Ctrl+Z', action: 'undo' },
       { label: 'Refazer', shortcut: 'Ctrl+Y', action: 'redo' },
       { divider: true, label: '' },
+      { label: 'Selecionar tudo', shortcut: 'Ctrl+A', action: 'select-all' },
       { label: 'Procurar e substituir…', shortcut: 'Ctrl+F', action: 'find' },
+      { label: 'Alternar Maiúsc./Minúsc. (Aa)', shortcut: 'Shift+F3', action: 'transform-case' },
       { label: 'Limpar formatação', action: 'clear-format' },
     ],
   },
@@ -143,7 +170,15 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
       { label: 'Itálico', shortcut: 'Ctrl+I', action: 'italic' },
       { label: 'Sublinhado', shortcut: 'Ctrl+U', action: 'underline' },
       { label: 'Rasurado', action: 'strike' },
+      { label: 'Sobrescrito (x²)', action: 'superscript' },
+      { label: 'Subscrito (x₂)', action: 'subscript' },
+      { label: 'Realçar texto', shortcut: 'Ctrl+Shift+H', action: 'highlight' },
       { label: 'Código em linha', action: 'inline-code' },
+      { divider: true, label: '' },
+      { label: 'Alinhar à esquerda', shortcut: 'Ctrl+Shift+L', action: 'align-left' },
+      { label: 'Centrar', shortcut: 'Ctrl+Shift+E', action: 'align-center' },
+      { label: 'Alinhar à direita', shortcut: 'Ctrl+Shift+R', action: 'align-right' },
+      { label: 'Justificar', shortcut: 'Ctrl+Shift+J', action: 'align-justify' },
       { divider: true, label: '' },
       { label: 'Título (H1)', action: 'h1' },
       { label: 'Subtítulo (H2)', action: 'h2' },
@@ -162,9 +197,17 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
     id: 'ver',
     label: 'Ver',
     items: [
-      { label: 'Vista de Editor', action: 'view-editor' },
-      { label: 'Pré-visualização Markdown', action: 'view-preview' },
+      { label: 'Folha de Edição', action: 'view-editor' },
+      { label: 'Vista Paginada', action: 'view-preview' },
       { label: 'Vista Dividida', action: 'view-split' },
+      { label: 'Código Markdown & YAML', action: 'view-markdown' },
+      { divider: true, label: '' },
+      { label: 'Zoom: Ampliar (+10%)', shortcut: 'Ctrl+=', action: 'zoom-in' },
+      { label: 'Zoom: Reduzir (-10%)', shortcut: 'Ctrl+-', action: 'zoom-out' },
+      { label: 'Zoom: Repor 100%', shortcut: 'Ctrl+0', action: 'zoom-reset' },
+      { label: 'Zoom: 75%', action: 'zoom-75' },
+      { label: 'Zoom: 125%', action: 'zoom-125' },
+      { label: 'Zoom: 150%', action: 'zoom-150' },
       { divider: true, label: '' },
       { label: 'Alternar painel Estrutura', action: 'toggle-left' },
       { label: 'Alternar painel Assistente', action: 'toggle-right' },
@@ -173,7 +216,9 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
       { label: 'Modo Zen', action: 'toggle-zen' },
       { divider: true, label: '' },
       { label: 'Tema: Claro', action: 'theme-light' },
+      { label: 'Tema: Cinza Suave (Anti-reflexo)', action: 'theme-soft-gray' },
       { label: 'Tema: Escuro', action: 'theme-dark' },
+      { label: 'Tema: Alto Contraste', action: 'theme-high-contrast' },
       { label: 'Tema: Automático', action: 'theme-auto' },
     ],
   },
@@ -213,9 +258,11 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
 
 export const TopBar: React.FC<TopBarProps> = ({
   view,
-  onViewChange,
+  previewKind,
   theme,
   onThemeChange,
+  zoom,
+  uiLocale = 'pt',
   focusMode,
   onToggleFocus,
   zenMode,
@@ -250,9 +297,31 @@ export const TopBar: React.FC<TopBarProps> = ({
   }, []);
 
   const cycleTheme = () => {
-    const order: ThemeMode[] = ['light', 'dark', 'auto'];
+    const order: ThemeMode[] = ['light', 'soft-gray', 'dark', 'high-contrast', 'auto'];
     const next = order[(order.indexOf(theme) + 1) % order.length];
     onThemeChange(next);
+  };
+
+  const themeLabels: Record<ThemeMode, string> = {
+    light: 'Claro',
+    'soft-gray': 'Cinza Suave (Anti-reflexo)',
+    dark: 'Escuro',
+    'high-contrast': 'Alto Contraste',
+    auto: 'Automático',
+  };
+
+  const isActiveMenuEntry = (action?: MenuAction): boolean => {
+    if (!action) return false;
+    if (action === 'view-editor' && view === 'editor') return true;
+    if (action === 'view-preview' && view === 'preview' && previewKind === 'paged') return true;
+    if (action === 'view-split' && view === 'split') return true;
+    if (action === 'view-markdown' && view === 'preview' && previewKind === 'markdown') return true;
+    if (action === `theme-${theme}`) return true;
+    if (action === 'zoom-75' && zoom === 75) return true;
+    if (action === 'zoom-reset' && zoom === 100) return true;
+    if (action === 'zoom-125' && zoom === 125) return true;
+    if (action === 'zoom-150' && zoom === 150) return true;
+    return false;
   };
 
   const renderMenuItems = (items: MenuEntry[]) =>
@@ -316,6 +385,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
         );
       }
+      const activeEntry = isActiveMenuEntry(item.action);
       return (
         <button
           key={item.label}
@@ -327,11 +397,24 @@ export const TopBar: React.FC<TopBarProps> = ({
           }}
           className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer"
         >
-          <span className="whitespace-nowrap">{item.label}</span>
-          {item.shortcut && (
-            <span className="font-code text-[11px] text-[var(--text-subtle)] ml-4">
-              {item.shortcut}
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            {activeEntry ? (
+              <Check className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
+            ) : (
+              <span className="w-3 inline-block shrink-0" aria-hidden="true" />
+            )}
+            <span>{item.label}</span>
+          </span>
+          {item.action === 'zoom-reset' ? (
+            <span className="font-code text-[11px] text-[var(--text-subtle)] ml-3">
+              {zoom}% · {item.shortcut}
             </span>
+          ) : (
+            item.shortcut && (
+              <span className="font-code text-[11px] text-[var(--text-subtle)] ml-4">
+                {item.shortcut}
+              </span>
+            )
           )}
         </button>
       );
@@ -409,38 +492,52 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* Desktop horizontal menu bar (lg+) */}
         <nav className="hidden lg:flex items-center gap-0.5 shrink-0" aria-label="Menu principal">
-          {MENUS.map((menu) => (
-            <div key={menu.id} className="relative">
-              <button
-                type="button"
-                aria-expanded={openMenu === menu.id}
-                onClick={() => {
-                  setOpenMenu((cur) => (cur === menu.id ? null : menu.id));
-                  if (menu.id !== 'arquivo') setTemplatesExpanded(false);
-                }}
-                className={`px-2 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap flex items-center cursor-pointer ${
-                  openMenu === menu.id
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-elevated)]'
-                }`}
-              >
-                <span>{menu.label}</span>
-              </button>
-
-              {openMenu === menu.id && (
-                <div
-                  role="menu"
-                  className="absolute left-0 top-full mt-1 w-64 rounded-md border py-1 z-50 shadow-lg max-h-[78vh] overflow-y-auto"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    borderColor: 'var(--border-strong)',
+          {MENUS.map((menu) => {
+            const localizedLabel =
+              menu.id === 'arquivo'
+                ? t(uiLocale, 'menuFile')
+                : menu.id === 'editar'
+                ? t(uiLocale, 'menuEdit')
+                : menu.id === 'formatar'
+                ? t(uiLocale, 'menuFormat')
+                : menu.id === 'ver'
+                ? t(uiLocale, 'menuView')
+                : menu.id === 'ferramentas'
+                ? t(uiLocale, 'menuTools')
+                : t(uiLocale, 'menuAssistant');
+            return (
+              <div key={menu.id} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={openMenu === menu.id}
+                  onClick={() => {
+                    setOpenMenu((cur) => (cur === menu.id ? null : menu.id));
+                    if (menu.id !== 'arquivo') setTemplatesExpanded(false);
                   }}
+                  className={`px-2 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap flex items-center cursor-pointer ${
+                    openMenu === menu.id
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-elevated)]'
+                  }`}
                 >
-                  {renderMenuItems(menu.items)}
-                </div>
-              )}
-            </div>
-          ))}
+                  <span>{localizedLabel}</span>
+                </button>
+
+                {openMenu === menu.id && (
+                  <div
+                    role="menu"
+                    className="absolute left-0 top-full mt-1 w-64 rounded-md border py-1 z-50 shadow-lg max-h-[78vh] overflow-y-auto"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                  >
+                    {renderMenuItems(menu.items)}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
       </div>
 
@@ -461,65 +558,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             <PanelLeft className="w-4 h-4" />
           </button>
         )}
-
-        <div
-          role="tablist"
-          aria-label="Modo de visualização"
-          className="flex items-center p-0.5 rounded-md border"
-          style={{
-            backgroundColor: 'var(--bg-canvas)',
-            borderColor: 'var(--border-hairline)',
-          }}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'editor'}
-            aria-label="Vista de Editor"
-            title="Editor"
-            onClick={() => onViewChange('editor')}
-            className={`px-2 py-1 text-xs font-medium rounded flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-              view === 'editor'
-                ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
-            }`}
-          >
-            <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden xl:inline">Editor</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'split'}
-            aria-label="Vista Dividida"
-            title="Dividido"
-            onClick={() => onViewChange('split')}
-            className={`hidden sm:flex px-2 py-1 text-xs font-medium rounded items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-              view === 'split'
-                ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
-            }`}
-          >
-            <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden xl:inline">Dividido</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'preview'}
-            aria-label="Pré-visualização Markdown"
-            title="Pré-visualização Markdown"
-            onClick={() => onViewChange('preview')}
-            className={`px-2 py-1 text-xs font-medium rounded flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-              view === 'preview'
-                ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
-            }`}
-          >
-            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden xl:inline">Pré-visualização</span>
-          </button>
-        </div>
 
         {/* Focus & Zen quick toggles only at xl+ (always available in Ver menu) */}
         <button
@@ -556,8 +594,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={cycleTheme}
-          aria-label={`Tema atual: ${theme}. Clique para alternar`}
-          title={`Tema: ${theme === 'light' ? 'Claro' : theme === 'dark' ? 'Escuro' : 'Automático'}`}
+          aria-label={`Tema atual: ${themeLabels[theme]}. Clique para alternar`}
+          title={`Tema: ${themeLabels[theme]}`}
           className="p-1.5 rounded border flex items-center justify-center cursor-pointer transition-colors"
           style={{
             backgroundColor: 'var(--bg-elevated)',
@@ -567,8 +605,12 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           {theme === 'light' ? (
             <Sun className="w-4 h-4" />
+          ) : theme === 'soft-gray' ? (
+            <Contrast className="w-4 h-4 opacity-75" />
           ) : theme === 'dark' ? (
             <Moon className="w-4 h-4" />
+          ) : theme === 'high-contrast' ? (
+            <Contrast className="w-4 h-4" />
           ) : (
             <Monitor className="w-4 h-4" />
           )}
@@ -614,7 +656,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           }}
         >
           <Save className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{dirty ? 'Guardar *' : 'Guardar'}</span>
+          <span>{dirty ? `${t(uiLocale, 'save')} *` : t(uiLocale, 'save')}</span>
         </button>
       </div>
     </header>

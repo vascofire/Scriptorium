@@ -24,6 +24,8 @@ import {
 } from './components/RightAssistant';
 import { StatusBar } from './components/StatusBar';
 import { type MenuAction, TopBar } from './components/TopBar';
+import { SettingsModal } from './components/SettingsModal';
+import { loadEditorSettings, saveEditorSettings, resolveFontFamilyCss } from './utils/appSettings';
 import { DEFAULT_WORK_MODES } from './data/academicCatalog';
 import {
   ARTICLE_TEMPLATES,
@@ -37,16 +39,19 @@ import type {
   CitationStyleId,
   CslReference,
   DocumentMeta,
+  EditorSettings,
   EquationSpec,
   InsertItemKind,
   InstitutionProfile,
   OrthographyMode,
   OutlineNode,
   OutlineTargetKind,
+  PreviewKind,
   ProjectConfig,
   ReadingNoteCard,
   SchemeId,
   StoredFileEntry,
+  TextAlignMode,
   ThemeMode,
   TwentyQTargetId,
   VersionSnapshot,
@@ -57,6 +62,13 @@ import type {
 } from './types/editor';
 import { extractCitedKeysFromHtml } from './utils/citations';
 import { createDefaultChartSpec } from './utils/chartSvg';
+import {
+  clampZoom,
+  DEFAULT_ZOOM,
+  estimatePageCount,
+  stepZoom,
+  ZOOM_STEP,
+} from './utils/editorZoom';
 import {
   buildFilename,
   buildFullMarkdownDocument,
@@ -100,6 +112,7 @@ import {
   savePanelWidth,
   saveRootHandle,
   saveThemePreference,
+  saveZoomPreference,
   seedInitialLibraryIfEmpty,
   verifyDirPermission,
   writeFsFile,
@@ -155,7 +168,9 @@ export default function App() {
   );
 
   const [view, setView] = useState<ViewMode>('editor');
+  const [previewKind, setPreviewKind] = useState<PreviewKind>('paged');
   const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
+  const [zoom, setZoom] = useState<number>(initialPrefs.zoom);
   const [focusMode, setFocusMode] = useState(false);
   const [zenMode, setZenMode] = useState(false);
   const [numberedSections, setNumberedSections] = useState(initialPrefs.numbered);
@@ -173,6 +188,7 @@ export default function App() {
   const [selectedNodeIndex, setSelectedNodeIndex] = useState<number | null>(null);
   const [markdownOutput, setMarkdownOutput] = useState('');
   const [stats, setStats] = useState({ words: 0, chars: 0, readingMinutes: 0 });
+  const [selectedWords, setSelectedWords] = useState(0);
   const [headings, setHeadings] = useState<string[]>([]);
   const [paragraphs, setParagraphs] = useState<string[]>([]);
   const [analysis, setAnalysis] = useState<WritingAnalysisReport>(() =>
@@ -180,12 +196,16 @@ export default function App() {
   );
 
   const [activeBlockTag, setActiveBlockTag] = useState('P');
+  const [activeTextAlign, setActiveTextAlign] = useState<TextAlignMode>('left');
   const [activeFormats, setActiveFormats] = useState({
     bold: false,
     italic: false,
     underline: false,
     strikeThrough: false,
     inlineCode: false,
+    superscript: false,
+    subscript: false,
+    highlight: false,
   });
   const [activeStyleId, setActiveStyleId] = useState<WritingStyleId>('esquema-1');
   const [assistantTab, setAssistantTab] = useState<AssistantTab>('live');
@@ -199,6 +219,17 @@ export default function App() {
     paragraphText: '',
     textBeforeCursor: '',
   });
+
+  const [editorSettings, setEditorSettings] = useState<EditorSettings>(() => loadEditorSettings());
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--editor-font-family', resolveFontFamilyCss(editorSettings.editorFontFamily));
+    root.style.setProperty('--editor-font-size', `${editorSettings.editorFontSizePx}px`);
+    root.style.setProperty('--editor-line-height', String(editorSettings.editorLineHeight));
+    root.style.setProperty('--editor-max-width', `${editorSettings.editorMaxWidthPx}px`);
+  }, [editorSettings]);
 
   // Modals State
   const [srOpen, setSrOpen] = useState(false);
@@ -261,6 +292,24 @@ export default function App() {
     saveChecklistState(checkedChecklistIds);
   }, [checkedChecklistIds]);
 
+  const updateZoom = useCallback((next: number | ((cur: number) => number)) => {
+    setZoom((cur) => {
+      const clamped = clampZoom(typeof next === 'function' ? next(cur) : next);
+      saveZoomPreference(clamped);
+      return clamped;
+    });
+  }, []);
+
+  const handleSelectDisplayMode = useCallback(
+    (nextView: ViewMode, nextPreviewKind?: PreviewKind) => {
+      setView(nextView);
+      if (nextPreviewKind) {
+        setPreviewKind(nextPreviewKind);
+      }
+    },
+    []
+  );
+
   // Theme application on <html>
   useEffect(() => {
     saveThemePreference(theme);
@@ -269,7 +318,10 @@ export default function App() {
         typeof window !== 'undefined' &&
         window.matchMedia('(prefers-color-scheme: dark)').matches;
       const isDark = theme === 'dark' || (theme === 'auto' && prefersDark);
-      document.documentElement.classList.toggle('dark', isDark);
+      const root = document.documentElement;
+      root.classList.toggle('dark', isDark);
+      root.classList.toggle('theme-soft-gray', theme === 'soft-gray');
+      root.classList.toggle('theme-high-contrast', theme === 'high-contrast');
     };
     apply();
     if (theme === 'auto' && typeof window !== 'undefined') {
@@ -394,6 +446,8 @@ export default function App() {
 
   const handleSelectionContext = useCallback((ctx: SelectionContextPayload) => {
     setActiveBlockTag(ctx.activeBlockTag);
+    setActiveTextAlign(ctx.activeTextAlign);
+    setSelectedWords(ctx.selectedWords);
     setActiveFormats(ctx.activeFormats);
     setParagraphCtx(ctx.paragraphCtx);
   }, []);
@@ -933,6 +987,9 @@ export default function App() {
       case 'download-md':
         downloadCurrentMarkdown();
         break;
+      case 'print':
+        window.print();
+        break;
       case 'metadata':
         setMetaRequireTitle(false);
         setMetaModalOpen(true);
@@ -941,14 +998,23 @@ export default function App() {
         setVersions(loadVersionHistory());
         setHistoryOpen(true);
         break;
+      case 'settings':
+        setSettingsModalOpen(true);
+        break;
       case 'undo':
         execEditorCmd('undo');
         break;
       case 'redo':
         execEditorCmd('redo');
         break;
+      case 'select-all':
+        execEditorCmd('selectAll');
+        break;
       case 'find':
         setSrOpen(true);
+        break;
+      case 'transform-case':
+        execEditorCmd('transformCase');
         break;
       case 'clear-format':
         execEditorCmd('removeFormat');
@@ -965,8 +1031,29 @@ export default function App() {
       case 'strike':
         execEditorCmd('strikeThrough');
         break;
+      case 'superscript':
+        execEditorCmd('superscript');
+        break;
+      case 'subscript':
+        execEditorCmd('subscript');
+        break;
+      case 'highlight':
+        execEditorCmd('highlight');
+        break;
       case 'inline-code':
         handleToggleInlineCode();
+        break;
+      case 'align-left':
+        execEditorCmd('alignLeft');
+        break;
+      case 'align-center':
+        execEditorCmd('alignCenter');
+        break;
+      case 'align-right':
+        execEditorCmd('alignRight');
+        break;
+      case 'align-justify':
+        execEditorCmd('alignJustify');
         break;
       case 'h1':
         execEditorCmd('formatBlock', 'H1');
@@ -1027,13 +1114,34 @@ export default function App() {
         showToast('Quebra de página inserida');
         break;
       case 'view-editor':
-        setView('editor');
+        handleSelectDisplayMode('editor');
         break;
       case 'view-preview':
-        setView('preview');
+        handleSelectDisplayMode('preview', 'paged');
         break;
       case 'view-split':
-        setView('split');
+        handleSelectDisplayMode('split');
+        break;
+      case 'view-markdown':
+        handleSelectDisplayMode('preview', 'markdown');
+        break;
+      case 'zoom-in':
+        updateZoom((z) => stepZoom(z, ZOOM_STEP));
+        break;
+      case 'zoom-out':
+        updateZoom((z) => stepZoom(z, -ZOOM_STEP));
+        break;
+      case 'zoom-reset':
+        updateZoom(DEFAULT_ZOOM);
+        break;
+      case 'zoom-75':
+        updateZoom(75);
+        break;
+      case 'zoom-125':
+        updateZoom(125);
+        break;
+      case 'zoom-150':
+        updateZoom(150);
         break;
       case 'toggle-left':
         setLeftOpen((v) => !v);
@@ -1050,8 +1158,14 @@ export default function App() {
       case 'theme-light':
         setTheme('light');
         break;
+      case 'theme-soft-gray':
+        setTheme('soft-gray');
+        break;
       case 'theme-dark':
         setTheme('dark');
+        break;
+      case 'theme-high-contrast':
+        setTheme('high-contrast');
         break;
       case 'theme-auto':
         setTheme('auto');
@@ -1136,11 +1250,23 @@ export default function App() {
       } else if (key === 'k') {
         e.preventDefault();
         setPromptModal({ mode: 'link' });
+      } else if (key === 'p') {
+        e.preventDefault();
+        window.print();
+      } else if (key === '=' || key === '+') {
+        e.preventDefault();
+        updateZoom((z) => stepZoom(z, ZOOM_STEP));
+      } else if (key === '-' || key === '_') {
+        e.preventDefault();
+        updateZoom((z) => stepZoom(z, -ZOOM_STEP));
+      } else if (key === '0') {
+        e.preventDefault();
+        updateZoom(DEFAULT_ZOOM);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [meta, newDoc, performSave, srOpen, zenMode]);
+  }, [meta, newDoc, performSave, srOpen, updateZoom, zenMode]);
 
   // Panel drag resizers
   const startResize = (side: 'left' | 'right', startX: number) => {
@@ -1196,6 +1322,11 @@ export default function App() {
     [activeStyleId, analysis.issues, meta.title, paragraphCtx]
   );
 
+  const estimatedPages = useMemo(() => {
+    const breakMatches = docHtml.match(/data-type="page-break"/g);
+    return estimatePageCount(stats.words, breakMatches ? breakMatches.length : 0);
+  }, [stats.words, docHtml]);
+
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden">
       {/* Hidden file input for menu import */}
@@ -1215,9 +1346,10 @@ export default function App() {
 
       <TopBar
         view={view}
-        onViewChange={setView}
+        previewKind={previewKind}
         theme={theme}
         onThemeChange={setTheme}
+        zoom={zoom}
         focusMode={focusMode}
         onToggleFocus={() => setFocusMode((v) => !v)}
         zenMode={zenMode}
@@ -1232,6 +1364,7 @@ export default function App() {
 
       <FormatToolbar
         activeBlockTag={activeBlockTag}
+        activeTextAlign={activeTextAlign}
         activeFormats={activeFormats}
         workMode={projectConfig.mode}
         orthography={projectConfig.orthography}
@@ -1255,6 +1388,7 @@ export default function App() {
         }}
         onExecCmd={execEditorCmd}
         onToggleInlineCode={handleToggleInlineCode}
+        onTransformCase={() => execEditorCmd('transformCase')}
         onIndent={handleIndent}
         onOutdent={handleOutdent}
         onOpenInsertTable={() => setPromptModal({ mode: 'table' })}
@@ -1374,6 +1508,11 @@ export default function App() {
           initialHtml={INITIAL_SAMPLE_HTML}
           docHtml={docHtml}
           view={view}
+          previewKind={previewKind}
+          onPreviewKindChange={setPreviewKind}
+          theme={theme}
+          zoom={zoom}
+          editorSettings={editorSettings}
           numberedSections={numberedSections}
           focusMode={focusMode}
           meta={meta}
@@ -1465,11 +1604,20 @@ export default function App() {
 
       <StatusBar
         words={stats.words}
+        selectedWords={selectedWords}
         chars={stats.chars}
         readingMinutes={stats.readingMinutes}
+        pageCount={estimatedPages}
+        paragraphIndex={paragraphCtx.paragraphIndex}
+        totalParagraphs={paragraphCtx.totalParagraphs}
         saveStatus={saveStatus}
         filename={buildFilename(meta)}
         dirty={dirty}
+        view={view}
+        previewKind={previewKind}
+        onSelectDisplayMode={handleSelectDisplayMode}
+        zoom={zoom}
+        onZoomChange={updateZoom}
       />
 
       {/* Toast Feedback */}
@@ -1746,6 +1894,78 @@ export default function App() {
       />
       )}
       </Suspense>
+
+      <SettingsModal
+        open={settingsModalOpen}
+        initialSnapshot={{
+          editorSettings,
+          theme,
+          zoom,
+          view,
+          previewKind,
+          numberedSections,
+          focusMode,
+          zenMode,
+          leftOpen,
+          rightOpen,
+          activeStyleId,
+          uiLocale: 'pt',
+          language: 'pt-PT',
+          orthography: 'ao90',
+          workMode: projectConfig.mode,
+          profileId: projectConfig.profileId,
+          citationStyle: projectConfig.citationStyle,
+          methodology: projectConfig.methodology,
+          apaPaperVariant: projectConfig.academicMeta.apaPaperVariant,
+          defaultAuthor: meta.author,
+          defaultInstitution: projectConfig.academicMeta.institution,
+        }}
+        allProfiles={allProfiles}
+        hasCentralFolder={Boolean(rootHandle)}
+        fsSupported={typeof window !== 'undefined' && 'showDirectoryPicker' in window}
+        onClose={() => setSettingsModalOpen(false)}
+        onApply={(next, closeAfter) => {
+          setEditorSettings(saveEditorSettings(next.editorSettings));
+          setTheme(next.theme);
+          setZoom(next.zoom);
+          setView(next.view);
+          setPreviewKind(next.previewKind);
+          setNumberedSections(next.numberedSections);
+          setFocusMode(next.focusMode);
+          setZenMode(next.zenMode);
+          setLeftOpen(next.leftOpen);
+          setRightOpen(next.rightOpen);
+          setActiveStyleId(next.activeStyleId);
+          setProjectConfig((p) => ({
+            ...p,
+            mode: next.workMode,
+            profileId: next.profileId,
+            citationStyle: next.citationStyle,
+            methodology: next.methodology,
+            academicMeta: {
+              ...p.academicMeta,
+              apaPaperVariant: next.apaPaperVariant,
+              institution: next.defaultInstitution,
+            },
+          }));
+          setMeta((m) => ({ ...m, author: next.defaultAuthor }));
+          if (closeAfter) setSettingsModalOpen(false);
+          showToast('Configurações aplicadas com sucesso');
+        }}
+        onOpenFolder={handlePickCentralFolder}
+        onOpenProfileModal={() => setProfileModalOpen(true)}
+        onResetPanelWidths={() => showToast('Larguras de painel repostas')}
+        onClearAutosaveDraft={() => {
+          localStorage.removeItem('scriptorium-autosave-draft-v1');
+          showToast('Rascunho local limpo');
+        }}
+        onFactoryReset={() => {
+          localStorage.clear();
+          setEditorSettings(loadEditorSettings());
+          showToast('Reposição de fábrica concluída');
+          setSettingsModalOpen(false);
+        }}
+      />
     </div>
   );
 }

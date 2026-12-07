@@ -1,6 +1,8 @@
 export type OutputFormat = 'free' | 'jekyll';
 export type ViewMode = 'editor' | 'preview' | 'split';
-export type ThemeMode = 'auto' | 'light' | 'dark';
+export type PreviewKind = 'paged' | 'markdown';
+export type ThemeMode = 'auto' | 'light' | 'soft-gray' | 'dark' | 'high-contrast';
+export type TextAlignMode = 'left' | 'center' | 'right' | 'justify';
 
 export interface DocumentMeta {
   layout: 'post' | 'page';
@@ -616,3 +618,26 @@ export interface JuryQuestion {
   sourceRef: SourceRef;
 }
 
+export type EditorFontFamilyId =
+  | 'Source Serif 4'
+  | 'Plus Jakarta Sans'
+  | 'Fraunces'
+  | 'Georgia'
+  | 'JetBrains Mono';
+
+export interface EditorSettings {
+  editorFontFamily: EditorFontFamilyId;
+  editorFontSizePx: number;
+  editorLineHeight: number;
+  editorMaxWidthPx: number;
+  spellcheckEnabled: boolean;
+  orthographyCheckEnabled: boolean;
+  liveAnalysisEnabled: boolean;
+  inlineIssueHighlights: boolean;
+  autosaveEnabled: boolean;
+  autosaveIntervalSec: number;
+  maxVersionHistory: number;
+  defaultOutputFormat: OutputFormat;
+  showStatusMetrics: boolean;
+  defaultStyleId: WritingStyleId;
+}

@@ -6,11 +6,13 @@ import { history, redo, undo } from '@tiptap/pm/history';
 import { keymap } from '@tiptap/pm/keymap';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from '@tiptap/pm/schema-list';
 import {
+  AllSelection,
   EditorState,
   NodeSelection,
   Plugin,
   PluginKey,
   TextSelection,
+  type Transaction,
 } from '@tiptap/pm/state';
 import { tableEditing } from '@tiptap/pm/tables';
 import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
@@ -21,8 +23,10 @@ import type {
   DiagnosticIssue,
   EquationSpec,
   InsertItemKind,
+  TextAlignMode,
 } from '../types/editor';
 import { formatInlineCitation } from '../utils/citations';
+import { detectNextCaseTarget, transformTextForCaseTarget } from '../utils/editorZoom';
 import {
   changeHeadingLevelDOM,
   computeIndentPx,
@@ -40,12 +44,17 @@ import {
 
 export interface SelectionContextPayload {
   activeBlockTag: string;
+  activeTextAlign: TextAlignMode;
+  selectedWords: number;
   activeFormats: {
     bold: boolean;
     italic: boolean;
     underline: boolean;
     strikeThrough: boolean;
     inlineCode: boolean;
+    superscript: boolean;
+    subscript: boolean;
+    highlight: boolean;
   };
   paragraphCtx: {
     blockTag: string;
@@ -55,6 +64,68 @@ export interface SelectionContextPayload {
     paragraphText: string;
     textBeforeCursor: string;
   };
+}
+
+function applyBlockTextAlign(
+  state: EditorState,
+  dispatch: ((tr: Transaction) => void) | undefined,
+  align: TextAlignMode
+): boolean {
+  const { from, to } = state.selection;
+  let tr = state.tr;
+  let changed = false;
+  const nextAlign = align === 'left' ? null : align;
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (node.type.name === 'paragraph' || node.type.name === 'heading') {
+      if (node.attrs.textAlign !== nextAlign) {
+        tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, textAlign: nextAlign });
+        changed = true;
+      }
+      return false;
+    }
+    return true;
+  });
+  if (changed && dispatch) dispatch(tr);
+  return changed;
+}
+
+function applySelectionCaseTransform(
+  state: EditorState,
+  dispatch: ((tr: Transaction) => void) | undefined
+): boolean {
+  const { from, to, empty } = state.selection;
+  if (empty) return false;
+  const fullText = state.doc.textBetween(from, to, ' ');
+  const target = detectNextCaseTarget(fullText);
+  if (!target) return false;
+
+  const replacements: { start: number; end: number; text: string; marks: readonly any[] }[] = [];
+  let wordOffset = 0;
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isText || !node.text) return true;
+    const start = Math.max(from, pos);
+    const end = Math.min(to, pos + node.text.length);
+    if (start >= end) return true;
+    const seg = node.text.slice(start - pos, end - pos);
+    const res = transformTextForCaseTarget(seg, target, wordOffset);
+    wordOffset += res.wordsProcessed;
+    if (res.text !== seg) {
+      replacements.push({ start, end, text: res.text, marks: node.marks });
+    }
+    return true;
+  });
+
+  if (replacements.length === 0) return false;
+  if (dispatch) {
+    let tr = state.tr;
+    for (let i = replacements.length - 1; i >= 0; i--) {
+      const r = replacements[i];
+      tr = tr.replaceWith(r.start, r.end, state.schema.text(r.text, r.marks));
+    }
+    tr = tr.setSelection(TextSelection.create(tr.doc, from, to));
+    dispatch(tr);
+  }
+  return true;
 }
 
 export interface ProseMirrorController {
@@ -88,6 +159,8 @@ interface ProseMirrorEditorProps {
   initialHtml: string;
   className?: string;
   focusMode: boolean;
+  spellcheckEnabled?: boolean;
+  inlineIssueHighlights?: boolean;
   issues: DiagnosticIssue[];
   citations: CslReference[];
   citationStyle: CitationStyleId;
@@ -200,6 +273,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       initialHtml,
       className = '',
       focusMode,
+      spellcheckEnabled = true,
+      inlineIssueHighlights = true,
       issues,
       citations,
       citationStyle,
@@ -221,7 +296,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       citations,
       citationStyle,
       focusMode,
-      issues,
+      issues: inlineIssueHighlights ? issues : [],
     });
     latestCallbacks.current = {
       onDocChange,
@@ -231,7 +306,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       citations,
       citationStyle,
       focusMode,
-      issues,
+      issues: inlineIssueHighlights ? issues : [],
     };
 
     const [mentionState, setMentionState] = useState<{
@@ -297,15 +372,27 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
 
       const paragraphText = parent.textContent || '';
       const textBeforeCursor = paragraphText.slice(0, $from.parentOffset);
+      const selectedText = selection.empty
+        ? ''
+        : state.doc.textBetween(selection.from, selection.to, ' ').trim();
+      const selectedWords = selectedText ? selectedText.split(/\s+/).filter(Boolean).length : 0;
+      const rawAlign = parent.attrs?.textAlign as string | null | undefined;
+      const activeTextAlign: TextAlignMode =
+        rawAlign === 'center' || rawAlign === 'right' || rawAlign === 'justify' ? rawAlign : 'left';
 
       latestCallbacks.current.onSelectionContext({
         activeBlockTag,
+        activeTextAlign,
+        selectedWords,
         activeFormats: {
           bold: hasMark('strong'),
           italic: hasMark('em'),
           underline: hasMark('underline'),
           strikeThrough: hasMark('strike'),
           inlineCode: hasMark('code'),
+          superscript: hasMark('superscript'),
+          subscript: hasMark('subscript'),
+          highlight: hasMark('highlight'),
         },
         paragraphCtx: {
           blockTag: activeBlockTag,
@@ -378,6 +465,12 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             'Mod-i': toggleMark(scriptoriumSchema.marks.em),
             'Mod-u': toggleMark(scriptoriumSchema.marks.underline),
             'Mod-`': toggleMark(scriptoriumSchema.marks.code),
+            'Shift-Mod-h': toggleMark(scriptoriumSchema.marks.highlight),
+            'Shift-Mod-l': (s, d) => applyBlockTextAlign(s, d, 'left'),
+            'Shift-Mod-e': (s, d) => applyBlockTextAlign(s, d, 'center'),
+            'Shift-Mod-r': (s, d) => applyBlockTextAlign(s, d, 'right'),
+            'Shift-Mod-j': (s, d) => applyBlockTextAlign(s, d, 'justify'),
+            'Shift-F3': (s, d) => applySelectionCaseTransform(s, d),
             Enter: splitListItem(scriptoriumSchema.nodes.list_item),
             Tab: sinkListItem(scriptoriumSchema.nodes.list_item),
             'Shift-Tab': liftListItem(scriptoriumSchema.nodes.list_item),
@@ -397,6 +490,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           role: 'textbox',
           'aria-multiline': 'true',
           'aria-label': 'Área de edição do artigo',
+          spellcheck: spellcheckEnabled ? 'true' : 'false',
         },
         dispatchTransaction(tr) {
           const nextState = view.state.apply(tr);
@@ -495,12 +589,25 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Push decoration updates when focusMode or issues change
+    // Push decoration updates when focusMode, inlineIssueHighlights, or issues change
     useEffect(() => {
       const view = viewRef.current;
       if (!view) return;
-      view.dispatch(view.state.tr.setMeta(decoPluginKey, { focusMode, issues }));
-    }, [focusMode, issues]);
+      view.dispatch(
+        view.state.tr.setMeta(decoPluginKey, {
+          focusMode,
+          issues: inlineIssueHighlights ? issues : [],
+        })
+      );
+    }, [focusMode, inlineIssueHighlights, issues]);
+
+    // Sync browser spellcheck attribute
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      view.dom.spellcheck = spellcheckEnabled;
+      view.dom.setAttribute('spellcheck', spellcheckEnabled ? 'true' : 'false');
+    }, [spellcheckEnabled]);
 
     const applyDomMutatedDoc = (mutator: (container: HTMLElement) => boolean): boolean => {
       const view = viewRef.current;
@@ -554,6 +661,33 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             break;
           case 'inlineCode':
             toggleMark(marks.code)(state, dispatch);
+            break;
+          case 'superscript':
+            toggleMark(marks.superscript)(state, dispatch);
+            break;
+          case 'subscript':
+            toggleMark(marks.subscript)(state, dispatch);
+            break;
+          case 'highlight':
+            toggleMark(marks.highlight)(state, dispatch);
+            break;
+          case 'alignLeft':
+            applyBlockTextAlign(state, dispatch, 'left');
+            break;
+          case 'alignCenter':
+            applyBlockTextAlign(state, dispatch, 'center');
+            break;
+          case 'alignRight':
+            applyBlockTextAlign(state, dispatch, 'right');
+            break;
+          case 'alignJustify':
+            applyBlockTextAlign(state, dispatch, 'justify');
+            break;
+          case 'selectAll':
+            dispatch(state.tr.setSelection(new AllSelection(state.doc)));
+            break;
+          case 'transformCase':
+            applySelectionCaseTransform(state, dispatch);
             break;
           case 'undo':
             undo(state, dispatch);

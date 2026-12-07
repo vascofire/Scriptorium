@@ -15,9 +15,22 @@ const rawNodes = {
   paragraph: {
     content: 'inline*',
     group: 'block',
-    parseDOM: [{ tag: 'p' }],
-    toDOM() {
-      return ['p', 0] as const;
+    attrs: {
+      textAlign: { default: null },
+    },
+    parseDOM: [
+      {
+        tag: 'p',
+        getAttrs(dom: HTMLElement | string) {
+          if (typeof dom === 'string') return {};
+          return { textAlign: dom.style.textAlign || null };
+        },
+      },
+    ],
+    toDOM(node: PmNode) {
+      return node.attrs.textAlign
+        ? (['p', { style: `text-align: ${node.attrs.textAlign};` }, 0] as const)
+        : (['p', 0] as const);
     },
   },
   blockquote: {
@@ -65,20 +78,61 @@ const rawNodes = {
     },
   },
   heading: {
-    attrs: { level: { default: 1 } },
+    attrs: {
+      level: { default: 1 },
+      textAlign: { default: null },
+    },
     content: 'inline*',
     group: 'block',
     defining: true,
     parseDOM: [
-      { tag: 'h1', attrs: { level: 1 } },
-      { tag: 'h2', attrs: { level: 2 } },
-      { tag: 'h3', attrs: { level: 3 } },
-      { tag: 'h4', attrs: { level: 4 } },
-      { tag: 'h5', attrs: { level: 5 } },
-      { tag: 'h6', attrs: { level: 6 } },
+      {
+        tag: 'h1',
+        getAttrs: (dom: HTMLElement | string) => ({
+          level: 1,
+          textAlign: typeof dom !== 'string' ? dom.style.textAlign || null : null,
+        }),
+      },
+      {
+        tag: 'h2',
+        getAttrs: (dom: HTMLElement | string) => ({
+          level: 2,
+          textAlign: typeof dom !== 'string' ? dom.style.textAlign || null : null,
+        }),
+      },
+      {
+        tag: 'h3',
+        getAttrs: (dom: HTMLElement | string) => ({
+          level: 3,
+          textAlign: typeof dom !== 'string' ? dom.style.textAlign || null : null,
+        }),
+      },
+      {
+        tag: 'h4',
+        getAttrs: (dom: HTMLElement | string) => ({
+          level: 4,
+          textAlign: typeof dom !== 'string' ? dom.style.textAlign || null : null,
+        }),
+      },
+      {
+        tag: 'h5',
+        getAttrs: (dom: HTMLElement | string) => ({
+          level: 5,
+          textAlign: typeof dom !== 'string' ? dom.style.textAlign || null : null,
+        }),
+      },
+      {
+        tag: 'h6',
+        getAttrs: (dom: HTMLElement | string) => ({
+          level: 6,
+          textAlign: typeof dom !== 'string' ? dom.style.textAlign || null : null,
+        }),
+      },
     ],
     toDOM(node: PmNode) {
-      return [`h${node.attrs.level}`, 0] as const;
+      return node.attrs.textAlign
+        ? ([`h${node.attrs.level}`, { style: `text-align: ${node.attrs.textAlign};` }, 0] as const)
+        : ([`h${node.attrs.level}`, 0] as const);
     },
   },
   code_block: {
@@ -203,6 +257,7 @@ const rawNodes = {
     parseDOM: [
       {
         tag: 'sup[data-type="footnote"]',
+        priority: 60,
         getAttrs(dom: HTMLElement | string) {
           if (typeof dom === 'string') return {};
           return {
@@ -433,6 +488,26 @@ const marks = {
     parseDOM: [{ tag: 'code' }],
     toDOM() {
       return ['code', 0] as const;
+    },
+  },
+  superscript: {
+    excludes: 'subscript',
+    parseDOM: [{ tag: 'sup:not([data-type="footnote"])', priority: 40 }],
+    toDOM() {
+      return ['sup', 0] as const;
+    },
+  },
+  subscript: {
+    excludes: 'superscript',
+    parseDOM: [{ tag: 'sub' }],
+    toDOM() {
+      return ['sub', 0] as const;
+    },
+  },
+  highlight: {
+    parseDOM: [{ tag: 'mark' }],
+    toDOM() {
+      return ['mark', 0] as const;
     },
   },
   link: {

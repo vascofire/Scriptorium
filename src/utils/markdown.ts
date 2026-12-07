@@ -486,6 +486,10 @@ function inlineNodeToMd(node: Node): string {
       const alt = el.getAttribute('alt') || '';
       return src ? `![${alt}](${src})` : '';
     }
+    case 'sub':
+      return `<sub>${inlineChildrenToMd(el)}</sub>`;
+    case 'mark':
+      return `<mark>${inlineChildrenToMd(el)}</mark>`;
     case 'span':
     case 'sup': {
       const dt = el.getAttribute('data-type');
@@ -505,6 +509,9 @@ function inlineNodeToMd(node: Node): string {
       if (dt === 'equation') {
         const latex = el.getAttribute('data-latex') || '';
         return `$${latex}$`;
+      }
+      if (el.tagName.toLowerCase() === 'sup') {
+        return `<sup>${inlineChildrenToMd(el)}</sup>`;
       }
       return inlineChildrenToMd(el);
     }

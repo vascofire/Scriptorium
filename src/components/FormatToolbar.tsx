@@ -1,12 +1,18 @@
 import React from 'react';
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   AtSign,
   Bold,
+  CaseSensitive,
   CheckSquare,
   Code,
   Code2,
   Eraser,
   FilePlus,
+  Highlighter,
   Image as ImageIcon,
   IndentDecrease,
   IndentIncrease,
@@ -23,21 +29,27 @@ import {
   Search,
   Sigma,
   Strikethrough,
+  Subscript,
+  Superscript,
   Table,
   Underline,
   Undo2,
 } from 'lucide-react';
 import { DEFAULT_WORK_MODES } from '../data/academicCatalog';
-import type { OrthographyMode, WorkModeId } from '../types/editor';
+import type { OrthographyMode, TextAlignMode, WorkModeId } from '../types/editor';
 
 interface FormatToolbarProps {
   activeBlockTag: string;
+  activeTextAlign: TextAlignMode;
   activeFormats: {
     bold: boolean;
     italic: boolean;
     underline: boolean;
     strikeThrough: boolean;
     inlineCode: boolean;
+    superscript: boolean;
+    subscript: boolean;
+    highlight: boolean;
   };
   workMode: WorkModeId;
   orthography: OrthographyMode;
@@ -45,6 +57,7 @@ interface FormatToolbarProps {
   onChangeOrthography: (o: OrthographyMode) => void;
   onExecCmd: (cmd: string, value?: string) => void;
   onToggleInlineCode: () => void;
+  onTransformCase: () => void;
   onIndent: () => void;
   onOutdent: () => void;
   onOpenInsertTable: () => void;
@@ -62,6 +75,7 @@ interface FormatToolbarProps {
 
 export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   activeBlockTag,
+  activeTextAlign,
   activeFormats,
   workMode,
   orthography,
@@ -69,6 +83,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   onChangeOrthography,
   onExecCmd,
   onToggleInlineCode,
+  onTransformCase,
   onIndent,
   onOutdent,
   onOpenInsertTable,
@@ -210,6 +225,90 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         className={cmdBtnClass(activeFormats.inlineCode)}
       >
         <Code2 className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        data-cmd="superscript"
+        aria-label="Sobrescrito"
+        title="Sobrescrito (x²)"
+        onClick={() => onExecCmd('superscript')}
+        className={cmdBtnClass(activeFormats.superscript)}
+      >
+        <Superscript className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        data-cmd="subscript"
+        aria-label="Subscrito"
+        title="Subscrito (x₂)"
+        onClick={() => onExecCmd('subscript')}
+        className={cmdBtnClass(activeFormats.subscript)}
+      >
+        <Subscript className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        data-cmd="highlight"
+        aria-label="Realçar texto"
+        title="Realçar texto (Ctrl+Shift+H)"
+        onClick={() => onExecCmd('highlight')}
+        className={cmdBtnClass(activeFormats.highlight)}
+      >
+        <Highlighter className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        data-cmd="transformCase"
+        aria-label="Alternar maiúsculas e minúsculas"
+        title="Alternar Maiúsculas / Minúsculas / Título (Shift+F3)"
+        onClick={onTransformCase}
+        className={cmdBtnClass()}
+      >
+        <CaseSensitive className="w-3.5 h-3.5" />
+      </button>
+
+      <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+
+      {/* Text alignment */}
+      <button
+        type="button"
+        data-cmd="alignLeft"
+        aria-label="Alinhar à esquerda"
+        title="Alinhar à esquerda (Ctrl+Shift+L)"
+        onClick={() => onExecCmd('alignLeft')}
+        className={cmdBtnClass(activeTextAlign === 'left')}
+      >
+        <AlignLeft className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        data-cmd="alignCenter"
+        aria-label="Centrar"
+        title="Centrar (Ctrl+Shift+E)"
+        onClick={() => onExecCmd('alignCenter')}
+        className={cmdBtnClass(activeTextAlign === 'center')}
+      >
+        <AlignCenter className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        data-cmd="alignRight"
+        aria-label="Alinhar à direita"
+        title="Alinhar à direita (Ctrl+Shift+R)"
+        onClick={() => onExecCmd('alignRight')}
+        className={cmdBtnClass(activeTextAlign === 'right')}
+      >
+        <AlignRight className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
+        data-cmd="alignJustify"
+        aria-label="Justificar"
+        title="Justificar (Ctrl+Shift+J)"
+        onClick={() => onExecCmd('alignJustify')}
+        className={cmdBtnClass(activeTextAlign === 'justify')}
+      >
+        <AlignJustify className="w-3.5 h-3.5" />
       </button>
 
       <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />

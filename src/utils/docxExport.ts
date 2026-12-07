@@ -243,7 +243,17 @@ function collectInlineRunsFromHtmlNode(
   citationStyle: CitationStyleId,
   libMap: Map<string, CslReference>,
   numericOrderMap: Map<string, number>,
-  styleFlags: { bold?: boolean; italics?: boolean; underline?: boolean; strike?: boolean; code?: boolean; sizePt?: number } = {}
+  styleFlags: {
+    bold?: boolean;
+    italics?: boolean;
+    underline?: boolean;
+    strike?: boolean;
+    code?: boolean;
+    superScript?: boolean;
+    subScript?: boolean;
+    highlight?: boolean;
+    sizePt?: number;
+  } = {}
 ): TextRun[] {
   const runs: TextRun[] = [];
   const baseFont = styleFlags.code ? 'Courier New' : profile.typography.fontFamily;
@@ -261,6 +271,9 @@ function collectInlineRunsFromHtmlNode(
           italics: styleFlags.italics,
           underline: styleFlags.underline ? {} : undefined,
           strike: styleFlags.strike,
+          superScript: styleFlags.superScript,
+          subScript: styleFlags.subScript,
+          highlight: styleFlags.highlight ? 'yellow' : undefined,
         })
       );
     }
@@ -328,6 +341,9 @@ function collectInlineRunsFromHtmlNode(
     underline: styleFlags.underline || tag === 'u',
     strike: styleFlags.strike || tag === 'del' || tag === 's' || tag === 'strike',
     code: styleFlags.code || tag === 'code',
+    superScript: styleFlags.superScript || (tag === 'sup' && el.getAttribute('data-type') !== 'footnote'),
+    subScript: styleFlags.subScript || tag === 'sub',
+    highlight: styleFlags.highlight || tag === 'mark',
   };
 
   el.childNodes.forEach((child) => {
@@ -877,13 +893,26 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           ? `${counters.slice(0, lvl).join('.')} `
           : '';
         const txt = `${numPrefix}${(el.textContent || '').trim()}`;
+        const explicitAlign = (el as HTMLElement).style?.textAlign;
+        const headingAlign =
+          explicitAlign === 'center'
+            ? AlignmentType.CENTER
+            : explicitAlign === 'right'
+            ? AlignmentType.RIGHT
+            : explicitAlign === 'justify'
+            ? AlignmentType.JUSTIFIED
+            : explicitAlign === 'left'
+            ? AlignmentType.LEFT
+            : lvl === 1 && profile.headings.h1Centered
+            ? AlignmentType.CENTER
+            : AlignmentType.LEFT;
 
         bodyChildren.push(
           new Paragraph({
             heading: headingMap[lvl],
             keepNext: profile.pagination.keepHeadingsWithNext,
             pageBreakBefore: lvl === 1 && profile.headings.primarySectionNewPage && bodyChildren.length > 0,
-            alignment: lvl === 1 && profile.headings.h1Centered ? AlignmentType.CENTER : AlignmentType.LEFT,
+            alignment: headingAlign,
             spacing: {
               before: 240,
               after: 120,
@@ -1105,11 +1134,22 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       // Default paragraph
       const runs = collectInlineRunsFromHtmlNode(el, profile, citationStyle, libMap, numericOrderMap);
       if (runs.length > 0) {
+        const explicitAlign = (el as HTMLElement).style?.textAlign;
+        const paraAlign =
+          explicitAlign === 'center'
+            ? AlignmentType.CENTER
+            : explicitAlign === 'right'
+            ? AlignmentType.RIGHT
+            : explicitAlign === 'justify'
+            ? AlignmentType.JUSTIFIED
+            : explicitAlign === 'left'
+            ? AlignmentType.LEFT
+            : profile.standardFamily.startsWith('apa')
+            ? AlignmentType.LEFT
+            : AlignmentType.JUSTIFIED;
         bodyChildren.push(
           new Paragraph({
-            alignment: profile.standardFamily.startsWith('apa')
-              ? AlignmentType.LEFT
-              : AlignmentType.JUSTIFIED,
+            alignment: paraAlign,
             widowControl: profile.pagination.widowOrphanControl,
             indent:
               profile.typography.firstLineIndentCm > 0

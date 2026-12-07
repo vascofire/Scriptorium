@@ -5,11 +5,15 @@ import type {
   CslReference,
   DiagnosticIssue,
   DocumentMeta,
+  EditorSettings,
   EquationSpec,
   InstitutionProfile,
+  PreviewKind,
   ProjectConfig,
+  ThemeMode,
   ViewMode,
 } from '../types/editor';
+import { resolveFontFamilyCss } from '../utils/appSettings';
 import { extractDocumentIndices } from '../utils/academicEngine';
 import {
   extractCitedKeysFromHtml,
@@ -27,6 +31,11 @@ interface EditorWorkspaceProps {
   initialHtml: string;
   docHtml: string;
   view: ViewMode;
+  previewKind: PreviewKind;
+  onPreviewKindChange: (kind: PreviewKind) => void;
+  theme: ThemeMode;
+  zoom: number;
+  editorSettings: EditorSettings;
   numberedSections: boolean;
   focusMode: boolean;
   meta: DocumentMeta;
@@ -54,6 +63,11 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   initialHtml,
   docHtml,
   view,
+  previewKind,
+  onPreviewKindChange,
+  theme,
+  zoom,
+  editorSettings,
   numberedSections,
   focusMode,
   meta,
@@ -81,7 +95,6 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const [replaceFeedback, setReplaceFeedback] = useState<string>('');
   const [isDragOver, setIsDragOver] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
-  const [previewKind, setPreviewKind] = useState<'paged' | 'markdown'>('paged');
 
   const indices = useMemo(() => extractDocumentIndices(docHtml), [docHtml]);
   const sortedRefs = useMemo(() => {
@@ -131,6 +144,14 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     if (activeProfile.pagination.runningHeadMode === 'section-title') return meta.title;
     return '';
   }, [projectConfig.academicMeta.runningHeadShort, activeProfile, meta.title]);
+
+  const zoomRatio = Math.max(0.5, Math.min(2, zoom / 100));
+  const pagedPaperClass =
+    theme === 'soft-gray'
+      ? 'bg-[#E2E5E9] text-[#16181D] border-[#B8BDC5]'
+      : theme === 'high-contrast'
+      ? 'bg-white text-black border-2 border-black'
+      : 'bg-white text-slate-900 border-slate-300';
 
   return (
     <main
@@ -291,22 +312,36 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             </div>
           </div>
 
-          <ProseMirrorEditor
-            ref={pmRef}
-            initialHtml={initialHtml}
-            focusMode={focusMode}
-            issues={issues}
-            citations={citations}
-            citationStyle={projectConfig.citationStyle}
-            onDocChange={onDocChange}
-            onSelectionContext={onSelectionContext}
-            onContextMenu={onEditorContextMenu}
-            onEditEquation={onEditEquation}
-            onEditChart={onEditChart}
-            className={`editor-page ${numberedSections ? 'numbered' : ''} ${
-              focusMode ? 'focus-mode' : ''
-            } ${view === 'split' ? 'split-view' : ''}`}
-          />
+          <div
+            style={
+              {
+                zoom: zoomRatio,
+                '--editor-font-family': resolveFontFamilyCss(editorSettings.editorFontFamily),
+                '--editor-font-size': `${editorSettings.editorFontSizePx}px`,
+                '--editor-line-height': String(editorSettings.editorLineHeight),
+                '--editor-max-width': `${editorSettings.editorMaxWidthPx}px`,
+              } as React.CSSProperties
+            }
+          >
+            <ProseMirrorEditor
+              ref={pmRef}
+              initialHtml={initialHtml}
+              focusMode={focusMode}
+              spellcheckEnabled={editorSettings.spellcheckEnabled}
+              inlineIssueHighlights={editorSettings.inlineIssueHighlights}
+              issues={issues}
+              citations={citations}
+              citationStyle={projectConfig.citationStyle}
+              onDocChange={onDocChange}
+              onSelectionContext={onSelectionContext}
+              onContextMenu={onEditorContextMenu}
+              onEditEquation={onEditEquation}
+              onEditChart={onEditChart}
+              className={`editor-page ${numberedSections ? 'numbered' : ''} ${
+                focusMode ? 'focus-mode' : ''
+              } ${view === 'split' ? 'split-view' : ''}`}
+            />
+          </div>
         </div>
 
         {/* Preview Area: Paged Academic View OR Markdown GFM */}
@@ -333,7 +368,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setPreviewKind('paged')}
+                  onClick={() => onPreviewKindChange('paged')}
                   className="flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer"
                   style={{
                     backgroundColor:
@@ -347,7 +382,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPreviewKind('markdown')}
+                  onClick={() => onPreviewKindChange('markdown')}
                   className="flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer"
                   style={{
                     backgroundColor:
@@ -394,13 +429,14 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 {markdownOutput}
               </pre>
             ) : (
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                {/* Page 1: Cover Sheet (when enabled) */}
-                {activeProfile.cover.enabled && (
-                  <div
-                    className="max-w-[740px] mx-auto bg-white text-slate-900 border border-slate-300 shadow-md flex flex-col justify-between min-h-[960px]"
+              <div className="flex-1 overflow-y-auto p-6">
+                <div className="space-y-6" style={{ zoom: zoomRatio }}>
+                  {/* Page 1: Cover Sheet (when enabled) */}
+                  {activeProfile.cover.enabled && (
+                    <div
+                      className={`max-w-[740px] mx-auto border shadow-md flex flex-col justify-between min-h-[960px] ${pagedPaperClass}`}
                     style={{
-                      padding: `${activeProfile.page.marginTopCm}cm ${activeProfile.page.marginRightCm}cm ${activeProfile.page.marginBottomCm}cm ${activeProfile.page.marginLeftCm}cm`,
+                      padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
                       fontFamily: activeProfile.typography.fontFamily,
                       fontSize: `${activeProfile.typography.fontSizePt}pt`,
                       lineHeight: activeProfile.typography.lineSpacing,
@@ -494,9 +530,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 {/* Page 2: Pre-textual (Abstract & Auto Indices) */}
                 {(activeProfile.cover.includeAbstract || activeProfile.cover.includeToc) && (
                   <div
-                    className="max-w-[740px] mx-auto bg-white text-slate-900 border border-slate-300 shadow-md space-y-5"
+                    className={`max-w-[740px] mx-auto border shadow-md space-y-5 ${pagedPaperClass}`}
                     style={{
-                      padding: `${activeProfile.page.marginTopCm}cm ${activeProfile.page.marginRightCm}cm ${activeProfile.page.marginBottomCm}cm ${activeProfile.page.marginLeftCm}cm`,
+                      padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
                       fontFamily: activeProfile.typography.fontFamily,
                       fontSize: `${activeProfile.typography.fontSizePt}pt`,
                       lineHeight: activeProfile.typography.lineSpacing,
@@ -554,9 +590,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
 
                 {/* Body Page Preview + Formatted References */}
                 <div
-                  className="max-w-[740px] mx-auto bg-white text-slate-900 border border-slate-300 shadow-md paged-body-preview"
+                  className={`max-w-[740px] mx-auto border shadow-md paged-body-preview ${pagedPaperClass}`}
                   style={{
-                    padding: `${activeProfile.page.marginTopCm}cm ${activeProfile.page.marginRightCm}cm ${activeProfile.page.marginBottomCm}cm ${activeProfile.page.marginLeftCm}cm`,
+                    padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
                     fontFamily: activeProfile.typography.fontFamily,
                     fontSize: `${activeProfile.typography.fontSizePt}pt`,
                     lineHeight: activeProfile.typography.lineSpacing,
@@ -592,6 +628,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                       </div>
                     </div>
                   )}
+                </div>
                 </div>
               </div>
             )}

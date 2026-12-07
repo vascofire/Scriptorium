@@ -13,6 +13,7 @@ const LEFT_W_KEY = 'editor-leftW';
 const RIGHT_W_KEY = 'editor-rightW';
 const THEME_KEY = 'editor-theme';
 const NUMBERED_KEY = 'editor-numbered';
+const ZOOM_KEY = 'editor-zoom';
 
 export interface AutosaveDraft {
   meta: DocumentMeta;
@@ -339,15 +340,19 @@ export function loadVersionHistory(): VersionSnapshot[] {
   }
 }
 
-export function pushVersionSnapshot(snapshot: Omit<VersionSnapshot, 'id'>): VersionSnapshot[] {
+export function pushVersionSnapshot(
+  snapshot: Omit<VersionSnapshot, 'id'>,
+  maxEntries = 20
+): VersionSnapshot[] {
   const current = loadVersionHistory();
+  const limit = Math.max(5, Math.min(50, Math.round(maxEntries)));
   const next: VersionSnapshot[] = [
     {
       ...snapshot,
       id: `ver-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     },
     ...current,
-  ].slice(0, 20);
+  ].slice(0, limit);
   try {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
   } catch {
@@ -389,22 +394,32 @@ export function loadPreferences(): {
   rightW: number;
   theme: ThemeMode;
   numbered: boolean;
+  zoom: number;
 } {
   try {
     const leftW = Number(localStorage.getItem(LEFT_W_KEY)) || 276;
     const rightW = Number(localStorage.getItem(RIGHT_W_KEY)) || 360;
     const themeRaw = localStorage.getItem(THEME_KEY);
     const theme: ThemeMode =
-      themeRaw === 'light' || themeRaw === 'dark' || themeRaw === 'auto' ? themeRaw : 'light';
+      themeRaw === 'light' ||
+      themeRaw === 'soft-gray' ||
+      themeRaw === 'dark' ||
+      themeRaw === 'high-contrast' ||
+      themeRaw === 'auto'
+        ? themeRaw
+        : 'light';
     const numbered = localStorage.getItem(NUMBERED_KEY) === 'true';
+    const zoomRaw = Number(localStorage.getItem(ZOOM_KEY));
+    const zoom = Number.isFinite(zoomRaw) && zoomRaw >= 50 && zoomRaw <= 200 ? Math.round(zoomRaw) : 100;
     return {
       leftW: Math.min(440, Math.max(210, leftW)),
       rightW: Math.min(520, Math.max(270, rightW)),
       theme,
       numbered,
+      zoom,
     };
   } catch {
-    return { leftW: 276, rightW: 360, theme: 'light', numbered: false };
+    return { leftW: 276, rightW: 360, theme: 'light', numbered: false, zoom: 100 };
   }
 }
 
@@ -427,6 +442,14 @@ export function saveThemePreference(theme: ThemeMode): void {
 export function saveNumberedPreference(numbered: boolean): void {
   try {
     localStorage.setItem(NUMBERED_KEY, String(numbered));
+  } catch {
+    // ignore
+  }
+}
+
+export function saveZoomPreference(zoom: number): void {
+  try {
+    localStorage.setItem(ZOOM_KEY, String(Math.round(zoom)));
   } catch {
     // ignore
   }
