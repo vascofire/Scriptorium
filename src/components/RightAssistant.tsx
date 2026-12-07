@@ -403,12 +403,12 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           [
             { id: 'planejar', label: 'Planejar' },
             { id: 'live', label: 'Ao Vivo' },
+            { id: 'referencia', label: 'Guia' },
             { id: 'citacoes', label: 'Citações' },
             {
               id: 'revisao',
               label: totalAlertCount > 0 ? `Banca (${totalAlertCount})` : 'Banca',
             },
-            { id: 'referencia', label: 'Guia' },
           ] as { id: AssistantTab; label: string }[]
         ).map((tab) => (
           <button
