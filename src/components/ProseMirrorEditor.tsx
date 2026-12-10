@@ -735,8 +735,113 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         ],
       });
 
+      const decodeSvgElement = (svgDataUrl: string): SVGSVGElement | null => {
+        const prefix = 'data:image/svg+xml;charset=utf-8,';
+        if (!svgDataUrl || !svgDataUrl.startsWith(prefix)) return null;
+        try {
+          const svgMarkup = decodeURIComponent(svgDataUrl.slice(prefix.length));
+          const parsedDoc = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml');
+          const svgEl = parsedDoc.documentElement;
+          if (svgEl && svgEl.tagName.toLowerCase() === 'svg') {
+            return document.importNode(svgEl, true) as unknown as SVGSVGElement;
+          }
+        } catch {
+          // Fallback to img if SVG parsing fails
+        }
+        return null;
+      };
+
+      const renderEquationMedia = (
+        container: HTMLElement,
+        svgDataUrl: string,
+        latex: string,
+        imgClass: string,
+        displayMode: boolean
+      ) => {
+        container.innerHTML = '';
+        if (svgDataUrl) {
+          const inlineSvg = decodeSvgElement(svgDataUrl);
+          if (inlineSvg) {
+            inlineSvg.classList.add(imgClass);
+            container.appendChild(inlineSvg);
+            return;
+          }
+          const img = document.createElement('img');
+          img.src = svgDataUrl;
+          img.alt = latex;
+          img.className = imgClass;
+          container.appendChild(img);
+          return;
+        }
+        if (displayMode) {
+          const code = document.createElement('code');
+          code.className = 'pm-eq-fallback';
+          code.textContent = `$$ ${latex} $$`;
+          container.appendChild(code);
+        } else {
+          container.textContent = `$${latex}$`;
+        }
+      };
+
       const view = new EditorView(mountRef.current, {
         state,
+        nodeViews: {
+          equation_block(initialNode) {
+            const dom = document.createElement('div');
+            const body = document.createElement('div');
+            body.className = 'pm-eq-body';
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'pm-eq-label';
+
+            const applyNode = (n: typeof initialNode) => {
+              dom.setAttribute('data-type', 'equation');
+              dom.setAttribute('data-display', 'true');
+              dom.setAttribute('data-latex', n.attrs.latex || '');
+              dom.setAttribute('data-label', n.attrs.label || '');
+              dom.setAttribute('data-svg', n.attrs.svgDataUrl || '');
+              dom.className = 'pm-equation-block';
+              dom.contentEditable = 'false';
+              dom.title = 'Duplo clique para editar equação';
+              renderEquationMedia(body, n.attrs.svgDataUrl || '', n.attrs.latex || '', 'pm-eq-block-img', true);
+              dom.replaceChildren(body);
+              if (n.attrs.label) {
+                labelSpan.textContent = n.attrs.label;
+                dom.appendChild(labelSpan);
+              }
+            };
+            applyNode(initialNode);
+            return {
+              dom,
+              update(updatedNode) {
+                if (updatedNode.type.name !== 'equation_block') return false;
+                applyNode(updatedNode);
+                return true;
+              },
+            };
+          },
+          equation_inline(initialNode) {
+            const dom = document.createElement('span');
+            const applyNode = (n: typeof initialNode) => {
+              dom.setAttribute('data-type', 'equation');
+              dom.setAttribute('data-display', 'false');
+              dom.setAttribute('data-latex', n.attrs.latex || '');
+              dom.setAttribute('data-svg', n.attrs.svgDataUrl || '');
+              dom.className = 'pm-equation-inline';
+              dom.contentEditable = 'false';
+              dom.title = 'Duplo clique para editar equação';
+              renderEquationMedia(dom, n.attrs.svgDataUrl || '', n.attrs.latex || '', 'pm-eq-img', false);
+            };
+            applyNode(initialNode);
+            return {
+              dom,
+              update(updatedNode) {
+                if (updatedNode.type.name !== 'equation_inline') return false;
+                applyNode(updatedNode);
+                return true;
+              },
+            };
+          },
+        },
         attributes: {
           id: 'editorCanvas',
           role: 'textbox',

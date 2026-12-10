@@ -10,15 +10,24 @@ import {
   verifyAllCatalogSourceRefs,
 } from '../data/academicCatalog';
 import {
+  assembleArgumentParagraph,
   auditNormCompliance,
   buildAcademicSkeletonHtml,
+  buildAutoSectionLinksForChecklist,
   buildContextualJuryQuestions,
   buildPrismaSvg,
   buildUnstuckSteps,
+  detectActiveAcademicPhase,
+  evaluateArgumentStrength,
   evaluateCompassDrift,
+  evaluatePhaseReadiness,
+  evaluateReportingChecklist,
   extractDocumentIndices,
+  formatChecklistSubmissionCsv,
+  formatChecklistSubmissionMarkdown,
   recommendMethodologyFromAnswers,
   resolveCrossRefLabel,
+  resolveDefaultChecklistForMethodology,
   syncCrossReferenceLabels,
 } from './academicEngine';
 import {
@@ -31,7 +40,19 @@ import {
   moveSectionInWorkspace,
   renameSectionInWorkspace,
 } from './projectStorage';
-import { compileMathExpression, createDefaultChartSpec, renderChartSpecToSvg } from './chartSvg';
+import {
+  compileMathExpression,
+  createDefaultChartSpec,
+  parseTabularCsvToChartData,
+  renderChartSpecToSvg,
+} from './chartSvg';
+import {
+  composeVisualBlockLatex,
+  createDefaultVisualBlock,
+  insertSnippetAtCursor,
+  parseLatexToVisualBlock,
+  resizeMatrixRows,
+} from './equationVisual';
 import {
   exportBibTeX,
   formatBibliographyEntryText,
@@ -41,6 +62,7 @@ import {
   validateCitations,
 } from './citations';
 import { exportDocxViaAst, exportDocxViaTemplatePatcher } from './docxExport';
+import { buildDocxMathFromLatex, checkLatexOmmlSupport } from './mathOmml';
 import { renderLatexToSvg } from './mathSvg';
 import { checkOrthographyConsistency } from './orthography';
 import { analyzeDissertation } from './writingAssistant';
@@ -601,6 +623,263 @@ test('applyApaPaperSizeOverride switches APA profiles between A4 and Letter with
   assert.ok(a4Xml.includes('w:w="11906"') && a4Xml.includes('w:h="16838"'));
 });
 
+test('Fase 4: all 6 phase guides and Walton argumentation schemes have full metadata and pure evaluators work accurately', () => {
+  const { PHASE_WRITING_FLOWS, WALTON_ARGUMENT_SCHEMES } = CATALOG;
+  assert.equal(PHASE_WRITING_FLOWS.length, 6);
+  assert.deepEqual(
+    PHASE_WRITING_FLOWS.map((p) => p.id),
+    ['introducao', 'referencial', 'metodologia', 'resultados', 'discussao', 'conclusao']
+  );
 
+  assert.equal(WALTON_ARGUMENT_SCHEMES.length, 6);
+  WALTON_ARGUMENT_SCHEMES.forEach((w) => {
+    assert.ok(w.slots.length >= 2, `${w.id} precisa de slots`);
+    assert.ok(w.criticalQuestions.length >= 3, `${w.id} precisa de questões críticas`);
+    assert.ok(w.sourceRef?.citation, `${w.id} precisa de sourceRef`);
+  });
+
+  // Active phase detection across all 6 phases (including regression check: title ignores trailing headings)
+  assert.equal(detectActiveAcademicPhase('', ['Título', 'Considerações finais']), 'introducao');
+  assert.equal(
+    detectActiveAcademicPhase('Os desafios da vida urbana contemporânea', ['Os desafios da vida urbana contemporânea', 'Considerações finais']),
+    'introducao'
+  );
+  assert.equal(detectActiveAcademicPhase('1. Introdução'), 'introducao');
+  assert.equal(detectActiveAcademicPhase('2. Enquadramento Teórico e Estado da Arte'), 'referencial');
+  assert.equal(detectActiveAcademicPhase('3. Metodologia e Participantes'), 'metodologia');
+  assert.equal(detectActiveAcademicPhase('4. Resultados Empíricos'), 'resultados');
+  assert.equal(detectActiveAcademicPhase('5. Discussão Crítica e Limitações'), 'discussao');
+  assert.equal(detectActiveAcademicPhase('6. Considerações Finais'), 'conclusao');
+
+  // Phase readiness + compass anchor
+  const cfg = DEFAULT_PROJECT_CONFIG();
+  cfg.compass.researchQuestion = 'Como a leitura estruturada melhora a coesão académica?';
+  cfg.compass.specificObjectives = [{ id: 'o1', text: 'Comparar notas pré e pós-intervenção.' }];
+  const readiness = evaluatePhaseReadiness(
+    'resultados',
+    ['1. Introdução', '4. Resultados'],
+    ['Texto introdutório.', 'Segundo Tabela 1, houve ganho positivo.'],
+    cfg.compass
+  );
+  assert.equal(readiness.hasSectionInDoc, true);
+  assert.ok(readiness.compassAnchorText.includes('1 objetivo(s) específico(s)'));
+
+  // Argument strength X-ray
+  const weakAbsolute = evaluateArgumentStrength(
+    'Este modelo prova definitivamente que todos os alunos melhoram 100% garantido.'
+  );
+  assert.ok(weakAbsolute.absoluteClaimsFound.length >= 1);
+
+  const balanced = evaluateArgumentStrength(
+    'Segundo Silva (2023), a leitura estruturada tende a elevar a coesão textual (n = 48), uma vez que explicita relações lógicas, embora exija mediação docente na amostra observada.'
+  );
+  assert.equal(balanced.hasClaim, true);
+  assert.equal(balanced.hasEvidenceOrCitation, true);
+  assert.equal(balanced.hasConnectorOrWarrant, true);
+  assert.equal(balanced.hasHedgingOrQualifier, true);
+  assert.ok(balanced.score >= 90);
+
+  // Argument assembly
+  const assembled = assembleArgumentParagraph(
+    ['a revisão dupla reduz erros', 'conforme observado nos dados'],
+    'Os resultados sugerem que'
+  );
+  assert.equal(assembled, 'Os resultados sugerem que a revisão dupla reduz erros conforme observado nos dados.');
+});
+
+test('Fase 5: JARS/CONSORT/STROBE/COREQ/PRISMA reporting checklists link dynamically to document sections and export for submission', () => {
+  const { REPORTING_CHECKLISTS } = CATALOG;
+  const presetIds = REPORTING_CHECKLISTS.map((p) => p.id);
+  for (const req of ['jars', 'consort', 'strobe', 'coreq', 'prisma', 'gramms', 'sanra']) {
+    assert.ok(presetIds.includes(req), `Checklist em falta: ${req}`);
+  }
+
+  assert.equal(resolveDefaultChecklistForMethodology('experimental').id, 'consort');
+  assert.equal(resolveDefaultChecklistForMethodology('observacional').id, 'strobe');
+  assert.equal(resolveDefaultChecklistForMethodology('qualitativa').id, 'coreq');
+  assert.equal(resolveDefaultChecklistForMethodology('revisao-sistematica').id, 'prisma');
+  assert.equal(resolveDefaultChecklistForMethodology('survey').id, 'jars');
+
+  const consort = REPORTING_CHECKLISTS.find((p) => p.id === 'consort')!;
+  const sampleHtml = [
+    '<h1>Ensaio Controlado de Leitura</h1>',
+    '<h2>1. Introdução</h2>',
+    '<p>O objetivo e as hipóteses experimentais visam testar o impacto na compreensão textual.</p>',
+    '<h2>2. Metodologia e Aleatorização</h2>',
+    '<p>A amostra foi alocada por aleatorização simples (ocultação dos avaliadores) com cálculo do tamanho amostral.</p>',
+    '<h2>3. Resultados</h2>',
+    '<p>O fluxo de participantes revelou efeito positivo com IC 95% significativo.</p>',
+  ].join('\n');
+
+  const outline: any[] = [
+    { id: 'n0', kind: 'heading', level: 1, tagName: 'H1', text: 'Ensaio Controlado de Leitura', indexInParent: 0 },
+    { id: 'n1', kind: 'heading', level: 2, tagName: 'H2', text: '1. Introdução', indexInParent: 2 },
+    { id: 'n2', kind: 'heading', level: 2, tagName: 'H2', text: '2. Metodologia e Aleatorização', indexInParent: 4 },
+    { id: 'n3', kind: 'heading', level: 2, tagName: 'H2', text: '3. Resultados', indexInParent: 6 },
+  ];
+
+  // Auto-detection + manual link override + checked flag
+  const eval1 = evaluateReportingChecklist({
+    preset: consort,
+    outline,
+    docHtml: sampleHtml,
+    checkedIds: { 'consort-1': true, 'consort-5': true },
+    sectionLinks: { 'consort-7': '3. Resultados' },
+  });
+
+  assert.equal(eval1.totalCount, consort.items.length);
+  assert.equal(eval1.checkedCount, 2);
+  assert.equal(eval1.reportedCount, 2);
+
+  const item1 = eval1.items.find((i) => i.itemId === 'consort-1')!;
+  assert.equal(item1.status, 'reportado');
+  assert.equal(item1.linkedHeadingText, '1. Introdução');
+  assert.equal(item1.linkedOutlineIndexInParent, 2);
+  assert.ok(item1.evidenceSnippet?.includes('hipóteses experimentais'));
+
+  const item5 = eval1.items.find((i) => i.itemId === 'consort-5')!;
+  assert.equal(item5.status, 'reportado');
+  assert.equal(item5.linkedHeadingText, '2. Metodologia e Aleatorização');
+
+  const item7 = eval1.items.find((i) => i.itemId === 'consort-7')!;
+  assert.equal(item7.isManualLink, true);
+  assert.equal(item7.linkedHeadingText, '3. Resultados');
+  assert.equal(item7.status, 'auto_sugerido'); // linked manually, not yet checked
+
+  // Auto-bulk link populates unlinked detected headings cleanly
+  const autoMap = buildAutoSectionLinksForChecklist({
+    preset: consort,
+    outline,
+    docHtml: sampleHtml,
+    existingLinks: { 'consort-7': '3. Resultados' },
+  });
+  assert.equal(autoMap['consort-1'], '1. Introdução');
+  assert.equal(autoMap['consort-7'], '3. Resultados');
+
+  // Export formats contain "Onde é reportado" column and criteria
+  const mdExport = formatChecklistSubmissionMarkdown(eval1, 'Ensaio Controlado de Leitura');
+  assert.ok(mdExport.includes('| Código | Secção Esperada | Critério | Onde é reportado | Estado |'));
+  assert.ok(mdExport.includes('2. Metodologia e Aleatorização'));
+
+  const csvExport = formatChecklistSubmissionCsv(eval1, 'Ensaio Controlado de Leitura');
+  assert.ok(csvExport.includes('"Onde é reportado"'));
+  assert.ok(csvExport.includes('"Reportado e verificado"'));
+});
+
+test('Fase 6: line, bar, and scatter charts render SVGs from data and import CSV/TSV with Portuguese comma decimals', () => {
+  const lineSpec = createDefaultChartSpec('line');
+  const lineRes = renderChartSpecToSvg({ ...lineSpec, showDataValues: true });
+  assert.equal(lineRes.errors.length, 0);
+  assert.ok(lineRes.svg.includes('<path d="M '));
+  assert.ok(lineRes.svg.includes('Grupo Experimental'));
+  assert.ok(lineRes.svg.includes('42'));
+
+  const barSpec = createDefaultChartSpec('bar');
+  const barRes = renderChartSpecToSvg(barSpec);
+  assert.equal(barRes.errors.length, 0);
+  assert.ok(barRes.svg.includes('<rect '));
+  assert.ok(barRes.svg.includes('Grupo Controlo'));
+
+  const scatterSpec = createDefaultChartSpec('scatter');
+  const scatterRes = renderChartSpecToSvg(scatterSpec);
+  assert.equal(scatterRes.errors.length, 0);
+  assert.ok(scatterRes.svg.includes('<circle '));
+  assert.ok(scatterRes.svg.includes('stroke-dasharray="5 4"')); // OLS trendline
+  assert.ok(scatterRes.svg.includes('Amostra observada')); // scatter legend
+
+  // Manual bounds work
+  const boundedBar = renderChartSpecToSvg({
+    ...barSpec,
+    autoBounds: false,
+    yMin: 20,
+    yMax: 120,
+  });
+  assert.equal(boundedBar.errors.length, 0);
+  assert.ok(boundedBar.svg.includes('>120</text>'));
+
+  // Semicolon CSV with Portuguese comma decimals
+  const ptCsv = 'Ano;Grupo A;Grupo B\n2022;12,5;10,2\n2023;18,4;14,7';
+  const parsedBar = parseTabularCsvToChartData(ptCsv, 'bar');
+  assert.deepEqual(parsedBar.categories, ['2022', '2023']);
+  assert.equal(parsedBar.dataSeries.length, 2);
+  assert.deepEqual(parsedBar.dataSeries[0].values, [12.5, 18.4]);
+
+  const scatterCsv = 'X;Y\n1,5;2,5\n3,0;5,0\n4,5;7,5';
+  const parsedScatter = parseTabularCsvToChartData(scatterCsv, 'scatter');
+  assert.equal(parsedScatter.dataSeries[0].xyPoints?.length, 3);
+  assert.equal(parsedScatter.dataSeries[0].xyPoints?.[0].x, 1.5);
+  assert.equal(parsedScatter.dataSeries[0].xyPoints?.[2].y, 7.5);
+});
+
+test('Fase 6: visual equation composer round-trips blocks and exports native Word OMML in DOCX', async () => {
+  // Compose fraction, radical, limit, matrix, cases
+  const fracTex = composeVisualBlockLatex({ kind: 'fraction', numerator: 'x+1', denominator: 'n-1' });
+  assert.equal(fracTex, '\\frac{x+1}{n-1}');
+  assert.deepEqual(parseLatexToVisualBlock(fracTex), {
+    kind: 'fraction',
+    numerator: 'x+1',
+    denominator: 'n-1',
+  });
+
+  const radTex = composeVisualBlockLatex({ kind: 'radical', index: '3', radicand: '27' });
+  assert.equal(radTex, '\\sqrt[3]{27}');
+  assert.deepEqual(parseLatexToVisualBlock(radTex), { kind: 'radical', index: '3', radicand: '27' });
+
+  const matBlock = createDefaultVisualBlock('matrix');
+  assert.equal(matBlock.kind, 'matrix');
+  const resized = resizeMatrixRows(matBlock.rows, 3, 3);
+  assert.equal(resized.length, 3);
+  assert.equal(resized[0].length, 3);
+  const matTex = composeVisualBlockLatex({ kind: 'matrix', env: 'bmatrix', rows: resized });
+  assert.ok(matTex.includes('\\begin{bmatrix}'));
+  const reparsedMat = parseLatexToVisualBlock(matTex);
+  assert.equal(reparsedMat?.kind, 'matrix');
+  if (reparsedMat?.kind === 'matrix') {
+    assert.equal(reparsedMat.env, 'bmatrix');
+    assert.equal(reparsedMat.rows.length, 3);
+    assert.equal(reparsedMat.rows[0].length, 3);
+  }
+
+  const cursorRes = insertSnippetAtCursor('y = + 1', 4, 4, '\\frac{a}{b}');
+  assert.equal(cursorRes.nextLatex, 'y = \\frac{a}{b}+ 1');
+
+  // Native OMML support check (including matrices & cases!)
+  for (const expr of [
+    '\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}',
+    '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}',
+    '\\begin{cases} x + y = 1 \\\\ x - y = 0 \\end{cases}',
+    '\\int_{a}^{b} f(x)\\,dx',
+  ]) {
+    const check = checkLatexOmmlSupport(expr);
+    assert.equal(check.supported, true, `OMML should support: ${expr}`);
+    assert.ok(buildDocxMathFromLatex(expr) !== null);
+  }
+
+  // Verify generated DOCX XML embeds native OMML (<m:oMath>, <m:m>, <m:f>)
+  const profile = BUILT_IN_PROFILES.find((p) => p.id === 'apa-7-student')!;
+  const htmlWithEquations = `
+    <h1>Modelo Formal</h1>
+    <p>Considere a expressão em linha <span data-type="equation" data-display="false" data-latex="\\alpha + \\beta"></span> no texto.</p>
+    <div data-type="equation" data-display="true" data-label="(1)" data-latex="\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"></div>
+    <div data-type="equation" data-display="true" data-label="(2)" data-latex="\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}"></div>
+  `;
+  const bytes = await exportDocxViaAst({
+    title: 'Teste Equações OMML',
+    author: 'Investigador',
+    docHtml: htmlWithEquations,
+    markdownDocument: '# Modelo Formal',
+    profile,
+    meta: DEFAULT_PROJECT_CONFIG().academicMeta,
+    modeId: 'artigo-cientifico',
+    citationStyle: 'apa-7',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file('word/document.xml')!.async('string');
+  const omathCount = (xml.match(/<m:oMath>/g) || []).length;
+  assert.ok(omathCount >= 3, `Expected >= 3 native <m:oMath> blocks, got ${omathCount}`);
+  assert.ok(xml.includes('<m:f>'), 'Expected OMML fraction <m:f>');
+  assert.ok(xml.includes('<m:m>'), 'Expected OMML matrix <m:m>');
+});
 
 

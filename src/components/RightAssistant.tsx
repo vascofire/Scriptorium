@@ -61,13 +61,21 @@ import {
   styleIdToSchemeId,
   suggestSchemeFromCards,
 } from '../utils/writingAssistant';
+import { ArgumentationPanel } from './assistant/ArgumentationPanel';
 import { CitationsNotesPanel } from './assistant/CitationsNotesPanel';
 import { CompassMethodPanel } from './assistant/CompassMethodPanel';
 import { LiveCoachAcademicBlock } from './assistant/LiveCoachAcademicBlock';
+import { PhaseFlowPanel } from './assistant/PhaseFlowPanel';
 import { ReviewJuryPanel } from './assistant/ReviewJuryPanel';
 
-export type AssistantTab = 'planejar' | 'live' | 'citacoes' | 'revisao' | 'referencia';
-export type PlanningSubTab = 'bussola' | 'ideias' | '20q' | 'esquemas';
+export type AssistantTab =
+  | 'planejar'
+  | 'live'
+  | 'argumentar'
+  | 'citacoes'
+  | 'revisao'
+  | 'referencia';
+export type PlanningSubTab = 'fases' | 'bussola' | 'ideias' | '20q' | 'esquemas';
 export type ReferenceSubTab = 'conectivos' | 'guia';
 
 const BRAINSTORM_STORAGE_KEY = 'scriptorium-brainstorm-v1';
@@ -119,6 +127,7 @@ interface RightAssistantProps {
   docHtml: string;
   headings: string[];
   paragraphs: string[];
+  precedingHeading?: string;
   activeParagraphText: string;
   outline: import('../types/editor').OutlineNode[];
   projectConfig: import('../types/editor').ProjectConfig;
@@ -126,6 +135,7 @@ interface RightAssistantProps {
   citations: import('../types/editor').CslReference[];
   readingNotes: import('../types/editor').ReadingNoteCard[];
   checkedChecklistIds: Record<string, boolean>;
+  checklistSectionLinks: import('../types/editor').ChecklistSectionLinkMap;
   report: WritingAnalysisReport;
   paragraphCoach: ParagraphCoachReport;
   activeStyleId: WritingStyleId;
@@ -134,6 +144,7 @@ interface RightAssistantProps {
     updater: (prev: import('../types/editor').ProjectConfig) => import('../types/editor').ProjectConfig
   ) => void;
   onJumpToParagraph: (paragraphIndex: number) => void;
+  onJumpToOutlineIndex: (indexInParent: number) => void;
   onApplyQuickFix: (find: string, replace: string) => void;
   onInsertConnector: (term: string) => void;
   onInsertHtml: (html: string) => void;
@@ -148,6 +159,8 @@ interface RightAssistantProps {
   onAddReadingNote: (note: import('../types/editor').ReadingNoteCard) => void;
   onDeleteReadingNote: (id: string) => void;
   onToggleChecklistItem: (id: string) => void;
+  onSetChecklistSectionLink: (itemId: string, headingText: string) => void;
+  onBulkSetChecklistLinks: (nextMap: import('../types/editor').ChecklistSectionLinkMap) => void;
   onInsertPrismaDiagram: (caption: string, svgDataUrl: string) => void;
 }
 
@@ -172,6 +185,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   docHtml,
   headings,
   paragraphs,
+  precedingHeading = '',
   activeParagraphText,
   outline,
   projectConfig,
@@ -179,12 +193,14 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   citations,
   readingNotes,
   checkedChecklistIds,
+  checklistSectionLinks,
   report,
   paragraphCoach,
   activeStyleId,
   onStyleChange,
   onChangeProjectConfig,
   onJumpToParagraph,
+  onJumpToOutlineIndex,
   onApplyQuickFix,
   onInsertConnector,
   onInsertHtml,
@@ -195,6 +211,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   onAddReadingNote,
   onDeleteReadingNote,
   onToggleChecklistItem,
+  onSetChecklistSectionLink,
+  onBulkSetChecklistLinks,
   onInsertPrismaDiagram,
 }) => {
   const activeModeDef = useMemo(
@@ -638,9 +656,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
       {/* Body hidden cleanly when shaded into title strip */}
       {(!expanded || !isShaded) && (
       <>
-      {/* Unified 5-Tab Primary Bar (Workflow-Grouped) */}
+      {/* Unified 6-Tab Primary Bar (Workflow-Grouped, 3x2 docked / 6x1 expanded) */}
       <div
-        className="grid grid-cols-5 border-b shrink-0"
+        className={expanded ? 'grid grid-cols-6 border-b shrink-0' : 'grid grid-cols-3 border-b shrink-0'}
         style={{ borderColor: 'var(--border-hairline)' }}
         role="tablist"
         aria-label="Secções do assistente"
@@ -649,6 +667,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           [
             { id: 'planejar', label: 'Planejar' },
             { id: 'live', label: 'Ao Vivo' },
+            { id: 'argumentar', label: 'Argumentar' },
             { id: 'referencia', label: 'Guia' },
             { id: 'citacoes', label: 'Citações' },
             {
@@ -663,7 +682,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             role="tab"
             aria-selected={activeTab === tab.id}
             onClick={() => onTabChange(tab.id)}
-            className={`py-2.5 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap px-0.5 truncate ${
+            className={`py-2 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap px-1 truncate ${
               activeTab === tab.id
                 ? 'border-[var(--accent-ink)] text-[var(--text-ink)]'
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -732,7 +751,11 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <div
-              className="grid grid-cols-4 p-0.5 rounded-md border text-[10.5px]"
+              className={
+                expanded
+                  ? 'grid grid-cols-5 p-0.5 rounded-md border text-[10.5px]'
+                  : 'flex flex-wrap gap-0.5 p-0.5 rounded-md border text-[10.5px]'
+              }
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-hairline)',
@@ -743,9 +766,27 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               <button
                 type="button"
                 role="tab"
+                aria-selected={planningSubTab === 'fases'}
+                onClick={() => onPlanningSubTabChange('fases')}
+                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  expanded ? '' : 'flex-1 min-w-[68px]'
+                } ${
+                  planningSubTab === 'fases'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <ListOrdered className="w-3 h-3 shrink-0" />
+                <span>Fases</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={planningSubTab === 'bussola'}
                 onClick={() => onPlanningSubTabChange('bussola')}
-                className={`py-1.5 px-1 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  expanded ? '' : 'flex-1 min-w-[68px]'
+                } ${
                   planningSubTab === 'bussola'
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -759,7 +800,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 role="tab"
                 aria-selected={planningSubTab === 'ideias'}
                 onClick={() => onPlanningSubTabChange('ideias')}
-                className={`py-1.5 px-1 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  expanded ? '' : 'flex-1 min-w-[68px]'
+                } ${
                   planningSubTab === 'ideias'
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -773,7 +816,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 role="tab"
                 aria-selected={planningSubTab === '20q'}
                 onClick={() => onPlanningSubTabChange('20q')}
-                className={`py-1.5 px-1 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  expanded ? '' : 'flex-1 min-w-[54px]'
+                } ${
                   planningSubTab === '20q'
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -787,7 +832,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 role="tab"
                 aria-selected={planningSubTab === 'esquemas'}
                 onClick={() => onPlanningSubTabChange('esquemas')}
-                className={`py-1.5 px-1 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  expanded ? '' : 'flex-1 min-w-[74px]'
+                } ${
                   planningSubTab === 'esquemas'
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -801,6 +848,18 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
             <div className={expanded ? 'max-w-5xl mx-auto w-full space-y-5' : 'space-y-3.5'}>
+              {planningSubTab === 'fases' && (
+                <PhaseFlowPanel
+                  config={projectConfig}
+                  headings={headings}
+                  paragraphs={paragraphs}
+                  precedingHeading={precedingHeading}
+                  expanded={expanded}
+                  onInsertHtml={onInsertHtml}
+                  onJumpToCompass={() => onPlanningSubTabChange('bussola')}
+                />
+              )}
+
               {planningSubTab === 'bussola' && (
                 <CompassMethodPanel
                   config={projectConfig}
@@ -1789,8 +1848,28 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             config={projectConfig}
             headings={headings}
             paragraphs={paragraphs}
+            precedingHeading={precedingHeading}
             activeParagraphText={activeParagraphText}
             onInsertTextOrHtml={onInsertHtml}
+            onOpenPhaseGuide={() => {
+              onTabChange('planejar');
+              onPlanningSubTabChange('fases');
+            }}
+            onOpenArgueTab={() => onTabChange('argumentar')}
+          />
+        </div>
+      )}
+
+      {/* TAB: ARGUMENTAR (Walton + Toulmin + Raio-X + Modalizadores) */}
+      {activeTab === 'argumentar' && (
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+          <ArgumentationPanel
+            activeParagraphText={activeParagraphText}
+            precedingHeading={precedingHeading}
+            headings={headings}
+            expanded={expanded}
+            onInsertHtml={onInsertHtml}
+            onInsertConnector={onInsertConnector}
           />
         </div>
       )}
@@ -1827,8 +1906,12 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             analysis={report}
             citations={citations}
             checkedIds={checkedChecklistIds}
+            checklistSectionLinks={checklistSectionLinks}
             onToggleCheck={onToggleChecklistItem}
+            onSetSectionLink={onSetChecklistSectionLink}
+            onBulkSetSectionLinks={onBulkSetChecklistLinks}
             onJumpToParagraph={onJumpToParagraph}
+            onJumpToOutlineIndex={onJumpToOutlineIndex}
             onInsertPrismaDiagram={onInsertPrismaDiagram}
           />
           <section

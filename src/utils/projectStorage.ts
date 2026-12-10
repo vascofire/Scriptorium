@@ -509,6 +509,7 @@ export function createAcademicProjectWorkspace(params: {
   citations: CslReference[];
   readingNotes: ReadingNoteCard[];
   checkedChecklistIds?: Record<string, boolean>;
+  checklistSectionLinks?: ChecklistSectionLinkMap;
 }): ProjectWorkspace {
   const now = Date.now();
   const modeDef =
@@ -549,7 +550,7 @@ export function createAcademicProjectWorkspace(params: {
     citations: params.citations,
     readingNotes: params.readingNotes,
     checkedChecklistIds: params.checkedChecklistIds || {},
-    checklistSectionLinks: {},
+    checklistSectionLinks: params.checklistSectionLinks || {},
   };
 }
 

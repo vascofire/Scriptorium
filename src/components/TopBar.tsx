@@ -95,9 +95,11 @@ export type MenuAction =
   | 'theme-dark'
   | 'theme-high-contrast'
   | 'theme-auto'
+  | 'assistant-fases'
   | 'assistant-bussola'
   | 'assistant-expanded'
   | 'assistant-live'
+  | 'assistant-argumentar'
   | 'assistant-citacoes'
   | 'assistant-brainstorm'
   | 'assistant-20q'
@@ -255,8 +257,10 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
     items: [
       { label: 'Estúdio de Planificação (janela grande)', action: 'assistant-expanded' },
       { divider: true, label: '' },
+      { label: 'Fluxos guiados (6 Fases)', action: 'assistant-fases' },
       { label: 'Bússola de Pesquisa & Metodologia', action: 'assistant-bussola' },
       { label: 'Análise ao vivo do parágrafo', action: 'assistant-live' },
+      { label: 'Argumentar (Walton, Toulmin & Cautela)', action: 'assistant-argumentar' },
       { label: 'Citações & Fichamento', action: 'assistant-citacoes' },
       { label: 'Planejar: Chuva de ideias & Ordem', action: 'assistant-brainstorm' },
       { label: 'Planejar: Motor 20Q', action: 'assistant-20q' },

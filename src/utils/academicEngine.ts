@@ -2,10 +2,16 @@ import {
   DEFAULT_METHODOLOGIES,
   DEFAULT_WORK_MODES,
   JURY_QUESTION_BANK,
+  REPORTING_CHECKLISTS,
   SOURCE_REFS,
 } from '../data/academicCatalog';
 import type {
   AcademicMeta,
+  AcademicPhaseId,
+  ArgumentStrengthReport,
+  ChecklistItemLinkEvaluation,
+  ChecklistLinkStatus,
+  ChecklistSectionLinkMap,
   CslReference,
   InstitutionProfile,
   JuryQuestion,
@@ -13,6 +19,8 @@ import type {
   OutlineNode,
   ProjectCompass,
   ProjectConfig,
+  ReportingChecklistEvaluation,
+  ReportingChecklistPreset,
   SourceRef,
   WorkModeId,
   WritingAnalysisReport,
@@ -867,3 +875,548 @@ export function buildUnstuckSteps(params: {
   const order = [...first, ...defaultOrder.filter((k) => !first.includes(k))];
   return order.map((k) => steps[k]);
 }
+
+// ============================================================================
+// Fase 4: Fluxos guiados por fase (todas as 6 fases) & Motor Argumentar
+// ============================================================================
+
+function normalizeFoldedText(input: string): string {
+  return (input || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+export function detectActiveAcademicPhase(
+  precedingHeading: string,
+  _allHeadings: string[] = []
+): AcademicPhaseId {
+  const h = normalizeFoldedText(precedingHeading);
+  if (h) {
+    if (/(conclus|considerac|fecho|sintese final|implicac)/.test(h)) return 'conclusao';
+    if (/(discuss|limitac|implicacoes|confronto)/.test(h)) return 'discussao';
+    if (/(resultad|achad|evidenc|analise dos dados|empiric)/.test(h)) return 'resultados';
+    if (/(metodolog|metodo|materiais|desenho|amostra|procediment|participantes|protocolo)/.test(h)) {
+      return 'metodologia';
+    }
+    if (/(referencial|enquadrament|revisao|estado da arte|fundamentac|literatura|quadro teorico)/.test(h)) {
+      return 'referencial';
+    }
+    if (/(introduc|context|tema|apresentac|problema)/.test(h)) return 'introducao';
+  }
+  return 'introducao';
+}
+
+export interface PhaseReadinessSnapshot {
+  phaseId: AcademicPhaseId;
+  hasSectionInDoc: boolean;
+  detectedHeading: string | null;
+  compassAnchorText: string;
+  readinessNotes: string[];
+}
+
+export function evaluatePhaseReadiness(
+  phaseId: AcademicPhaseId,
+  headings: string[],
+  paragraphs: string[],
+  compass: ProjectCompass
+): PhaseReadinessSnapshot {
+  const phaseMatchers: Record<AcademicPhaseId, RegExp> = {
+    introducao: /(introduc|context|apresentac|problema)/,
+    referencial: /(referencial|enquadrament|revisao|estado da arte|fundamentac|literatura|quadro teorico)/,
+    metodologia: /(metodolog|metodo|materiais|desenho|amostra|procediment|protocolo)/,
+    resultados: /(resultad|achad|evidenc|analise dos dados|empiric)/,
+    discussao: /(discuss|limitac|confronto)/,
+    conclusao: /(conclus|considerac|fecho|sintese final)/,
+  };
+
+  const matchedHeading =
+    headings.find((raw) => phaseMatchers[phaseId].test(normalizeFoldedText(raw))) || null;
+
+  const compassAnchorByPhase: Record<AcademicPhaseId, string> = {
+    introducao:
+      compass.researchQuestion.trim() ||
+      compass.problem.trim() ||
+      'Defina o Problema e a Pergunta de Partida na Bússola.',
+    referencial:
+      compass.generalObjective.trim() ||
+      'Conecte conceitos e autores ao Objetivo Geral declarado na Bússola.',
+    metodologia:
+      compass.methodSummary.trim() ||
+      'Explicite como os procedimentos respondem aos Objetivos Específicos.',
+    resultados:
+      compass.specificObjectives.length > 0
+        ? `Organize os achados segundo os ${compass.specificObjectives.length} objetivo(s) específico(s).`
+        : 'Relacione tabelas e evidências diretamente aos objetivos.',
+    discussao:
+      compass.hypothesis.trim() ||
+      compass.researchQuestion.trim() ||
+      'Confronte os achados com a pergunta central e declare limitações.',
+    conclusao:
+      compass.specificObjectives.length > 0
+        ? `Verifique resposta explícita aos ${compass.specificObjectives.length} objetivos específicos.`
+        : compass.generalObjective.trim() || 'Feche respondendo ao objetivo geral.',
+  };
+
+  const notes: string[] = [];
+  if (!matchedHeading) {
+    notes.push('Secção ainda não identificada nos títulos do documento.');
+  } else {
+    notes.push(`Secção ativa no esboço: "${matchedHeading}".`);
+  }
+  if (paragraphs.length < 3 && phaseId === 'introducao') {
+    notes.push('Garanta os 3 movimentos CARS: Território, Nicho (lacuna) e Ocupação.');
+  }
+  if (phaseId === 'resultados' && compass.specificObjectives.length === 0) {
+    notes.push('Registe objetivos específicos na Bússola para guiar a ordem dos resultados.');
+  }
+
+  return {
+    phaseId,
+    hasSectionInDoc: Boolean(matchedHeading),
+    detectedHeading: matchedHeading,
+    compassAnchorText: compassAnchorByPhase[phaseId],
+    readinessNotes: notes,
+  };
+}
+
+const ABSOLUTE_CLAIM_PATTERNS: { pattern: RegExp; label: string }[] = [
+  { pattern: /\bprova definitivamente\b/gi, label: 'prova definitivamente' },
+  { pattern: /\bcomprova sem (?:margem|dúvida)\b/gi, label: 'comprova sem dúvida' },
+  { pattern: /\bé sempre\b/gi, label: 'é sempre' },
+  { pattern: /\bnunca falha\b/gi, label: 'nunca falha' },
+  { pattern: /\binquestionavelmente\b/gi, label: 'inquestionavelmente' },
+  { pattern: /\b100%\s+garantido\b/gi, label: '100% garantido' },
+];
+
+export function evaluateArgumentStrength(paragraphText: string): ArgumentStrengthReport {
+  const clean = (paragraphText || '').trim();
+  const wordCount = clean.split(/\s+/).filter(Boolean).length;
+  const fold = normalizeFoldedText(clean);
+
+  const hasClaim = wordCount >= 10;
+  const hasEvidenceOrCitation =
+    /\([A-Z][^)]*\d{4}[^)]*\)|\[\d+\]|\bsegundo\b|\bconforme\b|\btabela\b|\bfigura\b|%|\b(?:n\s*=|p\s*[<=>])\b/i.test(
+      clean
+    );
+  const hasConnectorOrWarrant =
+    /\b(porque|pois|uma vez que|visto que|portanto|logo|assim|contudo|todavia|entretanto|embora|apesar|isto ocorre)\b/.test(
+      fold
+    );
+  const hasHedgingOrQualifier =
+    /\b(sugere|indica|tende a|aponta|indicia|plausivel|em certa medida|na amostra|sob condicoes|embora|ressalva|limitac)\b/.test(
+      fold
+    );
+
+  const absoluteClaimsFound: string[] = [];
+  ABSOLUTE_CLAIM_PATTERNS.forEach(({ pattern, label }) => {
+    pattern.lastIndex = 0;
+    if (pattern.test(clean)) absoluteClaimsFound.push(label);
+  });
+
+  if (wordCount === 0) {
+    return {
+      hasClaim: false,
+      hasEvidenceOrCitation: false,
+      hasConnectorOrWarrant: false,
+      hasHedgingOrQualifier: false,
+      absoluteClaimsFound: [],
+      score: 0,
+      summary: 'Posicione o cursor num parágrafo ou monte um esquema abaixo.',
+    };
+  }
+
+  let score = 15;
+  if (hasClaim) score += 20;
+  if (hasEvidenceOrCitation) score += 25;
+  if (hasConnectorOrWarrant) score += 20;
+  if (hasHedgingOrQualifier) score += 20;
+  score = Math.max(0, Math.min(100, score - absoluteClaimsFound.length * 15));
+
+  let summary = 'Parágrafo equilibrado entre afirmação, evidência, garantia e cautela.';
+  if (absoluteClaimsFound.length > 0) {
+    summary = `Atenção: linguagem absoluta detetada (${absoluteClaimsFound.join(', ')}). Substitua por modalizadores epistémicos.`;
+  } else if (!hasEvidenceOrCitation) {
+    summary = 'Falta lastro empírico ou citação (autor, ano, dado, Figura/Tabela) para sustentar a alegação.';
+  } else if (!hasConnectorOrWarrant) {
+    summary = 'Explique a garantia lógica ("isto ocorre porque...", "portanto...", "contudo...") ligando dado e tese.';
+  } else if (!hasHedgingOrQualifier) {
+    summary = 'Considere explicitar escopo ou ressalva ("tende a", "na amostra observada", "embora...").';
+  }
+
+  return {
+    hasClaim,
+    hasEvidenceOrCitation,
+    hasConnectorOrWarrant,
+    hasHedgingOrQualifier,
+    absoluteClaimsFound,
+    score,
+    summary,
+  };
+}
+
+export function assembleArgumentParagraph(pieces: string[], leadingExpression?: string): string {
+  const cleaned = pieces.map((p) => p.trim()).filter(Boolean);
+  if (cleaned.length === 0) return '';
+  const body = cleaned
+    .map((p, idx) => {
+      if (idx === cleaned.length - 1 && !/[.!?…]$/.test(p)) return `${p}.`;
+      return p;
+    })
+    .join(' ');
+  const prefix = (leadingExpression || '').trim();
+  if (!prefix) return body;
+  const adjustedBody =
+    body.length > 0 ? body[0].toLowerCase() + body.slice(1) : body;
+  return `${prefix} ${adjustedBody}`;
+}
+
+// ============================================================================
+// Fase 5: Checklists JARS / CONSORT / STROBE / COREQ / PRISMA ligados ao texto
+// ============================================================================
+
+export function resolveDefaultChecklistForMethodology(
+  methodologyId: MethodologyId
+): ReportingChecklistPreset {
+  const direct = REPORTING_CHECKLISTS.find((p) => p.methodologyIds.includes(methodologyId));
+  return direct || REPORTING_CHECKLISTS[0]; // fallback: JARS
+}
+
+interface ParsedSectionBlock {
+  headingText: string;
+  normalizedHeading: string;
+  indexInParent: number | null;
+  paragraphs: string[];
+  normalizedBody: string;
+}
+
+function extractDocumentSectionBlocks(
+  docHtml: string,
+  outline: OutlineNode[]
+): ParsedSectionBlock[] {
+  const headingNodes = outline.filter((n) => n.kind === 'heading');
+  const headingIndexByNorm = new Map<string, { text: string; indexInParent: number }>();
+  headingNodes.forEach((h) => {
+    const norm = normalizeFoldedText(h.text);
+    if (norm && !headingIndexByNorm.has(norm)) {
+      headingIndexByNorm.set(norm, { text: h.text, indexInParent: h.indexInParent });
+    }
+  });
+
+  if (typeof DOMParser === 'undefined') {
+    return headingNodes.map((h) => ({
+      headingText: h.text,
+      normalizedHeading: normalizeFoldedText(h.text),
+      indexInParent: h.indexInParent,
+      paragraphs: [],
+      normalizedBody: '',
+    }));
+  }
+
+  const dom = new DOMParser().parseFromString(`<div>${docHtml || ''}</div>`, 'text/html');
+  const root = dom.body.firstElementChild;
+  if (!root) return [];
+
+  const blocks: ParsedSectionBlock[] = [];
+  let currentBlock: ParsedSectionBlock | null = null;
+
+  Array.from(root.children).forEach((el, domIdx) => {
+    const tag = el.tagName.toUpperCase();
+    const rawText = (el.textContent || '').trim();
+    if (!rawText) return;
+
+    if (/^H[1-6]$/.test(tag)) {
+      const norm = normalizeFoldedText(rawText);
+      const fromOutline = headingIndexByNorm.get(norm);
+      currentBlock = {
+        headingText: fromOutline?.text || rawText,
+        normalizedHeading: norm,
+        indexInParent: fromOutline?.indexInParent ?? domIdx,
+        paragraphs: [],
+        normalizedBody: '',
+      };
+      blocks.push(currentBlock);
+    } else if (tag === 'P' || tag === 'BLOCKQUOTE' || tag === 'UL' || tag === 'OL') {
+      if (!currentBlock) {
+        currentBlock = {
+          headingText: headingNodes[0]?.text || 'Abertura do Manuscrito',
+          normalizedHeading: normalizeFoldedText(headingNodes[0]?.text || 'Abertura'),
+          indexInParent: headingNodes[0]?.indexInParent ?? null,
+          paragraphs: [],
+          normalizedBody: '',
+        };
+        blocks.push(currentBlock);
+      }
+      currentBlock.paragraphs.push(rawText);
+      currentBlock.normalizedBody = normalizeFoldedText(currentBlock.paragraphs.join(' '));
+    }
+  });
+
+  return blocks;
+}
+
+function headingHintMatches(hint: string, normalizedHeading: string): boolean {
+  const h = normalizeFoldedText(hint);
+  if (!h || !normalizedHeading) return false;
+  if (h.includes('introduc')) return /(introduc|context|problema|apresentac)/.test(normalizedHeading);
+  if (h.includes('metodolog') || h.includes('metodo')) {
+    return /(metodolog|metodo|materiais|desenho|amostra|procediment|participantes|protocolo)/.test(
+      normalizedHeading
+    );
+  }
+  if (h.includes('resultad')) return /(resultad|achad|evidenc|analise dos dados)/.test(normalizedHeading);
+  if (h.includes('discuss')) return /(discuss|limitac|implicac|confronto)/.test(normalizedHeading);
+  if (h.includes('conclus')) return /(conclus|considerac|fecho)/.test(normalizedHeading);
+  return normalizedHeading.includes(h);
+}
+
+function findMatchingKeywordSnippet(
+  paragraphs: string[],
+  keywords: string[]
+): { snippet: string | null; keywordHits: number } {
+  const foldedKeywords = keywords.map((k) => normalizeFoldedText(k)).filter(Boolean);
+  let bestParagraph: string | null = null;
+  let bestHits = 0;
+
+  for (const para of paragraphs) {
+    const foldedPara = normalizeFoldedText(para);
+    const hits = foldedKeywords.filter((kw) => {
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(?:^|[^a-z0-9])${escaped}`).test(foldedPara);
+    }).length;
+    if (hits > bestHits) {
+      bestHits = hits;
+      bestParagraph = para;
+    }
+  }
+
+  if (!bestParagraph || bestHits === 0) {
+    return { snippet: null, keywordHits: 0 };
+  }
+
+  const trimmed = bestParagraph.trim();
+  const snippet = trimmed.length > 135 ? `${trimmed.slice(0, 132).trim()}…` : trimmed;
+  return { snippet, keywordHits: bestHits };
+}
+
+export function evaluateReportingChecklist(params: {
+  preset: ReportingChecklistPreset;
+  outline: OutlineNode[];
+  docHtml: string;
+  checkedIds: Record<string, boolean>;
+  sectionLinks: ChecklistSectionLinkMap;
+}): ReportingChecklistEvaluation {
+  const { preset, outline, docHtml, checkedIds, sectionLinks } = params;
+  const headingNodes = outline.filter((n) => n.kind === 'heading');
+  const blocks = extractDocumentSectionBlocks(docHtml, outline);
+
+  const items: ChecklistItemLinkEvaluation[] = preset.items.map((item) => {
+    const checked = Boolean(checkedIds[item.id]);
+    const manualHeadingRaw = (sectionLinks[item.id] || '').trim();
+
+    if (manualHeadingRaw) {
+      const manualNorm = normalizeFoldedText(manualHeadingRaw);
+      const matchedOutline =
+        headingNodes.find((h) => h.text === manualHeadingRaw) ||
+        headingNodes.find((h) => normalizeFoldedText(h.text) === manualNorm) ||
+        null;
+      const matchedBlock =
+        blocks.find((b) => normalizeFoldedText(b.headingText) === manualNorm) || null;
+      const snippetInfo = matchedBlock
+        ? findMatchingKeywordSnippet(matchedBlock.paragraphs, item.autoKeywords)
+        : { snippet: null, keywordHits: 0 };
+
+      return {
+        itemId: item.id,
+        code: item.code,
+        sectionHint: item.sectionHint,
+        label: item.label,
+        checked,
+        linkedHeadingText: matchedOutline?.text || manualHeadingRaw,
+        isManualLink: true,
+        linkedOutlineIndexInParent: matchedOutline ? matchedOutline.indexInParent : null,
+        evidenceSnippet:
+          snippetInfo.snippet ||
+          (matchedBlock?.paragraphs[0]
+            ? matchedBlock.paragraphs[0].slice(0, 132) +
+              (matchedBlock.paragraphs[0].length > 132 ? '…' : '')
+            : null),
+        status: checked ? 'reportado' : 'auto_sugerido',
+      };
+    }
+
+    // Automatic section detection combining sectionHint + autoKeywords in heading & body
+    let bestBlock: ParsedSectionBlock | null = null;
+    let bestScore = 0;
+    let bestSnippet: string | null = null;
+
+    for (const block of blocks) {
+      const snippetInfo = findMatchingKeywordSnippet(block.paragraphs, item.autoKeywords);
+      const hintHit = headingHintMatches(item.sectionHint, block.normalizedHeading) ? 2 : 0;
+      const headKeywordHit = item.autoKeywords.some((kw) =>
+        block.normalizedHeading.includes(normalizeFoldedText(kw))
+      )
+        ? 1.5
+        : 0;
+      const score = hintHit + headKeywordHit + snippetInfo.keywordHits * 1.25;
+      if (score > bestScore && (snippetInfo.keywordHits > 0 || hintHit > 0)) {
+        bestScore = score;
+        bestBlock = block;
+        bestSnippet = snippetInfo.snippet;
+      }
+    }
+
+    // If no block body hit, still suggest matching outline heading if sectionHint matches cleanly
+    let autoHeadingText: string | null = bestBlock ? bestBlock.headingText : null;
+    let autoIndex: number | null = bestBlock ? bestBlock.indexInParent : null;
+
+    if (!autoHeadingText) {
+      const hintHeading = headingNodes.find((h) =>
+        headingHintMatches(item.sectionHint, normalizeFoldedText(h.text))
+      );
+      if (hintHeading) {
+        autoHeadingText = hintHeading.text;
+        autoIndex = hintHeading.indexInParent;
+      }
+    }
+
+    const status: ChecklistLinkStatus = checked
+      ? autoHeadingText
+        ? 'reportado'
+        : 'marcado_sem_vinculo'
+      : autoHeadingText
+      ? 'auto_sugerido'
+      : 'pendente';
+
+    return {
+      itemId: item.id,
+      code: item.code,
+      sectionHint: item.sectionHint,
+      label: item.label,
+      checked,
+      linkedHeadingText: autoHeadingText,
+      isManualLink: false,
+      linkedOutlineIndexInParent: autoIndex,
+      evidenceSnippet: bestSnippet,
+      status,
+    };
+  });
+
+  const checkedCount = items.filter((i) => i.checked).length;
+  const linkedCount = items.filter((i) => Boolean(i.linkedHeadingText)).length;
+  const reportedCount = items.filter((i) => i.status === 'reportado').length;
+  const totalCount = items.length;
+  const completionPct =
+    totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
+
+  return {
+    preset,
+    items,
+    checkedCount,
+    linkedCount,
+    reportedCount,
+    totalCount,
+    completionPct,
+  };
+}
+
+export function buildAutoSectionLinksForChecklist(params: {
+  preset: ReportingChecklistPreset;
+  outline: OutlineNode[];
+  docHtml: string;
+  existingLinks: ChecklistSectionLinkMap;
+}): ChecklistSectionLinkMap {
+  const evaluation = evaluateReportingChecklist({
+    preset: params.preset,
+    outline: params.outline,
+    docHtml: params.docHtml,
+    checkedIds: {},
+    sectionLinks: params.existingLinks,
+  });
+
+  const next: ChecklistSectionLinkMap = { ...params.existingLinks };
+  evaluation.items.forEach((item) => {
+    if (!next[item.itemId] && item.linkedHeadingText) {
+      next[item.itemId] = item.linkedHeadingText;
+    }
+  });
+  return next;
+}
+
+const CHECKLIST_STATUS_LABEL: Record<ChecklistLinkStatus, string> = {
+  reportado: 'Reportado e verificado',
+  auto_sugerido: 'Secção detetada (por confirmar)',
+  marcado_sem_vinculo: 'Confirmado sem secção associada',
+  pendente: 'Pendente',
+};
+
+export function formatChecklistSubmissionMarkdown(
+  evaluation: ReportingChecklistEvaluation,
+  manuscriptTitle: string
+): string {
+  const titleLine = manuscriptTitle.trim() || 'Manuscrito sem título';
+  const lines: string[] = [
+    `# Checklist de Relato — ${evaluation.preset.name}`,
+    ``,
+    `- **Manuscrito:** ${titleLine}`,
+    `- **Progresso:** ${evaluation.checkedCount}/${evaluation.totalCount} itens confirmados (${evaluation.completionPct}%) · ${evaluation.reportedCount} com secção reportada`,
+    `- **Referência:** ${evaluation.preset.sourceRef.citation}`,
+    ``,
+    `| Código | Secção Esperada | Critério | Onde é reportado | Estado |`,
+    `| :--- | :--- | :--- | :--- | :--- |`,
+  ];
+
+  const escMd = (s: string) => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
+  evaluation.items.forEach((item) => {
+    const where = item.linkedHeadingText ? item.linkedHeadingText : '— (Não associado)';
+    lines.push(
+      `| ${escMd(item.code)} | ${escMd(item.sectionHint)} | ${escMd(item.label)} | ${escMd(where)} | ${CHECKLIST_STATUS_LABEL[item.status]} |`
+    );
+  });
+
+  return lines.join('\n');
+}
+
+export function formatChecklistSubmissionCsv(
+  evaluation: ReportingChecklistEvaluation,
+  manuscriptTitle: string
+): string {
+  const escCsv = (value: string) => `"${(value || '').replace(/"/g, '""')}"`;
+  const rows: string[] = [
+    [
+      'Manuscrito',
+      'Diretriz',
+      'Código',
+      'Secção Esperada',
+      'Critério',
+      'Onde é reportado',
+      'Confirmado',
+      'Estado',
+    ]
+      .map(escCsv)
+      .join(','),
+  ];
+
+  const safeTitle = manuscriptTitle.trim() || 'Manuscrito sem título';
+  evaluation.items.forEach((item) => {
+    rows.push(
+      [
+        safeTitle,
+        evaluation.preset.shortName,
+        item.code,
+        item.sectionHint,
+        item.label,
+        item.linkedHeadingText || 'Não associado',
+        item.checked ? 'Sim' : 'Não',
+        CHECKLIST_STATUS_LABEL[item.status],
+      ]
+        .map(escCsv)
+        .join(',')
+    );
+  });
+
+  // UTF-8 BOM helps Excel open Portuguese accents cleanly
+  return `\uFEFF${rows.join('\n')}`;
+}
+

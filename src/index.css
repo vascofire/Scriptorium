@@ -556,6 +556,9 @@ body,
 
 .pm-equation-inline .pm-eq-img {
   max-height: 1.5em;
+  width: auto;
+  display: inline-block;
+  vertical-align: middle;
   margin: 0;
   border: none;
 }
@@ -583,6 +586,8 @@ body,
 
 .pm-equation-block .pm-eq-block-img {
   max-height: 76px;
+  width: auto;
+  max-width: 100%;
   margin: 0;
   border: none;
 }
@@ -790,10 +795,23 @@ body.zen .zen-hide {
   background: var(--text-subtle);
 }
 
+.math-editor-caret {
+  animation: math-caret-blink 1.05s steps(2, start) infinite;
+}
+
+@keyframes math-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+  .math-editor-caret {
+    animation: none !important;
+    opacity: 1 !important;
   }
 }
 

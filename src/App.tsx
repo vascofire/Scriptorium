@@ -44,6 +44,7 @@ import type {
   AcademicMeta,
   AcademicStylePreset,
   ChartBuilderSpec,
+  ChecklistSectionLinkMap,
   CitationStyleId,
   CslReference,
   DocumentMeta,
@@ -98,6 +99,7 @@ import {
   getAllAcademicStyles,
   getAllProfiles,
   loadActiveProjectId,
+  loadChecklistSectionLinks,
   loadChecklistState,
   loadCitationsLibrary,
   loadCustomAcademicStyles,
@@ -111,6 +113,7 @@ import {
   resolveActiveProfile,
   resolveDefaultStyleIdForProfile,
   saveActiveProjectId,
+  saveChecklistSectionLinks,
   saveChecklistState,
   saveCitationsLibrary,
   saveCustomAcademicStyles,
@@ -225,6 +228,11 @@ export default function App() {
     const wsId = loadActiveProjectId();
     const ws = wsId ? loadProjectWorkspaces().find((w) => w.id === wsId) : null;
     return ws ? ws.checkedChecklistIds : loadChecklistState();
+  });
+  const [checklistSectionLinks, setChecklistSectionLinks] = useState<ChecklistSectionLinkMap>(() => {
+    const wsId = loadActiveProjectId();
+    const ws = wsId ? loadProjectWorkspaces().find((w) => w.id === wsId) : null;
+    return ws ? ws.checklistSectionLinks || {} : loadChecklistSectionLinks();
   });
 
   const isAcademicMode = useMemo(
@@ -451,6 +459,21 @@ export default function App() {
     }
     saveChecklistState(checkedChecklistIds);
   }, [checkedChecklistIds, activeWorkspaceId]);
+
+  useEffect(() => {
+    if (workspaceHydratingRef.current) return;
+    if (activeWorkspaceId) {
+      setWorkspaces((prev) =>
+        prev.map((w) =>
+          w.id === activeWorkspaceId
+            ? { ...w, updatedAt: Date.now(), checklistSectionLinks }
+            : w
+        )
+      );
+      return;
+    }
+    saveChecklistSectionLinks(checklistSectionLinks);
+  }, [checklistSectionLinks, activeWorkspaceId]);
 
   const updateZoom = useCallback((next: number | ((cur: number) => number)) => {
     setZoom((cur) => {
@@ -821,6 +844,7 @@ export default function App() {
         setCitations(loadCitationsLibrary());
         setReadingNotes(loadReadingNotes());
         setCheckedChecklistIds(loadChecklistState());
+        setChecklistSectionLinks(loadChecklistSectionLinks());
         const fallbackMeta: DocumentMeta = {
           ...DEFAULT_META(),
           mode: standaloneCfg.mode,
@@ -848,6 +872,7 @@ export default function App() {
       setCitations(target.citations);
       setReadingNotes(target.readingNotes);
       setCheckedChecklistIds(target.checkedChecklistIds);
+      setChecklistSectionLinks(target.checklistSectionLinks || {});
       const wsMeta: DocumentMeta = {
         ...DEFAULT_META(),
         title: targetSec?.title || target.name,
@@ -890,6 +915,7 @@ export default function App() {
         citations,
         readingNotes,
         checkedChecklistIds,
+        checklistSectionLinks,
       });
 
       const nextList = [created, ...flushed];
@@ -914,6 +940,7 @@ export default function App() {
     },
     [
       checkedChecklistIds,
+      checklistSectionLinks,
       citations,
       flushActiveWorkspaceSection,
       getCurrentEditorMarkdown,
@@ -937,6 +964,7 @@ export default function App() {
         setCitations(loadCitationsLibrary());
         setReadingNotes(loadReadingNotes());
         setCheckedChecklistIds(loadChecklistState());
+        setChecklistSectionLinks(loadChecklistSectionLinks());
         const fallbackMeta = DEFAULT_META();
         setMeta(fallbackMeta);
         loadIntoEditor(INITIAL_SAMPLE_HTML, fallbackMeta, false);
@@ -1546,6 +1574,7 @@ export default function App() {
 
   // Assistant operations
   const handleJumpToParagraph = (paragraphIndex: number) => {
+    if (view !== 'editor') setView('editor');
     const rootEl = pmRef.current?.getRootElement();
     if (!rootEl) return;
     const paras = Array.from(rootEl.querySelectorAll('p, blockquote')).filter(
@@ -1556,6 +1585,12 @@ export default function App() {
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     target.classList.add('outline-flash');
     window.setTimeout(() => target.classList.remove('outline-flash'), 900);
+  };
+
+  const handleJumpToOutlineIndex = (indexInParent: number) => {
+    if (view !== 'editor') setView('editor');
+    setSelectedNodeIndex(indexInParent);
+    pmRef.current?.scrollToBlockIndex(indexInParent);
   };
 
   const handleApplyQuickFix = (find: string, replace: string) => {
@@ -1876,6 +1911,11 @@ export default function App() {
         setZenMode(false);
         setAssistantExpanded((v) => !v);
         break;
+      case 'assistant-fases':
+        if (!assistantExpanded) setRightOpen(true);
+        setAssistantTab('planejar');
+        setPlanningSubTab('fases');
+        break;
       case 'assistant-bussola':
         if (!assistantExpanded) setRightOpen(true);
         setAssistantTab('planejar');
@@ -1884,6 +1924,10 @@ export default function App() {
       case 'assistant-live':
         if (!assistantExpanded) setRightOpen(true);
         setAssistantTab('live');
+        break;
+      case 'assistant-argumentar':
+        if (!assistantExpanded) setRightOpen(true);
+        setAssistantTab('argumentar');
         break;
       case 'assistant-citacoes':
         if (!assistantExpanded) setRightOpen(true);
@@ -2323,6 +2367,7 @@ export default function App() {
                 docHtml={docHtml}
                 headings={headings}
                 paragraphs={paragraphs}
+                precedingHeading={paragraphCtx.precedingHeading}
                 activeParagraphText={paragraphCtx.paragraphText}
                 outline={outline}
                 projectConfig={projectConfig}
@@ -2330,12 +2375,14 @@ export default function App() {
                 citations={citations}
                 readingNotes={readingNotes}
                 checkedChecklistIds={checkedChecklistIds}
+                checklistSectionLinks={checklistSectionLinks}
                 report={analysis}
                 paragraphCoach={paragraphCoach}
                 activeStyleId={activeStyleId}
                 onStyleChange={setActiveStyleId}
                 onChangeProjectConfig={(updater) => setProjectConfig((prev) => updater(prev))}
                 onJumpToParagraph={handleJumpToParagraph}
+                onJumpToOutlineIndex={handleJumpToOutlineIndex}
                 onApplyQuickFix={handleApplyQuickFix}
                 onInsertConnector={(term) => insertHtmlAtCursor(`${term} `)}
                 onInsertHtml={insertHtmlAtCursor}
@@ -2353,6 +2400,18 @@ export default function App() {
                 onToggleChecklistItem={(id) =>
                   setCheckedChecklistIds((prev) => ({ ...prev, [id]: !prev[id] }))
                 }
+                onSetChecklistSectionLink={(itemId, headingText) =>
+                  setChecklistSectionLinks((prev) => {
+                    const next = { ...prev };
+                    if (!headingText) delete next[itemId];
+                    else next[itemId] = headingText;
+                    return next;
+                  })
+                }
+                onBulkSetChecklistLinks={(nextMap) => {
+                  setChecklistSectionLinks(nextMap);
+                  showToast('Secções vinculadas automaticamente à checklist');
+                }}
                 onInsertPrismaDiagram={handleInsertPrismaDiagram}
               />
             </div>
@@ -2378,6 +2437,7 @@ export default function App() {
             docHtml={docHtml}
             headings={headings}
             paragraphs={paragraphs}
+            precedingHeading={paragraphCtx.precedingHeading}
             activeParagraphText={paragraphCtx.paragraphText}
             outline={outline}
             projectConfig={projectConfig}
@@ -2385,12 +2445,14 @@ export default function App() {
             citations={citations}
             readingNotes={readingNotes}
             checkedChecklistIds={checkedChecklistIds}
+            checklistSectionLinks={checklistSectionLinks}
             report={analysis}
             paragraphCoach={paragraphCoach}
             activeStyleId={activeStyleId}
             onStyleChange={setActiveStyleId}
             onChangeProjectConfig={(updater) => setProjectConfig((prev) => updater(prev))}
             onJumpToParagraph={handleJumpToParagraph}
+            onJumpToOutlineIndex={handleJumpToOutlineIndex}
             onApplyQuickFix={handleApplyQuickFix}
             onInsertConnector={(term) => insertHtmlAtCursor(`${term} `)}
             onInsertHtml={insertHtmlAtCursor}
@@ -2408,6 +2470,18 @@ export default function App() {
             onToggleChecklistItem={(id) =>
               setCheckedChecklistIds((prev) => ({ ...prev, [id]: !prev[id] }))
             }
+            onSetChecklistSectionLink={(itemId, headingText) =>
+              setChecklistSectionLinks((prev) => {
+                const next = { ...prev };
+                if (!headingText) delete next[itemId];
+                else next[itemId] = headingText;
+                return next;
+              })
+            }
+            onBulkSetChecklistLinks={(nextMap) => {
+              setChecklistSectionLinks(nextMap);
+              showToast('Secções vinculadas automaticamente à checklist');
+            }}
             onInsertPrismaDiagram={handleInsertPrismaDiagram}
           />
         )}

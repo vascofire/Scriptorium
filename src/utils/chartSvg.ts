@@ -585,6 +585,46 @@ function niceBounds(minVal: number, maxVal: number, includeZero = false): { min:
   return { min: lo, max: hi, step };
 }
 
+function layoutLegendRows(
+  series: ChartDataSeries[],
+  startX: number,
+  maxRightX: number
+): { rows: { series: ChartDataSeries; idx: number; x: number; row: number }[]; rowCount: number } {
+  const placed: { series: ChartDataSeries; idx: number; x: number; row: number }[] = [];
+  let lx = startX;
+  let row = 0;
+  for (let idx = 0; idx < series.length; idx++) {
+    const s = series[idx];
+    const itemW = 34 + Math.min(18, (s.label || '').length) * 6.2;
+    if (lx > startX && lx + itemW > maxRightX) {
+      row += 1;
+      lx = startX;
+    }
+    placed.push({ series: s, idx, x: lx, row });
+    lx += itemW;
+  }
+  return { rows: placed, rowCount: Math.max(1, row + 1) };
+}
+
+function resolveAxisBounds(
+  autoMin: number,
+  autoMax: number,
+  includeZero: boolean,
+  autoBounds: boolean | undefined,
+  manualMin: number,
+  manualMax: number
+): { min: number; max: number; step: number } {
+  if (
+    autoBounds === false &&
+    Number.isFinite(manualMin) &&
+    Number.isFinite(manualMax) &&
+    manualMax > manualMin
+  ) {
+    return niceBounds(manualMin, manualMax, false);
+  }
+  return niceBounds(autoMin, autoMax, includeZero);
+}
+
 function renderDataLineSvg(spec: ChartBuilderSpec): { svg: string; errors: string[] } {
   const categories = spec.categories && spec.categories.length > 0 ? spec.categories : ['T1', 'T2', 'T3', 'T4'];
   const series = spec.dataSeries && spec.dataSeries.length > 0 ? spec.dataSeries : [];
@@ -593,17 +633,22 @@ function renderDataLineSvg(spec: ChartBuilderSpec): { svg: string; errors: strin
   }
 
   const allVals = series.flatMap((s) => s.values.filter((v) => Number.isFinite(v)));
-  const bounds = niceBounds(
+  const bounds = resolveAxisBounds(
     allVals.length > 0 ? Math.min(...allVals) : 0,
     allVals.length > 0 ? Math.max(...allVals) : 100,
-    true
+    true,
+    spec.autoBounds,
+    spec.yMin,
+    spec.yMax
   );
 
   const W = Math.max(420, spec.widthPx || 640);
   const H = Math.max(280, spec.heightPx || 380);
   const padL = 62;
   const padR = 28;
-  const padT = spec.title ? 46 : 26;
+  const legendLayout = layoutLegendRows(series, padL + 8, W - padR);
+  const baseTop = spec.title ? 44 : 24;
+  const padT = baseTop + (legendLayout.rowCount - 1) * 16;
   const padB = 64;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
@@ -619,11 +664,11 @@ function renderDataLineSvg(spec: ChartBuilderSpec): { svg: string; errors: strin
   ];
 
   if (spec.title) {
-    parts.push(`<text x="${W / 2}" y="24" text-anchor="middle" font-size="14" font-weight="bold" fill="#0F172A">${escXml(spec.title)}</text>`);
+    parts.push(`<text x="${W / 2}" y="21" text-anchor="middle" font-size="14" font-weight="bold" fill="#0F172A">${escXml(spec.title)}</text>`);
   }
 
   // Horizontal gridlines + Y ticks
-  for (let y = bounds.min; y <= bounds.max + 1e-9; y += bounds.step) {
+  for (let y = bounds.min; y <= bounds.max + bounds.step * 0.001; y += bounds.step) {
     const py = mapY(y);
     if (spec.showGrid) {
       parts.push(`<line x1="${padL}" y1="${py.toFixed(1)}" x2="${padL + plotW}" y2="${py.toFixed(1)}" stroke="${isGray ? '#E5E7EB' : '#E2E8F0'}" stroke-width="1"/>`);
@@ -667,20 +712,20 @@ function renderDataLineSvg(spec: ChartBuilderSpec): { svg: string; errors: strin
     }
     pts.forEach((p) => {
       parts.push(`<circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="4" fill="#FFFFFF" stroke="${col}" stroke-width="2.2"/>`);
+      if (spec.showDataValues) {
+        parts.push(`<text x="${p.px.toFixed(1)}" y="${(p.py - 8).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="${col}">${formatTickNum(p.val)}</text>`);
+      }
     });
   });
 
-  // Top legend
-  if (series.length > 0) {
-    let lx = padL + 8;
-    const ly = padT - 10;
-    series.forEach((s, idx) => {
-      const col = isGray ? GRAY_PALETTE[idx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
-      parts.push(`<line x1="${lx}" y1="${ly}" x2="${lx + 18}" y2="${ly}" stroke="${col}" stroke-width="2.3"${isGray && idx % 2 === 1 ? ' stroke-dasharray="5 3"' : ''}/>`);
-      parts.push(`<text x="${lx + 23}" y="${ly + 3.5}" font-size="10.5" fill="#0F172A">${escXml(s.label.slice(0, 18))}</text>`);
-      lx += 36 + Math.min(18, s.label.length) * 6;
-    });
-  }
+  // Top legend (wrapped if multi-row)
+  legendLayout.rows.forEach(({ series: s, idx, x: lx, row }) => {
+    const col = isGray ? GRAY_PALETTE[idx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
+    const ly = (spec.title ? 34 : 14) + row * 15;
+    const isDashed = s.dashed || (isGray && idx % 2 === 1);
+    parts.push(`<line x1="${lx}" y1="${ly}" x2="${lx + 18}" y2="${ly}" stroke="${col}" stroke-width="2.3"${isDashed ? ' stroke-dasharray="5 3"' : ''}/>`);
+    parts.push(`<text x="${lx + 23}" y="${ly + 3.5}" font-size="10.5" fill="#0F172A">${escXml(s.label.slice(0, 18))}</text>`);
+  });
 
   parts.push(`</svg>`);
   return { svg: parts.join('\n'), errors: [] };
@@ -694,24 +739,29 @@ function renderBarChartSvg(spec: ChartBuilderSpec): { svg: string; errors: strin
   }
 
   const allVals = series.flatMap((s) => s.values.filter((v) => Number.isFinite(v)));
-  const bounds = niceBounds(
+  const bounds = resolveAxisBounds(
     Math.min(0, ...(allVals.length > 0 ? allVals : [0])),
     Math.max(1, ...(allVals.length > 0 ? allVals : [10])),
-    true
+    true,
+    spec.autoBounds,
+    spec.yMin,
+    spec.yMax
   );
 
   const W = Math.max(420, spec.widthPx || 640);
   const H = Math.max(280, spec.heightPx || 380);
   const padL = 62;
   const padR = 26;
-  const padT = spec.title ? 48 : 28;
+  const legendLayout = layoutLegendRows(series, padL + 8, W - padR);
+  const baseTop = spec.title ? 46 : 26;
+  const padT = baseTop + (legendLayout.rowCount - 1) * 16;
   const padB = 64;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const isGray = spec.themeStyle === 'grayscale-print';
 
   const mapY = (v: number) => padT + ((bounds.max - v) / (bounds.max - bounds.min)) * plotH;
-  const zeroY = mapY(0);
+  const zeroY = Math.min(padT + plotH, Math.max(padT, mapY(0)));
 
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="background:#FFFFFF; font-family: 'Source Serif 4', Georgia, serif;">`,
@@ -719,10 +769,10 @@ function renderBarChartSvg(spec: ChartBuilderSpec): { svg: string; errors: strin
   ];
 
   if (spec.title) {
-    parts.push(`<text x="${W / 2}" y="24" text-anchor="middle" font-size="14" font-weight="bold" fill="#0F172A">${escXml(spec.title)}</text>`);
+    parts.push(`<text x="${W / 2}" y="21" text-anchor="middle" font-size="14" font-weight="bold" fill="#0F172A">${escXml(spec.title)}</text>`);
   }
 
-  for (let y = bounds.min; y <= bounds.max + 1e-9; y += bounds.step) {
+  for (let y = bounds.min; y <= bounds.max + bounds.step * 0.001; y += bounds.step) {
     const py = mapY(y);
     if (spec.showGrid) {
       parts.push(`<line x1="${padL}" y1="${py.toFixed(1)}" x2="${padL + plotW}" y2="${py.toFixed(1)}" stroke="${isGray ? '#E5E7EB' : '#E2E8F0'}" stroke-width="1"/>`);
@@ -745,7 +795,9 @@ function renderBarChartSvg(spec: ChartBuilderSpec): { svg: string; errors: strin
       const topY = Math.min(valY, zeroY);
       const barH = Math.max(1, Math.abs(valY - zeroY));
       parts.push(`<rect x="${bx.toFixed(1)}" y="${topY.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="1.5" fill="${col}" fill-opacity="0.9"/>`);
-      parts.push(`<text x="${(bx + barW / 2).toFixed(1)}" y="${(val >= 0 ? topY - 4 : topY + barH + 11).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#334155">${formatTickNum(val)}</text>`);
+      if (spec.showDataValues !== false) {
+        parts.push(`<text x="${(bx + barW / 2).toFixed(1)}" y="${(val >= 0 ? topY - 4 : topY + barH + 11).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#334155">${formatTickNum(val)}</text>`);
+      }
     });
     parts.push(`<text x="${center.toFixed(1)}" y="${padT + plotH + 17}" text-anchor="middle" font-size="10.5" fill="#1E293B">${escXml(cat.slice(0, 15))}</text>`);
   });
@@ -760,13 +812,11 @@ function renderBarChartSvg(spec: ChartBuilderSpec): { svg: string; errors: strin
     parts.push(`<text x="16" y="${padT + plotH / 2}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0F172A" transform="rotate(-90 16 ${padT + plotH / 2})">${escXml(spec.yLabel)}</text>`);
   }
 
-  let lx = padL + 8;
-  const ly = padT - 12;
-  series.forEach((s, idx) => {
+  legendLayout.rows.forEach(({ series: s, idx, x: lx, row }) => {
     const col = isGray ? GRAY_PALETTE[idx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
+    const ly = (spec.title ? 34 : 14) + row * 15;
     parts.push(`<rect x="${lx}" y="${ly - 6}" width="11" height="11" rx="1.5" fill="${col}"/>`);
     parts.push(`<text x="${lx + 15}" y="${ly + 3}" font-size="10.5" fill="#0F172A">${escXml(s.label.slice(0, 18))}</text>`);
-    lx += 30 + Math.min(18, s.label.length) * 6;
   });
 
   parts.push(`</svg>`);
@@ -780,14 +830,30 @@ function renderScatterChartSvg(spec: ChartBuilderSpec): { svg: string; errors: s
     return { svg: renderEmptyChartPlaceholder(spec, 'Adicione pares (X, Y) para o gráfico de dispersão.'), errors: ['Sem pontos (X,Y)'] };
   }
 
-  const xBounds = niceBounds(Math.min(...allPts.map((p) => p.x)), Math.max(...allPts.map((p) => p.x)), false);
-  const yBounds = niceBounds(Math.min(...allPts.map((p) => p.y)), Math.max(...allPts.map((p) => p.y)), false);
+  const xBounds = resolveAxisBounds(
+    Math.min(...allPts.map((p) => p.x)),
+    Math.max(...allPts.map((p) => p.x)),
+    false,
+    spec.autoBounds,
+    spec.xMin,
+    spec.xMax
+  );
+  const yBounds = resolveAxisBounds(
+    Math.min(...allPts.map((p) => p.y)),
+    Math.max(...allPts.map((p) => p.y)),
+    false,
+    spec.autoBounds,
+    spec.yMin,
+    spec.yMax
+  );
 
   const W = Math.max(420, spec.widthPx || 640);
   const H = Math.max(280, spec.heightPx || 380);
   const padL = 62;
   const padR = 28;
-  const padT = spec.title ? 46 : 26;
+  const legendLayout = layoutLegendRows(series, padL + 8, W - padR);
+  const baseTop = spec.title ? 44 : 24;
+  const padT = baseTop + (legendLayout.rowCount - 1) * 16;
   const padB = 56;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
@@ -802,10 +868,10 @@ function renderScatterChartSvg(spec: ChartBuilderSpec): { svg: string; errors: s
   ];
 
   if (spec.title) {
-    parts.push(`<text x="${W / 2}" y="24" text-anchor="middle" font-size="14" font-weight="bold" fill="#0F172A">${escXml(spec.title)}</text>`);
+    parts.push(`<text x="${W / 2}" y="21" text-anchor="middle" font-size="14" font-weight="bold" fill="#0F172A">${escXml(spec.title)}</text>`);
   }
 
-  for (let x = xBounds.min; x <= xBounds.max + 1e-9; x += xBounds.step) {
+  for (let x = xBounds.min; x <= xBounds.max + xBounds.step * 0.001; x += xBounds.step) {
     const px = mapX(x);
     if (spec.showGrid) {
       parts.push(`<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${padT + plotH}" stroke="${isGray ? '#E5E7EB' : '#E2E8F0'}" stroke-width="1"/>`);
@@ -813,7 +879,7 @@ function renderScatterChartSvg(spec: ChartBuilderSpec): { svg: string; errors: s
     parts.push(`<text x="${px.toFixed(1)}" y="${padT + plotH + 16}" text-anchor="middle" font-size="10.5" fill="#475569">${formatTickNum(x)}</text>`);
   }
 
-  for (let y = yBounds.min; y <= yBounds.max + 1e-9; y += yBounds.step) {
+  for (let y = yBounds.min; y <= yBounds.max + yBounds.step * 0.001; y += yBounds.step) {
     const py = mapY(y);
     if (spec.showGrid) {
       parts.push(`<line x1="${padL}" y1="${py.toFixed(1)}" x2="${padL + plotW}" y2="${py.toFixed(1)}" stroke="${isGray ? '#E5E7EB' : '#E2E8F0'}" stroke-width="1"/>`);
@@ -821,18 +887,17 @@ function renderScatterChartSvg(spec: ChartBuilderSpec): { svg: string; errors: s
     parts.push(`<text x="${padL - 8}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#475569">${formatTickNum(y)}</text>`);
   }
 
+  const clipId = `scatter-clip-${W}-${H}-${Math.round(padT)}`;
+  parts.push(
+    `<defs><clipPath id="${clipId}"><rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}"/></clipPath></defs>`
+  );
   parts.push(`<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#94A3B8" stroke-width="1"/>`);
 
+  const showTrend = spec.showTrendline !== false;
   series.forEach((s, idx) => {
     const pts = s.xyPoints || [];
     const col = isGray ? GRAY_PALETTE[idx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
-    pts.forEach((p) => {
-      const px = mapX(p.x);
-      const py = mapY(p.y);
-      parts.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.8" fill="${col}" fill-opacity="0.82" stroke="#FFFFFF" stroke-width="1"/>`);
-    });
-    // Optional linear trendline when >= 3 points
-    if (pts.length >= 3) {
+    if (showTrend && pts.length >= 3) {
       const n = pts.length;
       const sx = pts.reduce((a, p) => a + p.x, 0);
       const sy = pts.reduce((a, p) => a + p.y, 0);
@@ -845,10 +910,22 @@ function renderScatterChartSvg(spec: ChartBuilderSpec): { svg: string; errors: s
         const y1 = slope * xBounds.min + intercept;
         const y2 = slope * xBounds.max + intercept;
         parts.push(
-          `<line x1="${mapX(xBounds.min).toFixed(1)}" y1="${mapY(y1).toFixed(1)}" x2="${mapX(xBounds.max).toFixed(1)}" y2="${mapY(y2).toFixed(1)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.75"/>`
+          `<g clip-path="url(#${clipId})"><line x1="${mapX(xBounds.min).toFixed(1)}" y1="${mapY(y1).toFixed(1)}" x2="${mapX(xBounds.max).toFixed(1)}" y2="${mapY(y2).toFixed(1)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.75"/></g>`
         );
       }
     }
+    pts.forEach((p) => {
+      const px = mapX(p.x);
+      const py = mapY(p.y);
+      parts.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.8" fill="${col}" fill-opacity="0.82" stroke="#FFFFFF" stroke-width="1"/>`);
+    });
+  });
+
+  legendLayout.rows.forEach(({ series: s, idx, x: lx, row }) => {
+    const col = isGray ? GRAY_PALETTE[idx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
+    const ly = (spec.title ? 34 : 14) + row * 15;
+    parts.push(`<circle cx="${lx + 6}" cy="${ly}" r="4.5" fill="${col}"/>`);
+    parts.push(`<text x="${lx + 15}" y="${ly + 3.5}" font-size="10.5" fill="#0F172A">${escXml(s.label.slice(0, 18))}</text>`);
   });
 
   if (spec.xLabel) {
@@ -868,26 +945,40 @@ function renderEmptyChartPlaceholder(spec: ChartBuilderSpec, msg: string): strin
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="background:#FFFFFF; font-family: 'Source Serif 4', Georgia, serif;"><rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="#F8FAFC" stroke="#CBD5E1"/><text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="13" fill="#475569">${escXml(msg)}</text></svg>`;
 }
 
+function parseLocaleFloat(raw: string | undefined, allowCommaDecimal: boolean): number {
+  if (!raw) return NaN;
+  const cleaned = allowCommaDecimal ? raw.trim().replace(',', '.') : raw.trim();
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : NaN;
+}
+
 export function parseTabularCsvToChartData(
   csvText: string,
   kind: 'line' | 'bar' | 'scatter'
 ): { categories: string[]; dataSeries: ChartDataSeries[] } {
-  const rows = (csvText || '')
+  const lines = (csvText || '')
     .split(/\r?\n/)
     .map((r) => r.trim())
-    .filter(Boolean)
-    .map((r) => r.split(/[;,\t]/).map((c) => c.trim()));
+    .filter(Boolean);
 
-  if (rows.length < 2) {
+  if (lines.length < 2) {
     return { categories: [], dataSeries: [] };
   }
+
+  const usesSemiOrTab = lines[0].includes(';') || lines[0].includes('\t');
+  const sep = lines[0].includes('\t') ? '\t' : usesSemiOrTab ? ';' : ',';
+  const rows = lines.map((r) => r.split(sep).map((c) => c.trim()));
+  const allowCommaDecimal = sep !== ',';
 
   const header = rows[0];
   const body = rows.slice(1);
 
   if (kind === 'scatter') {
     const pts = body
-      .map((r) => ({ x: Number(r[0]), y: Number(r[1]) }))
+      .map((r) => ({
+        x: parseLocaleFloat(r[0], allowCommaDecimal),
+        y: parseLocaleFloat(r[1], allowCommaDecimal),
+      }))
       .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
     return {
       categories: [],
@@ -912,7 +1003,7 @@ export function parseTabularCsvToChartData(
       label: header[col] || `Série ${col}`,
       color: DEFAULT_PALETTE[(col - 1) % DEFAULT_PALETTE.length],
       values: body.map((r) => {
-        const n = Number(r[col]);
+        const n = parseLocaleFloat(r[col], allowCommaDecimal);
         return Number.isFinite(n) ? n : 0;
       }),
     });

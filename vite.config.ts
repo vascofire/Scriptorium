@@ -121,6 +121,19 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(rootDir, '.'),
       },
+      dedupe: ['react', 'react-dom'],
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'lucide-react',
+        'docx',
+        'docx/math',
+        'jszip',
+        'workbox-window',
+      ],
     },
     server: {
       host: '0.0.0.0',

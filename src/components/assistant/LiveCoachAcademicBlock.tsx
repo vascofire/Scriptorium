@@ -1,13 +1,18 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, Layers, LifeBuoy, Sparkles } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ARGUMENTATION_SCHEMES,
-  CARS_MOVES,
-  EPISTEMIC_HEDGING_VERBS,
-} from '../../data/academicCatalog';
-import type { ProjectConfig } from '../../types/editor';
+  AlertTriangle,
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  LifeBuoy,
+  Scale,
+} from 'lucide-react';
+import { CARS_MOVES, PHASE_WRITING_FLOWS } from '../../data/academicCatalog';
+import type { AcademicPhaseId, ProjectConfig } from '../../types/editor';
 import {
   buildUnstuckSteps,
+  detectActiveAcademicPhase,
   evaluateCompassDrift,
   type UnstuckBlocker,
 } from '../../utils/academicEngine';
@@ -17,29 +22,50 @@ interface LiveCoachAcademicBlockProps {
   config: ProjectConfig;
   headings: string[];
   paragraphs: string[];
+  precedingHeading: string;
   activeParagraphText: string;
   onInsertTextOrHtml: (html: string) => void;
+  onOpenPhaseGuide?: () => void;
+  onOpenArgueTab?: () => void;
 }
 
 export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   config,
   headings,
   paragraphs,
+  precedingHeading,
   activeParagraphText,
   onInsertTextOrHtml,
+  onOpenPhaseGuide,
+  onOpenArgueTab,
 }) => {
-  const [openSection, setOpenSection] = useState<'unstuck' | 'cars' | 'arg' | 'hedging' | null>('cars');
-  const [argSchemeId, setArgSchemeId] = useState(ARGUMENTATION_SCHEMES[0].id);
-  const [argSlots, setArgSlots] = useState<Record<string, string>>({});
+  const detectedPhase = useMemo(
+    () => detectActiveAcademicPhase(precedingHeading, headings),
+    [precedingHeading, headings]
+  );
+
+  const [openSection, setOpenSection] = useState<'unstuck' | 'phase' | null>('phase');
+  const [manualPhase, setManualPhase] = useState<AcademicPhaseId | null>(null);
   const [blocker, setBlocker] = useState<UnstuckBlocker | null>(null);
   const [timerLeft, setTimerLeft] = useState<number | null>(null);
   const timerRunning = timerLeft !== null && timerLeft > 0;
 
   useEffect(() => {
+    setManualPhase(null);
+  }, [detectedPhase]);
+
+  useEffect(() => {
     if (!timerRunning) return;
-    const id = window.setInterval(() => setTimerLeft((t) => (t === null ? null : Math.max(0, t - 1))), 1000);
+    const id = window.setInterval(
+      () => setTimerLeft((t) => (t === null ? null : Math.max(0, t - 1))),
+      1000
+    );
     return () => window.clearInterval(id);
   }, [timerRunning]);
+
+  const activePhaseId = manualPhase || detectedPhase;
+  const activePhase =
+    PHASE_WRITING_FLOWS.find((p) => p.id === activePhaseId) || PHASE_WRITING_FLOWS[0];
 
   const drift = evaluateCompassDrift(
     config.compass,
@@ -57,20 +83,11 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   });
   const fmtTime = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-  const selectedArg =
-    ARGUMENTATION_SCHEMES.find((s) => s.id === argSchemeId) || ARGUMENTATION_SCHEMES[0];
-
-  const handleAssembleArgument = () => {
-    const pieces = selectedArg.slots
-      .map((s) => (argSlots[s.label] || '').trim())
-      .filter(Boolean);
-    if (pieces.length === 0) return;
-    onInsertTextOrHtml(`<p>${pieces.join(' ')}</p>`);
-    setArgSlots({});
-  };
-
   return (
-    <div className="space-y-2.5 text-xs mt-3 pt-3 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+    <div
+      className="space-y-2.5 text-xs mt-3 pt-3 border-t"
+      style={{ borderColor: 'var(--border-hairline)' }}
+    >
       {/* Anti-drift alert */}
       {drift.activeDriftWarning && (
         <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 flex items-start gap-2">
@@ -83,7 +100,10 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
       )}
 
       {/* «Estou preso»: caminhos para destravar sem sair do rumo da bússola */}
-      <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-hairline)' }}>
+      <div
+        className="rounded-lg border overflow-hidden"
+        style={{ borderColor: 'var(--border-hairline)' }}
+      >
         <button
           type="button"
           onClick={() => setOpenSection(openSection === 'unstuck' ? null : 'unstuck')}
@@ -94,12 +114,18 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
             <LifeBuoy className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
             Estou preso
           </span>
-          {openSection === 'unstuck' ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+          {openSection === 'unstuck' ? (
+            <ChevronDown className="w-3.5 h-3.5" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5" />
+          )}
         </button>
         {openSection === 'unstuck' && (
           <div className="p-3 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface)' }}>
             <div>
-              <div className="text-[11px] text-[var(--text-muted)] mb-1">O que está a bloquear? (opcional)</div>
+              <div className="text-[11px] text-[var(--text-muted)] mb-1">
+                O que está a bloquear? (opcional)
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {([
                   ['dados', 'Faltam dados'],
@@ -114,7 +140,8 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                     aria-pressed={blocker === id}
                     className="px-2 py-1 rounded-md border text-[11px] cursor-pointer"
                     style={{
-                      borderColor: blocker === id ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                      borderColor:
+                        blocker === id ? 'var(--accent-ink)' : 'var(--border-hairline)',
                       backgroundColor: blocker === id ? 'var(--accent-ink)' : 'transparent',
                       color: blocker === id ? '#FFFFFF' : 'var(--text-ink)',
                     }}
@@ -126,8 +153,14 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
             </div>
             <ol className="space-y-2">
               {unstuckSteps.map((step, i) => (
-                <li key={step.id} className="p-2.5 rounded-lg border" style={{ borderColor: 'var(--border-hairline)' }}>
-                  <div className="font-semibold">{i + 1}. {step.title}</div>
+                <li
+                  key={step.id}
+                  className="p-2.5 rounded-lg border"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  <div className="font-semibold">
+                    {i + 1}. {step.title}
+                  </div>
                   <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{step.body}</p>
                   <div className="flex items-center gap-2 mt-1.5">
                     {step.timerSeconds && (
@@ -137,7 +170,11 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                         className="px-2 py-1 rounded-md border text-[11px] cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
-                        {timerRunning ? `Parar (${fmtTime(timerLeft!)})` : timerLeft === 0 ? 'Tempo! Repetir' : 'Iniciar 5 min'}
+                        {timerRunning
+                          ? `Parar (${fmtTime(timerLeft!)})`
+                          : timerLeft === 0
+                          ? 'Tempo! Repetir'
+                          : 'Iniciar 5 min'}
                       </button>
                     )}
                     {step.insertHtml && (
@@ -161,147 +198,174 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
         )}
       </div>
 
-      {/* CARS Model (Swales) Introduction Guide */}
-      <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-hairline)' }}>
+      {/* Contextual All-6-Phases Guide (auto-synced to cursor; includes CARS on Introduction) */}
+      <div
+        className="rounded-lg border overflow-hidden"
+        style={{ borderColor: 'var(--border-hairline)' }}
+      >
         <button
           type="button"
-          onClick={() => setOpenSection(openSection === 'cars' ? null : 'cars')}
-          className="w-full px-3 py-2 flex items-center justify-between font-semibold cursor-pointer"
+          onClick={() => setOpenSection(openSection === 'phase' ? null : 'phase')}
+          className="w-full px-3 py-2 flex items-center justify-between font-semibold cursor-pointer gap-2"
           style={{ backgroundColor: 'var(--bg-elevated)' }}
         >
-          <span className="flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            Guia de Introdução Científica (Modelo CARS · Swales)
+          <span className="flex items-center gap-1.5 min-w-0 truncate">
+            <BookOpen className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+            <span className="truncate">Guia da Fase: {activePhase.shortTitle}</span>
           </span>
-          {openSection === 'cars' ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+          {openSection === 'phase' ? (
+            <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+          )}
         </button>
-        {openSection === 'cars' && (
+
+        {openSection === 'phase' && (
           <div className="p-3 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface)' }}>
-            {CARS_MOVES.map((m) => (
-              <div key={m.id} className="p-2 rounded border space-y-1.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
-                <div className="font-semibold text-[var(--accent-ink)]">{m.title}</div>
-                <p className="text-[11px] text-[var(--text-muted)]">{m.subtitle}</p>
+            {/* Quick switcher across all 6 phases */}
+            <div className="grid grid-cols-2 gap-1">
+              {PHASE_WRITING_FLOWS.map((p) => {
+                const selected = p.id === activePhase.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setManualPhase(p.id)}
+                    className="px-1.5 py-1 rounded border text-[10px] font-semibold truncate cursor-pointer"
+                    style={{
+                      backgroundColor: selected ? 'var(--accent-ink)' : 'var(--bg-elevated)',
+                      borderColor: selected ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                      color: selected ? '#FFFFFF' : 'var(--text-ink)',
+                    }}
+                  >
+                    {p.order}. {p.shortTitle}
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+              {activePhase.goalSummary}
+            </p>
+
+            {/* Show CARS Moves explicitly when on Introduction */}
+            {activePhase.id === 'introducao' ? (
+              <div className="space-y-2">
+                {CARS_MOVES.map((m) => (
+                  <div
+                    key={m.id}
+                    className="p-2 rounded border space-y-1.5"
+                    style={{
+                      borderColor: 'var(--border-hairline)',
+                      backgroundColor: 'var(--bg-elevated)',
+                    }}
+                  >
+                    <div className="font-semibold text-[var(--accent-ink)]">{m.title}</div>
+                    <p className="text-[11px] text-[var(--text-muted)]">{m.subtitle}</p>
+                    <div className="space-y-1">
+                      {m.starters.map((st, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => onInsertTextOrHtml(`<p>${st}</p>`)}
+                          className="w-full text-left p-1.5 rounded border text-[11px] hover:border-[var(--accent-ink)] cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-hairline)',
+                          }}
+                          title="Clique para inserir no editor"
+                        >
+                          + “{st}”
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <ul className="space-y-1 text-[11px] text-[var(--text-ink)]">
+                  {activePhase.essentialMoves.map((mv, idx) => (
+                    <li
+                      key={idx}
+                      className="p-1.5 rounded border"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      {mv}
+                    </li>
+                  ))}
+                </ul>
+
                 <div className="space-y-1">
-                  {m.starters.map((st, idx) => (
+                  {activePhase.starters.map((st, idx) => (
                     <button
                       key={idx}
                       type="button"
-                      onClick={() => onInsertTextOrHtml(`<p>${st}</p>`)}
+                      onClick={() => onInsertTextOrHtml(`<p>${st.text}</p>`)}
                       className="w-full text-left p-1.5 rounded border text-[11px] hover:border-[var(--accent-ink)] cursor-pointer"
-                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
                       title="Clique para inserir no editor"
                     >
-                      + “{st}”
+                      <span className="block font-semibold text-[10px] text-[var(--accent-ink)]">
+                        + {st.label}
+                      </span>
+                      “{st.text}”
                     </button>
                   ))}
                 </div>
-                <div className="text-[10px] text-[var(--text-subtle)]"><SourceTag src={m.sourceRef} prefix="Fonte: " /></div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+            )}
 
-      {/* Plausible Argument Builder (Toulmin / Causal / Comparative) */}
-      <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-hairline)' }}>
-        <button
-          type="button"
-          onClick={() => setOpenSection(openSection === 'arg' ? null : 'arg')}
-          className="w-full px-3 py-2 flex items-center justify-between font-semibold cursor-pointer"
-          style={{ backgroundColor: 'var(--bg-elevated)' }}
-        >
-          <span className="flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            Oficina de Argumentação Plausível (Toulmin / Causal)
-          </span>
-          {openSection === 'arg' ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-        </button>
-        {openSection === 'arg' && (
-          <div className="p-3 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface)' }}>
-            <select
-              value={argSchemeId}
-              onChange={(e) => setArgSchemeId(e.target.value)}
-              className="w-full p-1.5 rounded border text-xs"
-              style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-            >
-              {ARGUMENTATION_SCHEMES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-[var(--text-muted)]">{selectedArg.bestFor}</p>
-
-            {selectedArg.slots.map((slot) => (
-              <div key={slot.label}>
-                <label className="block text-[11px] font-medium mb-0.5">{slot.label}</label>
-                <input
-                  type="text"
-                  value={argSlots[slot.label] || ''}
-                  onChange={(e) => setArgSlots((p) => ({ ...p, [slot.label]: e.target.value }))}
-                  placeholder={slot.placeholder}
-                  className="w-full p-1.5 rounded border text-xs"
-                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                />
-              </div>
-            ))}
-
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] text-[var(--text-subtle)]"><SourceTag src={selectedArg.sourceRef} /></span>
-              <button
-                type="button"
-                onClick={handleAssembleArgument}
-                className="px-3 py-1.5 rounded font-semibold text-white cursor-pointer"
-                style={{ backgroundColor: 'var(--accent-ink)' }}
-              >
-                Montar & Inserir Parágrafo
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <span className="text-[10px] text-[var(--text-subtle)]">
+                <SourceTag src={activePhase.sourceRef} prefix="Fonte: " />
+              </span>
+              {onOpenPhaseGuide && (
+                <button
+                  type="button"
+                  onClick={onOpenPhaseGuide}
+                  className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Abrir fluxo em Planejar → Fases</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
             </div>
           </div>
         )}
       </div>
 
-      {/* Epistemic Hedging & Reporting Verbs */}
-      <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-hairline)' }}>
+      {/* Dedicated link into the Argumentar tab (Walton, Toulmin & Hedging) */}
+      {onOpenArgueTab && (
         <button
           type="button"
-          onClick={() => setOpenSection(openSection === 'hedging' ? null : 'hedging')}
-          className="w-full px-3 py-2 flex items-center justify-between font-semibold cursor-pointer"
-          style={{ backgroundColor: 'var(--bg-elevated)' }}
+          onClick={onOpenArgueTab}
+          className="w-full p-2.5 rounded-lg border flex items-center justify-between gap-2 text-left hover:border-[var(--accent-ink)] transition-colors cursor-pointer"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-hairline)',
+          }}
         >
-          <span className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            Verbos de Relato & Modalizadores Epistémicos
+          <span className="flex items-center gap-2 min-w-0">
+            <Scale className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block font-semibold text-[var(--text-ink)]">
+                Oficina Argumentar (Walton · Toulmin · Cautela)
+              </span>
+              <span className="block text-[10.5px] text-[var(--text-muted)] truncate">
+                Avalie a força lógica do parágrafo e responda às Questões Críticas
+              </span>
+            </span>
           </span>
-          {openSection === 'hedging' ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+          <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
         </button>
-        {openSection === 'hedging' && (
-          <div className="p-3 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface)' }}>
-            {EPISTEMIC_HEDGING_VERBS.map((cat) => (
-              <div key={cat.id} className="space-y-1">
-                <div className="font-semibold text-[11px]">{cat.label}</div>
-                <p className="text-[10.5px] text-[var(--text-muted)]">{cat.purpose}</p>
-                <div className="flex flex-wrap gap-1">
-                  {cat.expressions.map((expr) => (
-                    <button
-                      key={expr}
-                      type="button"
-                      onClick={() => onInsertTextOrHtml(`${expr} `)}
-                      className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
-                      style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                    >
-                      {expr}
-                    </button>
-                  ))}
-                </div>
-                <div className="text-[10.5px] italic text-[var(--text-subtle)]">
-                  Ex.: “{cat.example}”
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 };

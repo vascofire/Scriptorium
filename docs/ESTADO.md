@@ -25,15 +25,15 @@ Legenda: ✔ feito · ◐ parcial · ✗ por fazer.
 ## Fase 4 · Bússola e guia
 - ✔ Bússola com deteção de desvio, matriz de amarração, esquema reverso, CARS, esquemas de Walton.
 - ✔ «Estou preso» (aba Ao Vivo).
-- ✗ Fluxos guiados por fase completos (só a Introdução tem guia); aba Argumentar própria.
+- ✔ Fluxos guiados por fase completos (6 fases: Introdução/CARS, Enquadramento, Metodologia, Resultados, Discussão, Conclusão); aba Argumentar própria com esquemas de Walton, Toulmin e modalizadores epistémicos.
 
 ## Fase 5 · Metodologia e Argumentar
 - ✔ 12 metodologias com esqueleto, recomendação por 20 perguntas, diagrama PRISMA, banca.
-- ✗ Checklists JARS/CONSORT/STROBE/COREQ como itens ligados ao texto.
+- ✔ Checklists JARS/CONSORT/STROBE/COREQ/PRISMA/GRAMMS/SANRA como itens vivos ligados às secções do texto, com deteção automática, salto no editor e exportação Markdown/CSV para submissão.
 
 ## Fase 6 · Equações e gráficos
-- ◐ Equações em LaTeX com paleta e pré-visualização (sem edição visual; PNG no DOCX, não OMML).
-- ◐ Gráficos: plano cartesiano e eixo numérico; faltam linha/barras/dispersão a partir de dados.
+- ✔ Equações em LaTeX com Construtor Visual de blocos (fração, raiz, somatório/integral, limite, índices e grelha de matrizes/sistemas), paleta ao cursor, pré-visualização SVG e exportação OMML nativa editável no DOCX.
+- ✔ Gráficos científicos: plano cartesiano, reta numérica, gráfico de linhas, barras agrupadas e dispersão (X,Y) com tendência linear OLS e importador CSV/TSV editável.
 
 ## Fase 7 · Outras normas e comunidade
 - ✔ ABNT, NP ISO 690, Vancouver, IEEE, Chicago (estilos e perfis).

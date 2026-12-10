@@ -655,6 +655,9 @@ export interface ChartBuilderSpec {
   points: CartesianPointSpec[];
   categories?: string[];
   dataSeries?: ChartDataSeries[];
+  autoBounds?: boolean;
+  showTrendline?: boolean;
+  showDataValues?: boolean;
   numberLineMin: number;
   numberLineMax: number;
   numberLineStep: number;
@@ -763,7 +766,77 @@ export interface PhaseWritingGuide {
   sourceRef: SourceRef;
 }
 
+export interface WaltonSchemeGuide {
+  id: string;
+  name: string;
+  category: 'autoridade' | 'evidencia' | 'causal' | 'analogia' | 'pratico';
+  bestUsedIn: AcademicPhaseId[];
+  summary: string;
+  premisePattern: string[];
+  conclusionPattern: string;
+  slots: { label: string; hint: string; placeholder: string }[];
+  criticalQuestions: string[];
+  sourceRef: SourceRef;
+}
+
+export interface ArgumentStrengthReport {
+  hasClaim: boolean;
+  hasEvidenceOrCitation: boolean;
+  hasConnectorOrWarrant: boolean;
+  hasHedgingOrQualifier: boolean;
+  absoluteClaimsFound: string[];
+  score: number;
+  summary: string;
+}
+
 export type ChecklistSectionLinkMap = Record<string, string>;
+
+export interface ReportingChecklistItem {
+  id: string;
+  code: string;
+  sectionHint: string;
+  label: string;
+  autoKeywords: string[];
+}
+
+export interface ReportingChecklistPreset {
+  id: string;
+  name: string;
+  shortName: string;
+  methodologyIds: MethodologyId[];
+  description: string;
+  items: ReportingChecklistItem[];
+  sourceRef: SourceRef;
+}
+
+export type ChecklistLinkStatus =
+  | 'reportado'
+  | 'auto_sugerido'
+  | 'marcado_sem_vinculo'
+  | 'pendente';
+
+export interface ChecklistItemLinkEvaluation {
+  itemId: string;
+  code: string;
+  sectionHint: string;
+  label: string;
+  checked: boolean;
+  linkedHeadingText: string | null;
+  isManualLink: boolean;
+  linkedOutlineIndexInParent: number | null;
+  evidenceSnippet: string | null;
+  status: ChecklistLinkStatus;
+}
+
+export interface ReportingChecklistEvaluation {
+  preset: ReportingChecklistPreset;
+  items: ChecklistItemLinkEvaluation[];
+  checkedCount: number;
+  linkedCount: number;
+  reportedCount: number;
+  totalCount: number;
+  completionPct: number;
+}
 
 export interface ProjectSectionFile {
   id: string;
@@ -795,3 +868,4 @@ export interface SessionGoalState {
   nextStepNote: string;
   lastUpdatedAt: number;
 }
+

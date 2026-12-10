@@ -9,7 +9,9 @@ import type {
   PhaseWritingGuide,
   ProjectCompass,
   ProjectConfig,
+  ReportingChecklistPreset,
   SourceRef,
+  WaltonSchemeGuide,
   WorkModeDefinition,
 } from '../types/editor';
 
@@ -226,6 +228,21 @@ export const SOURCE_REFS: Record<string, SourceRef> = {
     type: 'livro',
     citation: 'Gil, A. C. (2022). Como Elaborar Projetos de Pesquisa (7.ª ed.). Atlas.',
     edition: '7.ª ed.',
+    status: 'a_confirmar',
+  },
+  WALTON_SCHEMES: {
+    id: 'src-walton',
+    type: 'livro',
+    citation: 'Walton, D., Reed, C., & Macagno, F. (2008). Argumentation Schemes. Cambridge University Press.',
+    edition: '2008',
+    status: 'a_confirmar',
+  },
+  APA_JARS: {
+    id: 'src-apa-jars',
+    type: 'consenso',
+    citation:
+      'Appelbaum, M., Cooper, H., Kline, R. B., et al. (2018); Levitt, H. M., et al. (2018). APA Style Journal Article Reporting Standards (JARS-Quant, JARS-Qual, JARS-Mixed). American Psychologist, 73(1), 3–46.',
+    edition: '2018',
     status: 'a_confirmar',
   },
 };
@@ -2039,6 +2056,592 @@ export function verifyAllCatalogSourceRefs(): { valid: boolean; missing: string[
   PHASE_WRITING_FLOWS.forEach((p) => {
     if (!p.sourceRef?.citation) missing.push(`phase:${p.id}`);
   });
+  WALTON_ARGUMENT_SCHEMES.forEach((w) => {
+    if (!w.sourceRef?.citation) missing.push(`walton:${w.id}`);
+  });
+  REPORTING_CHECKLISTS.forEach((c) => {
+    if (!c.sourceRef?.citation) missing.push(`reportingChecklist:${c.id}`);
+  });
   return { valid: missing.length === 0, missing };
 }
+
+export const WALTON_ARGUMENT_SCHEMES: WaltonSchemeGuide[] = [
+  {
+    id: 'walton-expert',
+    name: 'Argumento por Opinião de Perito / Autoridade Científica',
+    category: 'autoridade',
+    bestUsedIn: ['introducao', 'referencial', 'discussao'],
+    summary:
+      'Sustenta uma proposição recorrendo a um investigador ou consenso especializado reconhecido no domínio.',
+    premisePattern: [
+      'Premissa Maior: A fonte E é perita/referência validada no domínio D contendo a proposição A.',
+      'Premissa Menor: E afirma que A é verdadeira (ou sustentada empiricamente).',
+    ],
+    conclusionPattern: 'Logo, A é plausivelmente aceitável no contexto D.',
+    slots: [
+      {
+        label: 'Autoridade / Estudo (E)',
+        hint: 'Quem é o investigador, consenso ou meta-análise citada?',
+        placeholder: 'De acordo com a síntese meta-analítica de Page et al. (2021) no domínio das revisões sistemáticas,',
+      },
+      {
+        label: 'Proposição Sustentada (A)',
+        hint: 'O que essa fonte sustenta com rigor?',
+        placeholder: 'a transparência nos critérios de exclusão reduz significativamente o viés de seleção,',
+      },
+      {
+        label: 'Ligação ao Seu Estudo',
+        hint: 'Como aplica este respaldo no trabalho atual?',
+        placeholder: 'razão pela qual este protocolo adota triagem dupla independente.',
+      },
+    ],
+    criticalQuestions: [
+      '1. Questão de Competência: O autor citado é realmente especialista no domínio específico em discussão?',
+      '2. Questão de Campo: A afirmação pertence exatamente à sua área de especialidade ou extrapola para outro campo?',
+      '3. Questão de Opinião: A fonte afirmou isso em estudo publicado/revisado por pares?',
+      '4. Questão de Consenso: A afirmação é consistente com o que outros peritos da área defendem?',
+      '5. Questão de Apoio Empírico: A asserção apoia-se em dados verificáveis além da mera reputação do autor?',
+    ],
+    sourceRef: SOURCE_REFS.WALTON_SCHEMES,
+  },
+  {
+    id: 'walton-sign',
+    name: 'Argumento por Sinal / Evidência Empírica',
+    category: 'evidencia',
+    bestUsedIn: ['resultados', 'discussao'],
+    summary:
+      'Infere a presença de um fenómeno ou tendência subjacente a partir de indicadores ou padrões observados nos dados.',
+    premisePattern: [
+      'Premissa do Sinal: O indicador X é observado nos dados recolhidos.',
+      'Premissa da Ligação: X correlaciona-se geralmente (como sinal diagnóstico) com o fenómeno Y.',
+    ],
+    conclusionPattern: 'Logo, há indícios plausíveis de Y na amostra ou contexto analisado.',
+    slots: [
+      {
+        label: 'Indicador Observado (X)',
+        hint: 'Que padrão, métrica ou trecho qualitativo apareceu nos dados?',
+        placeholder: 'A redução consistente de 32% no tempo de resposta observada na Tabela 2',
+      },
+      {
+        label: 'Fenómeno Inferido (Y)',
+        hint: 'Que constructo ou interpretação esse sinal indica?',
+        placeholder: 'constitui um indício plausível de maior fluência operacional após a capacitação,',
+      },
+      {
+        label: 'Cautela / Explicação Alternativa',
+        hint: 'Que outro fator poderia produzir o mesmo sinal?',
+        placeholder: 'embora fatores de aprendizagem espontânea devam ser ponderados na interpretação.',
+      },
+    ],
+    criticalQuestions: [
+      '1. Força da Correlação: Qual é a força da ligação entre o indicador observado e o fenómeno inferido?',
+      '2. Outros Fatores (Confounding): Existem outros eventos que possam explicar igualmente este indicador sem invocar a sua hipótese?',
+      '3. Replicabilidade: O mesmo sinal aparece em múltiplos indicadores/subgrupos ou num único ponto isolado?',
+    ],
+    sourceRef: SOURCE_REFS.WALTON_SCHEMES,
+  },
+  {
+    id: 'walton-cause-effect',
+    name: 'Argumento de Causa para Efeito',
+    category: 'causal',
+    bestUsedIn: ['metodologia', 'resultados', 'discussao'],
+    summary:
+      'Estabelece nexo causal plausível controlando variáveis confundidoras e exigindo evidência proporcional ao desenho.',
+    premisePattern: [
+      'Premissa Geral: Geralmente, se ocorre C (mantidas certas condições), tende a ocorrer E.',
+      'Premissa Factual: No caso/intervenção analisada, C ocorreu.',
+    ],
+    conclusionPattern: 'Logo, E tende a ocorrer (ou é explicável por C sob as condições do desenho).',
+    slots: [
+      {
+        label: 'Fator Causal / Intervenção (C)',
+        hint: 'Que mecanismo ou intervenção atuou?',
+        placeholder: 'A introdução de sessões estruturadas de feedback formativo',
+      },
+      {
+        label: 'Efeito Esperado / Verificado (E)',
+        hint: 'Qual resultado decorre desse mecanismo?',
+        placeholder: 'tendeu a elevar a retenção conceptual nos grupos experimentais,',
+      },
+      {
+        label: 'Condições Ceteris Paribus',
+        hint: 'Que condições do estudo sustentam ou limitam esta relação?',
+        placeholder: 'mantida constante a carga horária semanal entre grupo experimental e controlo.',
+      },
+    ],
+    criticalQuestions: [
+      '1. Força da Relação: Quão robusta é a generalização causal segundo a literatura e o desenho do estudo?',
+      '2. Desenho Adequado: O seu estudo tem controlo experimental/longitudinal que permita falar em causa (ou apenas associação)?',
+      '3. Fatores Interferentes: Existem variáveis interferentes capazes de bloquear ou distorcer o efeito?',
+    ],
+    sourceRef: SOURCE_REFS.WALTON_SCHEMES,
+  },
+  {
+    id: 'walton-analogy',
+    name: 'Argumento por Analogia Comparativa',
+    category: 'analogia',
+    bestUsedIn: ['referencial', 'discussao'],
+    summary:
+      'Transfere conclusões de um caso-fonte bem documentado para o caso-alvo com base em semelhanças estruturais relevantes.',
+    premisePattern: [
+      'Semelhança: O contexto C1 é estruturalmente semelhante ao contexto C2 nas propriedades relevantes P.',
+      'Verdade em C1: A proposição/mecanismo A verificou-se em C1.',
+    ],
+    conclusionPattern: 'Logo, há base plausível para considerar A em C2, ressalvadas as assimetrias.',
+    slots: [
+      {
+        label: 'Caso-Fonte Documentado (C1)',
+        hint: 'Qual estudo ou sistema já validado serve de referência?',
+        placeholder: 'Tal como documentado na transição digital dos hospitais públicos escandinavos (Autor, Ano),',
+      },
+      {
+        label: 'Propriedade Partilhada & Transferência (C2)',
+        hint: 'Que traço estrutural aproxima o seu caso e que consequência decorre?',
+        placeholder: 'redes regionais com interoperabilidade prévia tendem a mitigar duplicação de exames no contexto português,',
+      },
+      {
+        label: 'Diferença Crítica Assumida',
+        hint: 'O que difere entre os contextos e impede transposição mecânica?',
+        placeholder: 'apesar das diferenças de financiamento per capita entre ambos os sistemas.',
+      },
+    ],
+    criticalQuestions: [
+      '1. Relevância das Semelhanças: As semelhanças apontadas são estruturais para a conclusão ou apenas superficiais?',
+      '2. Diferenças Críticas: Há diferenças contextuais (cultura, escala, regulação) que enfraquecem a comparação?',
+      '3. Contra-analogia: Existe outro caso comparável que conduza à conclusão oposta?',
+    ],
+    sourceRef: SOURCE_REFS.WALTON_SCHEMES,
+  },
+  {
+    id: 'walton-consequences',
+    name: 'Argumento por Consequências (Implicações Práticas)',
+    category: 'pratico',
+    bestUsedIn: ['discussao', 'conclusao'],
+    summary:
+      'Sustenta uma recomendação política, técnica ou clínica avaliando efeitos desejáveis ou indesejáveis demonstrados.',
+    premisePattern: [
+      'Premissa Prática: Se a medida/política M for adotada, resultarão as consequências plausíveis B.',
+      'Avaliação: As consequências B promovem (ou ameaçam) um critério de valor/eficácia definido.',
+    ],
+    conclusionPattern: 'Logo, recomenda-se adotar (ou rever) M, ponderados os custos e riscos.',
+    slots: [
+      {
+        label: 'Medida ou Recomendação (M)',
+        hint: 'Que ação prática, política ou protocolo resulta do estudo?',
+        placeholder: 'A institucionalização de auditorias prévias de acessibilidade urbana',
+      },
+      {
+        label: 'Consequência Fundamentada (B)',
+        hint: 'Que ganho ou mitigação de risco está documentada nos achados?',
+        placeholder: 'permite reduzir custos corretivos pós-obra e ampliar a autonomia de mobilidade sénior,',
+      },
+      {
+        label: 'Condição de Viabilidade',
+        hint: 'Que custo, pré-requisito ou limitação precisa de ser considerado?',
+        placeholder: 'desde que articulada com capacitação técnica das equipas municipais.',
+      },
+    ],
+    criticalQuestions: [
+      '1. Probabilidade Real: Quão provável é que as consequências previstas realmente ocorram na prática?',
+      '2. Evidência do Estudo: A consequência decorre dos seus resultados ou é apenas especulativa?',
+      '3. Efeitos Colaterais: Há consequências negativas ou custos ocultos não discutidos nas limitações?',
+    ],
+    sourceRef: SOURCE_REFS.WALTON_SCHEMES,
+  },
+  {
+    id: 'walton-classification',
+    name: 'Argumento por Classificação Verbal / Critério Operacional',
+    category: 'autoridade',
+    bestUsedIn: ['referencial', 'metodologia'],
+    summary:
+      'Justifica enquadrar um fenómeno ou unidade de análise numa categoria teórica explícita mediante critérios definidos.',
+    premisePattern: [
+      'Critério: Se uma instância X satisfaz os critérios operacionais K, classifica-se como categoria T.',
+      'Verificação: Os dados mostram que X cumpre os critérios K.',
+    ],
+    conclusionPattern: 'Logo, X integra a categoria T na análise deste trabalho.',
+    slots: [
+      {
+        label: 'Critério Operacional (K)',
+        hint: 'Que propriedades objetivas definem a categoria na literatura?',
+        placeholder: 'Segundo os critérios operacionais definidos por Braun e Clarke (2006) para codificação reflexiva,',
+      },
+      {
+        label: 'Enquadramento da Instância (X -> T)',
+        hint: 'Como os dados/caso satisfazem o critério?',
+        placeholder: 'os excertos recorrentes de autonomia docente configuram um tema latente autónomo,',
+      },
+      {
+        label: 'Delimitação de Fronteira',
+        hint: 'Por que não se confunde com categoria vizinha?',
+        placeholder: 'distinguindo-se de simples tópicos descritivos de carga horária.',
+      },
+    ],
+    criticalQuestions: [
+      '1. Clareza dos Critérios: Os critérios de inclusão na categoria estão operacionalizados sem ambiguidade?',
+      '2. Aplicação Consistente: Todos os casos semelhantes no corpus receberam o mesmo critério de classificação?',
+      '3. Casos Limite: Como o método trata instâncias fronteiriças que cumprem apenas parte dos critérios?',
+    ],
+    sourceRef: SOURCE_REFS.WALTON_SCHEMES,
+  },
+];
+
+export const REPORTING_CHECKLISTS: ReportingChecklistPreset[] = [
+  {
+    id: 'jars',
+    name: 'APA JARS (Quantitativo, Qualitativo e Misto)',
+    shortName: 'JARS (APA)',
+    methodologyIds: ['survey', 'estudo-de-caso', 'pesquisa-acao', 'design-science', 'teorica-ensaio'],
+    description:
+      'Padrão internacional da APA para transparência do relato empírico, metodológico e estatístico/discursivo em artigos e dissertações.',
+    sourceRef: SOURCE_REFS.APA_JARS,
+    items: [
+      {
+        id: 'jars-1',
+        code: 'JARS-1',
+        sectionHint: 'Introdução',
+        label: 'Apresentar enquadramento do problema, lacuna da literatura e objetivos/hipóteses explícitos.',
+        autoKeywords: ['introduc', 'problema', 'objetivo', 'hipotes'],
+      },
+      {
+        id: 'jars-2',
+        code: 'JARS-2',
+        sectionHint: 'Metodologia',
+        label: 'Especificar critérios de inclusão e exclusão de participantes, corpus ou casos analisados.',
+        autoKeywords: ['participante', 'amostra', 'criterios de inclus', 'criterios de exclus', 'elegibil'],
+      },
+      {
+        id: 'jars-3',
+        code: 'JARS-3',
+        sectionHint: 'Metodologia',
+        label: 'Descrever características sociodemográficas/contextuais da amostra e contexto de recolha.',
+        autoKeywords: ['amostra', 'contexto', 'perfil', 'recolha'],
+      },
+      {
+        id: 'jars-4',
+        code: 'JARS-4',
+        sectionHint: 'Metodologia',
+        label: 'Justificar dimensão amostral (poder estatístico ou critério de saturação qualitativa).',
+        autoKeywords: ['poder', 'saturac', 'tamanho amostral', 'amostragem'],
+      },
+      {
+        id: 'jars-5',
+        code: 'JARS-5',
+        sectionHint: 'Metodologia',
+        label: 'Documentar procedimentos éticos, consentimento informado e aprovação institucional.',
+        autoKeywords: ['etica', 'consentimento', 'anonim', 'comissao'],
+      },
+      {
+        id: 'jars-6',
+        code: 'JARS-6',
+        sectionHint: 'Metodologia',
+        label: 'Detalhar instrumentos, escalas/guiões e respetivos indicadores de validade ou fiabilidade.',
+        autoKeywords: ['instrumento', 'escala', 'guiao', 'validad', 'fiabilid'],
+      },
+      {
+        id: 'jars-7',
+        code: 'JARS-7',
+        sectionHint: 'Resultados',
+        label: 'Reportar estatísticas descritivas e testes inferenciais completos (ou temas com excertos fundamentados).',
+        autoKeywords: ['resultad', 'tabela', 'estatist', 'categoria', 'excerto'],
+      },
+      {
+        id: 'jars-8',
+        code: 'JARS-8',
+        sectionHint: 'Discussão',
+        label: 'Avaliar suporte às hipóteses/questões, limitações metodológicas e generalização/transferibilidade.',
+        autoKeywords: ['discuss', 'limitac', 'generaliz', 'interpret'],
+      },
+    ],
+  },
+  {
+    id: 'consort',
+    name: 'CONSORT 2010 (Ensaios Controlados e Experimentais)',
+    shortName: 'CONSORT 2010',
+    methodologyIds: ['experimental'],
+    description:
+      'Norma EQUATOR de referência para estudos experimentais com grupo de intervenção e controlo.',
+    sourceRef: SOURCE_REFS.CONSORT_2010,
+    items: [
+      {
+        id: 'consort-1',
+        code: '1–2',
+        sectionHint: 'Introdução',
+        label: 'Justificar o contexto científico e explicitar hipóteses ou objetivos específicos.',
+        autoKeywords: ['introduc', 'objetivo', 'hipotes', 'experimental'],
+      },
+      {
+        id: 'consort-2',
+        code: '3–4',
+        sectionHint: 'Metodologia',
+        label: 'Detalhar desenho do ensaio, razão de alocação e critérios de elegibilidade dos participantes.',
+        autoKeywords: ['desenho', 'elegibil', 'criterio', 'participante'],
+      },
+      {
+        id: 'consort-3',
+        code: '5',
+        sectionHint: 'Metodologia',
+        label: 'Descrever intervenções de cada grupo com rigor suficiente para replicação.',
+        autoKeywords: ['intervenc', 'protocolo', 'grupo', 'procediment'],
+      },
+      {
+        id: 'consort-4',
+        code: '6–7',
+        sectionHint: 'Metodologia',
+        label: 'Definir desfechos primário/secundários e explicitar cálculo de tamanho amostral.',
+        autoKeywords: ['desfecho', 'amostral', 'variavel', 'poder'],
+      },
+      {
+        id: 'consort-5',
+        code: '8–11',
+        sectionHint: 'Metodologia',
+        label: 'Explicitar método de aleatorização, sigilo da alocação e ocultação (blinding).',
+        autoKeywords: ['aleator', 'random', 'ocult', 'cegament', 'alocac'],
+      },
+      {
+        id: 'consort-6',
+        code: '13–17',
+        sectionHint: 'Resultados',
+        label: 'Apresentar fluxo dos participantes, desvios e tamanhos de efeito (IC 95%).',
+        autoKeywords: ['resultad', 'fluxo', 'efeito', 'ic 95'],
+      },
+      {
+        id: 'consort-7',
+        code: '20–22',
+        sectionHint: 'Discussão',
+        label: 'Discutir limitações (fontes de viés potencial), generalização e interpretação dos efeitos.',
+        autoKeywords: ['discuss', 'limitac', 'vies', 'generaliz'],
+      },
+    ],
+  },
+  {
+    id: 'strobe',
+    name: 'STROBE (Estudos Observacionais: Coorte, Caso-Controlo, Transversal)',
+    shortName: 'STROBE',
+    methodologyIds: ['observacional'],
+    description:
+      'Norma EQUATOR para estudos quantitativos observacionais sem manipulação experimental.',
+    sourceRef: SOURCE_REFS.STROBE_2007,
+    items: [
+      {
+        id: 'strobe-1',
+        code: '1–3',
+        sectionHint: 'Introdução',
+        label: 'Indicar desenho observacional no título/método e explicitar objetivos pré-especificados.',
+        autoKeywords: ['introduc', 'transversal', 'coorte', 'objetivo'],
+      },
+      {
+        id: 'strobe-2',
+        code: '4–6',
+        sectionHint: 'Metodologia',
+        label: 'Descrever contexto, locais, períodos de recrutamento e critérios de elegibilidade.',
+        autoKeywords: ['desenho', 'contexto', 'recrutamento', 'amostra'],
+      },
+      {
+        id: 'strobe-3',
+        code: '7–8',
+        sectionHint: 'Metodologia',
+        label: 'Definir variáveis de exposição, desfechos, confundidores e fontes de medição.',
+        autoKeywords: ['variavel', 'exposic', 'confundid', 'desfecho'],
+      },
+      {
+        id: 'strobe-4',
+        code: '9',
+        sectionHint: 'Metodologia',
+        label: 'Explicitar estratégias adotadas para mitigar vieses de seleção e informação.',
+        autoKeywords: ['vies', 'controlo', 'mitigac', 'selecao'],
+      },
+      {
+        id: 'strobe-5',
+        code: '12',
+        sectionHint: 'Metodologia',
+        label: 'Descrever métodos estatísticos, controlo de confundimento e tratamento de dados em falta.',
+        autoKeywords: ['estatist', 'regress', 'missing', 'ajuste'],
+      },
+      {
+        id: 'strobe-6',
+        code: '13–17',
+        sectionHint: 'Resultados',
+        label: 'Reportar números de participantes em cada etapa e estimativas ajustadas vs. não ajustadas.',
+        autoKeywords: ['resultad', 'descrit', 'ajustad', 'ic 95'],
+      },
+      {
+        id: 'strobe-7',
+        code: '18–21',
+        sectionHint: 'Discussão',
+        label: 'Sumariar resultados-chave, direção/magnitude de vieses e cautela na inferência causal.',
+        autoKeywords: ['discuss', 'limitac', 'causal', 'associac'],
+      },
+    ],
+  },
+  {
+    id: 'coreq',
+    name: 'COREQ / SRQR (Investigação Qualitativa)',
+    shortName: 'COREQ / SRQR',
+    methodologyIds: ['qualitativa'],
+    description:
+      'Critérios consolidados para entrevistas, grupos focais, etnografia e análise temática/discursiva.',
+    sourceRef: SOURCE_REFS.COREQ_2007,
+    items: [
+      {
+        id: 'coreq-1',
+        code: 'Dom. 1',
+        sectionHint: 'Metodologia',
+        label: 'Declarar reflexividade, credenciais e relação prévia dos investigadores com os participantes.',
+        autoKeywords: ['reflexiv', 'posicionamento', 'pesquisador', 'etica'],
+      },
+      {
+        id: 'coreq-2',
+        code: 'Dom. 2a',
+        sectionHint: 'Metodologia',
+        label: 'Explicitar orientação metodológica (fenomenologia, análise temática, teoria fundamentada).',
+        autoKeywords: ['abordagem', 'tematica', 'fenomenol', 'epistemol'],
+      },
+      {
+        id: 'coreq-3',
+        code: 'Dom. 2b',
+        sectionHint: 'Metodologia',
+        label: 'Justificar seleção intencional dos participantes, recrutamento e saturação teórica.',
+        autoKeywords: ['participante', 'intencional', 'saturac', 'amostr'],
+      },
+      {
+        id: 'coreq-4',
+        code: 'Dom. 2c',
+        sectionHint: 'Metodologia',
+        label: 'Descrever guião de entrevista/observação, contexto da recolha, gravação e duração.',
+        autoKeywords: ['guiao', 'entrevista', 'gravac', 'transcric'],
+      },
+      {
+        id: 'coreq-5',
+        code: 'Dom. 3a',
+        sectionHint: 'Metodologia',
+        label: 'Detalhar número de codificadores, árvore de códigos, triangulação e verificação por pares.',
+        autoKeywords: ['codific', 'triangul', 'categoria', 'rigor'],
+      },
+      {
+        id: 'coreq-6',
+        code: 'Dom. 3b',
+        sectionHint: 'Resultados',
+        label: 'Incluir excertos literais anonimizados que sustentem cada tema ou categoria emergente.',
+        autoKeywords: ['resultad', 'excerto', 'tema', 'categoria'],
+      },
+    ],
+  },
+  {
+    id: 'prisma',
+    name: 'PRISMA 2020 (Revisão Sistemática & Scoping)',
+    shortName: 'PRISMA 2020',
+    methodologyIds: ['revisao-sistematica', 'revisao-escopo'],
+    description:
+      'Diretriz EQUATOR para sínteses sistemáticas e revisões de escopo com busca reprodutível.',
+    sourceRef: SOURCE_REFS.PRISMA_2020,
+    items: [
+      {
+        id: 'prisma-1',
+        code: '3–4',
+        sectionHint: 'Introdução',
+        label: 'Formular questão estruturada (PICO/PCC) e objetivos explícitos da síntese.',
+        autoKeywords: ['introduc', 'pico', 'pcc', 'objetivo'],
+      },
+      {
+        id: 'prisma-2',
+        code: '5–6',
+        sectionHint: 'Metodologia',
+        label: 'Especificar critérios de elegibilidade e fontes de informação (bases, datas, filtros).',
+        autoKeywords: ['elegibil', 'bases', 'criterio', 'busca'],
+      },
+      {
+        id: 'prisma-3',
+        code: '7–8',
+        sectionHint: 'Metodologia',
+        label: 'Apresentar string booleana completa e processo de triagem por revisores independentes.',
+        autoKeywords: ['string', 'booleana', 'triagem', 'revisor'],
+      },
+      {
+        id: 'prisma-4',
+        code: '11',
+        sectionHint: 'Metodologia',
+        label: 'Documentar avaliação de risco de viés dos estudos incluídos.',
+        autoKeywords: ['vies', 'qualidade', 'risco', 'instrumento'],
+      },
+      {
+        id: 'prisma-5',
+        code: '16–20',
+        sectionHint: 'Resultados',
+        label: 'Incluir diagrama de fluxo PRISMA 2020 com contagens exatas e síntese das características.',
+        autoKeywords: ['resultad', 'prisma', 'fluxo', 'incluidos'],
+      },
+    ],
+  },
+  {
+    id: 'gramms',
+    name: 'GRAMMS (Métodos Mistos)',
+    shortName: 'GRAMMS',
+    methodologyIds: ['mista'],
+    description: 'Critérios para relato transparente de integração entre dados quantitativos e qualitativos.',
+    sourceRef: SOURCE_REFS.GRAMMS_2008,
+    items: [
+      {
+        id: 'gramms-1',
+        code: 'GRAMMS-1',
+        sectionHint: 'Metodologia',
+        label: 'Justificar explicitamente por que a abordagem mista é superior a um método isolado.',
+        autoKeywords: ['mista', 'justific', 'integrac', 'abordagem'],
+      },
+      {
+        id: 'gramms-2',
+        code: 'GRAMMS-2',
+        sectionHint: 'Metodologia',
+        label: 'Especificar sequência (QUAN->qual, QUAL->quan ou convergente) e prioridade das vertentes.',
+        autoKeywords: ['sequenc', 'convergente', 'prioridade', 'desenho'],
+      },
+      {
+        id: 'gramms-3',
+        code: 'GRAMMS-3',
+        sectionHint: 'Resultados',
+        label: 'Demonstrar onde e como ocorreu a integração (joint displays / meta-inferências).',
+        autoKeywords: ['resultad', 'integrac', 'meta-infer', 'converg'],
+      },
+      {
+        id: 'gramms-4',
+        code: 'GRAMMS-4',
+        sectionHint: 'Discussão',
+        label: 'Explicar limitações de cada vertente e insights gerados pela combinação de métodos.',
+        autoKeywords: ['discuss', 'limitac', 'diverg', 'integrac'],
+      },
+    ],
+  },
+  {
+    id: 'sanra',
+    name: 'SANRA (Revisão Narrativa / Estado da Arte)',
+    shortName: 'SANRA',
+    methodologyIds: ['revisao-narrativa'],
+    description: 'Escala de avaliação de qualidade para revisões narrativas e ensaios de estado da arte.',
+    sourceRef: SOURCE_REFS.SANRA_2019,
+    items: [
+      {
+        id: 'sanra-1',
+        code: 'SANRA-1',
+        sectionHint: 'Introdução',
+        label: 'Justificar importância do tema para a área e formular questões orientadoras claras.',
+        autoKeywords: ['introduc', 'relevancia', 'objetivo', 'estado da arte'],
+      },
+      {
+        id: 'sanra-2',
+        code: 'SANRA-2',
+        sectionHint: 'Metodologia',
+        label: 'Explicar critérios de busca/seleção dos textos seminais e contemporâneos.',
+        autoKeywords: ['selecao', 'descritores', 'criterio', 'busca'],
+      },
+      {
+        id: 'sanra-3',
+        code: 'SANRA-3',
+        sectionHint: 'Discussão',
+        label: 'Contrastar escolas de pensamento de forma equilibrada e apresentar evidência apropriada.',
+        autoKeywords: ['revisao', 'enquadrament', 'contraste', 'discuss'],
+      },
+    ],
+  },
+];
+
 
