@@ -60,4 +60,7 @@ test('resolveFontFamilyCss maps all valid fonts safely', () => {
   assert.match(resolveFontFamilyCss('Source Serif 4'), /Source Serif 4/);
   assert.match(resolveFontFamilyCss('Plus Jakarta Sans'), /Plus Jakarta Sans/);
   assert.match(resolveFontFamilyCss('JetBrains Mono'), /JetBrains Mono/);
+  assert.match(resolveFontFamilyCss('Times New Roman'), /Times New Roman/);
+  assert.match(resolveFontFamilyCss('Arial'), /Arial/);
+  assert.match(resolveFontFamilyCss('Calibri'), /Calibri/);
 });

@@ -88,6 +88,7 @@ export type MenuAction =
   | 'zoom-150'
   | 'toggle-left'
   | 'toggle-right'
+  | 'toggle-assistant-window'
   | 'toggle-zen'
   | 'toggle-focus'
   | 'theme-light'
@@ -220,7 +221,8 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
       { label: 'Zoom: 150%', action: 'zoom-150' },
       { divider: true, label: '' },
       { label: 'Alternar painel Estrutura', action: 'toggle-left' },
-      { label: 'Alternar painel Assistente', action: 'toggle-right' },
+      { label: 'Alternar painel Assistente (Lateral)', action: 'toggle-right' },
+      { label: 'Assistente em Janela Própria…', shortcut: 'Alt+A', action: 'toggle-assistant-window' },
       { divider: true, label: '' },
       { label: 'Modo Foco (secção ativa)', action: 'toggle-focus' },
       { label: 'Modo Zen', action: 'toggle-zen' },

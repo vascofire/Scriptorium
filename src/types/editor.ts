@@ -714,6 +714,9 @@ export interface JuryQuestion {
 }
 
 export type EditorFontFamilyId =
+  | 'Times New Roman'
+  | 'Arial'
+  | 'Calibri'
   | 'Source Serif 4'
   | 'Plus Jakarta Sans'
   | 'Fraunces'

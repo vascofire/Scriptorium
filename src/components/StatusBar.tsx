@@ -7,6 +7,7 @@ import {
   FileCode2,
   FileEdit,
   PenLine,
+  Sparkles,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -14,6 +15,8 @@ import type { PreviewKind, ViewMode } from '../types/editor';
 import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, stepZoom, ZOOM_STEP } from '../utils/editorZoom';
 
 interface StatusBarProps {
+  assistantWindowOpen?: boolean;
+  onToggleAssistantWindow?: () => void;
   words: number;
   selectedWords?: number;
   chars: number;
@@ -33,6 +36,8 @@ interface StatusBarProps {
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
+  assistantWindowOpen = false,
+  onToggleAssistantWindow,
   words,
   selectedWords = 0,
   chars,
@@ -114,6 +119,28 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <span aria-hidden="true" className="hidden sm:inline">
           ·
         </span>
+
+        {/* Quick Assistant Window toggle */}
+        {onToggleAssistantWindow && (
+          <button
+            type="button"
+            onClick={onToggleAssistantWindow}
+            aria-label="Abrir assistente em janela própria independente (Alt+A)"
+            title={
+              assistantWindowOpen
+                ? 'Assistente aberto em janela própria independente (Alt+A)'
+                : 'Abrir Assistente em janela própria independente para planear e redigir (Alt+A)'
+            }
+            className={`min-h-[22px] px-2 py-0.5 rounded flex items-center gap-1 cursor-pointer transition-colors ${
+              assistantWindowOpen
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] font-semibold border border-[var(--accent-ink)]'
+                : 'hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <Sparkles className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
+            <span className="hidden lg:inline">Assistente (Janela)</span>
+          </button>
+        )}
 
         {/* MS Word-style Document View Switcher */}
         <div
