@@ -7,6 +7,16 @@ import {
   Header,
   HeadingLevel,
   ImageRun,
+  Math as DocxMath,
+  MathFraction,
+  MathIntegral,
+  MathRadical,
+  MathRoundBrackets,
+  MathRun,
+  MathSubScript,
+  MathSubSuperScript,
+  MathSum,
+  MathSuperScript,
   NumberFormat,
   Packer,
   PageBreak,
@@ -28,6 +38,8 @@ import type {
   CitationStyleId,
   CslReference,
   InstitutionProfile,
+  ParagraphPrecisionProps,
+  TextAlignMode,
   WorkModeId,
 } from '../types/editor';
 import {
@@ -67,6 +79,347 @@ const cmToPx = (cm: number) => Math.max(24, Math.round(cm * 37.795));
 
 /** Notas de rodapé recolhidas durante a conversão (viram notas nativas do Word). */
 let footnoteSink: string[] | null = null;
+
+type MathChildNode =
+  | MathRun
+  | MathFraction
+  | MathRadical
+  | MathSum
+  | MathIntegral
+  | MathSuperScript
+  | MathSubScript
+  | MathSubSuperScript
+  | MathRoundBrackets;
+
+const LATEX_SYMBOL_MAP: Record<string, string> = {
+  '\\alpha': 'α',
+  '\\beta': 'β',
+  '\\gamma': 'γ',
+  '\\delta': 'δ',
+  '\\epsilon': 'ε',
+  '\\varepsilon': 'ε',
+  '\\zeta': 'ζ',
+  '\\eta': 'η',
+  '\\theta': 'θ',
+  '\\iota': 'ι',
+  '\\kappa': 'κ',
+  '\\lambda': 'λ',
+  '\\mu': 'μ',
+  '\\nu': 'ν',
+  '\\xi': 'ξ',
+  '\\pi': 'π',
+  '\\rho': 'ρ',
+  '\\sigma': 'σ',
+  '\\tau': 'τ',
+  '\\phi': 'φ',
+  '\\varphi': 'φ',
+  '\\chi': 'χ',
+  '\\psi': 'ψ',
+  '\\omega': 'ω',
+  '\\Gamma': 'Γ',
+  '\\Delta': 'Δ',
+  '\\Theta': 'Θ',
+  '\\Lambda': 'Λ',
+  '\\Sigma': 'Σ',
+  '\\Phi': 'Φ',
+  '\\Psi': 'Ψ',
+  '\\Omega': 'Ω',
+  '\\pm': '±',
+  '\\mp': '∓',
+  '\\times': '×',
+  '\\cdot': '·',
+  '\\div': '÷',
+  '\\leq': '≤',
+  '\\le': '≤',
+  '\\geq': '≥',
+  '\\ge': '≥',
+  '\\neq': '≠',
+  '\\ne': '≠',
+  '\\approx': '≈',
+  '\\equiv': '≡',
+  '\\propto': '∝',
+  '\\infty': '∞',
+  '\\partial': '∂',
+  '\\nabla': '∇',
+  '\\in': '∈',
+  '\\notin': '∉',
+  '\\subset': '⊂',
+  '\\subseteq': '⊆',
+  '\\cup': '∪',
+  '\\cap': '∩',
+  '\\forall': '∀',
+  '\\exists': '∃',
+  '\\rightarrow': '→',
+  '\\to': '→',
+  '\\leftarrow': '←',
+  '\\leftrightarrow': '↔',
+  '\\Rightarrow': '⇒',
+  '\\Leftrightarrow': '⇔',
+  '\\cdots': '⋯',
+  '\\ldots': '…',
+};
+
+function readBalancedGroup(src: string, idx: number): { content: string; nextIdx: number } | null {
+  let i = idx;
+  while (i < src.length && /\s/.test(src[i])) i++;
+  if (i >= src.length) return null;
+  if (src[i] !== '{') {
+    if (src[i] === '\\') {
+      const m = /^(\\[A-Za-z]+)/.exec(src.slice(i));
+      if (m) return { content: m[1], nextIdx: i + m[1].length };
+    }
+    return { content: src[i], nextIdx: i + 1 };
+  }
+  let depth = 0;
+  const start = i + 1;
+  while (i < src.length) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}') {
+      depth--;
+      if (depth === 0) {
+        return { content: src.slice(start, i), nextIdx: i + 1 };
+      }
+    }
+    i++;
+  }
+  return null;
+}
+
+function readBracketGroup(src: string, idx: number): { content: string; nextIdx: number } | null {
+  let i = idx;
+  while (i < src.length && /\s/.test(src[i])) i++;
+  if (src[i] !== '[') return null;
+  const start = i + 1;
+  i++;
+  while (i < src.length && src[i] !== ']') i++;
+  if (i >= src.length) return null;
+  return { content: src.slice(start, i), nextIdx: i + 1 };
+}
+
+function parseMathAtomOrGroup(src: string, idx: number): { nodes: MathChildNode[]; nextIdx: number } {
+  let i = idx;
+  while (i < src.length && /\s/.test(src[i])) i++;
+  if (i >= src.length) return { nodes: [], nextIdx: i };
+
+  // \left( ... \right)
+  if (src.startsWith('\\left(', i)) {
+    const closeIdx = src.indexOf('\\right)', i + 6);
+    if (closeIdx !== -1) {
+      const inner = parseLatexToMathNodes(src.slice(i + 6, closeIdx));
+      return {
+        nodes: [new MathRoundBrackets({ children: inner.length > 0 ? inner : [new MathRun('')] })],
+        nextIdx: closeIdx + 7,
+      };
+    }
+  }
+
+  // \frac{a}{b}
+  if (src.startsWith('\\frac', i)) {
+    const num = readBalancedGroup(src, i + 5);
+    const den = num ? readBalancedGroup(src, num.nextIdx) : null;
+    if (num && den) {
+      const nNodes = parseLatexToMathNodes(num.content);
+      const dNodes = parseLatexToMathNodes(den.content);
+      return {
+        nodes: [
+          new MathFraction({
+            numerator: nNodes.length > 0 ? nNodes : [new MathRun(' ')],
+            denominator: dNodes.length > 0 ? dNodes : [new MathRun(' ')],
+          }),
+        ],
+        nextIdx: den.nextIdx,
+      };
+    }
+  }
+
+  // \sqrt[n]{x} or \sqrt{x}
+  if (src.startsWith('\\sqrt', i)) {
+    let cursor = i + 5;
+    const degGroup = readBracketGroup(src, cursor);
+    if (degGroup) cursor = degGroup.nextIdx;
+    const radGroup = readBalancedGroup(src, cursor);
+    if (radGroup) {
+      const radNodes = parseLatexToMathNodes(radGroup.content);
+      const degNodes = degGroup ? parseLatexToMathNodes(degGroup.content) : undefined;
+      return {
+        nodes: [
+          new MathRadical({
+            ...(degNodes && degNodes.length > 0 ? { degree: degNodes } : {}),
+            children: radNodes.length > 0 ? radNodes : [new MathRun(' ')],
+          }),
+        ],
+        nextIdx: radGroup.nextIdx,
+      };
+    }
+  }
+
+  // \sum_{sub}^{sup} or \int_{sub}^{sup}
+  if (src.startsWith('\\sum', i) || src.startsWith('\\int', i)) {
+    const isSum = src.startsWith('\\sum', i);
+    let cursor = i + 4;
+    let subNodes: MathChildNode[] | undefined;
+    let supNodes: MathChildNode[] | undefined;
+    for (let pass = 0; pass < 2; pass++) {
+      while (cursor < src.length && /\s/.test(src[cursor])) cursor++;
+      if (src[cursor] === '_') {
+        const g = readBalancedGroup(src, cursor + 1);
+        if (g) {
+          subNodes = parseLatexToMathNodes(g.content);
+          cursor = g.nextIdx;
+        }
+      } else if (src[cursor] === '^') {
+        const g = readBalancedGroup(src, cursor + 1);
+        if (g) {
+          supNodes = parseLatexToMathNodes(g.content);
+          cursor = g.nextIdx;
+        }
+      }
+    }
+    const rest = parseLatexToMathNodes(src.slice(cursor));
+    const body = rest.length > 0 ? rest : [new MathRun(' ')];
+    return {
+      nodes: [
+        isSum
+          ? new MathSum({
+              ...(subNodes ? { subScript: subNodes } : {}),
+              ...(supNodes ? { superScript: supNodes } : {}),
+              children: body,
+            })
+          : new MathIntegral({
+              ...(subNodes ? { subScript: subNodes } : {}),
+              ...(supNodes ? { superScript: supNodes } : {}),
+              children: body,
+            }),
+      ],
+      nextIdx: src.length,
+    };
+  }
+
+  // \text{...} or \mathrm{...}
+  const textCmd = /^\\(?:text|mathrm|mathbf|operatorname)\b/.exec(src.slice(i));
+  if (textCmd) {
+    const g = readBalancedGroup(src, i + textCmd[0].length);
+    if (g) {
+      return { nodes: [new MathRun(g.content)], nextIdx: g.nextIdx };
+    }
+  }
+
+  // \bar{x} / \hat{x}
+  const accentCmd = /^\\(bar|hat|tilde)\b/.exec(src.slice(i));
+  if (accentCmd) {
+    const g = readBalancedGroup(src, i + accentCmd[0].length);
+    if (g) {
+      const comb = accentCmd[1] === 'bar' ? '\u0304' : accentCmd[1] === 'hat' ? '\u0302' : '\u0303';
+      return { nodes: [new MathRun(`${g.content.trim()}${comb}`)], nextIdx: g.nextIdx };
+    }
+  }
+
+  // Grouped brace expression { ... }
+  if (src[i] === '{') {
+    const g = readBalancedGroup(src, i);
+    if (g) {
+      return { nodes: parseLatexToMathNodes(g.content), nextIdx: g.nextIdx };
+    }
+  }
+
+  // Backslash macro or symbol
+  if (src[i] === '\\') {
+    const m = /^(\\[A-Za-z]+|\\.)/.exec(src.slice(i));
+    if (m) {
+      const cmd = m[1];
+      const mapped = LATEX_SYMBOL_MAP[cmd] ?? cmd.replace(/^\\/, '');
+      return { nodes: [new MathRun(mapped)], nextIdx: i + cmd.length };
+    }
+  }
+
+  // Plain contiguous characters up to special tokens
+  const plainM = /^[^\\{}_^\s]+/.exec(src.slice(i));
+  if (plainM) {
+    return { nodes: [new MathRun(plainM[0])], nextIdx: i + plainM[0].length };
+  }
+
+  return { nodes: [new MathRun(src[i])], nextIdx: i + 1 };
+}
+
+function parseLatexToMathNodes(src: string): MathChildNode[] {
+  const out: MathChildNode[] = [];
+  let i = 0;
+  while (i < src.length) {
+    while (i < src.length && /\s/.test(src[i])) i++;
+    if (i >= src.length) break;
+
+    const atom = parseMathAtomOrGroup(src, i);
+    i = atom.nextIdx;
+    let base = atom.nodes;
+
+    let subNodes: MathChildNode[] | undefined;
+    let supNodes: MathChildNode[] | undefined;
+
+    while (i < src.length) {
+      let peek = i;
+      while (peek < src.length && /\s/.test(src[peek])) peek++;
+      if (src[peek] === '_' && !subNodes) {
+        const g = readBalancedGroup(src, peek + 1);
+        if (g) {
+          subNodes = parseLatexToMathNodes(g.content);
+          i = g.nextIdx;
+          continue;
+        }
+      }
+      if (src[peek] === '^' && !supNodes) {
+        const g = readBalancedGroup(src, peek + 1);
+        if (g) {
+          supNodes = parseLatexToMathNodes(g.content);
+          i = g.nextIdx;
+          continue;
+        }
+      }
+      break;
+    }
+
+    if (base.length > 0 && subNodes && supNodes) {
+      base = [
+        new MathSubSuperScript({
+          children: base,
+          subScript: subNodes,
+          superScript: supNodes,
+        }),
+      ];
+    } else if (base.length > 0 && supNodes) {
+      base = [
+        new MathSuperScript({
+          children: base,
+          superScript: supNodes,
+        }),
+      ];
+    } else if (base.length > 0 && subNodes) {
+      base = [
+        new MathSubScript({
+          children: base,
+          subScript: subNodes,
+        }),
+      ];
+    }
+
+    out.push(...base);
+  }
+  return out;
+}
+
+export function buildDocxMathFromLatex(latex: string): DocxMath | null {
+  const clean = (latex || '').trim();
+  if (!clean) return null;
+  if (/\\begin\{|\\end\{|\\\\|\\cases|\\matrix/.test(clean)) {
+    return null;
+  }
+  try {
+    const children = parseLatexToMathNodes(clean);
+    if (children.length === 0) return null;
+    return new DocxMath({ children });
+  } catch {
+    return null;
+  }
+}
 
 function decodeBase64ToBytes(b64: string): Uint8Array {
   const clean = b64.includes(',') ? b64.split(',')[1] : b64;
@@ -237,6 +590,74 @@ function makeRunningHeaderFooter(
   };
 }
 
+function alignmentFromMode(mode?: TextAlignMode | null): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
+  if (mode === 'center') return AlignmentType.CENTER;
+  if (mode === 'right') return AlignmentType.RIGHT;
+  if (mode === 'justify') return AlignmentType.JUSTIFIED;
+  if (mode === 'left') return AlignmentType.LEFT;
+  return undefined;
+}
+
+function parseBlockNumAttr(
+  el: Element,
+  dataName: string,
+  styleProp: string,
+  unitSuffix: string
+): number | null {
+  const d = el.getAttribute(dataName);
+  if (d !== null && d !== '') {
+    const n = Number(d);
+    if (Number.isFinite(n)) return n;
+  }
+  const styleVal =
+    ((el as HTMLElement).style as unknown as Record<string, string> | undefined)?.[styleProp] || '';
+  const rawStyleAttr = el.getAttribute('style') || '';
+  const rx = unitSuffix
+    ? new RegExp(`(-?[0-9]+(?:\\.[0-9]+)?)\\s*${unitSuffix}`, 'i')
+    : /^(-?[0-9]+(?:\.[0-9]+)?)$/;
+  if (styleVal) {
+    const m = rx.exec(styleVal.trim());
+    if (m && Number.isFinite(Number(m[1]))) return Number(m[1]);
+  }
+  if (rawStyleAttr) {
+    const cssName = styleProp.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    const fullRx = unitSuffix
+      ? new RegExp(`${cssName}:\\s*(-?[0-9]+(?:\\.[0-9]+)?)\\s*${unitSuffix}`, 'i')
+      : new RegExp(`${cssName}:\\s*(-?[0-9]+(?:\\.[0-9]+)?)`, 'i');
+    const m = fullRx.exec(rawStyleAttr);
+    if (m && Number.isFinite(Number(m[1]))) return Number(m[1]);
+  }
+  return null;
+}
+
+function readElementPrecision(el: Element): ParagraphPrecisionProps {
+  const inlineAlign = ((el as HTMLElement).style?.textAlign || '').trim();
+  const attrStyle = el.getAttribute('style') || '';
+  const rxAlign = /text-align:\s*(left|center|right|justify)/i.exec(attrStyle)?.[1]?.toLowerCase();
+  const rawAlign = inlineAlign || rxAlign || '';
+  const textAlign =
+    rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right' || rawAlign === 'justify'
+      ? (rawAlign as TextAlignMode)
+      : null;
+
+  return {
+    textAlign,
+    lineHeight: parseBlockNumAttr(el, 'data-line-height', 'lineHeight', ''),
+    spaceBeforePt: parseBlockNumAttr(el, 'data-space-before', 'marginTop', 'pt'),
+    spaceAfterPt: parseBlockNumAttr(el, 'data-space-after', 'marginBottom', 'pt'),
+    firstLineIndentCm: parseBlockNumAttr(el, 'data-first-indent', 'textIndent', 'cm'),
+    leftIndentCm: parseBlockNumAttr(el, 'data-left-indent', 'paddingLeft', 'cm'),
+    rightIndentCm: parseBlockNumAttr(el, 'data-right-indent', 'paddingRight', 'cm'),
+    letterSpacingEm: parseBlockNumAttr(el, 'data-letter-spacing', 'letterSpacing', 'em'),
+  };
+}
+
+function emToCharSpacingTwips(em: number | null | undefined, fontSizePt: number): number | undefined {
+  if (typeof em !== 'number' || !Number.isFinite(em) || Math.abs(em) < 0.0005) return undefined;
+  const twips = Math.round(em * fontSizePt * 20);
+  return twips !== 0 ? twips : undefined;
+}
+
 function collectInlineRunsFromHtmlNode(
   node: Node,
   profile: InstitutionProfile,
@@ -253,11 +674,18 @@ function collectInlineRunsFromHtmlNode(
     subScript?: boolean;
     highlight?: boolean;
     sizePt?: number;
+    fontFamily?: string;
+    letterSpacingEm?: number | null;
+    crossRefMap?: { fig: Map<string, number>; tbl: Map<string, number> };
   } = {}
-): TextRun[] {
-  const runs: TextRun[] = [];
-  const baseFont = styleFlags.code ? 'Courier New' : profile.typography.fontFamily;
-  const baseSize = ptToHalfPt(styleFlags.sizePt ?? profile.typography.fontSizePt);
+): (TextRun | DocxMath)[] {
+  const runs: (TextRun | DocxMath)[] = [];
+  const baseFont = styleFlags.code
+    ? 'Courier New'
+    : styleFlags.fontFamily || profile.typography.fontFamily;
+  const effectivePt = styleFlags.sizePt ?? profile.typography.fontSizePt;
+  const baseSize = ptToHalfPt(effectivePt);
+  const charSpacing = styleFlags.code ? undefined : emToCharSpacingTwips(styleFlags.letterSpacingEm, effectivePt);
 
   if (node.nodeType === 3) {
     const txt = node.textContent || '';
@@ -267,6 +695,7 @@ function collectInlineRunsFromHtmlNode(
           text: txt,
           font: baseFont,
           size: baseSize,
+          ...(charSpacing !== undefined ? { characterSpacing: charSpacing } : {}),
           bold: styleFlags.bold,
           italics: styleFlags.italics,
           underline: styleFlags.underline ? {} : undefined,
@@ -286,6 +715,45 @@ function collectInlineRunsFromHtmlNode(
 
   if (tag === 'br') {
     runs.push(new TextRun({ break: 1 }));
+    return runs;
+  }
+
+  if (tag === 'span' && el.getAttribute('data-type') === 'cross-ref') {
+    const tType = el.getAttribute('data-target-type') === 'table' ? 'table' : 'figure';
+    const tId = el.getAttribute('data-target-id') || '';
+    const num =
+      tType === 'table'
+        ? styleFlags.crossRefMap?.tbl.get(tId)
+        : styleFlags.crossRefMap?.fig.get(tId);
+    const label = num
+      ? `${tType === 'table' ? 'Tabela' : 'Figura'} ${num}`
+      : el.textContent || `${tType === 'table' ? 'Tabela' : 'Figura'} (${tId})`;
+    runs.push(
+      new TextRun({
+        text: label,
+        font: baseFont,
+        size: baseSize,
+        bold: styleFlags.bold,
+        italics: styleFlags.italics,
+      })
+    );
+    return runs;
+  }
+
+  if (tag === 'span' && el.getAttribute('data-type') === 'equation') {
+    const latex = el.getAttribute('data-latex') || '';
+    const omml = buildDocxMathFromLatex(latex);
+    if (omml) {
+      runs.push(omml);
+      return runs;
+    }
+    runs.push(
+      new TextRun({
+        text: latex || el.textContent || '',
+        font: 'Cambria Math',
+        size: baseSize,
+      })
+    );
     return runs;
   }
 
@@ -334,6 +802,18 @@ function collectInlineRunsFromHtmlNode(
     return runs;
   }
 
+  const dfAttr = el.getAttribute('data-font-size');
+  const styleFsMatch = /^([0-9]+(?:\.[0-9]+)?)\s*pt$/i.exec((el.style?.fontSize || '').trim());
+  const parsedSpanPt = Number(dfAttr || styleFsMatch?.[1]);
+  const hasExplicitSpanPt = Number.isFinite(parsedSpanPt) && parsedSpanPt >= 6 && parsedSpanPt <= 96;
+
+  const isCustomChip = !!el.getAttribute('data-type');
+  const ffAttr = !isCustomChip ? (el.getAttribute('data-font-family') || '').trim() : '';
+  const styleFf = !isCustomChip
+    ? (el.style?.fontFamily || '').split(',')[0]?.trim().replace(/^["']|["']$/g, '') || ''
+    : '';
+  const parsedFontFamily = ffAttr || styleFf || undefined;
+
   const nextFlags = {
     ...styleFlags,
     bold: styleFlags.bold || tag === 'strong' || tag === 'b',
@@ -344,6 +824,8 @@ function collectInlineRunsFromHtmlNode(
     superScript: styleFlags.superScript || (tag === 'sup' && el.getAttribute('data-type') !== 'footnote'),
     subScript: styleFlags.subScript || tag === 'sub',
     highlight: styleFlags.highlight || tag === 'mark',
+    sizePt: hasExplicitSpanPt ? parsedSpanPt : styleFlags.sizePt,
+    fontFamily: parsedFontFamily || styleFlags.fontFamily,
   };
 
   el.childNodes.forEach((child) => {
@@ -578,6 +1060,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     }
 
     // Title block
+    const coverTitlePt = profile.typography.coverTitleSizePt ?? profile.typography.fontSizePt + 2;
     coverChildren.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -592,7 +1075,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             bold: true,
             font: profile.typography.headingFontFamily,
                 color: '000000',
-            size: ptToHalfPt(profile.typography.fontSizePt + 2),
+            size: ptToHalfPt(coverTitlePt),
           }),
         ],
       })
@@ -880,32 +1363,59 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     6: HeadingLevel.HEADING_6,
   };
 
+  const preIndices = extractDocumentIndices(docHtml);
+  const crossRefMap = {
+    fig: new Map(preIndices.figures.map((f) => [f.id, f.index])),
+    tbl: new Map(preIndices.tables.map((t) => [t.id, t.index])),
+  };
+  let figCounter = 0;
+  let tblCounter = 0;
+
   if (root) {
     const childNodes = Array.from(root.children);
+    let prevWasHeading = false;
     for (const el of childNodes) {
       const tag = el.tagName.toLowerCase();
 
       if (/^h([1-6])$/.test(tag)) {
         const lvl = Number(tag[1]);
+        const pAttrs = readElementPrecision(el);
         counters[lvl - 1]++;
         for (let k = lvl; k < 6; k++) counters[k] = 0;
         const numPrefix = profile.headings.numberedSections
           ? `${counters.slice(0, lvl).join('.')} `
           : '';
-        const txt = `${numPrefix}${(el.textContent || '').trim()}`;
-        const explicitAlign = (el as HTMLElement).style?.textAlign;
+        const rawHeadingTxt = `${numPrefix}${(el.textContent || '').trim()}`;
+        const txt = lvl === 1 && profile.headings.h1Uppercase ? rawHeadingTxt.toUpperCase() : rawHeadingTxt;
         const headingAlign =
-          explicitAlign === 'center'
-            ? AlignmentType.CENTER
-            : explicitAlign === 'right'
-            ? AlignmentType.RIGHT
-            : explicitAlign === 'justify'
-            ? AlignmentType.JUSTIFIED
-            : explicitAlign === 'left'
-            ? AlignmentType.LEFT
-            : lvl === 1 && profile.headings.h1Centered
-            ? AlignmentType.CENTER
-            : AlignmentType.LEFT;
+          alignmentFromMode(pAttrs.textAlign) ??
+          (lvl === 1 && profile.headings.h1Centered ? AlignmentType.CENTER : AlignmentType.LEFT);
+        const headingSizePt =
+          lvl === 1
+            ? profile.typography.h1SizePt ?? profile.typography.fontSizePt + 2
+            : lvl === 2
+            ? profile.typography.h2SizePt ?? profile.typography.fontSizePt
+            : lvl === 3
+            ? profile.typography.h3SizePt ?? profile.typography.fontSizePt
+            : profile.typography.h4SizePt ?? profile.typography.fontSizePt;
+        const hBeforePt =
+          pAttrs.spaceBeforePt ??
+          (lvl === 1
+            ? profile.headings.h1SpaceBeforePt ?? 12
+            : lvl === 2
+            ? profile.headings.h2SpaceBeforePt ?? 10
+            : 10);
+        const hAfterPt =
+          pAttrs.spaceAfterPt ??
+          (lvl === 1
+            ? profile.headings.h1SpaceAfterPt ?? 6
+            : lvl === 2
+            ? profile.headings.h2SpaceAfterPt ?? 4
+            : 6);
+        const hCharSpacing = emToCharSpacingTwips(
+          pAttrs.letterSpacingEm ?? profile.typography.headingLetterSpacingEm,
+          headingSizePt
+        );
 
         bodyChildren.push(
           new Paragraph({
@@ -913,10 +1423,22 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             keepNext: profile.pagination.keepHeadingsWithNext,
             pageBreakBefore: lvl === 1 && profile.headings.primarySectionNewPage && bodyChildren.length > 0,
             alignment: headingAlign,
+            ...(lvl === 1 && profile.headings.h1BorderBottom
+              ? {
+                  border: {
+                    bottom: {
+                      style: BorderStyle.SINGLE,
+                      size: 6,
+                      color: '666666',
+                      space: 4,
+                    },
+                  },
+                }
+              : {}),
             spacing: {
-              before: 240,
-              after: 120,
-              line: Math.round(profile.typography.lineSpacing * 240),
+              before: Math.max(0, Math.round(hBeforePt * 20)),
+              after: Math.max(0, Math.round(hAfterPt * 20)),
+              line: Math.round((pAttrs.lineHeight ?? profile.typography.lineSpacing) * 240),
             },
             children: [
               new TextRun({
@@ -925,25 +1447,49 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
                 italics: lvl === 3 && profile.standardFamily.startsWith('apa'),
                 font: profile.typography.headingFontFamily,
                 color: '000000',
-                size: ptToHalfPt(
-                  lvl === 1 ? profile.typography.fontSizePt + 2 : profile.typography.fontSizePt
-                ),
+                size: ptToHalfPt(headingSizePt),
+                ...(hCharSpacing !== undefined ? { characterSpacing: hCharSpacing } : {}),
               }),
             ],
           })
         );
+        prevWasHeading = true;
         continue;
       }
 
       if (tag === 'div' && el.getAttribute('data-type') === 'page-break') {
+        prevWasHeading = false;
         bodyChildren.push(new Paragraph({ children: [new PageBreak()] }));
         continue;
       }
 
       if (tag === 'div' && el.getAttribute('data-type') === 'equation') {
+        prevWasHeading = false;
         const svgDataUrl = el.getAttribute('data-svg') || el.querySelector('img')?.getAttribute('src') || '';
         const eqLabel = el.getAttribute('data-label') || '';
         const latex = el.getAttribute('data-latex') || '';
+        const ommlMath = buildDocxMathFromLatex(latex);
+        if (ommlMath) {
+          bodyChildren.push(
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 160, after: 160 },
+              children: [
+                ommlMath,
+                ...(eqLabel
+                  ? [
+                      new TextRun({
+                        text: `    ${eqLabel}`,
+                        font: profile.typography.fontFamily,
+                        size: ptToHalfPt(profile.typography.fontSizePt),
+                      }),
+                    ]
+                  : []),
+              ],
+            })
+          );
+          continue;
+        }
         const png = await dataUrlToPngBytes(svgDataUrl, 340);
         if (png) {
           bodyChildren.push(
@@ -980,8 +1526,15 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       }
 
       if (tag === 'div' && el.getAttribute('data-type') === 'chart-figure') {
+        prevWasHeading = false;
+        figCounter++;
         const svgDataUrl = el.getAttribute('data-svg') || el.querySelector('img')?.getAttribute('src') || '';
-        const caption = el.getAttribute('data-caption') || 'Figura';
+        const rawCaption = (el.getAttribute('data-caption') || '').trim();
+        const caption = /^figura\s+\d+/i.test(rawCaption)
+          ? rawCaption
+          : rawCaption
+          ? `Figura ${figCounter} — ${rawCaption}`
+          : `Figura ${figCounter}`;
         const sourceNote = el.getAttribute('data-source') || '';
         const png = await dataUrlToPngBytes(svgDataUrl, 520);
 
@@ -1016,6 +1569,8 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           );
         }
         if (sourceNote) {
+          const captionNotePt =
+            profile.typography.footnoteSizePt ?? Math.max(9, profile.typography.fontSizePt - 2);
           bodyChildren.push(
             new Paragraph({
               alignment: AlignmentType.CENTER,
@@ -1025,7 +1580,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
                   text: `Fonte: ${sourceNote}`,
                   italics: true,
                   font: profile.typography.fontFamily,
-                  size: ptToHalfPt(Math.max(9, profile.typography.fontSizePt - 2)),
+                  size: ptToHalfPt(captionNotePt),
                 }),
               ],
             })
@@ -1035,8 +1590,10 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       }
 
       if (tag === 'blockquote') {
+        prevWasHeading = false;
         const runs = collectInlineRunsFromHtmlNode(el, profile, citationStyle, libMap, numericOrderMap, {
           sizePt: profile.typography.longQuoteSizePt,
+          crossRefMap,
         });
         bodyChildren.push(
           new Paragraph({
@@ -1054,10 +1611,13 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       }
 
       if (tag === 'ul' || tag === 'ol') {
+        prevWasHeading = false;
         const isOrdered = tag === 'ol';
         const items = Array.from(el.children).filter((c) => c.tagName.toLowerCase() === 'li');
         items.forEach((li, liIdx) => {
-          const runs = collectInlineRunsFromHtmlNode(li, profile, citationStyle, libMap, numericOrderMap);
+          const runs = collectInlineRunsFromHtmlNode(li, profile, citationStyle, libMap, numericOrderMap, {
+            crossRefMap,
+          });
           const prefix = isOrdered ? `${liIdx + 1}. ` : '• ';
           bodyChildren.push(
             new Paragraph({
@@ -1081,6 +1641,33 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       }
 
       if (tag === 'table') {
+        prevWasHeading = false;
+        tblCounter++;
+        const rawTblCap = (
+          el.getAttribute('data-caption') ||
+          el.querySelector('caption')?.textContent?.trim() ||
+          ''
+        ).trim();
+        if (rawTblCap) {
+          const tblCapText = /^tabela\s+\d+/i.test(rawTblCap)
+            ? rawTblCap
+            : `Tabela ${tblCounter} — ${rawTblCap}`;
+          bodyChildren.push(
+            new Paragraph({
+              keepNext: true,
+              spacing: { before: 160, after: 80 },
+              children: [
+                new TextRun({
+                  text: tblCapText,
+                  bold: true,
+                  italics: profile.standardFamily.startsWith('apa'),
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+          );
+        }
         const trs = Array.from(el.querySelectorAll('tr'));
         if (trs.length > 0) {
           bodyChildren.push(
@@ -1101,7 +1688,11 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
                                 citationStyle,
                                 libMap,
                                 numericOrderMap,
-                                { bold: rIdx === 0, sizePt: Math.max(10, profile.typography.fontSizePt - 1) }
+                                {
+                                  bold: rIdx === 0,
+                                  sizePt: Math.max(10, profile.typography.fontSizePt - 1),
+                                  crossRefMap,
+                                }
                               ),
                             }),
                           ],
@@ -1116,6 +1707,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       }
 
       if (tag === 'pre') {
+        prevWasHeading = false;
         bodyChildren.push(
           new Paragraph({
             spacing: { before: 120, after: 120 },
@@ -1132,37 +1724,59 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       }
 
       // Default paragraph
-      const runs = collectInlineRunsFromHtmlNode(el, profile, citationStyle, libMap, numericOrderMap);
+      const pAttrs = readElementPrecision(el);
+      const effTrackingEm = pAttrs.letterSpacingEm ?? profile.typography.bodyLetterSpacingEm ?? 0;
+      const runs = collectInlineRunsFromHtmlNode(el, profile, citationStyle, libMap, numericOrderMap, {
+        letterSpacingEm: effTrackingEm,
+        crossRefMap,
+      });
       if (runs.length > 0) {
-        const explicitAlign = (el as HTMLElement).style?.textAlign;
         const paraAlign =
-          explicitAlign === 'center'
-            ? AlignmentType.CENTER
-            : explicitAlign === 'right'
-            ? AlignmentType.RIGHT
-            : explicitAlign === 'justify'
-            ? AlignmentType.JUSTIFIED
-            : explicitAlign === 'left'
+          alignmentFromMode(pAttrs.textAlign) ??
+          alignmentFromMode(profile.typography.defaultTextAlign) ??
+          (profile.standardFamily.startsWith('apa')
             ? AlignmentType.LEFT
-            : profile.standardFamily.startsWith('apa')
-            ? AlignmentType.LEFT
-            : AlignmentType.JUSTIFIED;
+            : AlignmentType.JUSTIFIED);
+
+        const defaultFirstIndent =
+          profile.typography.firstParaNoIndentAfterHeading && prevWasHeading
+            ? 0
+            : profile.typography.firstLineIndentCm;
+        const effFirstIndentCm =
+          typeof pAttrs.firstLineIndentCm === 'number' ? pAttrs.firstLineIndentCm : defaultFirstIndent;
+        const effLeftCm = pAttrs.leftIndentCm ?? 0;
+        const effRightCm = pAttrs.rightIndentCm ?? 0;
+
+        const indentConfig: Record<string, number> = {};
+        if (effFirstIndentCm < 0) {
+          const hangAbs = Math.abs(effFirstIndentCm);
+          indentConfig.left = cmToTwips(effLeftCm + hangAbs);
+          indentConfig.hanging = cmToTwips(hangAbs);
+        } else {
+          if (effLeftCm > 0) indentConfig.left = cmToTwips(effLeftCm);
+          if (effFirstIndentCm > 0) indentConfig.firstLine = cmToTwips(effFirstIndentCm);
+        }
+        if (effRightCm > 0) indentConfig.right = cmToTwips(effRightCm);
+
+        const effBeforePt = pAttrs.spaceBeforePt ?? profile.typography.paragraphSpaceBeforePt ?? 0;
+        const effAfterPt = pAttrs.spaceAfterPt ?? profile.typography.paragraphSpaceAfterPt ?? 0;
+        const effLine = pAttrs.lineHeight ?? profile.typography.lineSpacing;
+
         bodyChildren.push(
           new Paragraph({
             alignment: paraAlign,
             widowControl: profile.pagination.widowOrphanControl,
-            indent:
-              profile.typography.firstLineIndentCm > 0
-                ? { firstLine: cmToTwips(profile.typography.firstLineIndentCm) }
-                : undefined,
+            ...(Object.keys(indentConfig).length > 0 ? { indent: indentConfig } : {}),
             spacing: {
-              after: ptToHalfPt(profile.typography.paragraphSpaceAfterPt) / 2 * 20,
-              line: Math.round(profile.typography.lineSpacing * 240),
+              ...(effBeforePt > 0 ? { before: Math.round(effBeforePt * 20) } : {}),
+              after: Math.max(0, Math.round(effAfterPt * 20)),
+              line: Math.round(effLine * 240),
             },
             children: runs,
           })
         );
       }
+      prevWasHeading = false;
     }
   } else {
     // Headless Node fallback without DOMParser
@@ -1201,6 +1815,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       : [];
 
   if (refsToInclude.length > 0) {
+    const refH1Pt = profile.typography.h1SizePt ?? profile.typography.fontSizePt + 1;
     bodyChildren.push(
       new Paragraph({
         heading: HeadingLevel.HEADING_1,
@@ -1209,11 +1824,11 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         spacing: { after: 200 },
         children: [
           new TextRun({
-            text: 'Referências',
+            text: profile.headings.h1Uppercase ? 'REFERÊNCIAS' : 'Referências',
             bold: true,
             font: profile.typography.headingFontFamily,
                 color: '000000',
-            size: ptToHalfPt(profile.typography.fontSizePt + 1),
+            size: ptToHalfPt(refH1Pt),
           }),
         ],
       })
@@ -1241,6 +1856,8 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
 
   // Footnotes section if document contains footnotes
   const docIndices = extractDocumentIndices(docHtml);
+  const fnSizePt =
+    profile.typography.footnoteSizePt ?? Math.max(9, profile.typography.fontSizePt - 2);
   if (docIndices.footnotes.length > 0 && (footnoteSink?.length ?? 0) === 0) {
     bodyChildren.push(
       new Paragraph({
@@ -1264,7 +1881,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             new TextRun({
               text: `[${fn.index}] ${fn.text}`,
               font: profile.typography.fontFamily,
-              size: ptToHalfPt(Math.max(9, profile.typography.fontSizePt - 2)),
+              size: ptToHalfPt(fnSizePt),
             }),
           ],
         })
@@ -1304,7 +1921,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
                 new TextRun({
                   text,
                   font: profile.typography.fontFamily,
-                  size: ptToHalfPt(Math.max(9, profile.typography.fontSizePt - 2)),
+                  size: ptToHalfPt(fnSizePt),
                 }),
               ],
             }),

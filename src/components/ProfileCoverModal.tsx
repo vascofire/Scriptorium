@@ -762,8 +762,9 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     <label className="block text-[11px] mb-1">Corpo (pt)</label>
                     <input
                       type="number"
-                      min="9"
-                      max="14"
+                      min="6"
+                      max="48"
+                      step="0.5"
                       value={draftProfile.typography.fontSizePt}
                       onChange={(e) =>
                         setDraftProfile({
@@ -806,6 +807,80 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         setDraftProfile({
                           ...draftProfile,
                           typography: { ...draftProfile.typography, firstLineIndentCm: Number(e.target.value) || 0 },
+                        })
+                      }
+                      className="w-full p-1.5 rounded border"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 gap-2 pt-1">
+                  <div>
+                    <label className="block text-[11px] mb-1">H1 (pt)</label>
+                    <input
+                      type="number"
+                      min="6"
+                      max="48"
+                      step="0.5"
+                      value={draftProfile.typography.h1SizePt ?? draftProfile.typography.fontSizePt + 2}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          typography: { ...draftProfile.typography, h1SizePt: Number(e.target.value) || 14 },
+                        })
+                      }
+                      className="w-full p-1.5 rounded border"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] mb-1">H2 (pt)</label>
+                    <input
+                      type="number"
+                      min="6"
+                      max="48"
+                      step="0.5"
+                      value={draftProfile.typography.h2SizePt ?? draftProfile.typography.fontSizePt}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          typography: { ...draftProfile.typography, h2SizePt: Number(e.target.value) || 12 },
+                        })
+                      }
+                      className="w-full p-1.5 rounded border"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] mb-1">Citação (pt)</label>
+                    <input
+                      type="number"
+                      min="6"
+                      max="24"
+                      step="0.5"
+                      value={draftProfile.typography.longQuoteSizePt}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          typography: { ...draftProfile.typography, longQuoteSizePt: Number(e.target.value) || 10 },
+                        })
+                      }
+                      className="w-full p-1.5 rounded border"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] mb-1">Notas (pt)</label>
+                    <input
+                      type="number"
+                      min="6"
+                      max="20"
+                      step="0.5"
+                      value={draftProfile.typography.footnoteSizePt ?? Math.max(9, draftProfile.typography.fontSizePt - 2)}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          typography: { ...draftProfile.typography, footnoteSizePt: Number(e.target.value) || 10 },
                         })
                       }
                       className="w-full p-1.5 rounded border"

@@ -1,0 +1,334 @@
+import type {
+  AcademicMeta,
+  ChartBuilderSpec,
+  CitationStyleId,
+  CslReference,
+  InstitutionProfile,
+} from '../types/editor';
+
+export interface LatexExportParams {
+  title: string;
+  author: string;
+  docHtml: string;
+  profile: InstitutionProfile;
+  meta: AcademicMeta;
+  citationStyle: CitationStyleId;
+  citations: CslReference[];
+}
+
+function escTex(str: string): string {
+  return (str || '')
+    .replace(/\\/g, '\\textbackslash{}')
+    .replace(/([%$&#_{}])/g, '\\$1')
+    .replace(/~/g, '\\textasciitilde{}')
+    .replace(/\^/g, '\\textasciicircum{}');
+}
+
+function slugId(raw: string): string {
+  return (raw || 'item')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9:-]+/g, '-');
+}
+
+function getParserDom(html: string): Document {
+  if (typeof DOMParser !== 'undefined') {
+    return new DOMParser().parseFromString(`<div>${html || ''}</div>`, 'text/html');
+  }
+  throw new Error('DOMParser não disponível para exportação LaTeX.');
+}
+
+function inlineNodeToTex(node: Node): string {
+  if (node.nodeType === 3) {
+    return escTex(node.textContent || '');
+  }
+  if (node.nodeType !== 1) return '';
+  const el = node as Element;
+  const tag = el.tagName.toLowerCase();
+
+  if (tag === 'br') return '\\\\\n';
+
+  // Inline equation node
+  if (el.getAttribute('data-type') === 'math' || el.classList.contains('pm-math-node')) {
+    const latex = el.getAttribute('data-latex') || '';
+    const display = el.getAttribute('data-display') === 'true';
+    return display ? `\n\\[\n${latex}\n\\]\n` : `$${latex}$`;
+  }
+
+  // Inline citation node
+  if (el.getAttribute('data-type') === 'citation' || el.classList.contains('pm-citation-chip')) {
+    const key = el.getAttribute('data-cite-key') || 'ref';
+    const mode = el.getAttribute('data-cite-mode') || 'parenthetical';
+    const loc = el.getAttribute('data-locator') || '';
+    const opt = loc ? `[${escTex(loc)}]` : '';
+    return mode === 'narrative' ? `\\textcite${opt}{${key}}` : `\\cite${opt}{${key}}`;
+  }
+
+  // Inline cross-reference node
+  if (el.getAttribute('data-type') === 'cross-ref' || el.classList.contains('pm-crossref-chip')) {
+    const targetType = el.getAttribute('data-target-type') === 'table' ? 'tbl' : 'fig';
+    const targetId = slugId(el.getAttribute('data-target-id') || '1');
+    const prefix = targetType === 'tbl' ? 'Tabela' : 'Figura';
+    return `${prefix}~\\ref{${targetType}:${targetId}}`;
+  }
+
+  // Inline footnote node
+  if (el.getAttribute('data-type') === 'footnote' || el.classList.contains('pm-footnote-marker')) {
+    const txt = el.getAttribute('data-note-text') || el.textContent || '';
+    return `\\footnote{${escTex(txt)}}`;
+  }
+
+  const inner = Array.from(el.childNodes).map(inlineNodeToTex).join('');
+  if (tag === 'strong' || tag === 'b') return `\\textbf{${inner}}`;
+  if (tag === 'em' || tag === 'i') return `\\textit{${inner}}`;
+  if (tag === 'u') return `\\underline{${inner}}`;
+  if (tag === 'code') return `\\texttt{${inner}}`;
+  if (tag === 'sup') return `\\textsuperscript{${inner}}`;
+  if (tag === 'sub') return `\\textsubscript{${inner}}`;
+  if (tag === 'a') {
+    const href = el.getAttribute('href') || '';
+    return href ? `\\href{${escTex(href)}}{${inner}}` : inner;
+  }
+  return inner;
+}
+
+function tableElementToTex(tableEl: Element, tblIdx: number): string {
+  const caption = (tableEl.getAttribute('data-caption') || '').trim();
+  const tableId = slugId(tableEl.getAttribute('data-table-id') || `tbl-${tblIdx}`);
+  const rows = Array.from(tableEl.querySelectorAll('tr'));
+  if (rows.length === 0) return '';
+  const colCount = Math.max(1, ...rows.map((r) => r.querySelectorAll('th, td').length));
+  const spec = Array.from({ length: colCount }, () => 'l').join(' ');
+  const rowLines = rows.map((r, rIdx) => {
+    const cells = Array.from(r.querySelectorAll('th, td'));
+    const txt = Array.from({ length: colCount }, (_, i) => {
+      const cell = cells[i];
+      if (!cell) return '';
+      return Array.from(cell.childNodes).map(inlineNodeToTex).join('').trim();
+    }).join(' & ');
+    return rIdx === 0 ? `${txt} \\\\ \\hline` : `${txt} \\\\`;
+  });
+
+  const lines: string[] = [
+    '\\begin{table}[htbp]',
+    '  \\centering',
+  ];
+  if (caption) {
+    lines.push(`  \\caption{${escTex(caption)}}`);
+  }
+  lines.push(`  \\label{tbl:${tableId}}`);
+  lines.push(`  \\begin{tabular}{${spec}}`);
+  lines.push('    \\hline');
+  rowLines.forEach((line) => lines.push(`    ${line}`));
+  lines.push('    \\hline');
+  lines.push('  \\end{tabular}');
+  lines.push('\\end{table}');
+  return lines.join('\n');
+}
+
+export function generateBibtexFromLibrary(refs: CslReference[]): string {
+  if (!refs || refs.length === 0) return '% Sem referências bibliográficas';
+  return refs
+    .map((r) => {
+      const entryType =
+        r.type === 'article-journal'
+          ? 'article'
+          : r.type === 'paper-conference'
+          ? 'inproceedings'
+          : r.type === 'chapter'
+          ? 'incollection'
+          : r.type === 'thesis'
+          ? 'mastersthesis'
+          : r.type === 'webpage'
+          ? 'misc'
+          : 'book';
+      const authorStr =
+        r.authors
+          .map((a) => (a.literal ? `{${a.literal}}` : `${a.family}, ${a.given}`))
+          .join(' and ') || 'Autor Desconhecido';
+      const fields: [string, string | undefined][] = [
+        ['author', authorStr],
+        ['title', `{${r.title}}`],
+        ['year', r.issuedYear],
+        ['journal', r.type === 'article-journal' ? r.containerTitle : undefined],
+        ['booktitle', r.type === 'chapter' || r.type === 'paper-conference' ? r.containerTitle : undefined],
+        ['publisher', r.publisher],
+        ['address', r.publisherPlace],
+        ['volume', r.volume],
+        ['number', r.issue],
+        ['pages', r.pages],
+        ['edition', r.edition],
+        ['doi', r.doi],
+        ['url', r.url],
+      ];
+      const body = fields
+        .filter(([, val]) => Boolean(val && val.trim()))
+        .map(([k, v]) => `  ${k} = {${v}}`)
+        .join(',\n');
+      return `@${entryType}{${r.citeKey},\n${body}\n}`;
+    })
+    .join('\n\n');
+}
+
+export function generateLatexDocument(params: LatexExportParams): {
+  tex: string;
+  bibtex: string;
+  filename: string;
+} {
+  const { title, author, docHtml, profile, meta, citations } = params;
+  const isAbnt =
+    profile.standardFamily === 'abnt2024' || profile.standardFamily === 'abnt2011';
+  const paperOpt = profile.page.size === 'Letter' ? 'letterpaper' : 'a4paper';
+  const ptOpt = `${Math.round(profile.typography.fontSizePt || 12)}pt`;
+
+  const dom = getParserDom(docHtml);
+  const root = dom.body.firstElementChild || dom.body;
+  const bodyBlocks: string[] = [];
+  let figCounter = 0;
+  let tblCounter = 0;
+
+  Array.from(root.children).forEach((el) => {
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'h1') {
+      const text = escTex((el.textContent || '').trim());
+      bodyBlocks.push(isAbnt ? `\\chapter{${text}}` : `\\section{${text}}`);
+    } else if (tag === 'h2') {
+      bodyBlocks.push(
+        isAbnt
+          ? `\\section{${escTex((el.textContent || '').trim())}}`
+          : `\\subsection{${escTex((el.textContent || '').trim())}}`
+      );
+    } else if (tag === 'h3') {
+      bodyBlocks.push(
+        isAbnt
+          ? `\\subsection{${escTex((el.textContent || '').trim())}}`
+          : `\\subsubsection{${escTex((el.textContent || '').trim())}}`
+      );
+    } else if (tag === 'h4' || tag === 'h5' || tag === 'h6') {
+      bodyBlocks.push(`\\paragraph{${escTex((el.textContent || '').trim())}}`);
+    } else if (tag === 'blockquote') {
+      const inner = inlineNodeToTex(el).trim();
+      bodyBlocks.push(
+        isAbnt
+          ? `\\begin{citacao}\n${inner}\n\\end{citacao}`
+          : `\\begin{quote}\n${inner}\n\\end{quote}`
+      );
+    } else if (tag === 'ul' || tag === 'ol') {
+      const env = tag === 'ul' ? 'itemize' : 'enumerate';
+      const items = Array.from(el.querySelectorAll(':scope > li'))
+        .map((li) => `  \\item ${inlineNodeToTex(li).trim()}`)
+        .join('\n');
+      bodyBlocks.push(`\\begin{${env}}\n${items}\n\\end{${env}}`);
+    } else if (tag === 'pre') {
+      bodyBlocks.push(`\\begin{verbatim}\n${el.textContent || ''}\n\\end{verbatim}`);
+    } else if (tag === 'hr') {
+      if (el.getAttribute('data-page-break') === 'true') {
+        bodyBlocks.push('\\newpage');
+      } else {
+        bodyBlocks.push('\\hrulefill');
+      }
+    } else if (tag === 'table') {
+      tblCounter += 1;
+      bodyBlocks.push(tableElementToTex(el, tblCounter));
+    } else if (
+      tag === 'figure' ||
+      el.getAttribute('data-type') === 'chart' ||
+      el.classList.contains('pm-chart-figure')
+    ) {
+      figCounter += 1;
+      const rawSpec = el.getAttribute('data-chart-spec');
+      let caption = el.querySelector('figcaption')?.textContent || `Figura ${figCounter}`;
+      let figId = el.getAttribute('data-figure-id') || `fig-${figCounter}`;
+      if (rawSpec) {
+        try {
+          const parsed = JSON.parse(rawSpec) as ChartBuilderSpec;
+          if (parsed.caption) caption = parsed.caption;
+          if (parsed.figureId) figId = parsed.figureId;
+        } catch {
+          // ignore
+        }
+      }
+      bodyBlocks.push(
+        [
+          '\\begin{figure}[htbp]',
+          '  \\centering',
+          `  \\fbox{\\parbox{0.85\\textwidth}{\\centering\\vspace{1.2cm}\\textit{[Figura inserida do Scriptorium: ${escTex(caption)}]}\\vspace{1.2cm}}}`,
+          `  \\caption{${escTex(caption)}}`,
+          `  \\label{fig:${slugId(figId)}}`,
+          '\\end{figure}',
+        ].join('\n')
+      );
+    } else if (el.getAttribute('data-type') === 'math' || el.classList.contains('pm-math-node')) {
+      const latex = el.getAttribute('data-latex') || '';
+      bodyBlocks.push(`\\[\n${latex}\n\\]`);
+    } else if (tag === 'p') {
+      const inner = inlineNodeToTex(el).trim();
+      if (inner) bodyBlocks.push(inner);
+    }
+  });
+
+  const keywordsTex = meta.keywords.map(escTex).join('; ');
+  const preamble = isAbnt
+    ? [
+        `\\documentclass[${ptOpt},oneside,${paperOpt},english,portuguese]{abntex2}`,
+        '\\usepackage[utf8]{inputenc}',
+        '\\usepackage[T1]{fontenc}',
+        '\\usepackage{lmodern}',
+        '\\usepackage{amsmath,amssymb}',
+        '\\usepackage{graphicx}',
+        '\\usepackage{hyperref}',
+        '\\usepackage[alf]{abntex2cite}',
+        '',
+        `\\titulo{${escTex(title)}}`,
+        `\\autor{${escTex(author || 'Autor(a)')}}`,
+        `\\local{${escTex(meta.city || 'Lisboa')}}`,
+        `\\data{${escTex(meta.year || String(new Date().getFullYear()))}}`,
+        meta.institution ? `\\instituicao{${escTex(meta.institution)}}` : '',
+        meta.advisor ? `\\orientador{${escTex(meta.advisor)}}` : '',
+        '\\begin{document}',
+        '\\imprimircapa',
+        meta.abstractPt
+          ? `\\begin{resumo}\n${escTex(meta.abstractPt)}\n\n\\textbf{Palavras-chave:} ${keywordsTex}.\n\\end{resumo}`
+          : '',
+        '\\textual',
+      ]
+    : [
+        `\\documentclass[${ptOpt},${paperOpt}]{article}`,
+        '\\usepackage[utf8]{inputenc}',
+        '\\usepackage[T1]{fontenc}',
+        `\\usepackage[top=${profile.page.marginTopCm}cm,bottom=${profile.page.marginBottomCm}cm,left=${profile.page.marginLeftCm}cm,right=${profile.page.marginRightCm}cm]{geometry}`,
+        '\\usepackage{setspace}',
+        '\\usepackage{amsmath,amssymb}',
+        '\\usepackage{graphicx}',
+        '\\usepackage{hyperref}',
+        `\\setstretch{${profile.typography.lineSpacing || 1.5}}`,
+        '',
+        `\\title{${escTex(title)}}`,
+        `\\author{${escTex(author || 'Autor(a)')}${meta.institution ? ` \\\\ \\small ${escTex(meta.institution)}` : ''}}`,
+        `\\date{${escTex(meta.year || '')}}`,
+        '',
+        '\\begin{document}',
+        '\\maketitle',
+        meta.abstractPt
+          ? `\\begin{abstract}\n${escTex(meta.abstractPt)}${keywordsTex ? `\n\n\\noindent\\textbf{Keywords / Palavras-chave:} ${keywordsTex}.` : ''}\n\\end{abstract}`
+          : '',
+      ];
+
+  const bibtex = generateBibtexFromLibrary(citations);
+  const closing = [
+    '',
+    '\\bibliographystyle{plain}',
+    '% \\bibliography{referencias}',
+    '\\end{document}',
+  ];
+
+  const tex = [...preamble.filter(Boolean), '', ...bodyBlocks, ...closing].join('\n\n');
+  const safeSlug = slugId(title || 'documento') || 'documento';
+
+  return {
+    tex,
+    bibtex,
+    filename: `${safeSlug}.tex`,
+  };
+}

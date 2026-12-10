@@ -1,4 +1,4 @@
-import type { ChartBuilderSpec } from '../types/editor';
+import type { ChartBuilderSpec, ChartDataSeries, ChartKind } from '../types/editor';
 
 // ============================================================================
 // Safe Mathematical Expression Evaluator (No eval / No Function constructor)
@@ -240,6 +240,15 @@ export function renderChartSpecToSvg(spec: ChartBuilderSpec): {
 } {
   if (spec.kind === 'number-line') {
     return { svg: renderNumberLineSvg(spec), errors: [] };
+  }
+  if (spec.kind === 'line') {
+    return renderDataLineSvg(spec);
+  }
+  if (spec.kind === 'bar') {
+    return renderBarChartSvg(spec);
+  }
+  if (spec.kind === 'scatter') {
+    return renderScatterChartSvg(spec);
   }
   return renderCartesianSvg(spec);
 }
@@ -555,14 +564,393 @@ function renderNumberLineSvg(spec: ChartBuilderSpec): string {
   return parts.join('\n');
 }
 
-export function createDefaultChartSpec(kind: 'cartesian' | 'number-line' = 'cartesian'): ChartBuilderSpec {
+const DEFAULT_PALETTE = ['#1D4ED8', '#B45309', '#0F766E', '#7C3AED', '#BE123C'];
+const GRAY_PALETTE = ['#0F172A', '#475569', '#64748B', '#94A3B8', '#334155'];
+
+function niceBounds(minVal: number, maxVal: number, includeZero = false): { min: number; max: number; step: number } {
+  let lo = includeZero ? Math.min(0, minVal) : minVal;
+  let hi = includeZero ? Math.max(0, maxVal) : maxVal;
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { min: 0, max: 10, step: 2 };
+  if (Math.abs(hi - lo) < 1e-6) {
+    hi = lo + 10;
+  }
+  const span = hi - lo;
+  const rawStep = span / 5;
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / mag;
+  const niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+  const step = niceNorm * mag;
+  lo = Math.floor(lo / step) * step;
+  hi = Math.ceil(hi / step) * step;
+  return { min: lo, max: hi, step };
+}
+
+function renderDataLineSvg(spec: ChartBuilderSpec): { svg: string; errors: string[] } {
+  const categories = spec.categories && spec.categories.length > 0 ? spec.categories : ['T1', 'T2', 'T3', 'T4'];
+  const series = spec.dataSeries && spec.dataSeries.length > 0 ? spec.dataSeries : [];
+  if (series.length === 0) {
+    return { svg: renderEmptyChartPlaceholder(spec, 'Adicione pelo menos uma série numérica.'), errors: ['Sem séries de dados'] };
+  }
+
+  const allVals = series.flatMap((s) => s.values.filter((v) => Number.isFinite(v)));
+  const bounds = niceBounds(
+    allVals.length > 0 ? Math.min(...allVals) : 0,
+    allVals.length > 0 ? Math.max(...allVals) : 100,
+    true
+  );
+
+  const W = Math.max(420, spec.widthPx || 640);
+  const H = Math.max(280, spec.heightPx || 380);
+  const padL = 62;
+  const padR = 28;
+  const padT = spec.title ? 46 : 26;
+  const padB = 64;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const isGray = spec.themeStyle === 'grayscale-print';
+
+  const mapX = (idx: number) =>
+    categories.length <= 1 ? padL + plotW / 2 : padL + (idx / (categories.length - 1)) * plotW;
+  const mapY = (v: number) => padT + ((bounds.max - v) / (bounds.max - bounds.min)) * plotH;
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="background:#FFFFFF; font-family: 'Source Serif 4', Georgia, serif;">`,
+    `<rect x="0" y="0" width="${W}" height="${H}" fill="#FFFFFF"/>`,
+  ];
+
+  if (spec.title) {
+    parts.push(`<text x="${W / 2}" y="24" text-anchor="middle" font-size="14" font-weight="bold" fill="#0F172A">${escXml(spec.title)}</text>`);
+  }
+
+  // Horizontal gridlines + Y ticks
+  for (let y = bounds.min; y <= bounds.max + 1e-9; y += bounds.step) {
+    const py = mapY(y);
+    if (spec.showGrid) {
+      parts.push(`<line x1="${padL}" y1="${py.toFixed(1)}" x2="${padL + plotW}" y2="${py.toFixed(1)}" stroke="${isGray ? '#E5E7EB' : '#E2E8F0'}" stroke-width="1"/>`);
+    }
+    parts.push(`<text x="${padL - 8}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#475569">${formatTickNum(y)}</text>`);
+  }
+
+  // Axes
+  parts.push(`<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#0F172A" stroke-width="1.4"/>`);
+  parts.push(`<line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="#0F172A" stroke-width="1.4"/>`);
+
+  // Categories on X
+  categories.forEach((cat, i) => {
+    const px = mapX(i);
+    parts.push(`<line x1="${px.toFixed(1)}" y1="${padT + plotH}" x2="${px.toFixed(1)}" y2="${padT + plotH + 4}" stroke="#0F172A" stroke-width="1"/>`);
+    parts.push(`<text x="${px.toFixed(1)}" y="${padT + plotH + 17}" text-anchor="middle" font-size="10.5" fill="#334155">${escXml(cat.slice(0, 14))}</text>`);
+  });
+
+  if (spec.xLabel) {
+    parts.push(`<text x="${padL + plotW / 2}" y="${H - 12}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0F172A">${escXml(spec.xLabel)}</text>`);
+  }
+  if (spec.yLabel) {
+    parts.push(`<text x="16" y="${padT + plotH / 2}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0F172A" transform="rotate(-90 16 ${padT + plotH / 2})">${escXml(spec.yLabel)}</text>`);
+  }
+
+  // Series lines + markers
+  series.forEach((s, sIdx) => {
+    const col = isGray ? GRAY_PALETTE[sIdx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[sIdx % DEFAULT_PALETTE.length];
+    const dash = s.dashed || (isGray && sIdx % 2 === 1) ? ' stroke-dasharray="6 4"' : '';
+    const pts = categories
+      .map((_, i) => {
+        const val = s.values[i];
+        if (!Number.isFinite(val)) return null;
+        return { px: mapX(i), py: mapY(val), val };
+      })
+      .filter((x): x is { px: number; py: number; val: number } => !!x);
+
+    if (pts.length > 1) {
+      const d = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.px.toFixed(1)} ${p.py.toFixed(1)}`).join(' ');
+      parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.3"${dash}/>`);
+    }
+    pts.forEach((p) => {
+      parts.push(`<circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="4" fill="#FFFFFF" stroke="${col}" stroke-width="2.2"/>`);
+    });
+  });
+
+  // Top legend
+  if (series.length > 0) {
+    let lx = padL + 8;
+    const ly = padT - 10;
+    series.forEach((s, idx) => {
+      const col = isGray ? GRAY_PALETTE[idx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
+      parts.push(`<line x1="${lx}" y1="${ly}" x2="${lx + 18}" y2="${ly}" stroke="${col}" stroke-width="2.3"${isGray && idx % 2 === 1 ? ' stroke-dasharray="5 3"' : ''}/>`);
+      parts.push(`<text x="${lx + 23}" y="${ly + 3.5}" font-size="10.5" fill="#0F172A">${escXml(s.label.slice(0, 18))}</text>`);
+      lx += 36 + Math.min(18, s.label.length) * 6;
+    });
+  }
+
+  parts.push(`</svg>`);
+  return { svg: parts.join('\n'), errors: [] };
+}
+
+function renderBarChartSvg(spec: ChartBuilderSpec): { svg: string; errors: string[] } {
+  const categories = spec.categories && spec.categories.length > 0 ? spec.categories : ['Grupo A', 'Grupo B', 'Grupo C'];
+  const series = spec.dataSeries && spec.dataSeries.length > 0 ? spec.dataSeries : [];
+  if (series.length === 0) {
+    return { svg: renderEmptyChartPlaceholder(spec, 'Adicione séries para o gráfico de barras.'), errors: ['Sem séries de dados'] };
+  }
+
+  const allVals = series.flatMap((s) => s.values.filter((v) => Number.isFinite(v)));
+  const bounds = niceBounds(
+    Math.min(0, ...(allVals.length > 0 ? allVals : [0])),
+    Math.max(1, ...(allVals.length > 0 ? allVals : [10])),
+    true
+  );
+
+  const W = Math.max(420, spec.widthPx || 640);
+  const H = Math.max(280, spec.heightPx || 380);
+  const padL = 62;
+  const padR = 26;
+  const padT = spec.title ? 48 : 28;
+  const padB = 64;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const isGray = spec.themeStyle === 'grayscale-print';
+
+  const mapY = (v: number) => padT + ((bounds.max - v) / (bounds.max - bounds.min)) * plotH;
+  const zeroY = mapY(0);
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="background:#FFFFFF; font-family: 'Source Serif 4', Georgia, serif;">`,
+    `<rect x="0" y="0" width="${W}" height="${H}" fill="#FFFFFF"/>`,
+  ];
+
+  if (spec.title) {
+    parts.push(`<text x="${W / 2}" y="24" text-anchor="middle" font-size="14" font-weight="bold" fill="#0F172A">${escXml(spec.title)}</text>`);
+  }
+
+  for (let y = bounds.min; y <= bounds.max + 1e-9; y += bounds.step) {
+    const py = mapY(y);
+    if (spec.showGrid) {
+      parts.push(`<line x1="${padL}" y1="${py.toFixed(1)}" x2="${padL + plotW}" y2="${py.toFixed(1)}" stroke="${isGray ? '#E5E7EB' : '#E2E8F0'}" stroke-width="1"/>`);
+    }
+    parts.push(`<text x="${padL - 8}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#475569">${formatTickNum(y)}</text>`);
+  }
+
+  const groupW = plotW / categories.length;
+  const innerW = groupW * 0.72;
+  const barW = Math.max(8, innerW / Math.max(1, series.length) - 2);
+
+  categories.forEach((cat, cIdx) => {
+    const groupStart = padL + cIdx * groupW + (groupW - barW * series.length - Math.max(0, series.length - 1) * 3) / 2;
+    const center = padL + cIdx * groupW + groupW / 2;
+    series.forEach((s, sIdx) => {
+      const val = s.values[cIdx] ?? 0;
+      const col = isGray ? GRAY_PALETTE[sIdx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[sIdx % DEFAULT_PALETTE.length];
+      const bx = groupStart + sIdx * (barW + 3);
+      const valY = mapY(val);
+      const topY = Math.min(valY, zeroY);
+      const barH = Math.max(1, Math.abs(valY - zeroY));
+      parts.push(`<rect x="${bx.toFixed(1)}" y="${topY.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="1.5" fill="${col}" fill-opacity="0.9"/>`);
+      parts.push(`<text x="${(bx + barW / 2).toFixed(1)}" y="${(val >= 0 ? topY - 4 : topY + barH + 11).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#334155">${formatTickNum(val)}</text>`);
+    });
+    parts.push(`<text x="${center.toFixed(1)}" y="${padT + plotH + 17}" text-anchor="middle" font-size="10.5" fill="#1E293B">${escXml(cat.slice(0, 15))}</text>`);
+  });
+
+  parts.push(`<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#0F172A" stroke-width="1.4"/>`);
+  parts.push(`<line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${padL + plotW}" y2="${zeroY.toFixed(1)}" stroke="#0F172A" stroke-width="1.4"/>`);
+
+  if (spec.xLabel) {
+    parts.push(`<text x="${padL + plotW / 2}" y="${H - 12}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0F172A">${escXml(spec.xLabel)}</text>`);
+  }
+  if (spec.yLabel) {
+    parts.push(`<text x="16" y="${padT + plotH / 2}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0F172A" transform="rotate(-90 16 ${padT + plotH / 2})">${escXml(spec.yLabel)}</text>`);
+  }
+
+  let lx = padL + 8;
+  const ly = padT - 12;
+  series.forEach((s, idx) => {
+    const col = isGray ? GRAY_PALETTE[idx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
+    parts.push(`<rect x="${lx}" y="${ly - 6}" width="11" height="11" rx="1.5" fill="${col}"/>`);
+    parts.push(`<text x="${lx + 15}" y="${ly + 3}" font-size="10.5" fill="#0F172A">${escXml(s.label.slice(0, 18))}</text>`);
+    lx += 30 + Math.min(18, s.label.length) * 6;
+  });
+
+  parts.push(`</svg>`);
+  return { svg: parts.join('\n'), errors: [] };
+}
+
+function renderScatterChartSvg(spec: ChartBuilderSpec): { svg: string; errors: string[] } {
+  const series = spec.dataSeries && spec.dataSeries.length > 0 ? spec.dataSeries : [];
+  const allPts = series.flatMap((s) => s.xyPoints || []);
+  if (allPts.length === 0) {
+    return { svg: renderEmptyChartPlaceholder(spec, 'Adicione pares (X, Y) para o gráfico de dispersão.'), errors: ['Sem pontos (X,Y)'] };
+  }
+
+  const xBounds = niceBounds(Math.min(...allPts.map((p) => p.x)), Math.max(...allPts.map((p) => p.x)), false);
+  const yBounds = niceBounds(Math.min(...allPts.map((p) => p.y)), Math.max(...allPts.map((p) => p.y)), false);
+
+  const W = Math.max(420, spec.widthPx || 640);
+  const H = Math.max(280, spec.heightPx || 380);
+  const padL = 62;
+  const padR = 28;
+  const padT = spec.title ? 46 : 26;
+  const padB = 56;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const isGray = spec.themeStyle === 'grayscale-print';
+
+  const mapX = (x: number) => padL + ((x - xBounds.min) / (xBounds.max - xBounds.min)) * plotW;
+  const mapY = (y: number) => padT + ((yBounds.max - y) / (yBounds.max - yBounds.min)) * plotH;
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="background:#FFFFFF; font-family: 'Source Serif 4', Georgia, serif;">`,
+    `<rect x="0" y="0" width="${W}" height="${H}" fill="#FFFFFF"/>`,
+  ];
+
+  if (spec.title) {
+    parts.push(`<text x="${W / 2}" y="24" text-anchor="middle" font-size="14" font-weight="bold" fill="#0F172A">${escXml(spec.title)}</text>`);
+  }
+
+  for (let x = xBounds.min; x <= xBounds.max + 1e-9; x += xBounds.step) {
+    const px = mapX(x);
+    if (spec.showGrid) {
+      parts.push(`<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${padT + plotH}" stroke="${isGray ? '#E5E7EB' : '#E2E8F0'}" stroke-width="1"/>`);
+    }
+    parts.push(`<text x="${px.toFixed(1)}" y="${padT + plotH + 16}" text-anchor="middle" font-size="10.5" fill="#475569">${formatTickNum(x)}</text>`);
+  }
+
+  for (let y = yBounds.min; y <= yBounds.max + 1e-9; y += yBounds.step) {
+    const py = mapY(y);
+    if (spec.showGrid) {
+      parts.push(`<line x1="${padL}" y1="${py.toFixed(1)}" x2="${padL + plotW}" y2="${py.toFixed(1)}" stroke="${isGray ? '#E5E7EB' : '#E2E8F0'}" stroke-width="1"/>`);
+    }
+    parts.push(`<text x="${padL - 8}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#475569">${formatTickNum(y)}</text>`);
+  }
+
+  parts.push(`<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#94A3B8" stroke-width="1"/>`);
+
+  series.forEach((s, idx) => {
+    const pts = s.xyPoints || [];
+    const col = isGray ? GRAY_PALETTE[idx % GRAY_PALETTE.length] : s.color || DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
+    pts.forEach((p) => {
+      const px = mapX(p.x);
+      const py = mapY(p.y);
+      parts.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.8" fill="${col}" fill-opacity="0.82" stroke="#FFFFFF" stroke-width="1"/>`);
+    });
+    // Optional linear trendline when >= 3 points
+    if (pts.length >= 3) {
+      const n = pts.length;
+      const sx = pts.reduce((a, p) => a + p.x, 0);
+      const sy = pts.reduce((a, p) => a + p.y, 0);
+      const sxx = pts.reduce((a, p) => a + p.x * p.x, 0);
+      const sxy = pts.reduce((a, p) => a + p.x * p.y, 0);
+      const denom = n * sxx - sx * sx;
+      if (Math.abs(denom) > 1e-9) {
+        const slope = (n * sxy - sx * sy) / denom;
+        const intercept = (sy - slope * sx) / n;
+        const y1 = slope * xBounds.min + intercept;
+        const y2 = slope * xBounds.max + intercept;
+        parts.push(
+          `<line x1="${mapX(xBounds.min).toFixed(1)}" y1="${mapY(y1).toFixed(1)}" x2="${mapX(xBounds.max).toFixed(1)}" y2="${mapY(y2).toFixed(1)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.75"/>`
+        );
+      }
+    }
+  });
+
+  if (spec.xLabel) {
+    parts.push(`<text x="${padL + plotW / 2}" y="${H - 12}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0F172A">${escXml(spec.xLabel)}</text>`);
+  }
+  if (spec.yLabel) {
+    parts.push(`<text x="16" y="${padT + plotH / 2}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0F172A" transform="rotate(-90 16 ${padT + plotH / 2})">${escXml(spec.yLabel)}</text>`);
+  }
+
+  parts.push(`</svg>`);
+  return { svg: parts.join('\n'), errors: [] };
+}
+
+function renderEmptyChartPlaceholder(spec: ChartBuilderSpec, msg: string): string {
+  const W = Math.max(420, spec.widthPx || 640);
+  const H = 260;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="background:#FFFFFF; font-family: 'Source Serif 4', Georgia, serif;"><rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="#F8FAFC" stroke="#CBD5E1"/><text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="13" fill="#475569">${escXml(msg)}</text></svg>`;
+}
+
+export function parseTabularCsvToChartData(
+  csvText: string,
+  kind: 'line' | 'bar' | 'scatter'
+): { categories: string[]; dataSeries: ChartDataSeries[] } {
+  const rows = (csvText || '')
+    .split(/\r?\n/)
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .map((r) => r.split(/[;,\t]/).map((c) => c.trim()));
+
+  if (rows.length < 2) {
+    return { categories: [], dataSeries: [] };
+  }
+
+  const header = rows[0];
+  const body = rows.slice(1);
+
+  if (kind === 'scatter') {
+    const pts = body
+      .map((r) => ({ x: Number(r[0]), y: Number(r[1]) }))
+      .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+    return {
+      categories: [],
+      dataSeries: [
+        {
+          id: 'ser-1',
+          label: header[1] ? `${header[0]} vs ${header[1]}` : 'Dispersão',
+          color: DEFAULT_PALETTE[0],
+          values: [],
+          xyPoints: pts,
+        },
+      ],
+    };
+  }
+
+  const categories = body.map((r) => r[0] || '');
+  const seriesCount = Math.max(1, header.length - 1);
+  const dataSeries: ChartDataSeries[] = [];
+  for (let col = 1; col <= seriesCount; col++) {
+    dataSeries.push({
+      id: `ser-${col}`,
+      label: header[col] || `Série ${col}`,
+      color: DEFAULT_PALETTE[(col - 1) % DEFAULT_PALETTE.length],
+      values: body.map((r) => {
+        const n = Number(r[col]);
+        return Number.isFinite(n) ? n : 0;
+      }),
+    });
+  }
+  return { categories, dataSeries };
+}
+
+export function createDefaultChartSpec(kind: ChartKind = 'cartesian'): ChartBuilderSpec {
+  const defaultTitle =
+    kind === 'cartesian'
+      ? 'Gráfico da Função Quadrática e Linear'
+      : kind === 'number-line'
+      ? 'Intervalo na Reta Numérica'
+      : kind === 'line'
+      ? 'Evolução Longitudinal dos Indicadores'
+      : kind === 'bar'
+      ? 'Comparação por Categoria / Grupo'
+      : 'Dispersão entre Variáveis X e Y';
+
+  const defaultCaption =
+    kind === 'cartesian'
+      ? 'Representação cartesiana de f(x) e g(x)'
+      : kind === 'number-line'
+      ? 'Conjunto solução na reta real'
+      : kind === 'line'
+      ? 'Série temporal de indicadores observados'
+      : kind === 'bar'
+      ? 'Distribuição comparativa entre grupos analisados'
+      : 'Diagrama de dispersão com tendência linear';
+
   return {
     kind,
-    title: kind === 'cartesian' ? 'Gráfico da Função Quadrática e Linear' : 'Intervalo na Reta Numérica',
-    caption: kind === 'cartesian' ? 'Figura 1 — Representação cartesiana de f(x) e g(x)' : 'Figura 1 — Conjunto solução na reta real',
+    figureId: `fig-${Date.now().toString(36)}`,
+    title: defaultTitle,
+    caption: defaultCaption,
     sourceNote: 'Elaboração própria',
     widthPx: 640,
-    heightPx: kind === 'cartesian' ? 380 : 180,
+    heightPx: kind === 'number-line' ? 180 : 380,
     themeStyle: 'editorial-color',
     showGrid: true,
     showAxisArrows: true,
@@ -572,8 +960,8 @@ export function createDefaultChartSpec(kind: 'cartesian' | 'number-line' = 'cart
     yMax: 8,
     xStep: 1,
     yStep: 1,
-    xLabel: 'x',
-    yLabel: 'f(x)',
+    xLabel: kind === 'line' ? 'Período' : kind === 'bar' ? 'Categorias' : kind === 'scatter' ? 'Variável X' : 'x',
+    yLabel: kind === 'scatter' ? 'Variável Y' : kind === 'cartesian' ? 'f(x)' : 'Valor',
     functions: [
       { id: 'fn-1', expression: '0.5*x^2 - 1', label: 'f(x) = 0.5x² - 1', color: '#1D4ED8', strokeWidth: 2.3 },
       { id: 'fn-2', expression: 'x + 1', label: 'g(x) = x + 1', color: '#B45309', strokeWidth: 2, dashed: true },
@@ -582,6 +970,40 @@ export function createDefaultChartSpec(kind: 'cartesian' | 'number-line' = 'cart
       { id: 'pt-1', x: -1, y: 0, label: 'A(-1, 0)', filled: true, color: '#0F172A' },
       { id: 'pt-2', x: 2, y: 3, label: 'P(2, 3)', filled: true, color: '#B45309' },
     ],
+    categories: ['2021', '2022', '2023', '2024', '2025'],
+    dataSeries:
+      kind === 'scatter'
+        ? [
+            {
+              id: 'ser-1',
+              label: 'Amostra observada',
+              color: '#1D4ED8',
+              values: [],
+              xyPoints: [
+                { x: 1.2, y: 2.4 },
+                { x: 2.0, y: 3.5 },
+                { x: 2.8, y: 3.9 },
+                { x: 3.5, y: 5.1 },
+                { x: 4.3, y: 5.8 },
+                { x: 5.1, y: 6.7 },
+              ],
+            },
+          ]
+        : [
+            {
+              id: 'ser-1',
+              label: 'Grupo Experimental',
+              color: '#1D4ED8',
+              values: [42, 51, 63, 74, 82],
+            },
+            {
+              id: 'ser-2',
+              label: 'Grupo Controlo',
+              color: '#B45309',
+              values: [40, 44, 48, 52, 55],
+              dashed: true,
+            },
+          ],
     numberLineMin: -5,
     numberLineMax: 5,
     numberLineStep: 1,

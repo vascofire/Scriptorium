@@ -4,6 +4,8 @@ export type PreviewKind = 'paged' | 'markdown';
 export type ThemeMode = 'auto' | 'light' | 'soft-gray' | 'dark' | 'high-contrast';
 export type TextAlignMode = 'left' | 'center' | 'right' | 'justify';
 
+export type DocumentLaunchTarget = 'plan' | 'edit';
+
 export interface DocumentMeta {
   layout: 'post' | 'page';
   title: string;
@@ -17,6 +19,7 @@ export interface DocumentMeta {
   author_bio: string;
   category: string;
   output: OutputFormat;
+  mode?: WorkModeId;
 }
 
 export interface OutlineNode {
@@ -69,6 +72,7 @@ export interface TemplateDefinition {
   name: string;
   description: string;
   category: string;
+  workMode?: WorkModeId;
   html: string;
 }
 
@@ -319,6 +323,19 @@ export type RunningHeadMode = 'none' | 'apa7-professional' | 'apa6-prefix' | 'se
 export type PageNumberPosition = 'top-right' | 'bottom-center' | 'bottom-right';
 export type PreTextualNumbering = 'none' | 'roman-lower' | 'arabic-continuous';
 
+export interface ParagraphPrecisionProps {
+  textAlign?: TextAlignMode | null;
+  lineHeight?: number | null;
+  spaceBeforePt?: number | null;
+  spaceAfterPt?: number | null;
+  firstLineIndentCm?: number | null;
+  leftIndentCm?: number | null;
+  rightIndentCm?: number | null;
+  letterSpacingEm?: number | null;
+}
+
+export type NumeralStyleMode = 'normal' | 'tabular' | 'oldstyle';
+
 export interface InstitutionProfile {
   id: string;
   name: string;
@@ -338,18 +355,40 @@ export interface InstitutionProfile {
     fontFamily: string;
     headingFontFamily: string;
     fontSizePt: number;
-    lineSpacing: 1.0 | 1.15 | 1.5 | 2.0;
+    h1SizePt?: number;
+    h2SizePt?: number;
+    h3SizePt?: number;
+    h4SizePt?: number;
+    coverTitleSizePt?: number;
+    footnoteSizePt?: number;
+    lineSpacing: number;
     firstLineIndentCm: number;
+    firstParaNoIndentAfterHeading?: boolean;
+    defaultTextAlign?: TextAlignMode;
     longQuoteIndentCm: number;
     longQuoteSizePt: number;
-    longQuoteLineSpacing: 1.0 | 1.5 | 2.0;
+    longQuoteLineSpacing: number;
+    paragraphSpaceBeforePt?: number;
     paragraphSpaceAfterPt: number;
+    bodyLetterSpacingEm?: number;
+    headingLetterSpacingEm?: number;
+    hyphensAuto?: boolean;
+    textWrapPretty?: boolean;
+    numeralStyle?: NumeralStyleMode;
+    dropCapFirstParagraph?: boolean;
+    measureMaxCh?: number;
   };
   headings: {
     numberedSections: boolean;
     primarySectionNewPage: boolean;
     h1Centered: boolean;
     h1Bold: boolean;
+    h1Uppercase?: boolean;
+    h1BorderBottom?: boolean;
+    h1SpaceBeforePt?: number;
+    h1SpaceAfterPt?: number;
+    h2SpaceBeforePt?: number;
+    h2SpaceAfterPt?: number;
     levelLabel: 'secção' | 'seção' | 'capítulo';
   };
   pagination: {
@@ -385,6 +424,45 @@ export interface InstitutionProfile {
   };
   templateDocxBase64?: string;
   templateDocxName?: string;
+}
+
+export interface AcademicStylePreset {
+  id: string;
+  name: string;
+  description?: string;
+  isBuiltIn: boolean;
+  fontFamily: string;
+  lineSpacing: number;
+  bodyPt: number;
+  h1Pt: number;
+  h2Pt: number;
+  h3Pt: number;
+  h4Pt: number;
+  coverTitlePt: number;
+  longQuotePt: number;
+  footnotePt: number;
+  h1Bold: boolean;
+  h1Uppercase?: boolean;
+  h1Centered?: boolean;
+  h1BorderBottom?: boolean;
+  h1SpaceBeforePt?: number;
+  h1SpaceAfterPt?: number;
+  h2SpaceBeforePt?: number;
+  h2SpaceAfterPt?: number;
+  defaultTextAlign?: TextAlignMode;
+  firstLineIndentCm?: number;
+  firstParaNoIndentAfterHeading?: boolean;
+  paragraphSpaceBeforePt?: number;
+  paragraphSpaceAfterPt?: number;
+  longQuoteIndentCm?: number;
+  longQuoteLineSpacing?: number;
+  bodyLetterSpacingEm?: number;
+  headingLetterSpacingEm?: number;
+  hyphensAuto?: boolean;
+  textWrapPretty?: boolean;
+  numeralStyle?: NumeralStyleMode;
+  dropCapFirstParagraph?: boolean;
+  measureMaxCh?: number;
 }
 
 export interface AcademicMeta {
@@ -433,10 +511,12 @@ export interface ProjectConfig {
   mode: WorkModeId;
   methodology: MethodologyId;
   profileId: string;
+  academicStyleId?: string;
   citationStyle: CitationStyleId;
   language: LanguageVariant;
   orthography: OrthographyMode;
   uiLocale: UiLocale;
+  apaPaperSizeOverride?: 'A4' | 'Letter';
   academicMeta: AcademicMeta;
   compass: ProjectCompass;
 }
@@ -503,7 +583,16 @@ export interface CitationUsageIssue {
 }
 
 // Graphical Chart & Number Line Spec (stored in node + re-editable)
-export type ChartKind = 'cartesian' | 'number-line';
+export type ChartKind = 'cartesian' | 'number-line' | 'line' | 'bar' | 'scatter';
+
+export interface ChartDataSeries {
+  id: string;
+  label: string;
+  color: string;
+  values: number[];
+  xyPoints?: { x: number; y: number }[];
+  dashed?: boolean;
+}
 
 export interface CartesianFunctionSpec {
   id: string;
@@ -545,6 +634,7 @@ export interface NumberLineIntervalSpec {
 
 export interface ChartBuilderSpec {
   kind: ChartKind;
+  figureId?: string;
   title: string;
   caption: string;
   sourceNote: string;
@@ -563,6 +653,8 @@ export interface ChartBuilderSpec {
   yLabel: string;
   functions: CartesianFunctionSpec[];
   points: CartesianPointSpec[];
+  categories?: string[];
+  dataSeries?: ChartDataSeries[];
   numberLineMin: number;
   numberLineMax: number;
   numberLineStep: number;
@@ -623,6 +715,13 @@ export type EditorFontFamilyId =
   | 'Plus Jakarta Sans'
   | 'Fraunces'
   | 'Georgia'
+  | 'Times New Roman'
+  | 'Arial'
+  | 'Calibri'
+  | 'Garamond'
+  | 'Cambria'
+  | 'Palatino Linotype'
+  | 'Verdana'
   | 'JetBrains Mono';
 
 export interface EditorSettings {
@@ -640,4 +739,59 @@ export interface EditorSettings {
   defaultOutputFormat: OutputFormat;
   showStatusMetrics: boolean;
   defaultStyleId: WritingStyleId;
+}
+
+export type AcademicPhaseId =
+  | 'introducao'
+  | 'referencial'
+  | 'metodologia'
+  | 'resultados'
+  | 'discussao'
+  | 'conclusao';
+
+export interface PhaseWritingGuide {
+  id: AcademicPhaseId;
+  order: number;
+  title: string;
+  shortTitle: string;
+  goalSummary: string;
+  recommendedVerbs: string[];
+  essentialMoves: string[];
+  starters: { label: string; text: string }[];
+  avoidPitfalls: string[];
+  diagnosticQuestion: string;
+  sourceRef: SourceRef;
+}
+
+export type ChecklistSectionLinkMap = Record<string, string>;
+
+export interface ProjectSectionFile {
+  id: string;
+  order: number;
+  title: string;
+  filename: string;
+  content: string;
+  updatedAt: number;
+}
+
+export interface ProjectWorkspace {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  projectConfig: ProjectConfig;
+  activeSectionId: string;
+  sections: ProjectSectionFile[];
+  citations: CslReference[];
+  readingNotes: ReadingNoteCard[];
+  checkedChecklistIds: Record<string, boolean>;
+  checklistSectionLinks: ChecklistSectionLinkMap;
+}
+
+export interface SessionGoalState {
+  presetMinutes: 15 | 25 | 45;
+  wordGoal: number;
+  sessionStartWords: number;
+  nextStepNote: string;
+  lastUpdatedAt: number;
 }

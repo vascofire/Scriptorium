@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, Check, Copy, FileCode2, Replace, Search, X } from 'lucide-react';
 import type {
+  AcademicStylePreset,
   ChartBuilderSpec,
   CslReference,
   DiagnosticIssue,
@@ -13,6 +14,7 @@ import type {
   ThemeMode,
   ViewMode,
 } from '../types/editor';
+import { DEFAULT_WORK_MODES, resolveAcademicFontCss } from '../data/academicCatalog';
 import { resolveFontFamilyCss } from '../utils/appSettings';
 import { extractDocumentIndices } from '../utils/academicEngine';
 import {
@@ -41,6 +43,7 @@ interface EditorWorkspaceProps {
   meta: DocumentMeta;
   projectConfig: ProjectConfig;
   activeProfile: InstitutionProfile;
+  activeAcademicStyle?: AcademicStylePreset;
   citations: CslReference[];
   issues: DiagnosticIssue[];
   markdownOutput: string;
@@ -53,6 +56,7 @@ interface EditorWorkspaceProps {
   onReplaceAll: (query: string, replacement: string) => number;
   onOpenMetadata: () => void;
   onOpenProfileModal: () => void;
+  onOpenAcademicStyleModal?: () => void;
   onEditorContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
   onEditEquation: (spec: EquationSpec, editPos: number) => void;
   onEditChart: (spec: ChartBuilderSpec, editPos: number) => void;
@@ -73,6 +77,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   meta,
   projectConfig,
   activeProfile,
+  activeAcademicStyle,
   citations,
   issues,
   markdownOutput,
@@ -85,6 +90,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   onReplaceAll,
   onOpenMetadata,
   onOpenProfileModal,
+  onOpenAcademicStyleModal,
   onEditorContextMenu,
   onEditEquation,
   onEditChart,
@@ -95,6 +101,62 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const [replaceFeedback, setReplaceFeedback] = useState<string>('');
   const [isDragOver, setIsDragOver] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
+
+  const isAcademicMode = !!DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode)?.isAcademic;
+  const academicCssVars = useMemo<React.CSSProperties>(() => {
+    if (!isAcademicMode) return {};
+    const t = activeProfile.typography;
+    const h = activeProfile.headings;
+    const bodyPt = t.fontSizePt;
+    const h1Pt = t.h1SizePt ?? bodyPt + 2;
+    const h2Pt = t.h2SizePt ?? bodyPt;
+    const h3Pt = t.h3SizePt ?? bodyPt;
+    const h4Pt = t.h4SizePt ?? bodyPt;
+    const quotePt = t.longQuoteSizePt ?? Math.max(9, bodyPt - 2);
+    const numeralVariant =
+      t.numeralStyle === 'tabular'
+        ? 'tabular-nums'
+        : t.numeralStyle === 'oldstyle'
+        ? 'oldstyle-nums'
+        : 'normal';
+
+    return {
+      '--acad-font-family': resolveAcademicFontCss(t.fontFamily),
+      '--acad-heading-font-family': resolveAcademicFontCss(t.headingFontFamily || t.fontFamily),
+      '--acad-body-pt': `${bodyPt}pt`,
+      '--acad-h1-pt': `${h1Pt}pt`,
+      '--acad-h2-pt': `${h2Pt}pt`,
+      '--acad-h3-pt': `${h3Pt}pt`,
+      '--acad-h4-pt': `${h4Pt}pt`,
+      '--acad-quote-pt': `${quotePt}pt`,
+      '--acad-line-height': String(t.lineSpacing),
+      '--acad-first-indent-cm': `${t.firstLineIndentCm ?? 0}cm`,
+      '--acad-para-space-before-pt': `${t.paragraphSpaceBeforePt ?? 0}pt`,
+      '--acad-para-space-after-pt': `${t.paragraphSpaceAfterPt ?? 0}pt`,
+      '--acad-default-align': t.defaultTextAlign || (activeProfile.standardFamily.startsWith('apa') ? 'left' : 'justify'),
+      '--acad-quote-indent-cm': `${t.longQuoteIndentCm ?? 4}cm`,
+      '--acad-quote-line-height': String(t.longQuoteLineSpacing ?? 1.15),
+      '--acad-body-letter-spacing': `${t.bodyLetterSpacingEm ?? 0}em`,
+      '--acad-heading-letter-spacing': `${t.headingLetterSpacingEm ?? 0}em`,
+      '--acad-hyphens': t.hyphensAuto === false ? 'manual' : 'auto',
+      '--acad-text-wrap': t.textWrapPretty === false ? 'wrap' : 'pretty',
+      '--acad-numeral-variant': numeralVariant,
+      '--acad-measure-max': t.measureMaxCh && t.measureMaxCh > 0 ? `${t.measureMaxCh}ch` : 'none',
+      '--acad-h1-weight': h.h1Bold ? '700' : '600',
+      '--acad-h1-transform': h.h1Uppercase ? 'uppercase' : 'none',
+      '--acad-h1-align': h.h1Centered ? 'center' : 'left',
+      '--acad-h1-border': h.h1BorderBottom ? '1px solid var(--border-strong)' : 'none',
+      '--acad-h1-before-pt': `${h.h1SpaceBeforePt ?? 12}pt`,
+      '--acad-h1-after-pt': `${h.h1SpaceAfterPt ?? 6}pt`,
+      '--acad-h2-before-pt': `${h.h2SpaceBeforePt ?? 10}pt`,
+      '--acad-h2-after-pt': `${h.h2SpaceAfterPt ?? 4}pt`,
+    } as React.CSSProperties;
+  }, [isAcademicMode, activeProfile, editorSettings.editorFontFamily]);
+  const acadExtraClasses = isAcademicMode
+    ? `academic-styled ${
+        activeProfile.typography.firstParaNoIndentAfterHeading ? 'acad-first-no-indent' : ''
+      } ${activeProfile.typography.dropCapFirstParagraph ? 'acad-dropcap' : ''}`
+    : '';
 
   const indices = useMemo(() => extractDocumentIndices(docHtml), [docHtml]);
   const sortedRefs = useMemo(() => {
@@ -285,6 +347,14 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               <span>{meta.category || 'Geral'}</span>
               <span aria-hidden="true">·</span>
               <span>{activeProfile.shortName}</span>
+              {isAcademicMode && activeAcademicStyle && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate max-w-[220px]" title={activeAcademicStyle.description}>
+                    {activeAcademicStyle.name}
+                  </span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               <span>{projectConfig.orthography === 'ao90' ? 'pt-PT · AO90' : 'pt-PT · Pré-AO90'}</span>
               {meta.tags.length > 0 && (
@@ -295,6 +365,15 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               )}
             </div>
             <div className="flex items-center gap-3">
+              {isAcademicMode && onOpenAcademicStyleModal && (
+                <button
+                  type="button"
+                  onClick={onOpenAcademicStyleModal}
+                  className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  Estilos & Fontes
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenProfileModal}
@@ -313,6 +392,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           </div>
 
           <div
+            lang="pt"
             style={
               {
                 zoom: zoomRatio,
@@ -320,6 +400,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 '--editor-font-size': `${editorSettings.editorFontSizePx}px`,
                 '--editor-line-height': String(editorSettings.editorLineHeight),
                 '--editor-max-width': `${editorSettings.editorMaxWidthPx}px`,
+                ...academicCssVars,
               } as React.CSSProperties
             }
           >
@@ -337,9 +418,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               onContextMenu={onEditorContextMenu}
               onEditEquation={onEditEquation}
               onEditChart={onEditChart}
-              className={`editor-page ${numberedSections ? 'numbered' : ''} ${
-                focusMode ? 'focus-mode' : ''
-              } ${view === 'split' ? 'split-view' : ''}`}
+              className={`editor-page ${acadExtraClasses} ${
+                numberedSections ? 'numbered' : ''
+              } ${focusMode ? 'focus-mode' : ''} ${view === 'split' ? 'split-view' : ''}`}
             />
           </div>
         </div>
@@ -437,7 +518,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                       className={`max-w-[740px] mx-auto border shadow-md flex flex-col justify-between min-h-[960px] ${pagedPaperClass}`}
                     style={{
                       padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
-                      fontFamily: activeProfile.typography.fontFamily,
+                      fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
                       fontSize: `${activeProfile.typography.fontSizePt}pt`,
                       lineHeight: activeProfile.typography.lineSpacing,
                     }}
@@ -502,7 +583,17 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                     </div>
 
                     <div className="text-center my-auto space-y-3">
-                      <h1 className="text-xl font-bold">{meta.title || 'Sem título'}</h1>
+                      <h1
+                        className="font-bold"
+                        style={{
+                          fontSize: `${
+                            activeProfile.typography.coverTitleSizePt ??
+                            activeProfile.typography.fontSizePt + 2
+                          }pt`,
+                        }}
+                      >
+                        {meta.title || 'Sem título'}
+                      </h1>
                       {meta.subtitle && <p className="text-sm text-slate-600">{meta.subtitle}</p>}
                       <div className="pt-4 font-medium">{meta.author || 'Autor(a)'}</div>
                       {projectConfig.academicMeta.course && (
@@ -533,7 +624,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                     className={`max-w-[740px] mx-auto border shadow-md space-y-5 ${pagedPaperClass}`}
                     style={{
                       padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
-                      fontFamily: activeProfile.typography.fontFamily,
+                      fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
                       fontSize: `${activeProfile.typography.fontSizePt}pt`,
                       lineHeight: activeProfile.typography.lineSpacing,
                     }}
@@ -593,7 +684,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   className={`max-w-[740px] mx-auto border shadow-md paged-body-preview ${pagedPaperClass}`}
                   style={{
                     padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
-                    fontFamily: activeProfile.typography.fontFamily,
+                    fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
                     fontSize: `${activeProfile.typography.fontSizePt}pt`,
                     lineHeight: activeProfile.typography.lineSpacing,
                   }}
@@ -605,7 +696,17 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                     </span>
                   </div>
                   <div
-                    className={`prose-paged ${numberedSections ? 'numbered' : ''}`}
+                    lang="pt"
+                    className={`prose-paged ${
+                      isAcademicMode && activeProfile.typography.firstParaNoIndentAfterHeading
+                        ? 'acad-first-no-indent'
+                        : ''
+                    } ${
+                      isAcademicMode && activeProfile.typography.dropCapFirstParagraph
+                        ? 'acad-dropcap'
+                        : ''
+                    } ${numberedSections ? 'numbered' : ''}`}
+                    style={academicCssVars}
                     dangerouslySetInnerHTML={{ __html: docHtml }}
                   />
                   {sortedRefs.length > 0 && (

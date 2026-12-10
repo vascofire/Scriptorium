@@ -3,6 +3,7 @@ import {
   Check,
   FolderOpen,
   GraduationCap,
+  Lock,
   Monitor,
   RotateCcw,
   Save,
@@ -175,7 +176,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         theme: 'light',
         language: 'pt-PT',
         orthography: 'ao90',
-        workMode: 'web',
       }));
     } else if (activeCategory === 'visualizacao') {
       updateDraft((prev) => ({
@@ -520,25 +520,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </FieldRow>
 
                     <FieldRow
-                      label="Modo de trabalho ativo"
-                      htmlFor="opt-workmode"
-                      hint="Adapta o assistente e perfis ao género do documento."
+                      label="Modo do documento"
+                      hint="Escolhido ao criar o ficheiro; fixo durante a edição."
                     >
-                      <select
+                      <div
                         id="opt-workmode"
-                        value={draft.workMode}
-                        onChange={(e) =>
-                          updateDraft((p) => ({ ...p, workMode: e.target.value as WorkModeId }))
-                        }
-                        className={selectCls}
+                        className="w-full sm:w-72 px-3 py-1.5 rounded border text-xs flex items-center gap-2 text-[var(--text-muted)]"
                         style={controlStyle}
                       >
-                        {DEFAULT_WORK_MODES.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name}
-                          </option>
-                        ))}
-                      </select>
+                        <Lock className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
+                        <span className="truncate font-medium text-[var(--text-ink)]">
+                          {DEFAULT_WORK_MODES.find((m) => m.id === draft.workMode)?.name || draft.workMode}
+                        </span>
+                      </div>
                     </FieldRow>
                   </div>
                 </section>

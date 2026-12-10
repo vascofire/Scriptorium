@@ -8,19 +8,27 @@ import {
   BookMarked,
   BrainCircuit,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Compass,
+  GripHorizontal,
   Info,
   Layers,
   Lightbulb,
   ListOrdered,
+  Lock,
+  Maximize2,
+  Minimize2,
   Plus,
   RotateCcw,
   Search,
   Sparkles,
   Trash2,
   Wand2,
+  X,
 } from 'lucide-react';
+import { DEFAULT_WORK_MODES } from '../data/academicCatalog';
 import {
   BEST_PRACTICES,
   CONNECTOR_GROUPS,
@@ -63,9 +71,44 @@ export type PlanningSubTab = 'bussola' | 'ideias' | '20q' | 'esquemas';
 export type ReferenceSubTab = 'conectivos' | 'guia';
 
 const BRAINSTORM_STORAGE_KEY = 'scriptorium-brainstorm-v1';
+const FLOAT_WIN_STORAGE_KEY = 'scriptorium-assistant-float-v1';
+
+interface FloatingRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function getDefaultFloatingRect(): FloatingRect {
+  if (typeof window === 'undefined') {
+    return { x: 260, y: 84, width: 760, height: 560 };
+  }
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const width = Math.max(440, Math.min(840, Math.round(vw * 0.56)));
+  const height = Math.max(380, Math.min(680, Math.round(vh - 140)));
+  const x = Math.max(16, vw - width - 24);
+  const y = Math.max(56, Math.round((vh - height) / 2));
+  return { x, y, width, height };
+}
+
+function clampFloatingRect(rect: FloatingRect): FloatingRect {
+  if (typeof window === 'undefined') return rect;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const width = Math.max(380, Math.min(vw - 24, rect.width));
+  const height = Math.max(320, Math.min(vh - 64, rect.height));
+  const x = Math.max(12, Math.min(vw - width - 12, rect.x));
+  const y = Math.max(44, Math.min(vh - 56, rect.y));
+  return { x, y, width, height };
+}
 
 interface RightAssistantProps {
   width: number;
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
+  onCloseFloating?: () => void;
   activeTab: AssistantTab;
   onTabChange: (t: AssistantTab) => void;
   planningSubTab: PlanningSubTab;
@@ -116,6 +159,9 @@ function categoriesForParagraphRole(role: ParagraphRole): BrainstormCategory[] {
 
 export const RightAssistant: React.FC<RightAssistantProps> = ({
   width,
+  expanded = false,
+  onToggleExpanded,
+  onCloseFloating,
   activeTab,
   onTabChange,
   planningSubTab,
@@ -151,10 +197,102 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   onToggleChecklistItem,
   onInsertPrismaDiagram,
 }) => {
+  const activeModeDef = useMemo(
+    () => DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode) || DEFAULT_WORK_MODES[0],
+    [projectConfig.mode]
+  );
   const [connectorQuery, setConnectorQuery] = useState('');
   const [activeInfo, setActiveInfo] = useState<ConnectorItem | null>(null);
   const [liveExpandedConnectorId, setLiveExpandedConnectorId] = useState<string | null>(null);
   const [highlightedGrammarTitle, setHighlightedGrammarTitle] = useState<string | null>(null);
+  const [isShaded, setIsShaded] = useState(false);
+
+  const [floatRect, setFloatRect] = useState<FloatingRect>(() => {
+    try {
+      const raw = localStorage.getItem(FLOAT_WIN_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<FloatingRect>;
+        if (
+          typeof parsed.x === 'number' &&
+          typeof parsed.y === 'number' &&
+          typeof parsed.width === 'number' &&
+          typeof parsed.height === 'number'
+        ) {
+          return clampFloatingRect(parsed as FloatingRect);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return getDefaultFloatingRect();
+  });
+
+  useEffect(() => {
+    if (!expanded) {
+      setIsShaded(false);
+      return;
+    }
+    setFloatRect((prev) => clampFloatingRect(prev));
+    const onResize = () => setFloatRect((prev) => clampFloatingRect(prev));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [expanded]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FLOAT_WIN_STORAGE_KEY, JSON.stringify(floatRect));
+    } catch {
+      // ignore
+    }
+  }, [floatRect]);
+
+  const startFloatingDrag = (e: React.MouseEvent) => {
+    if (!expanded) return;
+    if ((e.target as HTMLElement).closest('button, select, input')) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const orig = floatRect;
+    const onMove = (mv: MouseEvent) => {
+      setFloatRect(
+        clampFloatingRect({
+          ...orig,
+          x: orig.x + (mv.clientX - startX),
+          y: orig.y + (mv.clientY - startY),
+        })
+      );
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const startFloatingResize = (e: React.MouseEvent) => {
+    if (!expanded) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const orig = floatRect;
+    const onMove = (mv: MouseEvent) => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const nextW = Math.max(420, Math.min(vw - orig.x - 12, orig.width + (mv.clientX - startX)));
+      const nextH = Math.max(340, Math.min(vh - orig.y - 16, orig.height + (mv.clientY - startY)));
+      setFloatRect({ ...orig, width: nextW, height: nextH });
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const useWideGrid = expanded && floatRect.width >= 680;
 
   const [selectedSchemeId, setSelectedSchemeId] = useState<SchemeId>(() =>
     styleIdToSchemeId(activeStyleId)
@@ -384,14 +522,122 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
   return (
     <aside
-      aria-label="Assistente inteligente de redação"
-      className="zen-hide flex flex-col border-l shrink-0 overflow-hidden h-full"
-      style={{
-        width: `${width}px`,
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-hairline)',
-      }}
+      aria-label={expanded ? 'Janela flutuante do assistente de redação' : 'Assistente inteligente de redação'}
+      className={
+        expanded
+          ? 'zen-hide fixed z-40 flex flex-col rounded-xl border shadow-2xl overflow-hidden'
+          : 'zen-hide flex flex-col border-l shrink-0 overflow-hidden h-full'
+      }
+      style={
+        expanded
+          ? {
+              left: `${floatRect.x}px`,
+              top: `${floatRect.y}px`,
+              width: `${floatRect.width}px`,
+              height: isShaded ? 'auto' : `${floatRect.height}px`,
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-strong)',
+              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.22), 0 4px 16px rgba(0, 0, 0, 0.12)',
+            }
+          : {
+              width: `${width}px`,
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }
+      }
     >
+      {/* Floating Non-Blocking Window Title Bar */}
+      {expanded && (
+        <div
+          onMouseDown={startFloatingDrag}
+          onDoubleClick={() => setIsShaded((s) => !s)}
+          className="px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 shrink-0 cursor-move select-none"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-hairline)',
+          }}
+          title="Arraste para mover sem interromper a edição · Duplo clique para enrolar/expandir"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <GripHorizontal className="w-4 h-4 text-[var(--text-subtle)] shrink-0" aria-hidden="true" />
+            <Compass className="w-4 h-4 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-editorial-display text-sm font-semibold text-[var(--text-ink)] truncate">
+                  Assistente Flutuante — {currentTitle || 'Novo Documento'}
+                </h2>
+                <span className="inline-flex items-center gap-1 text-[10.5px] text-[var(--text-muted)] shrink-0">
+                  <Lock className="w-2.5 h-2.5 text-[var(--accent-ink)]" aria-hidden="true" />
+                  <span>{activeModeDef.shortName}</span>
+                </span>
+              </div>
+              {!isShaded && (
+                <p className="text-[10.5px] text-[var(--text-subtle)] truncate">
+                  Janela livre e não-bloqueante — continue a escrever e clicar no documento normalmente.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsShaded((s) => !s)}
+              title={isShaded ? 'Expandir conteúdo da janela' : 'Enrolar para barra compacta'}
+              aria-label={isShaded ? 'Expandir janela flutuante' : 'Enrolar janela flutuante'}
+              className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
+              style={{
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--text-ink)',
+              }}
+            >
+              {isShaded ? (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Abrir</span>
+                </>
+              ) : (
+                <>
+                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Enrolar</span>
+                </>
+              )}
+            </button>
+            {onToggleExpanded && (
+              <button
+                type="button"
+                onClick={onToggleExpanded}
+                title="Encaixar de volta no painel lateral direito"
+                className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
+                style={{
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-ink)',
+                }}
+              >
+                <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Encaixar</span>
+              </button>
+            )}
+            {onCloseFloating && (
+              <button
+                type="button"
+                data-enter-editor="true"
+                onClick={onCloseFloating}
+                title="Fechar janela flutuante"
+                aria-label="Fechar janela flutuante do assistente"
+                className="p-1 rounded border text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                style={{ borderColor: 'var(--border-hairline)' }}
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Body hidden cleanly when shaded into title strip */}
+      {(!expanded || !isShaded) && (
+      <>
       {/* Unified 5-Tab Primary Bar (Workflow-Grouped) */}
       <div
         className="grid grid-cols-5 border-b shrink-0"
@@ -449,17 +695,32 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             </>
           )}
         </div>
-        {report.detectedScheme.confidence === 'alta' &&
-          report.detectedScheme.id !== styleIdToSchemeId(activeStyleId) && (
+        <div className="flex items-center gap-2 shrink-0">
+          {report.detectedScheme.confidence === 'alta' &&
+            report.detectedScheme.id !== styleIdToSchemeId(activeStyleId) && (
+              <button
+                type="button"
+                onClick={() => onStyleChange(report.detectedScheme.id)}
+                className="text-[10px] font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                title={`Sincronizar guia com o esquema detetado (${report.detectedScheme.label})`}
+              >
+                Sincronizar estilo
+              </button>
+            )}
+          {!expanded && onToggleExpanded && (
             <button
               type="button"
-              onClick={() => onStyleChange(report.detectedScheme.id)}
-              className="text-[10px] font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-              title={`Sincronizar guia com o esquema detetado (${report.detectedScheme.label})`}
+              onClick={onToggleExpanded}
+              title="Expandir janela grande do assistente"
+              aria-label="Expandir janela grande do assistente"
+              className="px-2 py-0.5 rounded border text-[10px] font-semibold flex items-center gap-1 text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer whitespace-nowrap"
+              style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-elevated)' }}
             >
-              Sincronizar estilo
+              <Maximize2 className="w-3 h-3" aria-hidden="true" />
+              <span>Janela grande</span>
             </button>
           )}
+        </div>
       </div>
 
       {/* TAB 1: PLANEJAR (Ideias + Motor 20Q + Oficina de Esquemas) */}
@@ -538,142 +799,147 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
-            {planningSubTab === 'bussola' && (
-              <CompassMethodPanel
-                config={projectConfig}
-                activeProfile={activeProfile}
-                currentTitle={currentTitle}
-                headings={headings}
-                paragraphs={paragraphs}
-                onChangeConfig={onChangeProjectConfig}
-                onApplySkeletonHtml={onApplySchemeHtml}
-              />
-            )}
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            <div className={expanded ? 'max-w-5xl mx-auto w-full space-y-5' : 'space-y-3.5'}>
+              {planningSubTab === 'bussola' && (
+                <CompassMethodPanel
+                  config={projectConfig}
+                  activeProfile={activeProfile}
+                  currentTitle={currentTitle}
+                  headings={headings}
+                  paragraphs={paragraphs}
+                  expanded={expanded}
+                  onChangeConfig={onChangeProjectConfig}
+                  onApplySkeletonHtml={onApplySchemeHtml}
+                />
+              )}
 
-            {/* SUB-TAB 1A: IDEIAS (Brainstorming + Ordem Ideal de Apresentação) */}
-            {planningSubTab === 'ideias' && (
-              <>
-                <section className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="brainstormTopicInput"
-                      className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1"
-                    >
-                      <Lightbulb className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
-                      <span>Tema ou assunto a explorar</span>
-                    </label>
-                    {currentTitle && (
-                      <button
-                        type="button"
-                        onClick={() => setBrainstormTopic(currentTitle)}
-                        className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
-                      >
-                        Usar título atual
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    id="brainstormTopicInput"
-                    type="text"
-                    value={brainstormTopic}
-                    onChange={(e) => setBrainstormTopic(e.target.value)}
-                    placeholder="Ex.: Os desafios da mobilidade urbana"
-                    className="w-full px-2.5 py-1.5 rounded border text-xs"
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-strong)',
-                      color: 'var(--text-ink)',
-                    }}
-                  />
-                </section>
-
-                {/* Sequencing Strategy Selector */}
-                <section
-                  className="p-2.5 rounded border space-y-1.5"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    borderColor: 'var(--border-hairline)',
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-[var(--text-ink)] flex items-center gap-1.5">
-                      <ListOrdered className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
-                      <span>Ordem ideal de apresentação</span>
-                    </span>
-                    <select
-                      aria-label="Critério de ordenação das sugestões"
-                      value={ideaOrderMode}
-                      onChange={(e) => setIdeaOrderMode(e.target.value as 'active' | 'auto')}
-                      className="px-2 py-0.5 rounded border text-[10.5px] cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--bg-paper)',
-                        borderColor: 'var(--border-hairline)',
-                        color: 'var(--text-ink)',
-                      }}
-                    >
-                      <option value="active">Seguir estilo ativo</option>
-                      <option value="auto">Inferir pelos cartões</option>
-                    </select>
-                  </div>
-                  <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-                    {idealCardOrder.rationale}
-                  </p>
-                </section>
-
-                {/* Ordered Guided Provocation Angles */}
-                <section className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                      Sugestões na ordem recomendada (1º ao {brainstormPrompts.length}º)
-                    </h4>
-                  </div>
-                  <div className="grid grid-cols-1 gap-1.5">
-                    {brainstormPrompts.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setIdeaCategory(p.category);
-                          setIdeaText(p.starter);
-                        }}
-                        className="w-full text-left p-2.5 rounded border hover:border-[var(--accent-ink)] transition-colors cursor-pointer"
+              {/* SUB-TAB 1A: IDEIAS (Brainstorming + Ordem Ideal de Apresentação) */}
+              {planningSubTab === 'ideias' && (
+                <div className={useWideGrid ? 'grid grid-cols-2 gap-5 items-start' : 'space-y-3.5'}>
+                  <div className="space-y-3.5">
+                    <section className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="brainstormTopicInput"
+                          className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1"
+                        >
+                          <Lightbulb className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
+                          <span>Tema ou assunto a explorar</span>
+                        </label>
+                        {currentTitle && (
+                          <button
+                            type="button"
+                            onClick={() => setBrainstormTopic(currentTitle)}
+                            className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                          >
+                            Usar título atual
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        id="brainstormTopicInput"
+                        type="text"
+                        value={brainstormTopic}
+                        onChange={(e) => setBrainstormTopic(e.target.value)}
+                        placeholder="Ex.: Os desafios da mobilidade urbana"
+                        className="w-full px-2.5 py-1.5 rounded border text-xs"
                         style={{
                           backgroundColor: 'var(--bg-elevated)',
-                          borderColor: p.fromDiagnostic
-                            ? 'var(--warn-ink)'
-                            : 'var(--border-hairline)',
+                          borderColor: 'var(--border-strong)',
+                          color: 'var(--text-ink)',
                         }}
-                      >
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-[var(--accent-ink)]">
-                            <span className="font-code mr-1.5 text-[var(--text-ink)]">
-                              {p.orderIndex}º
-                            </span>
-                            {p.label}
-                          </span>
-                          <span className="text-[10px] font-code text-[var(--text-subtle)] shrink-0">
-                            {BRAINSTORM_CATEGORY_META[p.category].badge}
-                            {p.covered ? ' · ✓ No mural' : ''}
-                          </span>
-                        </div>
-                        {p.fromDiagnostic && (
-                          <div className="text-[10px] font-semibold text-[var(--warn-ink)] mt-0.5">
-                            Recomendado pela Revisão do texto atual
-                          </div>
-                        )}
-                        <p className="text-[11px] text-[var(--text-ink)] mt-0.5 leading-snug">
-                          {p.question}
-                        </p>
-                        <p className="text-[10.5px] text-[var(--text-subtle)] mt-1 leading-snug">
-                          Porquê nesta posição: {p.orderRationale}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-                </section>
+                      />
+                    </section>
 
-                {/* Quick Idea Card Composer */}
+                    {/* Sequencing Strategy Selector */}
+                    <section
+                      className="p-2.5 rounded border space-y-1.5"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[var(--text-ink)] flex items-center gap-1.5">
+                          <ListOrdered className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
+                          <span>Ordem ideal de apresentação</span>
+                        </span>
+                        <select
+                          aria-label="Critério de ordenação das sugestões"
+                          value={ideaOrderMode}
+                          onChange={(e) => setIdeaOrderMode(e.target.value as 'active' | 'auto')}
+                          className="px-2 py-0.5 rounded border text-[10.5px] cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--bg-paper)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-ink)',
+                          }}
+                        >
+                          <option value="active">Seguir estilo ativo</option>
+                          <option value="auto">Inferir pelos cartões</option>
+                        </select>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                        {idealCardOrder.rationale}
+                      </p>
+                    </section>
+
+                    {/* Ordered Guided Provocation Angles */}
+                    <section className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                          Sugestões na ordem recomendada (1º ao {brainstormPrompts.length}º)
+                        </h4>
+                      </div>
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {brainstormPrompts.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setIdeaCategory(p.category);
+                              setIdeaText(p.starter);
+                            }}
+                            className="w-full text-left p-2.5 rounded border hover:border-[var(--accent-ink)] transition-colors cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--bg-elevated)',
+                              borderColor: p.fromDiagnostic
+                                ? 'var(--warn-ink)'
+                                : 'var(--border-hairline)',
+                            }}
+                          >
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-[var(--accent-ink)]">
+                                <span className="font-code mr-1.5 text-[var(--text-ink)]">
+                                  {p.orderIndex}º
+                                </span>
+                                {p.label}
+                              </span>
+                              <span className="text-[10px] font-code text-[var(--text-subtle)] shrink-0">
+                                {BRAINSTORM_CATEGORY_META[p.category].badge}
+                                {p.covered ? ' · ✓ No mural' : ''}
+                              </span>
+                            </div>
+                            {p.fromDiagnostic && (
+                              <div className="text-[10px] font-semibold text-[var(--warn-ink)] mt-0.5">
+                                Recomendado pela Revisão do texto atual
+                              </div>
+                            )}
+                            <p className="text-[11px] text-[var(--text-ink)] mt-0.5 leading-snug">
+                              {p.question}
+                            </p>
+                            <p className="text-[10.5px] text-[var(--text-subtle)] mt-1 leading-snug">
+                              Porquê nesta posição: {p.orderRationale}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  </div>
+
+                  <div className="space-y-3.5">
+                    {/* Quick Idea Card Composer */}
                 <form
                   onSubmit={handleAddIdeaCard}
                   className="p-2.5 rounded-md border space-y-2"
@@ -903,12 +1169,13 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     </>
                   )}
                 </section>
-              </>
-            )}
+                  </div>
+                </div>
+              )}
 
             {/* SUB-TAB 1B: MOTOR 20Q */}
             {planningSubTab === '20q' && (
-              <div className="space-y-3">
+              <div className={useWideGrid ? 'grid grid-cols-2 gap-5 items-start' : 'space-y-3'}>
                 <div
                   className="p-3 rounded-md border space-y-2.5"
                   style={{
@@ -1069,128 +1336,133 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
             {/* SUB-TAB 1C: OFICINA DOS 14 ESQUEMAS */}
             {planningSubTab === 'esquemas' && (
-              <>
-                <div>
-                  <label
-                    htmlFor="schemeSelector"
-                    className="block text-[11px] font-semibold text-[var(--text-subtle)] mb-1"
-                  >
-                    Escolha o esquema estrutural (14 modelos):
-                  </label>
-                  <select
-                    id="schemeSelector"
-                    value={selectedSchemeId}
-                    onChange={(e) => {
-                      const nextId = e.target.value as SchemeId;
-                      setSelectedSchemeId(nextId);
-                      setSchemeValues({});
-                      onStyleChange(nextId);
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
+              <div className={useWideGrid ? 'grid grid-cols-2 gap-5 items-start' : 'space-y-3.5'}>
+                <div className="space-y-3">
+                  <div>
+                    <label
+                      htmlFor="schemeSelector"
+                      className="block text-[11px] font-semibold text-[var(--text-subtle)] mb-1"
+                    >
+                      Escolha o esquema estrutural (14 modelos):
+                    </label>
+                    <select
+                      id="schemeSelector"
+                      value={selectedSchemeId}
+                      onChange={(e) => {
+                        const nextId = e.target.value as SchemeId;
+                        setSelectedSchemeId(nextId);
+                        setSchemeValues({});
+                        onStyleChange(nextId);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-strong)',
+                        color: 'var(--text-ink)',
+                      }}
+                    >
+                      {DISSERTATION_SCHEMES.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.number} — {s.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div
+                    className="p-3 rounded border space-y-2 text-xs"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-strong)',
-                      color: 'var(--text-ink)',
+                      borderColor: 'var(--border-hairline)',
                     }}
                   >
-                    {DISSERTATION_SCHEMES.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.number} — {s.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div
-                  className="p-3 rounded border space-y-2 text-xs"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    borderColor: 'var(--border-hairline)',
-                  }}
-                >
-                  <div className="text-[11px] font-medium text-[var(--accent-ink)]">
-                    {selectedScheme.chapter}
-                  </div>
-                  <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
-                    {selectedScheme.whenToUse}
-                  </p>
-                  <ul
-                    className="space-y-1 pt-1 border-t text-[11px] text-[var(--text-ink)]"
-                    style={{ borderColor: 'var(--border-hairline)' }}
-                  >
-                    {selectedScheme.structure.map((step, idx) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <Layers className="w-3 h-3 mt-0.5 text-[var(--text-subtle)] shrink-0" />
-                        <span>{step}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {brainstormCards.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSchemeValues(
-                        mapBrainstormCardsToSchemeFields(
-                          brainstormTopic || currentTitle,
-                          idealCardOrder.orderedCards,
-                          selectedSchemeId
-                        )
-                      )
-                    }
-                    className="w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
-                    style={{
-                      borderColor: 'var(--border-strong)',
-                      color: 'var(--accent-ink)',
-                    }}
-                  >
-                    <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Importar ideias do mural ({brainstormCards.length}) para os campos</span>
-                  </button>
-                )}
-
-                <form onSubmit={handleGenerateScheme} className="space-y-2.5">
-                  {selectedScheme.fields.map((field) => (
-                    <div key={field.key}>
-                      <label
-                        htmlFor={`scheme-${field.key}`}
-                        className="block text-[11px] font-medium text-[var(--text-ink)] mb-1"
-                      >
-                        {field.label}
-                      </label>
-                      <textarea
-                        id={`scheme-${field.key}`}
-                        rows={field.key === 'title' ? 1 : 2}
-                        value={schemeValues[field.key] || ''}
-                        onChange={(e) =>
-                          setSchemeValues((prev) => ({ ...prev, [field.key]: e.target.value }))
-                        }
-                        placeholder={field.placeholder}
-                        className="w-full px-2.5 py-1.5 rounded border text-xs resize-y"
-                        style={{
-                          backgroundColor: 'var(--bg-paper)',
-                          borderColor: 'var(--border-hairline)',
-                          color: 'var(--text-ink)',
-                        }}
-                      />
+                    <div className="text-[11px] font-medium text-[var(--accent-ink)]">
+                      {selectedScheme.chapter}
                     </div>
-                  ))}
+                    <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
+                      {selectedScheme.whenToUse}
+                    </p>
+                    <ul
+                      className="space-y-1 pt-1 border-t text-[11px] text-[var(--text-ink)]"
+                      style={{ borderColor: 'var(--border-hairline)' }}
+                    >
+                      {selectedScheme.structure.map((step, idx) => (
+                        <li key={idx} className="flex items-start gap-1.5">
+                          <Layers className="w-3 h-3 mt-0.5 text-[var(--text-subtle)] shrink-0" />
+                          <span>{step}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
 
-                  <button
-                    type="submit"
-                    className="w-full py-2 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
-                    style={{
-                      backgroundColor: 'var(--accent-ink)',
-                      color: '#FFFFFF',
-                    }}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Gerar rascunho estruturado no editor</span>
-                  </button>
-                </form>
-              </>
+                <div className="space-y-3">
+                  {brainstormCards.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSchemeValues(
+                          mapBrainstormCardsToSchemeFields(
+                            brainstormTopic || currentTitle,
+                            idealCardOrder.orderedCards,
+                            selectedSchemeId
+                          )
+                        )
+                      }
+                      className="w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                      style={{
+                        borderColor: 'var(--border-strong)',
+                        color: 'var(--accent-ink)',
+                      }}
+                    >
+                      <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Importar ideias do mural ({brainstormCards.length}) para os campos</span>
+                    </button>
+                  )}
+
+                  <form onSubmit={handleGenerateScheme} className="space-y-2.5">
+                    {selectedScheme.fields.map((field) => (
+                      <div key={field.key}>
+                        <label
+                          htmlFor={`scheme-${field.key}`}
+                          className="block text-[11px] font-medium text-[var(--text-ink)] mb-1"
+                        >
+                          {field.label}
+                        </label>
+                        <textarea
+                          id={`scheme-${field.key}`}
+                          rows={field.key === 'title' ? 1 : 2}
+                          value={schemeValues[field.key] || ''}
+                          onChange={(e) =>
+                            setSchemeValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                          }
+                          placeholder={field.placeholder}
+                          className="w-full px-2.5 py-1.5 rounded border text-xs resize-y"
+                          style={{
+                            backgroundColor: 'var(--bg-paper)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-ink)',
+                          }}
+                        />
+                      </div>
+                    ))}
+
+                    <button
+                      type="submit"
+                      className="w-full py-2 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+                      style={{
+                        backgroundColor: 'var(--accent-ink)',
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Gerar rascunho estruturado no editor</span>
+                    </button>
+                  </form>
+                </div>
+              </div>
             )}
+            </div>
           </div>
         </div>
       )}
@@ -2074,6 +2346,22 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               </section>
             </div>
           )}
+        </div>
+      )}
+      </>
+      )}
+
+      {/* Resize grip handle for floating expanded mode */}
+      {expanded && !isShaded && (
+        <div
+          onMouseDown={startFloatingResize}
+          title="Arraste para redimensionar a janela"
+          aria-label="Redimensionar janela flutuante"
+          className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize flex items-end justify-end p-0.5 text-[var(--text-subtle)] hover:text-[var(--accent-ink)]"
+        >
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <path d="M9 1L1 9M9 5L5 9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
         </div>
       )}
     </aside>

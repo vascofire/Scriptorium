@@ -139,6 +139,13 @@ export const VALID_EDITOR_FONTS: EditorFontFamilyId[] = [
   'Plus Jakarta Sans',
   'Fraunces',
   'Georgia',
+  'Times New Roman',
+  'Arial',
+  'Calibri',
+  'Garamond',
+  'Cambria',
+  'Palatino Linotype',
+  'Verdana',
   'JetBrains Mono',
 ];
 
@@ -274,7 +281,21 @@ export function resolveFontFamilyCss(font: EditorFontFamilyId): string {
     case 'Fraunces':
       return "'Fraunces', Georgia, serif";
     case 'Georgia':
-      return 'Georgia, Cambria, serif';
+      return "Georgia, 'Source Serif 4', serif";
+    case 'Times New Roman':
+      return "'Times New Roman', 'Tinos', 'Liberation Serif', Times, serif";
+    case 'Arial':
+      return "Arial, 'Arimo', 'Liberation Sans', Helvetica, sans-serif";
+    case 'Calibri':
+      return "Calibri, 'Carlito', 'Plus Jakarta Sans', sans-serif";
+    case 'Garamond':
+      return "Garamond, 'EB Garamond', Georgia, serif";
+    case 'Cambria':
+      return "Cambria, 'Caladea', Georgia, serif";
+    case 'Palatino Linotype':
+      return "'Palatino Linotype', 'Book Antiqua', Palatino, 'EB Garamond', Georgia, serif";
+    case 'Verdana':
+      return "Verdana, Geneva, 'Plus Jakarta Sans', sans-serif";
     case 'JetBrains Mono':
       return "'JetBrains Mono', monospace";
     case 'Source Serif 4':

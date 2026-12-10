@@ -63,6 +63,7 @@ export const DEFAULT_META = (): DocumentMeta => {
     author_bio: '',
     category: 'Dissertação',
     output: 'free',
+    mode: 'web',
   };
 };
 
@@ -83,6 +84,7 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     name: 'Em branco',
     description: 'Folha limpa para começar do zero.',
     category: 'Geral',
+    workMode: 'livre',
     html: '<h1>Título do artigo</h1><p>Comece aqui a sua composição...</p>',
   },
   {
@@ -90,6 +92,7 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     name: 'Ensaio Dissertativo (3 Argumentos)',
     description: 'Esquema clássico com Introdução (Tema + 3 argumentos), Desenvolvimento e Conclusão.',
     category: 'Dissertação',
+    workMode: 'web',
     html: `<h1>Título curto sem verbo</h1>
 <p>[Apresentação do TEMA como oração completa], pois [argumento 1], [argumento 2] e, além do mais, [argumento 3].</p>
 <h2>Desenvolvimento do primeiro argumento</h2>
@@ -106,6 +109,7 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     name: 'Tutorial Prático',
     description: 'Guia passo a passo com pré-requisitos, etapas numeradas e verificação final.',
     category: 'Tutorial',
+    workMode: 'web',
     html: `<h1>Como executar [objetivo do tutorial]</h1>
 <p>Neste guia prático, apresentamos o percurso completo para configurar e validar cada etapa com segurança.</p>
 <h2>Pré-requisitos</h2>
@@ -122,6 +126,7 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     name: 'Recensão Crítica',
     description: 'Análise equilibrada de obra, livro ou estudo com contextualização e apreciação.',
     category: 'Cultura',
+    workMode: 'web',
     html: `<h1>Análise crítica de [Nome da Obra]</h1>
 <p>Publicada originalmente por [Autor], a obra examina com profundidade questões centrais sobre [assunto].</p>
 <h2>Síntese dos argumentos centrais</h2>
@@ -136,6 +141,7 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     name: 'Artigo Informativo (Pirâmide Invertida)',
     description: 'Lead jornalístico no topo com factos essenciais em ordem decrescente de relevância.',
     category: 'Sociedade',
+    workMode: 'web',
     html: `<h1>Panorama atual sobre [Assunto]</h1>
 <p>Em [local/contexto], [facto principal: o quê, quem e por quê] passou a redefinir o debate público em torno deste tema.</p>
 <h2>Dados essenciais e impacto imediato</h2>
@@ -150,6 +156,7 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     name: 'Análise Executiva (SCQA — Barbara Minto)',
     description: 'Situação consensual, Complicação, Questão central e Resposta estruturada.',
     category: 'Economia',
+    workMode: 'web',
     html: `<h1>Respostas estratégicas para [Tema]</h1>
 <p>Atualmente, [Situação consensual reconhecida pelo leitor]. Entretanto, [Complicação que rompe o equilíbrio], o que levanta uma questão central: [Questão]?</p>
 <h2>Resposta principal (Tese)</h2>
@@ -164,6 +171,7 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     name: 'Argumentação Toulmin (Com Refutação)',
     description: 'Alegação, Evidências, Garantia lógica e Refutação antecipada de objeções.',
     category: 'Dissertação',
+    workMode: 'web',
     html: `<h1>Fundamentos sobre [Tema em debate]</h1>
 <p>Defendemos que [Alegação principal], na maioria dos contextos verificáveis, desde que asseguradas condições institucionais adequadas.</p>
 <h2>Evidências e dados de apoio</h2>
@@ -180,6 +188,7 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     name: 'Problema → Causa → Solução (Monroe)',
     description: 'Diagnóstico do problema, raízes estruturais, proposta viável e projeção futura.',
     category: 'Sociedade',
+    workMode: 'web',
     html: `<h1>Caminhos para enfrentar [Problema]</h1>
 <p>Torna-se inadiável enfrentar o agravamento de [Problema], cujos reflexos atingem diretamente a coesão social.</p>
 <h2>Raízes estruturais do impasse</h2>

@@ -311,3 +311,183 @@ test('«Estou preso» devolve sempre um caminho, ancorado na bússola e com font
   assert.equal(s2[0].kind, 'review');
   assert.equal(s2.length, s1.length);
 });
+
+test('academic style presets apply per-part pt sizes cleanly to DOCX export and inline spans', async () => {
+  const { applyAcademicStyleToProfile } = await import('./projectStorage');
+  const { htmlStringToMarkdown, markdownToHtml } = await import('./markdown');
+  const dom = new JSDOM('');
+  (globalThis as any).document ??= dom.window.document;
+
+  const customStyle = {
+    id: 'acad-custom-test',
+    name: 'Universidade Teste (18/15/13/11/9 pt)',
+    isBuiltIn: false,
+    fontFamily: 'Arial',
+    lineSpacing: 1.5 as const,
+    bodyPt: 11,
+    h1Pt: 15,
+    h2Pt: 13,
+    h3Pt: 12,
+    h4Pt: 11,
+    coverTitlePt: 18,
+    longQuotePt: 9,
+    footnotePt: 8,
+    h1Bold: true,
+    h1Uppercase: true,
+  };
+
+  const mergedProfile = applyAcademicStyleToProfile(BUILT_IN_PROFILES[0], customStyle);
+  assert.equal(mergedProfile.typography.fontSizePt, 11);
+  assert.equal(mergedProfile.typography.h1SizePt, 15);
+  assert.equal(mergedProfile.typography.h2SizePt, 13);
+  assert.equal(mergedProfile.typography.coverTitleSizePt, 18);
+  assert.equal(mergedProfile.typography.longQuoteSizePt, 9);
+  assert.equal(mergedProfile.typography.footnoteSizePt, 8);
+  assert.equal(mergedProfile.headings.h1Uppercase, true);
+
+  const rawHtml =
+    '<h1>Introdução</h1><h2>Subsecção</h2><p>Texto com <span data-font-size="14" style="font-size: 14pt;">destaque 14pt</span>.</p>';
+  const md = htmlStringToMarkdown(rawHtml);
+  assert.ok(md.includes('data-font-size="14"'), md);
+  const roundTripHtml = markdownToHtml(md);
+  assert.ok(roundTripHtml.includes('style="font-size: 14pt;"'), roundTripHtml);
+
+  const cfg = DEFAULT_PROJECT_CONFIG();
+  cfg.academicMeta.institution = 'Universidade Teste';
+  const docxBytes = await exportDocxViaAst({
+    title: 'Dissertação de Teste',
+    author: 'Autor Teste',
+    docHtml: roundTripHtml,
+    markdownDocument: md,
+    profile: mergedProfile,
+    meta: cfg.academicMeta,
+    modeId: 'dissertacao',
+    citationStyle: 'apa-7',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+
+  const zip = await JSZip.loadAsync(docxBytes);
+  const docXml = (await zip.file('word/document.xml')?.async('string')) || '';
+  // Cover title 18pt = 36 half-points, H1 15pt = 30 half-points, inline 14pt = 28 half-points, H1 uppercase
+  assert.ok(docXml.includes('w:sz w:val="36"'), 'capa deve usar 18pt (36 half-pt)');
+  assert.ok(docXml.includes('w:sz w:val="30"'), 'H1 deve usar 15pt (30 half-pt)');
+  assert.ok(docXml.includes('w:sz w:val="28"'), 'span inline deve usar 14pt (28 half-pt)');
+  assert.ok(docXml.includes('INTRODUÇÃO'), 'H1 deve respeitar h1Uppercase');
+});
+
+test('academic precision styles and per-paragraph overrides export to OpenXML DOCX cleanly', async () => {
+  const { applyAcademicStyleToProfile, normalizeAcademicStylePreset } = await import('./projectStorage');
+  const dom = new JSDOM('');
+  (globalThis as any).document ??= dom.window.document;
+
+  const normalized = normalizeAcademicStylePreset({
+    id: 'acad-precision-test',
+    name: 'Estilo Editorial Preciso',
+    isBuiltIn: false,
+    fontFamily: 'Georgia',
+    lineSpacing: 1.35,
+    bodyPt: 11.5,
+    h1Pt: 15,
+    h2Pt: 13,
+    h3Pt: 12,
+    h4Pt: 11.5,
+    coverTitlePt: 18,
+    longQuotePt: 10,
+    footnotePt: 9,
+    h1Bold: true,
+    h1BorderBottom: true,
+    h1SpaceBeforePt: 18,
+    h1SpaceAfterPt: 8,
+    defaultTextAlign: 'justify',
+    firstLineIndentCm: 1.5,
+    firstParaNoIndentAfterHeading: true,
+    paragraphSpaceBeforePt: 2,
+    paragraphSpaceAfterPt: 4,
+    bodyLetterSpacingEm: -0.015,
+    headingLetterSpacingEm: 0.03,
+    hyphensAuto: true,
+    textWrapPretty: true,
+    numeralStyle: 'oldstyle',
+    dropCapFirstParagraph: true,
+    measureMaxCh: 65,
+  });
+
+  const profile = applyAcademicStyleToProfile(BUILT_IN_PROFILES[2], normalized);
+  assert.equal(profile.typography.lineSpacing, 1.35);
+  assert.equal(profile.typography.firstParaNoIndentAfterHeading, true);
+  assert.equal(profile.typography.bodyLetterSpacingEm, -0.015);
+  assert.equal(profile.headings.h1BorderBottom, true);
+
+  const html = [
+    '<h1>Enquadramento</h1>',
+    '<p>Primeiro parágrafo logo após o título não deve ter avanço.</p>',
+    '<p data-line-height="1.2" data-first-indent="-1.27" data-left-indent="1.27" data-letter-spacing="-0.02" style="line-height: 1.2; text-indent: -1.27cm; padding-left: 1.27cm; letter-spacing: -0.02em;">Parágrafo com recuo pendente e tracking próprio.</p>',
+  ].join('');
+
+  const cfg = DEFAULT_PROJECT_CONFIG();
+  const docxBytes = await exportDocxViaAst({
+    title: 'Teste Editorial',
+    author: 'Autora',
+    docHtml: html,
+    markdownDocument: '# Enquadramento',
+    profile,
+    meta: cfg.academicMeta,
+    modeId: 'dissertacao',
+    citationStyle: 'abnt-2023',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+
+  const zip = await JSZip.loadAsync(docxBytes);
+  const docXml = (await zip.file('word/document.xml')?.async('string')) || '';
+  // H1 bottom border present in OpenXML
+  assert.ok(docXml.includes('<w:pBdr>'), 'H1 deve exportar borda inferior em OpenXML');
+  // Custom line-height 1.2 => 288 (240 * 1.2)
+  assert.ok(docXml.includes('w:line="288"'), 'Parágrafo com entrelinha 1.2 deve exportar w:line="288"');
+  // Hanging indent 1.27cm => ~720 twips
+  assert.ok(docXml.includes('w:hanging="720"'), 'Avanço pendente negativo deve exportar w:hanging="720"');
+  // Character spacing (negative tracking) exported in w:spacing w:val="-..."
+  assert.ok(/<w:spacing w:val="-[0-9]+"/.test(docXml), 'Tracking negativo deve exportar characterSpacing em twips');
+});
+
+test('expanded academic font catalog includes common fonts and exports inline font-family runs to DOCX', async () => {
+  const { ACADEMIC_FONT_FAMILIES, resolveAcademicFontCss } = CATALOG;
+  const ids = ACADEMIC_FONT_FAMILIES.map((f) => f.id);
+  for (const required of [
+    'Times New Roman',
+    'Arial',
+    'Calibri',
+    'Georgia',
+    'Garamond',
+    'Cambria',
+    'Palatino Linotype',
+    'Verdana',
+    'Latin Modern Roman',
+    'Courier New',
+  ]) {
+    assert.ok(ids.includes(required), `Catálogo deve incluir ${required}`);
+    assert.ok(resolveAcademicFontCss(required).includes(required), `CSS stack deve conter ${required}`);
+  }
+
+  const dom = new JSDOM('');
+  (globalThis as any).document ??= dom.window.document;
+  const cfg = DEFAULT_PROJECT_CONFIG();
+  const docxBytes = await exportDocxViaAst({
+    title: 'Teste Fontes Académicas',
+    author: 'Autora',
+    docHtml:
+      '<p>Corpo padrão e <span data-font-family="Calibri" style="font-family: Calibri;">trecho em Calibri</span> e <span data-font-family="Garamond" style="font-family: Garamond;">Garamond</span>.</p>',
+    markdownDocument: 'Corpo',
+    profile: BUILT_IN_PROFILES[0],
+    meta: cfg.academicMeta,
+    modeId: 'dissertacao',
+    citationStyle: 'apa-7',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+
+  const zip = await JSZip.loadAsync(docxBytes);
+  const docXml = (await zip.file('word/document.xml')?.async('string')) || '';
+  assert.ok(docXml.includes('Calibri'), 'Run inline em Calibri deve exportar para DOCX');
+  assert.ok(docXml.includes('Garamond'), 'Run inline em Garamond deve exportar para DOCX');
+});
+
+

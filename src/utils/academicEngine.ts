@@ -60,8 +60,8 @@ export interface NormAuditItem {
 
 export interface DocumentIndices {
   toc: { level: number; title: string; numberLabel: string }[];
-  figures: { index: number; caption: string; source: string }[];
-  tables: { index: number; caption: string }[];
+  figures: { index: number; id: string; caption: string; source: string }[];
+  tables: { index: number; id: string; caption: string }[];
   equations: { index: number; label: string; latex: string }[];
   footnotes: { index: number; text: string }[];
 }
@@ -303,17 +303,34 @@ export function extractDocumentIndices(docHtml: string): DocumentIndices {
   });
 
   root.querySelectorAll('[data-type="chart-figure"], figure').forEach((el, idx) => {
+    let id = el.getAttribute('data-figure-id') || '';
+    if (!id) {
+      const specRaw = el.getAttribute('data-spec') || '';
+      if (specRaw) {
+        try {
+          const parsed = JSON.parse(specRaw) as { figureId?: string };
+          if (parsed.figureId) id = parsed.figureId;
+        } catch {
+          // ignore
+        }
+      }
+    }
+    if (!id) id = `fig-${idx + 1}`;
     const caption =
       el.getAttribute('data-caption') ||
       el.querySelector('figcaption')?.textContent?.trim() ||
       `Figura ${idx + 1}`;
     const source = el.getAttribute('data-source') || 'Elaboração própria';
-    figures.push({ index: idx + 1, caption, source });
+    figures.push({ index: idx + 1, id, caption, source });
   });
 
   root.querySelectorAll('table').forEach((el, idx) => {
-    const caption = el.querySelector('caption')?.textContent?.trim() || `Tabela ${idx + 1}`;
-    tables.push({ index: idx + 1, caption });
+    const id = el.getAttribute('data-table-id') || `tbl-${idx + 1}`;
+    const caption =
+      el.getAttribute('data-caption') ||
+      el.querySelector('caption')?.textContent?.trim() ||
+      `Tabela ${idx + 1}`;
+    tables.push({ index: idx + 1, id, caption });
   });
 
   root.querySelectorAll('[data-type="equation"]').forEach((el, idx) => {
@@ -332,6 +349,44 @@ export function extractDocumentIndices(docHtml: string): DocumentIndices {
   });
 
   return { toc, figures, tables, equations, footnotes };
+}
+
+export function resolveCrossRefLabel(
+  docHtml: string,
+  targetType: 'figure' | 'table',
+  targetId: string
+): string {
+  const indices = extractDocumentIndices(docHtml);
+  if (targetType === 'table') {
+    const found = indices.tables.find((t) => t.id === targetId);
+    return found ? `Tabela ${found.index}` : `Tabela (${targetId})`;
+  }
+  const found = indices.figures.find((f) => f.id === targetId);
+  return found ? `Figura ${found.index}` : `Figura (${targetId})`;
+}
+
+export function syncCrossReferenceLabels(docHtml: string): string {
+  if (typeof DOMParser === 'undefined') return docHtml;
+  const indices = extractDocumentIndices(docHtml);
+  const figMap = new Map(indices.figures.map((f) => [f.id, f.index]));
+  const tblMap = new Map(indices.tables.map((t) => [t.id, t.index]));
+  const doc = new DOMParser().parseFromString(`<div>${docHtml}</div>`, 'text/html');
+  const root = doc.body.firstElementChild;
+  if (!root) return docHtml;
+  let changed = false;
+  root.querySelectorAll('span[data-type="cross-ref"]').forEach((el) => {
+    const tType = el.getAttribute('data-target-type') === 'table' ? 'table' : 'figure';
+    const tId = el.getAttribute('data-target-id') || '';
+    const idx = tType === 'table' ? tblMap.get(tId) : figMap.get(tId);
+    const nextLabel = idx
+      ? `${tType === 'table' ? 'Tabela' : 'Figura'} ${idx}`
+      : `${tType === 'table' ? 'Tabela' : 'Figura'} (${tId || '?'})`;
+    if (el.textContent !== nextLabel) {
+      el.textContent = nextLabel;
+      changed = true;
+    }
+  });
+  return changed ? root.innerHTML : docHtml;
 }
 
 export function buildAcademicSkeletonHtml(params: {

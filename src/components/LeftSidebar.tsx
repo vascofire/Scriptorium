@@ -39,6 +39,7 @@ interface LeftSidebarProps {
   folderName: string | null;
   fsSupported: boolean;
   onPickFolder: () => void;
+  onNewDocument: () => void;
   onOpenFile: (file: StoredFileEntry) => void;
   onDuplicateFile: (file: StoredFileEntry) => void;
   onRenameFile: (file: StoredFileEntry) => void;
@@ -69,6 +70,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   folderName,
   fsSupported,
   onPickFolder,
+  onNewDocument,
   onOpenFile,
   onDuplicateFile,
   onRenameFile,
@@ -428,6 +430,16 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             className="p-3 border-b space-y-2 shrink-0"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
+            <button
+              type="button"
+              onClick={onNewDocument}
+              className="w-full px-2.5 py-1.5 rounded text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+              style={{ backgroundColor: 'var(--accent-ink)' }}
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Novo documento…</span>
+            </button>
+
             <div className="flex flex-wrap gap-1.5">
               {fsSupported && (
                 <button

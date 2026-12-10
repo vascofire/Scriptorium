@@ -85,6 +85,7 @@ export async function seedInitialLibraryIfEmpty(): Promise<StoredFileEntry[]> {
     title: 'Os desafios da vida urbana contemporânea',
     category: 'Dissertação',
     tags: ['Sociedade', 'Urbanismo'],
+    mode: 'web',
   };
   const sample1Content = buildFullMarkdownDocument(
     sample1Meta,
@@ -97,6 +98,7 @@ export async function seedInitialLibraryIfEmpty(): Promise<StoredFileEntry[]> {
     subtitle: 'Análise de tema polêmico segundo o Esquema nº 3',
     category: 'Sociedade',
     tags: ['Economia', 'Trabalho'],
+    mode: 'web',
   };
   const sample2Content = buildFullMarkdownDocument(
     sample2Meta,
@@ -125,6 +127,7 @@ export async function seedInitialLibraryIfEmpty(): Promise<StoredFileEntry[]> {
     subtitle: 'Notas práticas sobre legibilidade e tipografia editorial',
     category: 'Tecnologia',
     tags: ['Design', 'Comunicação', 'Tecnologia'],
+    mode: 'livre',
   };
   const sample3Content = buildFullMarkdownDocument(
     sample3Meta,

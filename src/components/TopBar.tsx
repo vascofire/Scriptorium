@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Compass,
   Contrast,
   FileDown,
   Focus,
@@ -91,6 +92,7 @@ export type MenuAction =
   | 'theme-high-contrast'
   | 'theme-auto'
   | 'assistant-bussola'
+  | 'assistant-expanded'
   | 'assistant-live'
   | 'assistant-citacoes'
   | 'assistant-brainstorm'
@@ -115,6 +117,8 @@ interface TopBarProps {
   onToggleLeft: () => void;
   rightOpen: boolean;
   onToggleRight: () => void;
+  assistantExpanded?: boolean;
+  onTogglePlanningStudio?: () => void;
   onMenuAction: (action: MenuAction) => void;
   dirty: boolean;
 }
@@ -243,6 +247,8 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
     id: 'assistente',
     label: 'Assistente',
     items: [
+      { label: 'Estúdio de Planificação (janela grande)', action: 'assistant-expanded' },
+      { divider: true, label: '' },
       { label: 'Bússola de Pesquisa & Metodologia', action: 'assistant-bussola' },
       { label: 'Análise ao vivo do parágrafo', action: 'assistant-live' },
       { label: 'Citações & Fichamento', action: 'assistant-citacoes' },
@@ -271,6 +277,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleLeft,
   rightOpen,
   onToggleRight,
+  assistantExpanded = false,
+  onTogglePlanningStudio,
   onMenuAction,
   dirty,
 }) => {
@@ -321,6 +329,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     if (action === 'zoom-reset' && zoom === 100) return true;
     if (action === 'zoom-125' && zoom === 125) return true;
     if (action === 'zoom-150' && zoom === 150) return true;
+    if (action === 'assistant-expanded' && assistantExpanded) return true;
     return false;
   };
 
@@ -615,6 +624,27 @@ export const TopBar: React.FC<TopBarProps> = ({
             <Monitor className="w-4 h-4" />
           )}
         </button>
+
+        {!zenMode && onTogglePlanningStudio && (
+          <button
+            type="button"
+            onClick={onTogglePlanningStudio}
+            aria-pressed={assistantExpanded}
+            title={
+              assistantExpanded
+                ? 'Voltar ao modo de edição'
+                : 'Abrir janela grande do assistente para planificar'
+            }
+            className={`hidden sm:flex px-2 py-1.5 text-xs font-medium rounded border items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+              assistantExpanded
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent-ink)]'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-ink)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
+            <span>{assistantExpanded ? 'Voltar ao Editor' : 'Janela grande'}</span>
+          </button>
+        )}
 
         {!zenMode && (
           <button

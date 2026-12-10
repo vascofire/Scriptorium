@@ -11,19 +11,73 @@ export const UI_STRINGS: Record<
     menuTools: string;
     menuAssistant: string;
     save: string;
+    saving: string;
+    unsaved: string;
+    saved: string;
     exportDocx: string;
+    exportDialogTitle: string;
     profilesAndCover: string;
     equationEditor: string;
     chartBuilder: string;
     insertCitation: string;
+    insertCrossRef: string;
+    tableCaption: string;
+    sessionMode: string;
     tabPlan: string;
     tabLive: string;
     tabCitations: string;
     tabReviewJury: string;
     tabReference: string;
+    tabArgue: string;
+    subPhaseGuide: string;
+    subCompass: string;
+    subIdeas: string;
+    sub20q: string;
+    subSchemes: string;
     modeLabel: string;
     orthographyAo90: string;
     orthographyPreAo90: string;
+    leftOutline: string;
+    leftFiles: string;
+    leftProjects: string;
+    words: string;
+    readingMin: string;
+    pagesEst: string;
+    viewEditor: string;
+    viewSplit: string;
+    viewPaged: string;
+    viewMarkdown: string;
+    focusMode: string;
+    zenMode: string;
+    settings: string;
+    pwa: {
+      install: string;
+      installTitle: string;
+      iosTitle: string;
+      iosHint: string;
+      offline: string;
+      offlineTitle: string;
+    };
+    session: {
+      title: string;
+      goalWords: string;
+      resumeNote: string;
+      resumePlaceholder: string;
+      start: string;
+      pause: string;
+      reset: string;
+      completed: string;
+    };
+    ai: {
+      title: string;
+      subtitle: string;
+      offlineNotice: string;
+      clarityBtn: string;
+      reverseOutlineBtn: string;
+      juryQuestionsBtn: string;
+      argumentBtn: string;
+      analyzing: string;
+    };
   }
 > = {
   pt: {
@@ -35,19 +89,73 @@ export const UI_STRINGS: Record<
     menuTools: 'Ferramentas',
     menuAssistant: 'Assistente',
     save: 'Guardar',
-    exportDocx: 'Exportar DOCX',
+    saving: 'Rascunho local',
+    unsaved: 'Por guardar',
+    saved: 'Guardado',
+    exportDocx: 'Exportar DOCX / LaTeX / ZIP',
+    exportDialogTitle: 'Exportar Documento e Projeto',
     profilesAndCover: 'Norma, Perfil & Capa',
     equationEditor: 'Editor de Equações',
     chartBuilder: 'Gráficos & Eixo Numérico',
     insertCitation: 'Inserir Citação',
+    insertCrossRef: 'Referência Cruzada',
+    tableCaption: 'Legenda da Tabela',
+    sessionMode: 'Sessão de Escrita',
     tabPlan: 'Planejar',
     tabLive: 'Ao Vivo',
     tabCitations: 'Citações',
     tabReviewJury: 'Banca',
-    tabReference: 'Referência',
+    tabReference: 'Guia',
+    tabArgue: 'Argumentar',
+    subPhaseGuide: 'Fases',
+    subCompass: 'Bússola',
+    subIdeas: 'Ideias',
+    sub20q: '20Q',
+    subSchemes: 'Esquemas',
     modeLabel: 'Modo',
     orthographyAo90: 'pt-PT · AO90 (ação)',
     orthographyPreAo90: 'pt-PT · Pré-AO90 (acção)',
+    leftOutline: 'Estrutura',
+    leftFiles: 'Ficheiros',
+    leftProjects: 'Projeto',
+    words: 'palavras',
+    readingMin: 'min leitura',
+    pagesEst: 'págs.',
+    viewEditor: 'Editor',
+    viewSplit: 'Dividida',
+    viewPaged: 'Paginada',
+    viewMarkdown: 'Markdown',
+    focusMode: 'Foco',
+    zenMode: 'Zen',
+    settings: 'Opções',
+    pwa: {
+      install: 'Instalar App',
+      installTitle: 'Instalar Scriptorium no dispositivo para trabalhar offline',
+      iosTitle: 'Instalar no iPhone / iPad',
+      iosHint: 'Toque no botão Partilhar do Safari e escolha "Adicionar ao ecrã principal".',
+      offline: 'Offline',
+      offlineTitle: 'Modo offline ativo: todas as ferramentas locais continuam operacionais',
+    },
+    session: {
+      title: 'Sessão de Escrita',
+      goalWords: 'Meta (pal.)',
+      resumeNote: 'Próximo passo ao retomar',
+      resumePlaceholder: 'Ex.: Fechar o 2.º argumento e ligar à Tabela 1...',
+      start: 'Iniciar',
+      pause: 'Pausar',
+      reset: 'Reiniciar',
+      completed: 'Sessão concluída',
+    },
+    ai: {
+      title: 'Consultor IA Opcional',
+      subtitle: 'Ativo apenas sob pedido explícito. Nunca inventa citações nem altera o texto automaticamente.',
+      offlineNotice: 'Modo local/offline ativo ou chave não configurada: o assistente estrutural local continua 100% operacional.',
+      clarityBtn: 'Clareza e Estilo',
+      reverseOutlineBtn: 'Reverse Outline',
+      juryQuestionsBtn: 'Perguntas de Banca',
+      argumentBtn: 'Auditoria Toulmin',
+      analyzing: 'A analisar…',
+    },
   },
   en: {
     appTitle: 'Scriptorium',
@@ -58,22 +166,89 @@ export const UI_STRINGS: Record<
     menuTools: 'Tools',
     menuAssistant: 'Assistant',
     save: 'Save',
-    exportDocx: 'Export DOCX',
+    saving: 'Local draft',
+    unsaved: 'Unsaved',
+    saved: 'Saved',
+    exportDocx: 'Export DOCX / LaTeX / ZIP',
+    exportDialogTitle: 'Export Document & Project',
     profilesAndCover: 'Standard, Profile & Cover',
     equationEditor: 'Equation Editor',
     chartBuilder: 'Charts & Number Line',
     insertCitation: 'Insert Citation',
+    insertCrossRef: 'Cross-Reference',
+    tableCaption: 'Table Caption',
+    sessionMode: 'Writing Session',
     tabPlan: 'Plan',
     tabLive: 'Live Coach',
     tabCitations: 'Citations',
-    tabReviewJury: 'Review & Jury',
-    tabReference: 'Reference',
+    tabReviewJury: 'Jury',
+    tabReference: 'Guide',
+    tabArgue: 'Argue',
+    subPhaseGuide: 'Phases',
+    subCompass: 'Compass',
+    subIdeas: 'Ideas',
+    sub20q: '20Q',
+    subSchemes: 'Schemes',
     modeLabel: 'Mode',
     orthographyAo90: 'pt-PT · AO90 (ação)',
     orthographyPreAo90: 'pt-PT · Pre-AO90 (acção)',
+    leftOutline: 'Outline',
+    leftFiles: 'Files',
+    leftProjects: 'Project',
+    words: 'words',
+    readingMin: 'min read',
+    pagesEst: 'pages',
+    viewEditor: 'Editor',
+    viewSplit: 'Split',
+    viewPaged: 'Paged',
+    viewMarkdown: 'Markdown',
+    focusMode: 'Focus',
+    zenMode: 'Zen',
+    settings: 'Settings',
+    pwa: {
+      install: 'Install App',
+      installTitle: 'Install Scriptorium on your device for full offline use',
+      iosTitle: 'Install on iPhone / iPad',
+      iosHint: 'Tap Safari Share and select "Add to Home Screen".',
+      offline: 'Offline',
+      offlineTitle: 'Offline mode active: all local writing and export engines remain available',
+    },
+    session: {
+      title: 'Writing Session',
+      goalWords: 'Word Goal',
+      resumeNote: 'Next step when resuming',
+      resumePlaceholder: 'E.g., Finish discussion argument and cross-reference Table 1...',
+      start: 'Start',
+      pause: 'Pause',
+      reset: 'Reset',
+      completed: 'Session complete',
+    },
+    ai: {
+      title: 'Optional AI Advisor',
+      subtitle: 'Runs only on explicit click. Never fabricates citations or silently edits your draft.',
+      offlineNotice: 'Offline mode active or server key unset: all local academic tools stay 100% functional.',
+      clarityBtn: 'Clarity & Flow',
+      reverseOutlineBtn: 'Reverse Outline',
+      juryQuestionsBtn: 'Defense Questions',
+      argumentBtn: 'Toulmin Check',
+      analyzing: 'Analyzing…',
+    },
   },
 };
 
-export function t(locale: UiLocale, key: keyof (typeof UI_STRINGS)['pt']): string {
-  return UI_STRINGS[locale]?.[key] ?? UI_STRINGS.pt[key];
+type NestedKey =
+  | Exclude<keyof (typeof UI_STRINGS)['pt'], 'pwa' | 'session' | 'ai'>
+  | `pwa.${keyof (typeof UI_STRINGS)['pt']['pwa']}`
+  | `session.${keyof (typeof UI_STRINGS)['pt']['session']}`
+  | `ai.${keyof (typeof UI_STRINGS)['pt']['ai']}`;
+
+export function t(locale: UiLocale, key: NestedKey): string {
+  const dict = UI_STRINGS[locale] || UI_STRINGS.pt;
+  if (key.includes('.')) {
+    const [group, sub] = key.split('.') as ['pwa' | 'session' | 'ai', string];
+    const groupObj = dict[group] as Record<string, string>;
+    const fallbackObj = UI_STRINGS.pt[group] as Record<string, string>;
+    return groupObj?.[sub] ?? fallbackObj[sub] ?? key;
+  }
+  return (dict[key as keyof typeof dict] as string) ?? (UI_STRINGS.pt[key as keyof typeof dict] as string);
 }

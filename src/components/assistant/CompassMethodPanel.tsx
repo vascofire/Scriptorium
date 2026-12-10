@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { Compass, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { Compass, Lock, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { DEFAULT_METHODOLOGIES, DEFAULT_WORK_MODES } from '../../data/academicCatalog';
 import type {
   InstitutionProfile,
   MethodologyId,
   ProjectConfig,
-  WorkModeId,
 } from '../../types/editor';
 import {
   buildAcademicSkeletonHtml,
@@ -21,6 +20,7 @@ interface CompassMethodPanelProps {
   currentTitle: string;
   headings: string[];
   paragraphs: string[];
+  expanded?: boolean;
   onChangeConfig: (updater: (prev: ProjectConfig) => ProjectConfig) => void;
   onApplySkeletonHtml: (title: string, html: string) => void;
 }
@@ -31,6 +31,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
   currentTitle,
   headings,
   paragraphs,
+  expanded = false,
   onChangeConfig,
   onApplySkeletonHtml,
 }) => {
@@ -72,7 +73,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
   };
 
   return (
-    <div className="space-y-4 text-xs">
+    <div className={expanded ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 items-start text-xs' : 'space-y-4 text-xs'}>
       {/* Mode & Methodology Selector */}
       <div
         className="p-3 rounded-lg border space-y-2.5"
@@ -81,7 +82,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         <div className="flex items-center justify-between">
           <span className="font-semibold flex items-center gap-1.5">
             <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            Modo de Trabalho & Desenho Científico
+            Modo do Documento &amp; Desenho Científico
           </span>
           <span className="text-[11px] font-medium text-[var(--accent-ink)]">
             Alinhamento {drift.overallScore}%
@@ -89,29 +90,21 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         </div>
 
         <div>
-          <label className="block text-[11px] text-[var(--text-subtle)] mb-1">
-            Género / Modo do Documento
-          </label>
-          <select
-            value={config.mode}
-            onChange={(e) => {
-              const nextMode = e.target.value as WorkModeId;
-              const def = DEFAULT_WORK_MODES.find((m) => m.id === nextMode);
-              onChangeConfig((prev) => ({
-                ...prev,
-                mode: nextMode,
-                profileId: def?.defaultProfileId || prev.profileId,
-              }));
-            }}
-            className="w-full p-1.5 rounded border text-xs"
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] text-[var(--text-subtle)]">
+              Género / Modo do Documento
+            </span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--text-subtle)]">
+              <Lock className="w-2.5 h-2.5 text-[var(--accent-ink)]" aria-hidden="true" />
+              <span>Fixo na criação</span>
+            </span>
+          </div>
+          <div
+            className="w-full px-2.5 py-1.5 rounded border text-xs font-medium text-[var(--text-ink)]"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
           >
-            {DEFAULT_WORK_MODES.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
+            {modeDef.name}
+          </div>
           <p className="text-[11px] text-[var(--text-muted)] mt-1">{modeDef.description}</p>
         </div>
 

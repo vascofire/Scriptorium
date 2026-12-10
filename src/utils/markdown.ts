@@ -1,4 +1,14 @@
-import type { DocumentMeta } from '../types/editor';
+import type { DocumentMeta, ParagraphPrecisionProps, TextAlignMode, WorkModeId } from '../types/editor';
+
+const VALID_WORK_MODES: readonly WorkModeId[] = [
+  'web',
+  'artigo-cientifico',
+  'monografia',
+  'dissertacao',
+  'tese',
+  'projeto-pesquisa',
+  'livre',
+];
 
 export function slugify(input: string): string {
   return (input || 'sem-titulo')
@@ -49,6 +59,9 @@ export function generateFrontMatter(meta: DocumentMeta): string {
   if (meta.author) lines.push(`author: ${escapeYamlString(meta.author)}`);
   if (meta.author_bio) lines.push(`author_bio: ${escapeYamlString(meta.author_bio)}`);
   lines.push(`output: ${meta.output || 'free'}`);
+  if (meta.mode && VALID_WORK_MODES.includes(meta.mode)) {
+    lines.push(`mode: ${meta.mode}`);
+  }
   lines.push('---');
   return lines.join('\n');
 }
@@ -141,6 +154,11 @@ export function parseFrontMatter(
       case 'output':
         meta.output = clean === 'jekyll' ? 'jekyll' : 'free';
         break;
+      case 'mode':
+        if (VALID_WORK_MODES.includes(clean as WorkModeId)) {
+          meta.mode = clean as WorkModeId;
+        }
+        break;
     }
   }
   return { meta, body };
@@ -154,8 +172,60 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function sanitizeFontFamilyName(raw: string): string {
+  const first = (raw || '').split(',')[0]?.trim().replace(/^["']|["']$/g, '') || '';
+  const cleaned = first.replace(/[<>"'&;`]/g, '').trim();
+  return cleaned.length > 0 && cleaned.length <= 80 ? cleaned : '';
+}
+
+function buildSafeFontSpanAttrs(attrsStr: string): string | null {
+  const dfMatch = /data-font-size="([0-9]+(?:\.[0-9]+)?)"/i.exec(attrsStr);
+  const stSizeMatch = /font-size:\s*([0-9]+(?:\.[0-9]+)?)pt/i.exec(attrsStr);
+  const pt = Number(dfMatch?.[1] || stSizeMatch?.[1]);
+  const validPt = Number.isFinite(pt) && pt >= 6 && pt <= 96 ? pt : null;
+
+  const ffAttrMatch = /data-font-family="([^"]*)"/i.exec(attrsStr);
+  const stFamilyMatch = /font-family:\s*([^;"]+)/i.exec(attrsStr);
+  const fam = sanitizeFontFamilyName(ffAttrMatch?.[1] || stFamilyMatch?.[1] || '');
+
+  if (!validPt && !fam) return null;
+  const parts: string[] = [];
+  const styles: string[] = [];
+  if (fam) {
+    parts.push(`data-font-family="${fam}"`);
+    styles.push(`font-family: ${fam}`);
+  }
+  if (validPt) {
+    parts.push(`data-font-size="${validPt}"`);
+    styles.push(`font-size: ${validPt}pt`);
+  }
+  parts.push(`style="${styles.join('; ')};"`);
+  return parts.join(' ');
+}
+
 function renderInlineMarkdown(text: string): string {
-  let out = escapeHtml(text);
+  // Protect safe inline font spans (font-family / font-size) before escaping HTML
+  const fsTags: string[] = [];
+  let safeOpenDepth = 0;
+  const withFsTokens = text.replace(/<\/?span\b([^>]*)>/gi, (full, attrs: string) => {
+    if (/^<\/span/i.test(full)) {
+      if (safeOpenDepth > 0) {
+        safeOpenDepth--;
+        return '@@FS_CLOSE@@';
+      }
+      return full;
+    }
+    const built = buildSafeFontSpanAttrs(attrs || '');
+    if (built) {
+      const idx = fsTags.length;
+      fsTags.push(`<span ${built}>`);
+      safeOpenDepth++;
+      return `@@FS_OPEN_${idx}@@`;
+    }
+    return full;
+  });
+
+  let out = escapeHtml(withFsTokens);
 
   // Protect inline code spans first
   const codeSlots: string[] = [];
@@ -184,6 +254,13 @@ function renderInlineMarkdown(text: string): string {
   // Underline __text__
   out = out.replace(/__([^_]+)__/g, '<u>$1</u>');
 
+  // Pandoc cross-references [@fig:id] / [@tbl:id] (must run before generic [@key])
+  out = out.replace(/\[@(fig|tbl):([a-zA-Z0-9_:-]+)\]/g, (_m, kind, id) => {
+    const tType = kind === 'tbl' ? 'table' : 'figure';
+    const label = tType === 'table' ? `Tabela (${id})` : `Figura (${id})`;
+    return `<span data-type="cross-ref" data-target-type="${tType}" data-target-id="${id}" class="pm-crossref-chip">${label}</span>`;
+  });
+
   // Pandoc citations [@key] or [@key, p. 12]
   out = out.replace(/\[@([a-zA-Z0-9_:-]+)(?:,\s*([^\]]+))?\]/g, (_m, key, loc) => {
     const locAttr = loc ? ` data-locator="${loc}"` : '';
@@ -204,6 +281,11 @@ function renderInlineMarkdown(text: string): string {
   // Restore inline code
   out = out.replace(/@@CODE_(\d+)@@/g, (_m, idx) => codeSlots[Number(idx)] ?? '');
 
+  // Restore safe font spans
+  out = out
+    .replace(/@@FS_OPEN_(\d+)@@/g, (_m, idx) => fsTags[Number(idx)] ?? '')
+    .replace(/@@FS_CLOSE@@/g, '</span>');
+
   return out;
 }
 
@@ -216,16 +298,204 @@ function splitTableRow(line: string): string[] {
   return trimmed.split('|').map((c) => c.trim());
 }
 
+function parseNumCss(raw: string, suffix: string): number | null {
+  if (!raw) return null;
+  const rx = suffix
+    ? new RegExp(`^(-?[0-9]+(?:\\.[0-9]+)?)\\s*${suffix}$`, 'i')
+    : /^(-?[0-9]+(?:\.[0-9]+)?)$/;
+  const m = rx.exec(raw.trim());
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) ? n : null;
+}
+
+function sanitizePrecisionObj(raw: Record<string, unknown>): ParagraphPrecisionProps | null {
+  const out: ParagraphPrecisionProps = {};
+  const align = raw.textAlign;
+  if (align === 'left' || align === 'center' || align === 'right' || align === 'justify') {
+    out.textAlign = align;
+  }
+  const numKeys: (keyof Omit<ParagraphPrecisionProps, 'textAlign'>)[] = [
+    'lineHeight',
+    'spaceBeforePt',
+    'spaceAfterPt',
+    'firstLineIndentCm',
+    'leftIndentCm',
+    'rightIndentCm',
+    'letterSpacingEm',
+  ];
+  for (const k of numKeys) {
+    const val = raw[k];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      out[k] = val;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function precisionToHtmlAttrString(p: ParagraphPrecisionProps | null): string {
+  if (!p) return '';
+  const styles: string[] = [];
+  const dataAttrs: string[] = [];
+  if (p.textAlign) styles.push(`text-align: ${p.textAlign}`);
+  if (typeof p.lineHeight === 'number') {
+    styles.push(`line-height: ${p.lineHeight}`);
+    dataAttrs.push(`data-line-height="${p.lineHeight}"`);
+  }
+  if (typeof p.spaceBeforePt === 'number') {
+    styles.push(`margin-top: ${p.spaceBeforePt}pt`);
+    dataAttrs.push(`data-space-before="${p.spaceBeforePt}"`);
+  }
+  if (typeof p.spaceAfterPt === 'number') {
+    styles.push(`margin-bottom: ${p.spaceAfterPt}pt`);
+    dataAttrs.push(`data-space-after="${p.spaceAfterPt}"`);
+  }
+  if (typeof p.firstLineIndentCm === 'number') {
+    styles.push(`text-indent: ${p.firstLineIndentCm}cm`);
+    dataAttrs.push(`data-first-indent="${p.firstLineIndentCm}"`);
+  }
+  if (typeof p.leftIndentCm === 'number') {
+    styles.push(`padding-left: ${p.leftIndentCm}cm`);
+    dataAttrs.push(`data-left-indent="${p.leftIndentCm}"`);
+  }
+  if (typeof p.rightIndentCm === 'number') {
+    styles.push(`padding-right: ${p.rightIndentCm}cm`);
+    dataAttrs.push(`data-right-indent="${p.rightIndentCm}"`);
+  }
+  if (typeof p.letterSpacingEm === 'number') {
+    styles.push(`letter-spacing: ${p.letterSpacingEm}em`);
+    dataAttrs.push(`data-letter-spacing="${p.letterSpacingEm}"`);
+  }
+  const parts = [...dataAttrs];
+  if (styles.length > 0) parts.push(`style="${styles.join('; ')};"`);
+  return parts.length > 0 ? ` ${parts.join(' ')}` : '';
+}
+
+function extractBlockPrecisionFromEl(el: HTMLElement): ParagraphPrecisionProps | null {
+  const alignRaw = (el.style?.textAlign || '').trim();
+  const textAlign =
+    alignRaw === 'left' || alignRaw === 'center' || alignRaw === 'right' || alignRaw === 'justify'
+      ? (alignRaw as TextAlignMode)
+      : undefined;
+  const lineHeight =
+    parseNumCss(el.getAttribute('data-line-height') || '', '') ??
+    parseNumCss(el.style?.lineHeight || '', '');
+  const spaceBeforePt =
+    parseNumCss(el.getAttribute('data-space-before') || '', '') ??
+    parseNumCss(el.style?.marginTop || '', 'pt');
+  const spaceAfterPt =
+    parseNumCss(el.getAttribute('data-space-after') || '', '') ??
+    parseNumCss(el.style?.marginBottom || '', 'pt');
+  const firstLineIndentCm =
+    parseNumCss(el.getAttribute('data-first-indent') || '', '') ??
+    parseNumCss(el.style?.textIndent || '', 'cm');
+  const leftIndentCm =
+    parseNumCss(el.getAttribute('data-left-indent') || '', '') ??
+    parseNumCss(el.style?.paddingLeft || '', 'cm');
+  const rightIndentCm =
+    parseNumCss(el.getAttribute('data-right-indent') || '', '') ??
+    parseNumCss(el.style?.paddingRight || '', 'cm');
+  const letterSpacingEm =
+    parseNumCss(el.getAttribute('data-letter-spacing') || '', '') ??
+    parseNumCss(el.style?.letterSpacing || '', 'em');
+
+  return sanitizePrecisionObj({
+    textAlign,
+    lineHeight,
+    spaceBeforePt,
+    spaceAfterPt,
+    firstLineIndentCm,
+    leftIndentCm,
+    rightIndentCm,
+    letterSpacingEm,
+  });
+}
+
+function extractBlockPrecisionFromAttrsStr(attrs: string): ParagraphPrecisionProps | null {
+  if (!attrs) return null;
+  const pickData = (name: string): number | null => {
+    const m = new RegExp(`${name}="(-?[0-9]+(?:\\.[0-9]+)?)"`, 'i').exec(attrs);
+    return m ? Number(m[1]) : null;
+  };
+  const alignM = /text-align:\s*(left|center|right|justify)/i.exec(attrs);
+  const styleVal = (prop: string, unit: string): number | null => {
+    const rx = unit
+      ? new RegExp(`${prop}:\\s*(-?[0-9]+(?:\\.[0-9]+)?)\\s*${unit}`, 'i')
+      : new RegExp(`${prop}:\\s*(-?[0-9]+(?:\\.[0-9]+)?)`, 'i');
+    const m = rx.exec(attrs);
+    return m ? Number(m[1]) : null;
+  };
+  return sanitizePrecisionObj({
+    textAlign: alignM?.[1]?.toLowerCase(),
+    lineHeight: pickData('data-line-height') ?? styleVal('line-height', ''),
+    spaceBeforePt: pickData('data-space-before') ?? styleVal('margin-top', 'pt'),
+    spaceAfterPt: pickData('data-space-after') ?? styleVal('margin-bottom', 'pt'),
+    firstLineIndentCm: pickData('data-first-indent') ?? styleVal('text-indent', 'cm'),
+    leftIndentCm: pickData('data-left-indent') ?? styleVal('padding-left', 'cm'),
+    rightIndentCm: pickData('data-right-indent') ?? styleVal('padding-right', 'cm'),
+    letterSpacingEm: pickData('data-letter-spacing') ?? styleVal('letter-spacing', 'em'),
+  });
+}
+
+function formatPstyleComment(p: ParagraphPrecisionProps | null): string {
+  return p ? `<!-- pstyle:${JSON.stringify(p)} -->\n` : '';
+}
+
 export function markdownToHtml(md: string): string {
   const lines = (md || '').replace(/\r\n/g, '\n').split('\n');
   const blocks: string[] = [];
   let i = 0;
+  let pendingPstyle: ParagraphPrecisionProps | null = null;
+  let pendingTableMeta: { id?: string; caption?: string } | null = null;
+  let pendingFigId: string | null = null;
 
   while (i < lines.length) {
     const line = lines[i];
 
     // Blank line
     if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    // Per-paragraph / heading precision metadata comment
+    const pstyleMatch = line.match(/^\s*<!--\s*pstyle:(\{.*\})\s*-->\s*$/i);
+    if (pstyleMatch) {
+      try {
+        const parsed = JSON.parse(pstyleMatch[1]) as Record<string, unknown>;
+        pendingPstyle = sanitizePrecisionObj(parsed);
+      } catch {
+        pendingPstyle = null;
+      }
+      i++;
+      continue;
+    }
+
+    // Table caption & ID metadata comment
+    const tblMetaMatch = line.match(/^\s*<!--\s*tbl-meta:(\{.*\})\s*-->\s*$/i);
+    if (tblMetaMatch) {
+      try {
+        const parsed = JSON.parse(tblMetaMatch[1]) as { id?: string; caption?: string };
+        pendingTableMeta = {
+          id: typeof parsed.id === 'string' ? parsed.id : undefined,
+          caption: typeof parsed.caption === 'string' ? parsed.caption : undefined,
+        };
+      } catch {
+        pendingTableMeta = null;
+      }
+      i++;
+      continue;
+    }
+
+    // Figure ID metadata comment
+    const figMetaMatch = line.match(/^\s*<!--\s*fig-meta:(\{.*\})\s*-->\s*$/i);
+    if (figMetaMatch) {
+      try {
+        const parsed = JSON.parse(figMetaMatch[1]) as { id?: string };
+        pendingFigId = typeof parsed.id === 'string' ? parsed.id : null;
+      } catch {
+        pendingFigId = null;
+      }
       i++;
       continue;
     }
@@ -288,7 +558,9 @@ export function markdownToHtml(md: string): string {
     const hMatch = line.match(/^(#{1,6})\s+(.+)$/);
     if (hMatch) {
       const lvl = hMatch[1].length;
-      blocks.push(`<h${lvl}>${renderInlineMarkdown(hMatch[2].trim())}</h${lvl}>`);
+      const attrStr = precisionToHtmlAttrString(pendingPstyle);
+      pendingPstyle = null;
+      blocks.push(`<h${lvl}${attrStr}>${renderInlineMarkdown(hMatch[2].trim())}</h${lvl}>`);
       i++;
       continue;
     }
@@ -314,7 +586,14 @@ export function markdownToHtml(md: string): string {
               )
               .join('')}</tbody>`
           : '';
-      blocks.push(`<table>${thead}${tbody}</table>`);
+      const tblAttrs = [
+        pendingTableMeta?.id ? `data-table-id="${escapeHtml(pendingTableMeta.id)}"` : '',
+        pendingTableMeta?.caption ? `data-caption="${escapeHtml(pendingTableMeta.caption)}"` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      pendingTableMeta = null;
+      blocks.push(`<table${tblAttrs ? ` ${tblAttrs}` : ''}>${thead}${tbody}</table>`);
       continue;
     }
 
@@ -416,6 +695,7 @@ export function markdownToHtml(md: string): string {
       !/^```/.test(lines[i]) &&
       !/^#{1,6}\s+/.test(lines[i]) &&
       !/^\s*(---|\*\*\*|___)\s*$/.test(lines[i]) &&
+      !/^\s*<!--\s*(?:pstyle:|pagebreak)/i.test(lines[i]) &&
       !/^\s*>\s?/.test(lines[i]) &&
       !/^\s*[-*+]\s+/.test(lines[i]) &&
       !/^\s*\d+\.\s+/.test(lines[i])
@@ -424,7 +704,16 @@ export function markdownToHtml(md: string): string {
       i++;
     }
     if (paraLines.length > 0) {
-      blocks.push(`<p>${renderInlineMarkdown(paraLines.join(' '))}</p>`);
+      const attrStr = precisionToHtmlAttrString(pendingPstyle);
+      const figIdAttr = pendingFigId ? ` data-figure-id="${escapeHtml(pendingFigId)}"` : '';
+      pendingPstyle = null;
+      pendingFigId = null;
+      pendingTableMeta = null;
+      blocks.push(`<p${attrStr}${figIdAttr}>${renderInlineMarkdown(paraLines.join(' '))}</p>`);
+    } else {
+      pendingPstyle = null;
+      pendingFigId = null;
+      pendingTableMeta = null;
     }
   }
 
@@ -493,6 +782,11 @@ function inlineNodeToMd(node: Node): string {
     case 'span':
     case 'sup': {
       const dt = el.getAttribute('data-type');
+      if (dt === 'cross-ref') {
+        const tType = el.getAttribute('data-target-type') === 'table' ? 'tbl' : 'fig';
+        const tId = el.getAttribute('data-target-id') || '1';
+        return `[@${tType}:${tId}]`;
+      }
       if (dt === 'citation') {
         const key = el.getAttribute('data-cite-key') || 'ref';
         const loc = el.getAttribute('data-locator') || '';
@@ -512,6 +806,27 @@ function inlineNodeToMd(node: Node): string {
       }
       if (el.tagName.toLowerCase() === 'sup') {
         return `<sup>${inlineChildrenToMd(el)}</sup>`;
+      }
+      const fsAttr = el.getAttribute('data-font-size');
+      const styleFsMatch = /^([0-9]+(?:\.[0-9]+)?)\s*pt$/i.exec((el.style?.fontSize || '').trim());
+      const fsPt = Number(fsAttr || styleFsMatch?.[1]);
+      const validPt = Number.isFinite(fsPt) && fsPt >= 6 && fsPt <= 96 ? fsPt : null;
+      const fam = sanitizeFontFamilyName(
+        el.getAttribute('data-font-family') || el.style?.fontFamily || ''
+      );
+      if (validPt || fam) {
+        const attrParts: string[] = [];
+        const styleParts: string[] = [];
+        if (fam) {
+          attrParts.push(`data-font-family="${fam}"`);
+          styleParts.push(`font-family: ${fam}`);
+        }
+        if (validPt) {
+          attrParts.push(`data-font-size="${validPt}"`);
+          styleParts.push(`font-size: ${validPt}pt`);
+        }
+        attrParts.push(`style="${styleParts.join('; ')};"`);
+        return `<span ${attrParts.join(' ')}>${inlineChildrenToMd(el)}</span>`;
       }
       return inlineChildrenToMd(el);
     }
@@ -579,7 +894,8 @@ function blockNodeToMd(node: Node): string {
   if (/^h[1-6]$/.test(tag)) {
     const level = Number(tag[1]);
     const text = inlineChildrenToMd(el).replace(/\s+/g, ' ').trim();
-    return text ? `${'#'.repeat(level)} ${text}` : '';
+    const pstyle = extractBlockPrecisionFromEl(el);
+    return text ? `${formatPstyleComment(pstyle)}${'#'.repeat(level)} ${text}` : '';
   }
 
   if (tag === 'div') {
@@ -590,15 +906,18 @@ function blockNodeToMd(node: Node): string {
       return `$$\n${latex}\n$$`;
     }
     if (dt === 'chart-figure') {
+      const figId = el.getAttribute('data-figure-id') || '';
       const caption = el.getAttribute('data-caption') || 'Figura';
       const src = el.getAttribute('data-svg') || el.querySelector('img')?.getAttribute('src') || '';
-      return src ? `![${caption}](${src})` : `> [Figura: ${caption}]`;
+      const prefix = figId ? `<!-- fig-meta:${JSON.stringify({ id: figId })} -->\n` : '';
+      return prefix + (src ? `![${caption}](${src})` : `> [Figura: ${caption}]`);
     }
   }
 
   if (tag === 'p' || tag === 'div') {
     const text = inlineChildrenToMd(el).trim();
-    return text;
+    const pstyle = tag === 'p' ? extractBlockPrecisionFromEl(el) : null;
+    return text ? `${formatPstyleComment(pstyle)}${text}` : '';
   }
 
   if (tag === 'hr') {
@@ -643,7 +962,13 @@ function blockNodeToMd(node: Node): string {
     const header = `| ${norm[0].join(' | ')} |`;
     const sep = `| ${Array.from({ length: colCount }, () => '---').join(' | ')} |`;
     const body = norm.slice(1).map((r) => `| ${r.join(' | ')} |`);
-    return [header, sep, ...body].join('\n');
+    const tableId = el.getAttribute('data-table-id') || '';
+    const caption = el.getAttribute('data-caption') || el.querySelector('caption')?.textContent?.trim() || '';
+    const metaComment =
+      tableId || caption
+        ? `<!-- tbl-meta:${JSON.stringify({ id: tableId || undefined, caption: caption || undefined })} -->\n`
+        : '';
+    return metaComment + [header, sep, ...body].join('\n');
   }
 
   return inlineChildrenToMd(el).trim();
@@ -675,7 +1000,11 @@ export function htmlStringToMarkdown(html: string): string {
   });
 
   // Tables
-  out = out.replace(/<table[^>]*>([\s\S]*?)<\/table>/gi, (_m: string, tableInner: string) => {
+  out = out.replace(/<table([^>]*)>([\s\S]*?)<\/table>/gi, (_m: string, attrs: string, tableInner: string) => {
+    const idM = /data-table-id="([^"]*)"/i.exec(attrs);
+    const capM = /data-caption="([^"]*)"/i.exec(attrs) || /<caption[^>]*>([\s\S]*?)<\/caption>/i.exec(tableInner);
+    const tblId = idM?.[1]?.trim() || '';
+    const tblCap = capM?.[1]?.replace(/<[^>]+>/g, '').trim() || '';
     const trMatches = Array.from(tableInner.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi));
     const rows: string[][] = trMatches.map((trM) => {
       const cellMatches = Array.from(trM[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi));
@@ -687,7 +1016,11 @@ export function htmlStringToMarkdown(html: string): string {
     const header = `| ${pad(rows[0]).join(' | ')} |`;
     const sep = `| ${Array.from({ length: cols }, () => '---').join(' | ')} |`;
     const rest = rows.slice(1).map((r) => `| ${pad(r).join(' | ')} |`);
-    return `\n\n${[header, sep, ...rest].join('\n')}\n\n`;
+    const metaComment =
+      tblId || tblCap
+        ? `<!-- tbl-meta:${JSON.stringify({ id: tblId || undefined, caption: tblCap || undefined })} -->\n`
+        : '';
+    return `\n\n${metaComment}${[header, sep, ...rest].join('\n')}\n\n`;
   });
 
   // Task lists
@@ -714,8 +1047,9 @@ export function htmlStringToMarkdown(html: string): string {
   });
 
   // Headings
-  out = out.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_m, lvl, inner) => {
-    return `\n\n${'#'.repeat(Number(lvl))} ${stripInlineTagsToMd(inner).trim()}\n\n`;
+  out = out.replace(/<h([1-6])([^>]*)>([\s\S]*?)<\/h\1>/gi, (_m, lvl, attrs, inner) => {
+    const pstyle = extractBlockPrecisionFromAttrsStr(attrs);
+    return `\n\n${formatPstyleComment(pstyle)}${'#'.repeat(Number(lvl))} ${stripInlineTagsToMd(inner).trim()}\n\n`;
   });
 
   // Blockquotes
@@ -728,9 +1062,10 @@ export function htmlStringToMarkdown(html: string): string {
   out = out.replace(/<hr\s*\/?>/gi, '\n\n---\n\n');
 
   // Paragraphs
-  out = out.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, (_m, inner) => {
+  out = out.replace(/<p([^>]*)>([\s\S]*?)<\/p>/gi, (_m, attrs, inner) => {
     const txt = stripInlineTagsToMd(inner).trim();
-    return txt ? `\n\n${txt}\n\n` : '\n\n';
+    const pstyle = extractBlockPrecisionFromAttrsStr(attrs);
+    return txt ? `\n\n${formatPstyleComment(pstyle)}${txt}\n\n` : '\n\n';
   });
 
   out = stripInlineTagsToMd(out);
@@ -741,6 +1076,33 @@ export function htmlStringToMarkdown(html: string): string {
 
 function stripInlineTagsToMd(s: string): string {
   let out = s;
+  const pstyleComments: string[] = [];
+  out = out.replace(/<!--\s*(?:pstyle|tbl-meta|fig-meta):\{[\s\S]*?\}\s*-->/gi, (m) => {
+    const idx = pstyleComments.length;
+    pstyleComments.push(m);
+    return `@@PSTYLE_STRIP_${idx}@@`;
+  });
+  out = out.replace(/<span\b([^>]*data-type="cross-ref"[^>]*)>[\s\S]*?<\/span>/gi, (_m, attrs: string) => {
+    const tType = /data-target-type="table"/i.test(attrs) ? 'tbl' : 'fig';
+    const tIdM = /data-target-id="([^"]*)"/i.exec(attrs);
+    return `[@${tType}:${tIdM?.[1] || '1'}]`;
+  });
+  const fsTags: string[] = [];
+  const innerSpanRx = /<span\b([^>]*)>((?:(?!<span\b)[\s\S])*?)<\/span>/gi;
+  let spanPassChanged = true;
+  while (spanPassChanged) {
+    spanPassChanged = false;
+    out = out.replace(innerSpanRx, (_full, attrs: string, inner: string) => {
+      spanPassChanged = true;
+      const built = buildSafeFontSpanAttrs(attrs || '');
+      if (built) {
+        const idx = fsTags.length;
+        fsTags.push(`<span ${built}>${inner}</span>`);
+        return `@@FS_STRIP_${idx}@@`;
+      }
+      return inner;
+    });
+  }
   out = out.replace(/<br\s*\/?>/gi, '\n');
   out = out.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**');
   out = out.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*');
@@ -757,6 +1119,10 @@ function stripInlineTagsToMd(s: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&');
+  while (/@@FS_STRIP_(\d+)@@/.test(out)) {
+    out = out.replace(/@@FS_STRIP_(\d+)@@/g, (_m, idx) => fsTags[Number(idx)] ?? '');
+  }
+  out = out.replace(/@@PSTYLE_STRIP_(\d+)@@/g, (_m, idx) => pstyleComments[Number(idx)] ?? '');
   return out;
 }
 

@@ -21,13 +21,16 @@ import {
   Link as LinkIcon,
   List,
   ListOrdered,
+  Lock,
   MessageSquarePlus,
   Minus,
   Pilcrow,
   Quote,
   Redo2,
+  RotateCcw,
   Search,
   Sigma,
+  SlidersHorizontal,
   Strikethrough,
   Subscript,
   Superscript,
@@ -35,12 +38,27 @@ import {
   Underline,
   Undo2,
 } from 'lucide-react';
-import { DEFAULT_WORK_MODES } from '../data/academicCatalog';
-import type { OrthographyMode, TextAlignMode, WorkModeId } from '../types/editor';
+import {
+  ACADEMIC_FONT_FAMILIES,
+  DEFAULT_WORK_MODES,
+  resolveAcademicFontCss,
+  WORD_FONT_SIZE_PT_OPTIONS,
+} from '../data/academicCatalog';
+import type {
+  AcademicStylePreset,
+  OrthographyMode,
+  ParagraphPrecisionProps,
+  TextAlignMode,
+  WorkModeId,
+} from '../types/editor';
+import { ParagraphInspectorPopover } from './ParagraphInspectorPopover';
 
 interface FormatToolbarProps {
   activeBlockTag: string;
   activeTextAlign: TextAlignMode;
+  activeFontSizePt?: number | null;
+  activeFontFamily?: string | null;
+  hasSelection?: boolean;
   activeFormats: {
     bold: boolean;
     italic: boolean;
@@ -52,8 +70,21 @@ interface FormatToolbarProps {
     highlight: boolean;
   };
   workMode: WorkModeId;
+  activeAcademicStyle?: AcademicStylePreset;
+  academicStyles?: AcademicStylePreset[];
+  onSelectAcademicStyle?: (styleId: string) => void;
+  onSelectAcademicFontFamily?: (fontFamily: string) => void;
+  onOpenAcademicStyleModal?: () => void;
+  activeParagraphProps?: ParagraphPrecisionProps;
+  activeParagraphMetrics?: {
+    words: number;
+    chars: number;
+    estimatedLines: number;
+    hasCustomOverrides: boolean;
+  };
+  onApplyParagraphProps?: (props: Partial<ParagraphPrecisionProps> | 'reset') => void;
+  onCaptureParagraphToStyle?: (props: ParagraphPrecisionProps) => void;
   orthography: OrthographyMode;
-  onChangeWorkMode: (m: WorkModeId) => void;
   onChangeOrthography: (o: OrthographyMode) => void;
   onExecCmd: (cmd: string, value?: string) => void;
   onToggleInlineCode: () => void;
@@ -76,10 +107,21 @@ interface FormatToolbarProps {
 export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   activeBlockTag,
   activeTextAlign,
+  activeFontSizePt = null,
+  activeFontFamily = null,
+  hasSelection = false,
   activeFormats,
   workMode,
+  activeAcademicStyle,
+  academicStyles = [],
+  onSelectAcademicStyle,
+  onSelectAcademicFontFamily,
+  onOpenAcademicStyleModal,
+  activeParagraphProps = {},
+  activeParagraphMetrics = { words: 0, chars: 0, estimatedLines: 1, hasCustomOverrides: false },
+  onApplyParagraphProps,
+  onCaptureParagraphToStyle,
   orthography,
-  onChangeWorkMode,
   onChangeOrthography,
   onExecCmd,
   onToggleInlineCode,
@@ -98,6 +140,43 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   onInsertPageBreak,
   onOpenSearch,
 }) => {
+  const isAcademicMode = !!DEFAULT_WORK_MODES.find((m) => m.id === workMode)?.isAcademic;
+  const [paraInspectorOpen, setParaInspectorOpen] = React.useState(false);
+  const paraInspectorBtnRef = React.useRef<HTMLButtonElement | null>(null);
+
+  const inheritedBlockPt = React.useMemo(() => {
+    if (!activeAcademicStyle) return 12;
+    if (activeBlockTag === 'H1') return activeAcademicStyle.h1Pt;
+    if (activeBlockTag === 'H2') return activeAcademicStyle.h2Pt;
+    if (activeBlockTag === 'H3') return activeAcademicStyle.h3Pt;
+    if (activeBlockTag === 'H4' || activeBlockTag === 'H5' || activeBlockTag === 'H6') {
+      return activeAcademicStyle.h4Pt;
+    }
+    if (activeBlockTag === 'BLOCKQUOTE') return activeAcademicStyle.longQuotePt;
+    return activeAcademicStyle.bodyPt;
+  }, [activeAcademicStyle, activeBlockTag]);
+
+  const effectiveDisplayPt = activeFontSizePt ?? inheritedBlockPt;
+  const effectiveFontFamily =
+    activeFontFamily || activeAcademicStyle?.fontFamily || 'Times New Roman';
+  const hasKnownFontFamily = ACADEMIC_FONT_FAMILIES.some(
+    (f) => f.id.toLowerCase() === effectiveFontFamily.toLowerCase()
+  );
+  const [fontSizeDraft, setFontSizeDraft] = React.useState<string>(String(effectiveDisplayPt));
+
+  React.useEffect(() => {
+    setFontSizeDraft(String(effectiveDisplayPt));
+  }, [effectiveDisplayPt]);
+
+  const commitFontSizeInput = (raw: string) => {
+    const parsed = Number(raw.replace(',', '.'));
+    if (Number.isFinite(parsed) && parsed >= 6 && parsed <= 96) {
+      onExecCmd('fontSize', String(Math.round(parsed * 2) / 2));
+    } else {
+      setFontSizeDraft(String(effectiveDisplayPt));
+    }
+  };
+
   const cmdBtnClass = (active = false) =>
     `p-1.5 rounded text-xs transition-colors cursor-pointer ${
       active
@@ -172,6 +251,261 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       >
         <Pilcrow className="w-3.5 h-3.5" />
       </button>
+
+      {/* MS Word Font Family, Size (pt) & Academic Style Controls — shown ONLY in Academic modes */}
+      {isAcademicMode && (
+        <>
+          <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+
+          {/* Font Family Selector (inline selection OR active academic style) */}
+          <div
+            className="inline-flex items-center rounded border overflow-hidden"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor:
+                activeFontFamily !== null ? 'var(--accent-ink)' : 'var(--border-hairline)',
+            }}
+            title={
+              hasSelection
+                ? `Aplicar tipo de letra ao texto selecionado (${effectiveFontFamily})`
+                : activeFontFamily !== null
+                ? `Fonte local no cursor: ${activeFontFamily} (clique em Repor para seguir o estilo)`
+                : `Tipo de letra do documento: ${effectiveFontFamily}`
+            }
+          >
+            <label htmlFor="fontFamilySelect" className="sr-only">
+              Selector de tipo de letra (fonte)
+            </label>
+            <select
+              id="fontFamilySelect"
+              value={effectiveFontFamily}
+              onChange={(e) => {
+                const chosen = e.target.value;
+                if (!chosen) return;
+                if (hasSelection) {
+                  onExecCmd('fontFamily', chosen);
+                } else if (activeFontFamily !== null) {
+                  onExecCmd('fontFamily', 'reset');
+                  onSelectAcademicFontFamily?.(chosen);
+                } else {
+                  onSelectAcademicFontFamily?.(chosen);
+                }
+              }}
+              className="px-2 py-1 text-xs bg-transparent cursor-pointer max-w-[162px] truncate outline-none"
+              style={{
+                color: 'var(--text-ink)',
+                fontFamily: resolveAcademicFontCss(effectiveFontFamily),
+              }}
+            >
+              {!hasKnownFontFamily && (
+                <option value={effectiveFontFamily}>{effectiveFontFamily}</option>
+              )}
+              <optgroup label="Com Serifa (Clássicas & Teses)">
+                {ACADEMIC_FONT_FAMILIES.filter((f) => f.category === 'serif').map((f) => (
+                  <option key={f.id} value={f.id} style={{ fontFamily: f.cssStack }}>
+                    {f.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Sem Serifa (ABNT / APA 7)">
+                {ACADEMIC_FONT_FAMILIES.filter((f) => f.category === 'sans').map((f) => (
+                  <option key={f.id} value={f.id} style={{ fontFamily: f.cssStack }}>
+                    {f.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Monoespaçada (Código & Anexos)">
+                {ACADEMIC_FONT_FAMILIES.filter((f) => f.category === 'mono').map((f) => (
+                  <option key={f.id} value={f.id} style={{ fontFamily: f.cssStack }}>
+                    {f.label}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+            {activeFontFamily !== null && (
+              <button
+                type="button"
+                aria-label="Repor fonte padrão do estilo"
+                title="Voltar à fonte padrão do estilo"
+                onClick={() => onExecCmd('fontFamily', 'reset')}
+                className="px-1 py-1 border-l text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                style={{ borderColor: 'var(--border-hairline)' }}
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          <div
+            className="inline-flex items-center rounded border overflow-hidden"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor:
+                activeFontSizePt !== null ? 'var(--accent-ink)' : 'var(--border-hairline)',
+            }}
+            title={
+              activeFontSizePt !== null
+                ? `Tamanho expresso: ${activeFontSizePt} pt (clique em Repor para seguir o estilo)`
+                : `Tamanho herdado do estilo (${effectiveDisplayPt} pt). Digite ou escolha outro tamanho em pt.`
+            }
+          >
+            <label htmlFor="fontSizePtInput" className="sr-only">
+              Tamanho da fonte em pontos (pt)
+            </label>
+            <input
+              id="fontSizePtInput"
+              type="number"
+              min={6}
+              max={96}
+              step={0.5}
+              value={fontSizeDraft}
+              onChange={(e) => setFontSizeDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitFontSizeInput(fontSizeDraft);
+                }
+              }}
+              onBlur={() => {
+                if (Number(fontSizeDraft) !== effectiveDisplayPt) {
+                  commitFontSizeInput(fontSizeDraft);
+                }
+              }}
+              className="w-11 px-1.5 py-1 text-xs text-right font-code bg-transparent outline-none"
+              style={{ color: 'var(--text-ink)' }}
+            />
+            <span className="text-[10px] text-[var(--text-subtle)] pr-1 select-none">pt</span>
+            <label htmlFor="fontSizePtSelect" className="sr-only">
+              Escolher tamanho predefinido em pontos
+            </label>
+            <select
+              id="fontSizePtSelect"
+              value={
+                activeFontSizePt !== null && WORD_FONT_SIZE_PT_OPTIONS.includes(activeFontSizePt)
+                  ? String(activeFontSizePt)
+                  : ''
+              }
+              onChange={(e) => {
+                if (e.target.value) {
+                  onExecCmd('fontSize', e.target.value);
+                }
+              }}
+              className="w-5 py-1 text-xs bg-transparent border-l cursor-pointer outline-none"
+              style={{
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--text-muted)',
+              }}
+              aria-label="Lista de tamanhos em pt"
+            >
+              <option value="">▾</option>
+              {WORD_FONT_SIZE_PT_OPTIONS.map((pt) => (
+                <option key={pt} value={pt}>
+                  {pt} pt
+                </option>
+              ))}
+              <option value="reset">Tamanho do estilo</option>
+            </select>
+            {activeFontSizePt !== null && (
+              <button
+                type="button"
+                aria-label="Repor tamanho padrão do estilo"
+                title="Voltar ao tamanho padrão do estilo"
+                onClick={() => onExecCmd('fontSize', 'reset')}
+                className="px-1 py-1 border-l text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                style={{ borderColor: 'var(--border-hairline)' }}
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          {academicStyles.length > 0 && onSelectAcademicStyle && (
+            <>
+              <label htmlFor="academicStyleSelect" className="sr-only">
+                Estilo Académico Guardado
+              </label>
+              <select
+                id="academicStyleSelect"
+                value={activeAcademicStyle?.id || ''}
+                onChange={(e) => onSelectAcademicStyle(e.target.value)}
+                title="Escolher estilo tipográfico guardado para o trabalho académico"
+                className="px-2 py-1 text-xs rounded border cursor-pointer max-w-[185px] truncate"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-ink)',
+                }}
+              >
+                {academicStyles.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.isBuiltIn ? st.name : `★ ${st.name}`}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+
+          {onOpenAcademicStyleModal && (
+            <button
+              type="button"
+              id="customizeAcademicStylesBtn"
+              onClick={onOpenAcademicStyleModal}
+              title="Definir, personalizar e guardar estilos académicos, parágrafos e micro-tipografia"
+              className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--accent-ink)',
+              }}
+            >
+              <SlidersHorizontal className="w-3 h-3 shrink-0" />
+              <span className="hidden xl:inline">Estilos…</span>
+            </button>
+          )}
+
+          {onApplyParagraphProps && (
+            <>
+              <button
+                ref={paraInspectorBtnRef}
+                type="button"
+                id="paragraphPrecisionBtn"
+                aria-expanded={paraInspectorOpen}
+                onClick={() => setParaInspectorOpen((prev) => !prev)}
+                title="Precisão de parágrafo (entrelinha decimal, avanço em cm, tracking óptico anti-viúva)"
+                className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                style={{
+                  backgroundColor: paraInspectorOpen ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  borderColor:
+                    paraInspectorOpen || activeParagraphMetrics.hasCustomOverrides
+                      ? 'var(--accent-ink)'
+                      : 'var(--border-hairline)',
+                  color:
+                    paraInspectorOpen || activeParagraphMetrics.hasCustomOverrides
+                      ? 'var(--accent-ink)'
+                      : 'var(--text-ink)',
+                }}
+              >
+                <Pilcrow className="w-3 h-3 shrink-0" />
+                <span className="hidden xl:inline">Parágrafo…</span>
+              </button>
+              <ParagraphInspectorPopover
+                open={paraInspectorOpen}
+                anchorRef={paraInspectorBtnRef}
+                activeBlockTag={activeBlockTag}
+                activeStyle={activeAcademicStyle}
+                paragraphProps={activeParagraphProps}
+                metrics={activeParagraphMetrics}
+                onClose={() => setParaInspectorOpen(false)}
+                onApplyParagraphProps={onApplyParagraphProps}
+                onCaptureToStyle={(props) => {
+                  onCaptureParagraphToStyle?.(props);
+                  setParaInspectorOpen(false);
+                }}
+              />
+            </>
+          )}
+        </>
+      )}
 
       <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
@@ -496,27 +830,21 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       </button>
 
       <div className="ml-auto flex items-center gap-1.5">
-        <label htmlFor="workModeSelect" className="sr-only">
-          Modo de trabalho
-        </label>
-        <select
-          id="workModeSelect"
-          value={workMode}
-          onChange={(e) => onChangeWorkMode(e.target.value as WorkModeId)}
-          title="Modo do Documento (Web vs Académico)"
-          className="px-2 py-1 text-[11px] rounded border cursor-pointer"
+        <span
+          id="workModeBadge"
+          title="Modo do documento (escolhido ao criar o arquivo; fixo durante a edição)"
+          className="px-2 py-1 text-[11px] rounded border inline-flex items-center gap-1 font-medium select-none"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
-            color: 'var(--text-ink)',
+            color: 'var(--text-muted)',
           }}
         >
-          {DEFAULT_WORK_MODES.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.shortName}
-            </option>
-          ))}
-        </select>
+          <Lock className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
+          <span>
+            {(DEFAULT_WORK_MODES.find((m) => m.id === workMode) || DEFAULT_WORK_MODES[0]).shortName}
+          </span>
+        </span>
 
         <label htmlFor="orthographySelect" className="sr-only">
           Acordo Ortográfico

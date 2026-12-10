@@ -1,10 +1,12 @@
 import type {
   AcademicMeta,
+  AcademicStylePreset,
   CitationStyleId,
   CslReference,
   InstitutionProfile,
   JuryQuestion,
   MethodologyDefinition,
+  PhaseWritingGuide,
   ProjectCompass,
   ProjectConfig,
   SourceRef,
@@ -1336,10 +1338,412 @@ export const DEFAULT_PROJECT_COMPASS = (): ProjectCompass => ({
   scopeBoundary: 'Foco em áreas metropolitanas com mais de 500 mil habitantes na última década.',
 });
 
+export const WORD_FONT_SIZE_PT_OPTIONS: number[] = [
+  8, 9, 10, 10.5, 11, 12, 13, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48,
+];
+
+export interface AcademicFontOption {
+  id: string;
+  label: string;
+  category: 'serif' | 'sans' | 'mono';
+  hint: string;
+  cssStack: string;
+}
+
+export const ACADEMIC_FONT_FAMILIES: AcademicFontOption[] = [
+  // Com Serifa (Normas Clássicas, Teses & Humanidades)
+  {
+    id: 'Times New Roman',
+    label: 'Times New Roman',
+    category: 'serif',
+    hint: 'ABNT / APA / NP — Clássica',
+    cssStack: "'Times New Roman', 'Tinos', 'Liberation Serif', Times, serif",
+  },
+  {
+    id: 'Georgia',
+    label: 'Georgia',
+    category: 'serif',
+    hint: 'APA 7 — Leitura em ecrã',
+    cssStack: "Georgia, 'Source Serif 4', serif",
+  },
+  {
+    id: 'Garamond',
+    label: 'Garamond',
+    category: 'serif',
+    hint: 'Humanidades & Teses',
+    cssStack: "Garamond, 'EB Garamond', Georgia, serif",
+  },
+  {
+    id: 'Cambria',
+    label: 'Cambria',
+    category: 'serif',
+    hint: 'MS Word & Equações',
+    cssStack: "Cambria, 'Caladea', Georgia, serif",
+  },
+  {
+    id: 'Palatino Linotype',
+    label: 'Palatino Linotype',
+    category: 'serif',
+    hint: 'Direito, Filosofia & Teses',
+    cssStack: "'Palatino Linotype', 'Book Antiqua', Palatino, 'EB Garamond', Georgia, serif",
+  },
+  {
+    id: 'Book Antiqua',
+    label: 'Book Antiqua',
+    category: 'serif',
+    hint: 'Editorial clássica',
+    cssStack: "'Book Antiqua', 'Palatino Linotype', Palatino, Georgia, serif",
+  },
+  {
+    id: 'Bookman Old Style',
+    label: 'Bookman Old Style',
+    category: 'serif',
+    hint: 'Monografias tradicionais',
+    cssStack: "'Bookman Old Style', 'URW Bookman', Georgia, serif",
+  },
+  {
+    id: 'Century Schoolbook',
+    label: 'Century Schoolbook',
+    category: 'serif',
+    hint: 'Editorial científica',
+    cssStack: "'Century Schoolbook', 'C059', Georgia, serif",
+  },
+  {
+    id: 'Latin Modern Roman',
+    label: 'Latin Modern Roman (LaTeX)',
+    category: 'serif',
+    hint: 'Exatas & Engenharia (LaTeX)',
+    cssStack: "'Latin Modern Roman', 'Computer Modern', 'Source Serif 4', Georgia, serif",
+  },
+  {
+    id: 'Source Serif 4',
+    label: 'Source Serif 4',
+    category: 'serif',
+    hint: 'Editorial moderna',
+    cssStack: "'Source Serif 4', Georgia, serif",
+  },
+
+  // Sem Serifa (ABNT, APA 7, Relatórios & Engenharia)
+  {
+    id: 'Arial',
+    label: 'Arial',
+    category: 'sans',
+    hint: 'ABNT / APA 7',
+    cssStack: "Arial, 'Arimo', 'Liberation Sans', Helvetica, sans-serif",
+  },
+  {
+    id: 'Calibri',
+    label: 'Calibri',
+    category: 'sans',
+    hint: 'APA 7 / MS Word padrão',
+    cssStack: "Calibri, 'Carlito', 'Plus Jakarta Sans', sans-serif",
+  },
+  {
+    id: 'Verdana',
+    label: 'Verdana',
+    category: 'sans',
+    hint: 'Alta legibilidade',
+    cssStack: "Verdana, Geneva, 'Plus Jakarta Sans', sans-serif",
+  },
+  {
+    id: 'Tahoma',
+    label: 'Tahoma',
+    category: 'sans',
+    hint: 'Compacta / Tabelas',
+    cssStack: "Tahoma, Geneva, 'Plus Jakarta Sans', sans-serif",
+  },
+  {
+    id: 'Trebuchet MS',
+    label: 'Trebuchet MS',
+    category: 'sans',
+    hint: 'Sem serifa humanista',
+    cssStack: "'Trebuchet MS', 'Plus Jakarta Sans', sans-serif",
+  },
+  {
+    id: 'Lucida Sans Unicode',
+    label: 'Lucida Sans Unicode',
+    category: 'sans',
+    hint: 'APA 7 oficial',
+    cssStack: "'Lucida Sans Unicode', 'Lucida Grande', 'Plus Jakarta Sans', sans-serif",
+  },
+  {
+    id: 'Segoe UI',
+    label: 'Segoe UI',
+    category: 'sans',
+    hint: 'Relatórios técnicos',
+    cssStack: "'Segoe UI', 'Plus Jakarta Sans', sans-serif",
+  },
+  {
+    id: 'Helvetica',
+    label: 'Helvetica',
+    category: 'sans',
+    hint: 'Engenharia & Design',
+    cssStack: "Helvetica, Arial, 'Arimo', sans-serif",
+  },
+  {
+    id: 'Plus Jakarta Sans',
+    label: 'Plus Jakarta Sans',
+    category: 'sans',
+    hint: 'Contemporânea',
+    cssStack: "'Plus Jakarta Sans', Arial, sans-serif",
+  },
+
+  // Monoespaçada (Código & Anexos)
+  {
+    id: 'Courier New',
+    label: 'Courier New',
+    category: 'mono',
+    hint: 'Anexos & algoritmos',
+    cssStack: "'Courier New', 'JetBrains Mono', monospace",
+  },
+];
+
+export function resolveAcademicFontCss(fontId?: string | null): string {
+  const clean = (fontId || '').trim();
+  const match = ACADEMIC_FONT_FAMILIES.find(
+    (f) => f.id.toLowerCase() === clean.toLowerCase()
+  );
+  if (match) return match.cssStack;
+  if (clean) return `"${clean.replace(/"/g, '')}", 'Source Serif 4', Georgia, serif`;
+  return "'Times New Roman', 'Tinos', Times, serif";
+}
+
+export const DEFAULT_ACADEMIC_STYLE_PRESETS: AcademicStylePreset[] = [
+  {
+    id: 'acad-style-classic-12',
+    name: 'Académico Clássico (Times · 12 pt)',
+    description: 'Hierarquia tradicional universitária: Capa 16 pt, H1 14 pt, H2 13 pt, Corpo 12 pt, Citação/Nota 10 pt.',
+    isBuiltIn: true,
+    fontFamily: 'Times New Roman',
+    lineSpacing: 1.5,
+    bodyPt: 12,
+    h1Pt: 14,
+    h2Pt: 13,
+    h3Pt: 12,
+    h4Pt: 12,
+    coverTitlePt: 16,
+    longQuotePt: 10,
+    footnotePt: 10,
+    h1Bold: true,
+    h1Uppercase: false,
+    h1Centered: false,
+    h1BorderBottom: true,
+    h1SpaceBeforePt: 18,
+    h1SpaceAfterPt: 8,
+    h2SpaceBeforePt: 14,
+    h2SpaceAfterPt: 6,
+    defaultTextAlign: 'justify',
+    firstLineIndentCm: 1.25,
+    firstParaNoIndentAfterHeading: false,
+    paragraphSpaceBeforePt: 0,
+    paragraphSpaceAfterPt: 6,
+    longQuoteIndentCm: 4.0,
+    longQuoteLineSpacing: 1.0,
+    bodyLetterSpacingEm: 0,
+    headingLetterSpacingEm: -0.01,
+    hyphensAuto: true,
+    textWrapPretty: true,
+    numeralStyle: 'tabular',
+    dropCapFirstParagraph: false,
+    measureMaxCh: 0,
+  },
+  {
+    id: 'acad-style-abnt-arial',
+    name: 'ABNT NBR 14724 (Arial · 12 / 10 pt)',
+    description: 'Padrão ABNT em Arial: Capa e H1 em maiúsculas 12 pt, Corpo 12 pt (1,5), Citação longa e notas em 10 pt.',
+    isBuiltIn: true,
+    fontFamily: 'Arial',
+    lineSpacing: 1.5,
+    bodyPt: 12,
+    h1Pt: 12,
+    h2Pt: 12,
+    h3Pt: 12,
+    h4Pt: 12,
+    coverTitlePt: 14,
+    longQuotePt: 10,
+    footnotePt: 10,
+    h1Bold: true,
+    h1Uppercase: true,
+    h1Centered: false,
+    h1BorderBottom: false,
+    h1SpaceBeforePt: 18,
+    h1SpaceAfterPt: 12,
+    h2SpaceBeforePt: 14,
+    h2SpaceAfterPt: 8,
+    defaultTextAlign: 'justify',
+    firstLineIndentCm: 1.25,
+    firstParaNoIndentAfterHeading: false,
+    paragraphSpaceBeforePt: 0,
+    paragraphSpaceAfterPt: 0,
+    longQuoteIndentCm: 4.0,
+    longQuoteLineSpacing: 1.0,
+    bodyLetterSpacingEm: 0,
+    headingLetterSpacingEm: 0.02,
+    hyphensAuto: true,
+    textWrapPretty: true,
+    numeralStyle: 'tabular',
+    dropCapFirstParagraph: false,
+    measureMaxCh: 0,
+  },
+  {
+    id: 'acad-style-abnt-times',
+    name: 'ABNT Clássica (Times · 12 / 10 pt)',
+    description: 'Padrão ABNT em Times New Roman: Corpo 12 pt, H1–H4 12 pt, Citação +3 linhas e notas 10 pt.',
+    isBuiltIn: true,
+    fontFamily: 'Times New Roman',
+    lineSpacing: 1.5,
+    bodyPt: 12,
+    h1Pt: 12,
+    h2Pt: 12,
+    h3Pt: 12,
+    h4Pt: 12,
+    coverTitlePt: 14,
+    longQuotePt: 10,
+    footnotePt: 10,
+    h1Bold: true,
+    h1Uppercase: true,
+    h1Centered: false,
+    h1BorderBottom: false,
+    h1SpaceBeforePt: 18,
+    h1SpaceAfterPt: 12,
+    h2SpaceBeforePt: 14,
+    h2SpaceAfterPt: 8,
+    defaultTextAlign: 'justify',
+    firstLineIndentCm: 1.25,
+    firstParaNoIndentAfterHeading: false,
+    paragraphSpaceBeforePt: 0,
+    paragraphSpaceAfterPt: 0,
+    longQuoteIndentCm: 4.0,
+    longQuoteLineSpacing: 1.0,
+    bodyLetterSpacingEm: 0,
+    headingLetterSpacingEm: 0.02,
+    hyphensAuto: true,
+    textWrapPretty: true,
+    numeralStyle: 'tabular',
+    dropCapFirstParagraph: false,
+    measureMaxCh: 0,
+  },
+  {
+    id: 'acad-style-apa7-times',
+    name: 'APA 7.ª Edição (Times · 12 pt uniforme)',
+    description: 'Tudo a 12 pt com entrelinha dupla 2.0 (títulos diferenciados por negrito/itálico/centramento).',
+    isBuiltIn: true,
+    fontFamily: 'Times New Roman',
+    lineSpacing: 2.0,
+    bodyPt: 12,
+    h1Pt: 12,
+    h2Pt: 12,
+    h3Pt: 12,
+    h4Pt: 12,
+    coverTitlePt: 14,
+    longQuotePt: 12,
+    footnotePt: 10,
+    h1Bold: true,
+    h1Uppercase: false,
+    h1Centered: true,
+    h1BorderBottom: false,
+    h1SpaceBeforePt: 12,
+    h1SpaceAfterPt: 6,
+    h2SpaceBeforePt: 12,
+    h2SpaceAfterPt: 6,
+    defaultTextAlign: 'left',
+    firstLineIndentCm: 1.27,
+    firstParaNoIndentAfterHeading: false,
+    paragraphSpaceBeforePt: 0,
+    paragraphSpaceAfterPt: 0,
+    longQuoteIndentCm: 1.27,
+    longQuoteLineSpacing: 2.0,
+    bodyLetterSpacingEm: 0,
+    headingLetterSpacingEm: 0,
+    hyphensAuto: false,
+    textWrapPretty: true,
+    numeralStyle: 'tabular',
+    dropCapFirstParagraph: false,
+    measureMaxCh: 0,
+  },
+  {
+    id: 'acad-style-apa7-calibri',
+    name: 'APA 7.ª Edição (Calibri · 11 pt)',
+    description: 'Padrão sem serifa APA 7: Corpo e títulos em 11 pt (2.0), Capa 13 pt, Notas 9 pt.',
+    isBuiltIn: true,
+    fontFamily: 'Calibri',
+    lineSpacing: 2.0,
+    bodyPt: 11,
+    h1Pt: 11,
+    h2Pt: 11,
+    h3Pt: 11,
+    h4Pt: 11,
+    coverTitlePt: 13,
+    longQuotePt: 11,
+    footnotePt: 9,
+    h1Bold: true,
+    h1Uppercase: false,
+    h1Centered: true,
+    h1BorderBottom: false,
+    h1SpaceBeforePt: 12,
+    h1SpaceAfterPt: 6,
+    h2SpaceBeforePt: 12,
+    h2SpaceAfterPt: 6,
+    defaultTextAlign: 'left',
+    firstLineIndentCm: 1.27,
+    firstParaNoIndentAfterHeading: false,
+    paragraphSpaceBeforePt: 0,
+    paragraphSpaceAfterPt: 0,
+    longQuoteIndentCm: 1.27,
+    longQuoteLineSpacing: 2.0,
+    bodyLetterSpacingEm: 0,
+    headingLetterSpacingEm: 0,
+    hyphensAuto: false,
+    textWrapPretty: true,
+    numeralStyle: 'tabular',
+    dropCapFirstParagraph: false,
+    measureMaxCh: 0,
+  },
+  {
+    id: 'acad-style-tese-europeia',
+    name: 'Tese / Dissertação PT (Times · 18 / 14 / 12 / 10 pt)',
+    description: 'Escala editorial para teses europeias: 1.º parágrafo sem recuo, justificação com hifenização anti-rios e prevenção de viúvas.',
+    isBuiltIn: true,
+    fontFamily: 'Times New Roman',
+    lineSpacing: 1.45,
+    bodyPt: 12,
+    h1Pt: 16,
+    h2Pt: 14,
+    h3Pt: 12,
+    h4Pt: 12,
+    coverTitlePt: 18,
+    longQuotePt: 10,
+    footnotePt: 10,
+    h1Bold: true,
+    h1Uppercase: false,
+    h1Centered: false,
+    h1BorderBottom: true,
+    h1SpaceBeforePt: 24,
+    h1SpaceAfterPt: 10,
+    h2SpaceBeforePt: 16,
+    h2SpaceAfterPt: 6,
+    defaultTextAlign: 'justify',
+    firstLineIndentCm: 1.0,
+    firstParaNoIndentAfterHeading: true,
+    paragraphSpaceBeforePt: 0,
+    paragraphSpaceAfterPt: 4,
+    longQuoteIndentCm: 2.5,
+    longQuoteLineSpacing: 1.15,
+    bodyLetterSpacingEm: 0,
+    headingLetterSpacingEm: -0.015,
+    hyphensAuto: true,
+    textWrapPretty: true,
+    numeralStyle: 'oldstyle',
+    dropCapFirstParagraph: false,
+    measureMaxCh: 68,
+  },
+];
+
 export const DEFAULT_PROJECT_CONFIG = (): ProjectConfig => ({
   mode: 'web',
   methodology: 'revisao-narrativa',
   profileId: 'apa-7-student',
+  academicStyleId: 'acad-style-classic-12',
   citationStyle: 'apa-7',
   language: 'pt-PT',
   orthography: 'ao90',
@@ -1392,6 +1796,219 @@ export const INITIAL_SAMPLE_CITATIONS: CslReference[] = [
   },
 ];
 
+export const PHASE_WRITING_FLOWS: PhaseWritingGuide[] = [
+  {
+    id: 'introducao',
+    order: 1,
+    title: '1. Introdução (Modelo CARS · Swales)',
+    shortTitle: 'Introdução',
+    goalSummary:
+      'Conduzir o leitor do contexto amplo até à lacuna específica (nicho) e declarar o objetivo, a questão de partida e o desenho do estudo.',
+    recommendedVerbs: ['contextualiza', 'investiga', 'delimita', 'propõe', 'examina'],
+    essentialMoves: [
+      'Movimento 1 — Território: relevância do tema e síntese breve do que a literatura já sabe.',
+      'Movimento 2 — Nicho: lacuna empírica, divergência teórica ou limite metodológico prévio.',
+      'Movimento 3 — Ocupar o Nicho: objetivo geral, objetivos específicos/hipóteses e organização das secções.',
+    ],
+    starters: [
+      {
+        label: 'Território (Relevância)',
+        text: 'Nos últimos anos, a investigação sobre [...] tem assumido relevância crescente devido ao impacto em [...].',
+      },
+      {
+        label: 'Nicho (Lacuna)',
+        text: 'Contudo, os estudos prévios concentraram-se maioritariamente em [...], permanecendo pouco explorada a relação entre [...] e [...].',
+      },
+      {
+        label: 'Objetivo (Ocupar Nicho)',
+        text: 'Face a essa lacuna, o presente trabalho tem como objetivo geral analisar [...] através de uma abordagem [...].',
+      },
+    ],
+    avoidPitfalls: [
+      'Evitar abrir com generalidades históricas remotas ("Desde os primórdios da humanidade...").',
+      'Não apresentar resultados finais nem conclusões prematuras antes de justificar o problema.',
+    ],
+    diagnosticQuestion:
+      'O problema, a lacuna científica e o objetivo estão explícitos nos primeiros 3–5 parágrafos?',
+    sourceRef: SOURCE_REFS.SWALES_CARS,
+  },
+  {
+    id: 'referencial',
+    order: 2,
+    title: '2. Enquadramento Teórico / Revisão da Literatura',
+    shortTitle: 'Enquadramento',
+    goalSummary:
+      'Construir um diálogo temático crítico entre autores e conceitos operacionais — evitando listagens cronológicas desconexas.',
+    recommendedVerbs: ['articula', 'contrasta', 'conceitua', 'converge', 'problematiza'],
+    essentialMoves: [
+      'Definir conceitos nucleares e dimensões operacionais que serão medidas ou analisadas.',
+      'Agrupar estudos por eixos temáticos ou tensões teóricas (síntese comparativa, não fichamento colado).',
+      'Explicitar como o quadro teórico escolhido sustenta diretamente as hipóteses ou categorias de análise.',
+    ],
+    starters: [
+      {
+        label: 'Definição operacional',
+        text: 'Para efeitos deste estudo, adota-se a definição de [...], compreendida em três dimensões analíticas: [...].',
+      },
+      {
+        label: 'Diálogo crítico entre autores',
+        text: 'Enquanto Autor A (Ano) enfatiza [...], Autor B (Ano) argumenta que [...]; essa tensão sugere que [...].',
+      },
+      {
+        label: 'Ponte para a metodologia',
+        text: 'A articulação desses marcos teóricos fundamenta a seleção das variáveis/categorias descritas na secção metodológica.',
+      },
+    ],
+    avoidPitfalls: [
+      'Evitar sequência "Segundo Silva (2020)... Segundo Costa (2021)..." sem frase-síntese sua.',
+      'Garantir que toda obra citada na revisão dialogue com os objetivos declarados na Bússola.',
+    ],
+    diagnosticQuestion:
+      'Cada subcapítulo teórico termina deixando claro como o conceito será operacionalizado na metodologia?',
+    sourceRef: SOURCE_REFS.ECO_TESE,
+  },
+  {
+    id: 'metodologia',
+    order: 3,
+    title: '3. Metodologia (Desenho, Amostra & Procedimentos)',
+    shortTitle: 'Metodologia',
+    goalSummary:
+      'Garantir transparência, rigor epistemológico e reprodutibilidade do percurso científico segundo protocolos internacionais (EQUATOR).',
+    recommendedVerbs: ['adota', 'seleciona', 'mensura', 'codifica', 'submete'],
+    essentialMoves: [
+      'Classificar o desenho do estudo (natureza, abordagem e estratégia metodológica) com justificação.',
+      'Descrever população/corpus, critérios de inclusão/exclusão, cálculo ou saturação amostral.',
+      'Detalhar instrumentos, variáveis/categorias, procedimentos éticos (consentimento) e plano de análise.',
+    ],
+    starters: [
+      {
+        label: 'Desenho e justificação',
+        text: 'Trata-se de um estudo de natureza [...] e abordagem [...], adequado para responder à questão de investigação por permitir [...].',
+      },
+      {
+        label: 'Critérios e ética',
+        text: 'Os participantes/documentos foram selecionados segundo os critérios de inclusão [...] e exclusão [...], assegurando anonimato e consentimento informado.',
+      },
+      {
+        label: 'Tratamento e validação',
+        text: 'Os dados recolhidos foram tratados através de [...], adotando medidas de fiabilidade e validade consistentes com o protocolo [...].',
+      },
+    ],
+    avoidPitfalls: [
+      'Não confundir "técnica de recolha" (questionário/entrevista) com "desenho de estudo" (transversal/caso/experimental).',
+      'Não omitir critérios de exclusão nem procedimentos de mitigação de viés.',
+    ],
+    diagnosticQuestion:
+      'Outro investigador conseguiria replicar o seu protocolo passo a passo com a informação desta secção?',
+    sourceRef: SOURCE_REFS.CRESWELL_METHODS,
+  },
+  {
+    id: 'resultados',
+    order: 4,
+    title: '4. Resultados / Evidências Empíricas',
+    shortTitle: 'Resultados',
+    goalSummary:
+      'Apresentar os achados objetivos em resposta direta a cada objetivo específico, articulando texto síntese com tabelas, gráficos e excertos.',
+    recommendedVerbs: ['evidencia', 'regista', 'observa-se', 'corresponde', 'indica'],
+    essentialMoves: [
+      'Caracterizar primeiro a amostra/corpus analisado e fluxo de participantes (sem especular).',
+      'Organizar resultados na mesma sequência lógica dos objetivos específicos ou hipóteses.',
+      'Chamar expressamente figuras e tabelas no corpo ("Conforme a Tabela 1...") e reportar estatísticas/excertos com precisão.',
+    ],
+    starters: [
+      {
+        label: 'Chamada de tabela/figura',
+        text: 'A distribuição descritiva dos participantes encontra-se sintetizada na Tabela [...], observando-se predominância de [...].',
+      },
+      {
+        label: 'Achado quantitativo',
+        text: 'Verificou-se associação estatisticamente significativa entre [...] e [...] (p = [...]), correspondendo a uma magnitude de efeito [...].',
+      },
+      {
+        label: 'Evidência qualitativa',
+        text: 'Na categoria temática "[...]", os relatos convergem quanto a [...], como ilustra o seguinte excerto: "[...]".',
+      },
+    ],
+    avoidPitfalls: [
+      'Não repetir no texto todos os números que já estão legíveis na tabela — destaque apenas padrões e contrastes principais.',
+      'Evitar discutir literatura ou interpretar especulativamente aqui se o formato for IMRaD separado.',
+    ],
+    diagnosticQuestion:
+      'Todos os objetivos específicos e hipóteses têm resultados visíveis e correspondentes nesta secção?',
+    sourceRef: SOURCE_REFS.APA7,
+  },
+  {
+    id: 'discussao',
+    order: 5,
+    title: '5. Discussão Crítica & Limitações',
+    shortTitle: 'Discussão',
+    goalSummary:
+      'Interpretar o significado dos resultados, confrontá-los com a literatura do Enquadramento Teórico e assumir limitações com rigor epistémico.',
+    recommendedVerbs: ['corrobora', 'diverge', 'sugere', 'indicia', 'restringe-se'],
+    essentialMoves: [
+      'Retomar o achado principal e responder diretamente à pergunta de partida na abertura.',
+      'Confrontar convergências e divergências com estudos anteriores explicando possíveis razões contextuais.',
+      'Avaliar explicações alternativas, limitações metodológicas (com impacto real) e implicações teóricas/práticas.',
+    ],
+    starters: [
+      {
+        label: 'Resposta direta à pergunta',
+        text: 'Os achados obtidos indicam que [...], oferecendo suporte parcial/integral à hipótese formulada na introdução.',
+      },
+      {
+        label: 'Confronto com literatura',
+        text: 'Estes resultados corroboram os apontamentos de [...] (Ano), mas divergem de [...] (Ano), possivelmente em virtude de [...].',
+      },
+      {
+        label: 'Limitações honestas',
+        text: 'Na interpretação destes resultados, importa considerar como principais limitações [...], recomendando cautela na generalização para [...].',
+      },
+    ],
+    avoidPitfalls: [
+      'Usar verbos causais absolutos ("isto prova definitivamente") em desenhos transversais ou qualitativos.',
+      'Introduzir resultados inéditos ou citações totalmente desconectadas do referencial teórico.',
+    ],
+    diagnosticQuestion:
+      'A discussão usa modalizadores epistémicos adequados e explica tanto convergências como limitações?',
+    sourceRef: SOURCE_REFS.TOULMIN_ARG,
+  },
+  {
+    id: 'conclusao',
+    order: 6,
+    title: '6. Conclusão / Considerações Finais',
+    shortTitle: 'Conclusão',
+    goalSummary:
+      'Fechar o arco argumentativo retomando problema, objetivos cumpridos, contributo original do estudo e agenda futura.',
+    recommendedVerbs: ['sintetiza', 'confirma', 'contribui', 'recomenda', 'aponta'],
+    essentialMoves: [
+      'Sintetizar a resposta global ao problema e o cumprimento do objetivo geral e específicos.',
+      'Explicitar o contributo científico original (teórico, metodológico ou aplicado).',
+      'Propor linhas concretas de investigação futura que superem as limitações identificadas.',
+    ],
+    starters: [
+      {
+        label: 'Fecho de síntese',
+        text: 'Em síntese, a investigação alcançou o objetivo proposto ao demonstrar que [...].',
+      },
+      {
+        label: 'Contributo e implicações',
+        text: 'Do ponto de vista teórico e prático, este estudo contribui para [...] e fornece subsídios concretos para [...].',
+      },
+      {
+        label: 'Agenda futura',
+        text: 'Para estudos futuros, recomenda-se investigar [...] com desenhos longitudinais ou amostras comparativas em [...].',
+      },
+    ],
+    avoidPitfalls: [
+      'Não copiar literalmente o Resumo nem abrir temas novos com citações extensas.',
+      'Assegurar coerência absoluta entre o que a Introdução prometeu e o que a Conclusão afirma ter cumprido.',
+    ],
+    diagnosticQuestion:
+      'Um leitor que leia apenas Introdução e Conclusão percebe um arco fechado e coerente?',
+    sourceRef: SOURCE_REFS.ECO_TESE,
+  },
+];
+
 export function verifyAllCatalogSourceRefs(): { valid: boolean; missing: string[] } {
   const missing: string[] = [];
   DEFAULT_WORK_MODES.forEach((m) => {
@@ -1418,5 +2035,9 @@ export function verifyAllCatalogSourceRefs(): { valid: boolean; missing: string[
   JURY_QUESTION_BANK.forEach((j) => {
     if (!j.sourceRef?.citation) missing.push(`jury:${j.id}`);
   });
+  PHASE_WRITING_FLOWS.forEach((p) => {
+    if (!p.sourceRef?.citation) missing.push(`phase:${p.id}`);
+  });
   return { valid: missing.length === 0, missing };
 }
+

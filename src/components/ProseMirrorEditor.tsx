@@ -23,6 +23,7 @@ import type {
   DiagnosticIssue,
   EquationSpec,
   InsertItemKind,
+  ParagraphPrecisionProps,
   TextAlignMode,
 } from '../types/editor';
 import { formatInlineCitation } from '../utils/citations';
@@ -45,6 +46,16 @@ import {
 export interface SelectionContextPayload {
   activeBlockTag: string;
   activeTextAlign: TextAlignMode;
+  activeFontSizePt: number | null;
+  activeFontFamily: string | null;
+  hasSelection: boolean;
+  activeParagraphProps: ParagraphPrecisionProps;
+  activeParagraphMetrics: {
+    words: number;
+    chars: number;
+    estimatedLines: number;
+    hasCustomOverrides: boolean;
+  };
   selectedWords: number;
   activeFormats: {
     bold: boolean;
@@ -74,13 +85,84 @@ function applyBlockTextAlign(
   const { from, to } = state.selection;
   let tr = state.tr;
   let changed = false;
-  const nextAlign = align === 'left' ? null : align;
   state.doc.nodesBetween(from, to, (node, pos) => {
     if (node.type.name === 'paragraph' || node.type.name === 'heading') {
-      if (node.attrs.textAlign !== nextAlign) {
-        tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, textAlign: nextAlign });
+      if (node.attrs.textAlign !== align) {
+        tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, textAlign: align });
         changed = true;
       }
+      return false;
+    }
+    return true;
+  });
+  if (changed && dispatch) dispatch(tr);
+  return changed;
+}
+
+function clampOrNull(
+  val: number | null | undefined,
+  min: number,
+  max: number,
+  decimals = 3
+): number | null | undefined {
+  if (val === undefined) return undefined;
+  if (val === null) return null;
+  if (!Number.isFinite(val)) return undefined;
+  const clamped = Math.min(max, Math.max(min, val));
+  const factor = Math.pow(10, decimals);
+  return Math.round(clamped * factor) / factor;
+}
+
+function applyParagraphPrecisionProps(
+  state: EditorState,
+  dispatch: ((tr: Transaction) => void) | undefined,
+  props: Partial<ParagraphPrecisionProps> | 'reset'
+): boolean {
+  const { from, to } = state.selection;
+  let tr = state.tr;
+  let changed = false;
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (node.type.name === 'paragraph' || node.type.name === 'heading') {
+      const nextAttrs =
+        props === 'reset'
+          ? {
+              ...node.attrs,
+              textAlign: null,
+              lineHeight: null,
+              spaceBeforePt: null,
+              spaceAfterPt: null,
+              firstLineIndentCm: null,
+              leftIndentCm: null,
+              rightIndentCm: null,
+              letterSpacingEm: null,
+            }
+          : {
+              ...node.attrs,
+              ...(props.textAlign !== undefined ? { textAlign: props.textAlign } : {}),
+              ...(clampOrNull(props.lineHeight, 0.85, 3.5, 2) !== undefined
+                ? { lineHeight: clampOrNull(props.lineHeight, 0.85, 3.5, 2) }
+                : {}),
+              ...(clampOrNull(props.spaceBeforePt, 0, 96, 1) !== undefined
+                ? { spaceBeforePt: clampOrNull(props.spaceBeforePt, 0, 96, 1) }
+                : {}),
+              ...(clampOrNull(props.spaceAfterPt, 0, 96, 1) !== undefined
+                ? { spaceAfterPt: clampOrNull(props.spaceAfterPt, 0, 96, 1) }
+                : {}),
+              ...(clampOrNull(props.firstLineIndentCm, -5, 6, 2) !== undefined
+                ? { firstLineIndentCm: clampOrNull(props.firstLineIndentCm, -5, 6, 2) }
+                : {}),
+              ...(clampOrNull(props.leftIndentCm, 0, 8, 2) !== undefined
+                ? { leftIndentCm: clampOrNull(props.leftIndentCm, 0, 8, 2) }
+                : {}),
+              ...(clampOrNull(props.rightIndentCm, 0, 8, 2) !== undefined
+                ? { rightIndentCm: clampOrNull(props.rightIndentCm, 0, 8, 2) }
+                : {}),
+              ...(clampOrNull(props.letterSpacingEm, -0.08, 0.25, 3) !== undefined
+                ? { letterSpacingEm: clampOrNull(props.letterSpacingEm, -0.08, 0.25, 3) }
+                : {}),
+            };
+      tr = tr.setNodeMarkup(pos, undefined, nextAttrs);
+      changed = true;
       return false;
     }
     return true;
@@ -134,6 +216,7 @@ export interface ProseMirrorController {
   setHtml: (html: string) => void;
   focus: () => void;
   execCommand: (cmd: string, val?: string) => void;
+  applyParagraphProps: (props: Partial<ParagraphPrecisionProps> | 'reset') => void;
   insertHtml: (html: string) => void;
   insertCitation: (params: {
     ref: CslReference;
@@ -145,6 +228,12 @@ export interface ProseMirrorController {
   insertFootnote: (note: string) => void;
   upsertEquation: (spec: EquationSpec, svgDataUrl: string, editPos?: number | null) => void;
   upsertChartFigure: (spec: ChartBuilderSpec, svgDataUrl: string, editPos?: number | null) => void;
+  insertCrossRef: (params: {
+    targetType: 'figure' | 'table';
+    targetId: string;
+    displayText: string;
+  }) => void;
+  setCurrentTableCaption: (caption: string) => boolean;
   insertPageBreak: () => void;
   replaceText: (query: string, replacement: string, all?: boolean) => number;
   scrollToBlockIndex: (index: number) => void;
@@ -380,9 +469,110 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       const activeTextAlign: TextAlignMode =
         rawAlign === 'center' || rawAlign === 'right' || rawAlign === 'justify' ? rawAlign : 'left';
 
+      let activeFontSizePt: number | null = null;
+      const fsMarkType = schema.marks.fontSize;
+      if (fsMarkType) {
+        if (selection.empty) {
+          const foundFs = fsMarkType.isInSet(activeMarks);
+          if (foundFs && typeof foundFs.attrs.pt === 'number') {
+            activeFontSizePt = foundFs.attrs.pt;
+          }
+        } else {
+          let sawText = false;
+          let uniformPt: number | null | undefined = undefined;
+          state.doc.nodesBetween(selection.from, selection.to, (node) => {
+            if (!node.isText) return true;
+            sawText = true;
+            const m = fsMarkType.isInSet(node.marks);
+            const pt = m && typeof m.attrs.pt === 'number' ? m.attrs.pt : null;
+            if (uniformPt === undefined) {
+              uniformPt = pt;
+            } else if (uniformPt !== pt) {
+              uniformPt = null;
+            }
+            return true;
+          });
+          activeFontSizePt = sawText && typeof uniformPt === 'number' ? uniformPt : null;
+        }
+      }
+
+      let activeFontFamily: string | null = null;
+      const ffMarkType = schema.marks.fontFamily;
+      if (ffMarkType) {
+        if (selection.empty) {
+          const foundFf = ffMarkType.isInSet(activeMarks);
+          if (foundFf && typeof foundFf.attrs.family === 'string' && foundFf.attrs.family) {
+            activeFontFamily = foundFf.attrs.family;
+          }
+        } else {
+          let sawText = false;
+          let uniformFam: string | null | undefined = undefined;
+          state.doc.nodesBetween(selection.from, selection.to, (node) => {
+            if (!node.isText) return true;
+            sawText = true;
+            const m = ffMarkType.isInSet(node.marks);
+            const fam = m && typeof m.attrs.family === 'string' && m.attrs.family ? m.attrs.family : null;
+            if (uniformFam === undefined) {
+              uniformFam = fam;
+            } else if (uniformFam !== fam) {
+              uniformFam = null;
+            }
+            return true;
+          });
+          activeFontFamily = sawText && typeof uniformFam === 'string' ? uniformFam : null;
+        }
+      }
+
+      const activeParagraphProps: ParagraphPrecisionProps = {
+        textAlign:
+          rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right' || rawAlign === 'justify'
+            ? rawAlign
+            : null,
+        lineHeight: typeof parent.attrs?.lineHeight === 'number' ? parent.attrs.lineHeight : null,
+        spaceBeforePt: typeof parent.attrs?.spaceBeforePt === 'number' ? parent.attrs.spaceBeforePt : null,
+        spaceAfterPt: typeof parent.attrs?.spaceAfterPt === 'number' ? parent.attrs.spaceAfterPt : null,
+        firstLineIndentCm:
+          typeof parent.attrs?.firstLineIndentCm === 'number' ? parent.attrs.firstLineIndentCm : null,
+        leftIndentCm: typeof parent.attrs?.leftIndentCm === 'number' ? parent.attrs.leftIndentCm : null,
+        rightIndentCm: typeof parent.attrs?.rightIndentCm === 'number' ? parent.attrs.rightIndentCm : null,
+        letterSpacingEm:
+          typeof parent.attrs?.letterSpacingEm === 'number' ? parent.attrs.letterSpacingEm : null,
+      };
+      const hasCustomOverrides = Object.values(activeParagraphProps).some(
+        (v) => v !== null && v !== undefined
+      );
+      const paraWords = paragraphText.trim() ? paragraphText.trim().split(/\s+/).filter(Boolean).length : 0;
+      const paraChars = paragraphText.length;
+      let estimatedLines = Math.max(1, Math.ceil(paraChars / 74));
+      try {
+        const blockDom = view.nodeDOM(blockPos) as HTMLElement | null;
+        if (blockDom && typeof window !== 'undefined') {
+          const cs = window.getComputedStyle(blockDom);
+          const lhPx = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) || 16) * 1.5;
+          const ptTop = parseFloat(cs.paddingTop) || 0;
+          const ptBot = parseFloat(cs.paddingBottom) || 0;
+          const contentH = Math.max(0, blockDom.getBoundingClientRect().height - ptTop - ptBot);
+          if (lhPx > 0 && contentH > 0) {
+            estimatedLines = Math.max(1, Math.round(contentH / lhPx));
+          }
+        }
+      } catch {
+        // fallback to char-based estimate
+      }
+
       latestCallbacks.current.onSelectionContext({
         activeBlockTag,
         activeTextAlign,
+        activeFontSizePt,
+        activeFontFamily,
+        hasSelection: !selection.empty,
+        activeParagraphProps,
+        activeParagraphMetrics: {
+          words: paraWords,
+          chars: paraChars,
+          estimatedLines,
+          hasCustomOverrides,
+        },
         selectedWords,
         activeFormats: {
           bold: hasMark('strong'),
@@ -671,6 +861,62 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           case 'highlight':
             toggleMark(marks.highlight)(state, dispatch);
             break;
+          case 'fontSize': {
+            const fsMark = marks.fontSize;
+            if (!fsMark) break;
+            if (!val || val === 'reset') {
+              let tr = state.tr;
+              if (state.selection.empty) {
+                const current = state.storedMarks || state.selection.$from.marks();
+                tr = tr.setStoredMarks(current.filter((m) => m.type !== fsMark));
+              } else {
+                tr = tr.removeMark(state.selection.from, state.selection.to, fsMark);
+              }
+              dispatch(tr);
+              break;
+            }
+            const pt = Number(val);
+            if (!Number.isFinite(pt) || pt < 6 || pt > 96) break;
+            const mark = fsMark.create({ pt });
+            let tr = state.tr;
+            if (state.selection.empty) {
+              tr = tr.addStoredMark(mark);
+            } else {
+              tr = tr
+                .removeMark(state.selection.from, state.selection.to, fsMark)
+                .addMark(state.selection.from, state.selection.to, mark);
+            }
+            dispatch(tr);
+            break;
+          }
+          case 'fontFamily': {
+            const ffMark = marks.fontFamily;
+            if (!ffMark) break;
+            if (!val || val === 'reset') {
+              let tr = state.tr;
+              if (state.selection.empty) {
+                const current = state.storedMarks || state.selection.$from.marks();
+                tr = tr.setStoredMarks(current.filter((m) => m.type !== ffMark));
+              } else {
+                tr = tr.removeMark(state.selection.from, state.selection.to, ffMark);
+              }
+              dispatch(tr);
+              break;
+            }
+            const fam = val.trim();
+            if (!fam) break;
+            const mark = ffMark.create({ family: fam });
+            let tr = state.tr;
+            if (state.selection.empty) {
+              tr = tr.addStoredMark(mark);
+            } else {
+              tr = tr
+                .removeMark(state.selection.from, state.selection.to, ffMark)
+                .addMark(state.selection.from, state.selection.to, mark);
+            }
+            dispatch(tr);
+            break;
+          }
           case 'alignLeft':
             applyBlockTextAlign(state, dispatch, 'left');
             break;
@@ -768,6 +1014,11 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             break;
         }
       },
+      applyParagraphProps: (props: Partial<ParagraphPrecisionProps> | 'reset') => {
+        const view = viewRef.current;
+        if (!view) return;
+        applyParagraphPrecisionProps(view.state, view.dispatch, props);
+      },
       insertHtml: (html: string) => {
         const view = viewRef.current;
         if (!view) return;
@@ -845,8 +1096,11 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       upsertChartFigure: (spec: ChartBuilderSpec, svgDataUrl: string, editPos?: number | null) => {
         const view = viewRef.current;
         if (!view) return;
+        const figId = spec.figureId || `fig-${Date.now().toString(36)}`;
+        const enrichedSpec = { ...spec, figureId: figId };
         const node = scriptoriumSchema.nodes.chart_figure.create({
-          specJson: JSON.stringify(spec),
+          figureId: figId,
+          specJson: JSON.stringify(enrichedSpec),
           caption: spec.caption || spec.title || 'Figura',
           sourceNote: spec.sourceNote || 'Elaboração própria',
           svgDataUrl,
@@ -868,6 +1122,39 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         }
         view.dispatch(view.state.tr.replaceSelectionWith(node));
         view.focus();
+      },
+      insertCrossRef: ({ targetType, targetId, displayText }) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const node = scriptoriumSchema.nodes.cross_ref.create({
+          targetType,
+          targetId,
+          displayText,
+        });
+        view.dispatch(view.state.tr.replaceSelectionWith(node).insertText(' '));
+        view.focus();
+      },
+      setCurrentTableCaption: (caption: string) => {
+        const view = viewRef.current;
+        if (!view) return false;
+        const { $from } = view.state.selection;
+        for (let d = $from.depth; d >= 0; d--) {
+          const n = $from.node(d);
+          if (n.type.name === 'table') {
+            const pos = $from.before(d);
+            const tableId = n.attrs.tableId || `tbl-${Date.now().toString(36)}`;
+            view.dispatch(
+              view.state.tr.setNodeMarkup(pos, undefined, {
+                ...n.attrs,
+                tableId,
+                caption: caption.trim(),
+              })
+            );
+            view.focus();
+            return true;
+          }
+        }
+        return false;
       },
       insertPageBreak: () => {
         const view = viewRef.current;
