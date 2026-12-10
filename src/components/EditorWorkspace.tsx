@@ -16,7 +16,7 @@ import type {
 } from '../types/editor';
 import { DEFAULT_WORK_MODES, resolveAcademicFontCss } from '../data/academicCatalog';
 import { resolveFontFamilyCss } from '../utils/appSettings';
-import { extractDocumentIndices } from '../utils/academicEngine';
+import { extractDocumentIndices, syncCrossReferenceLabels } from '../utils/academicEngine';
 import {
   extractCitedKeysFromHtml,
   formatBibliographyEntryHtml,
@@ -158,7 +158,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       } ${activeProfile.typography.dropCapFirstParagraph ? 'acad-dropcap' : ''}`
     : '';
 
-  const indices = useMemo(() => extractDocumentIndices(docHtml), [docHtml]);
+  const syncedPreviewHtml = useMemo(() => syncCrossReferenceLabels(docHtml), [docHtml]);
+  const indices = useMemo(() => extractDocumentIndices(syncedPreviewHtml), [syncedPreviewHtml]);
   const sortedRefs = useMemo(() => {
     const cited = extractCitedKeysFromHtml(docHtml);
     const libMap = new Map(citations.map((c) => [c.citeKey, c]));
@@ -208,6 +209,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   }, [projectConfig.academicMeta.runningHeadShort, activeProfile, meta.title]);
 
   const zoomRatio = Math.max(0.5, Math.min(2, zoom / 100));
+  const isLetterPaper = activeProfile.page.size === 'Letter';
+  const pagedPaperMaxWidthClass = isLetterPaper ? 'max-w-[762px]' : 'max-w-[740px]';
+  const pagedCoverMinHeightClass = isLetterPaper ? 'min-h-[903px]' : 'min-h-[960px]';
   const pagedPaperClass =
     theme === 'soft-gray'
       ? 'bg-[#E2E5E9] text-[#16181D] border-[#B8BDC5]'
@@ -346,7 +350,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span>{meta.category || 'Geral'}</span>
               <span aria-hidden="true">·</span>
-              <span>{activeProfile.shortName}</span>
+              <span>
+                {activeProfile.shortName} ({activeProfile.page.size})
+              </span>
               {isAcademicMode && activeAcademicStyle && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -477,7 +483,13 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 </button>
               </div>
 
-              {previewKind === 'markdown' && (
+              {previewKind === 'paged' ? (
+                <span className="text-[11px] font-code text-[var(--text-muted)]">
+                  {isLetterPaper
+                    ? 'US Letter (21,59 × 27,94 cm)'
+                    : 'A4 (21,0 × 29,7 cm)'}
+                </span>
+              ) : (
                 <button
                   type="button"
                   onClick={handleCopyMarkdown}
@@ -515,7 +527,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   {/* Page 1: Cover Sheet (when enabled) */}
                   {activeProfile.cover.enabled && (
                     <div
-                      className={`max-w-[740px] mx-auto border shadow-md flex flex-col justify-between min-h-[960px] ${pagedPaperClass}`}
+                      className={`${pagedPaperMaxWidthClass} mx-auto border shadow-md flex flex-col justify-between ${pagedCoverMinHeightClass} ${pagedPaperClass}`}
                     style={{
                       padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
                       fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
@@ -619,9 +631,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 )}
 
                 {/* Page 2: Pre-textual (Abstract & Auto Indices) */}
-                {(activeProfile.cover.includeAbstract || activeProfile.cover.includeToc) && (
+                {(activeProfile.cover.includeAbstract ||
+                  activeProfile.cover.includeToc ||
+                  (activeProfile.cover.includeListOfFigures && indices.figures.length > 0) ||
+                  (activeProfile.cover.includeListOfTables && indices.tables.length > 0)) && (
                   <div
-                    className={`max-w-[740px] mx-auto border shadow-md space-y-5 ${pagedPaperClass}`}
+                    className={`${pagedPaperMaxWidthClass} mx-auto border shadow-md space-y-5 ${pagedPaperClass}`}
                     style={{
                       padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
                       fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
@@ -670,7 +685,19 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                         <ul className="text-xs space-y-0.5">
                           {indices.figures.map((f) => (
                             <li key={f.index}>
-                              Fig. {f.index} — {f.caption}
+                              Figura {f.index} — {f.caption}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {indices.tables.length > 0 && (
+                      <div>
+                        <h3 className="font-bold text-sm mb-1">Lista de Tabelas</h3>
+                        <ul className="text-xs space-y-0.5">
+                          {indices.tables.map((t) => (
+                            <li key={t.index}>
+                              Tabela {t.index} — {t.caption}
                             </li>
                           ))}
                         </ul>
@@ -681,7 +708,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
 
                 {/* Body Page Preview + Formatted References */}
                 <div
-                  className={`max-w-[740px] mx-auto border shadow-md paged-body-preview ${pagedPaperClass}`}
+                  className={`${pagedPaperMaxWidthClass} mx-auto border shadow-md paged-body-preview ${pagedPaperClass}`}
                   style={{
                     padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
                     fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
@@ -707,7 +734,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                         : ''
                     } ${numberedSections ? 'numbered' : ''}`}
                     style={academicCssVars}
-                    dangerouslySetInnerHTML={{ __html: docHtml }}
+                    dangerouslySetInnerHTML={{ __html: syncedPreviewHtml }}
                   />
                   {sortedRefs.length > 0 && (
                     <div className="mt-8 pt-4 border-t border-slate-300">

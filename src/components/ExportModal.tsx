@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { CheckCircle2, FileDown, FileText, X } from 'lucide-react';
-import type { InstitutionProfile, ProjectConfig } from '../types/editor';
+import { CheckCircle2, FileArchive, FileDown, FileText, X } from 'lucide-react';
+import type { InstitutionProfile, ProjectConfig, ProjectWorkspace } from '../types/editor';
 import {
   downloadDocxBytes,
   exportDocxHybrid,
   type DocxEngineMode,
 } from '../utils/docxExport';
+import { compileWorkspaceHtml, compileWorkspaceMarkdown } from '../utils/projectStorage';
 
 interface ExportModalProps {
   open: boolean;
@@ -16,6 +17,8 @@ interface ExportModalProps {
   profile: InstitutionProfile;
   config: ProjectConfig;
   citations: import('../types/editor').CslReference[];
+  activeWorkspace?: ProjectWorkspace | null;
+  onExportProjectZip?: () => Promise<void> | void;
   onClose: () => void;
   onExportSuccess: (msg: string) => void;
 }
@@ -29,10 +32,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   profile,
   config,
   citations,
+  activeWorkspace = null,
+  onExportProjectZip,
   onClose,
   onExportSuccess,
 }) => {
   const [engine, setEngine] = useState<DocxEngineMode>('auto');
+  const [compileAllSections, setCompileAllSections] = useState(true);
   const [exporting, setExporting] = useState(false);
 
   if (!open) return null;
@@ -40,11 +46,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleExportDocx = async () => {
     setExporting(true);
     try {
+      const useCompiled = Boolean(activeWorkspace && compileAllSections);
+      const effectiveTitle = useCompiled && activeWorkspace ? activeWorkspace.name : title;
+      const effectiveHtml =
+        useCompiled && activeWorkspace ? compileWorkspaceHtml(activeWorkspace) : docHtml;
+      const effectiveMd =
+        useCompiled && activeWorkspace
+          ? compileWorkspaceMarkdown(activeWorkspace)
+          : markdownDocument;
+
       const res = await exportDocxHybrid({
-        title,
+        title: effectiveTitle,
         author,
-        docHtml,
-        markdownDocument,
+        docHtml: effectiveHtml,
+        markdownDocument: effectiveMd,
         profile,
         meta: config.academicMeta,
         modeId: config.mode,
@@ -109,6 +124,31 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               Paginação: {profile.pagination.numberPosition} · Pré-textuais: {profile.pagination.preTextualNumbering} · Capa {profile.cover.enabled ? 'ativada (com insígnias configuradas)' : 'desativada'}
             </div>
           </div>
+
+          {activeWorkspace && (
+            <label
+              className="flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--accent-ink)',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={compileAllSections}
+                onChange={(e) => setCompileAllSections(e.target.checked)}
+                className="accent-[var(--accent-ink)]"
+              />
+              <div>
+                <div className="font-semibold text-[var(--accent-ink)]">
+                  Compilar projeto completo ({activeWorkspace.sections.length} secções)
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  Une todas as secções ordenadas de “{activeWorkspace.name}” num único manuscrito .DOCX.
+                </div>
+              </div>
+            </label>
+          )}
 
           {/* Seletor de motor (100% offline, no navegador) */}
           <div className="space-y-2">
@@ -194,7 +234,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <span className="text-[11px] text-[var(--text-subtle)] flex items-center gap-1">
             <FileText className="w-3.5 h-3.5" /> {citations.length} referência(s) na biblioteca
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {activeWorkspace && onExportProjectZip && (
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={async () => {
+                  await onExportProjectZip();
+                  onClose();
+                }}
+                className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
+                style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
+              >
+                <FileArchive className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                <span>Projeto .ZIP</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

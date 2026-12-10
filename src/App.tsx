@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CitationModal } from './components/CitationModal';
+import { CrossRefModal } from './components/CrossRefModal';
 import { type ContextMenuState, EditorContextMenu } from './components/EditorContextMenu';
 import { EditorWorkspace } from './components/EditorWorkspace';
 import { FormatToolbar } from './components/FormatToolbar';
@@ -56,6 +57,7 @@ import type {
   ParagraphPrecisionProps,
   PreviewKind,
   ProjectConfig,
+  ProjectWorkspace,
   ReadingNoteCard,
   SchemeId,
   StoredFileEntry,
@@ -87,23 +89,34 @@ import {
 import { mergeOrthographyIssues } from './utils/orthography';
 import { countOccurrencesInRoot, extractOutlineFromRoot, getHeadingLevel } from './utils/outline';
 import {
+  addSectionToWorkspace,
   applyAcademicStyleToProfile,
+  applyApaPaperSizeOverride,
+  buildProjectBundleZipBytes,
+  createAcademicProjectWorkspace,
+  deleteSectionFromWorkspace,
   getAllAcademicStyles,
   getAllProfiles,
+  loadActiveProjectId,
   loadChecklistState,
   loadCitationsLibrary,
   loadCustomAcademicStyles,
   loadCustomProfiles,
   loadProjectConfig,
+  loadProjectWorkspaces,
   loadReadingNotes,
+  moveSectionInWorkspace,
+  renameSectionInWorkspace,
   resolveActiveAcademicStyle,
   resolveActiveProfile,
   resolveDefaultStyleIdForProfile,
+  saveActiveProjectId,
   saveChecklistState,
   saveCitationsLibrary,
   saveCustomAcademicStyles,
   saveCustomProfiles,
   saveProjectConfig,
+  saveProjectWorkspaces,
   saveReadingNotes,
 } from './utils/projectStorage';
 import {
@@ -163,19 +176,56 @@ export default function App() {
   const [files, setFiles] = useState<StoredFileEntry[]>([]);
   const [filterCat, setFilterCat] = useState('Todas');
 
+  const workspaceHydratingRef = useRef(false);
+
+  // Multi-file Project Workspaces (v4)
+  const [workspaces, setWorkspaces] = useState<ProjectWorkspace[]>(() => loadProjectWorkspaces());
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(() => {
+    const savedId = loadActiveProjectId();
+    const list = loadProjectWorkspaces();
+    return savedId && list.some((w) => w.id === savedId) ? savedId : null;
+  });
+
+  const activeWorkspace = useMemo(
+    () => workspaces.find((w) => w.id === activeWorkspaceId) || null,
+    [workspaces, activeWorkspaceId]
+  );
+  const activeSection = useMemo(() => {
+    if (!activeWorkspace) return null;
+    return (
+      activeWorkspace.sections.find((s) => s.id === activeWorkspace.activeSectionId) ||
+      activeWorkspace.sections[0] ||
+      null
+    );
+  }, [activeWorkspace]);
+
   // Academic & Institutional Project State (v3)
-  const [projectConfig, setProjectConfig] = useState<ProjectConfig>(() => loadProjectConfig());
+  const [projectConfig, setProjectConfig] = useState<ProjectConfig>(() => {
+    const wsId = loadActiveProjectId();
+    const ws = wsId ? loadProjectWorkspaces().find((w) => w.id === wsId) : null;
+    return ws ? ws.projectConfig : loadProjectConfig();
+  });
   const [customProfiles, setCustomProfiles] = useState<InstitutionProfile[]>(() =>
     loadCustomProfiles()
   );
   const [customAcademicStyles, setCustomAcademicStyles] = useState<AcademicStylePreset[]>(() =>
     loadCustomAcademicStyles()
   );
-  const [citations, setCitations] = useState<CslReference[]>(() => loadCitationsLibrary());
-  const [readingNotes, setReadingNotes] = useState<ReadingNoteCard[]>(() => loadReadingNotes());
-  const [checkedChecklistIds, setCheckedChecklistIds] = useState<Record<string, boolean>>(() =>
-    loadChecklistState()
-  );
+  const [citations, setCitations] = useState<CslReference[]>(() => {
+    const wsId = loadActiveProjectId();
+    const ws = wsId ? loadProjectWorkspaces().find((w) => w.id === wsId) : null;
+    return ws ? ws.citations : loadCitationsLibrary();
+  });
+  const [readingNotes, setReadingNotes] = useState<ReadingNoteCard[]>(() => {
+    const wsId = loadActiveProjectId();
+    const ws = wsId ? loadProjectWorkspaces().find((w) => w.id === wsId) : null;
+    return ws ? ws.readingNotes : loadReadingNotes();
+  });
+  const [checkedChecklistIds, setCheckedChecklistIds] = useState<Record<string, boolean>>(() => {
+    const wsId = loadActiveProjectId();
+    const ws = wsId ? loadProjectWorkspaces().find((w) => w.id === wsId) : null;
+    return ws ? ws.checkedChecklistIds : loadChecklistState();
+  });
 
   const isAcademicMode = useMemo(
     () => !!DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode)?.isAcademic,
@@ -196,9 +246,18 @@ export default function App() {
   );
   const allProfiles = useMemo(() => getAllProfiles(customProfiles), [customProfiles]);
   const activeProfile = useMemo(() => {
-    const base = resolveActiveProfile(projectConfig.profileId, customProfiles);
+    const base = applyApaPaperSizeOverride(
+      resolveActiveProfile(projectConfig.profileId, customProfiles),
+      projectConfig.apaPaperSizeOverride
+    );
     return isAcademicMode ? applyAcademicStyleToProfile(base, activeAcademicStyle) : base;
-  }, [projectConfig.profileId, customProfiles, isAcademicMode, activeAcademicStyle]);
+  }, [
+    projectConfig.profileId,
+    projectConfig.apaPaperSizeOverride,
+    customProfiles,
+    isAcademicMode,
+    activeAcademicStyle,
+  ]);
 
   const [view, setView] = useState<ViewMode>('editor');
   const [previewKind, setPreviewKind] = useState<PreviewKind>('paged');
@@ -284,13 +343,15 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versions, setVersions] = useState<VersionSnapshot[]>(() => loadVersionHistory());
   const [promptModal, setPromptModal] = useState<{
-    mode: 'table' | 'code' | 'link' | 'image' | 'rename' | 'footnote';
+    mode: 'table' | 'table-caption' | 'code' | 'link' | 'image' | 'rename' | 'footnote';
     fileTarget?: StoredFileEntry;
+    initialValue?: string;
   } | null>(null);
 
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [academicStyleModalOpen, setAcademicStyleModalOpen] = useState(false);
   const [citationModalOpen, setCitationModalOpen] = useState(false);
+  const [crossRefModalOpen, setCrossRefModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [equationModalState, setEquationModalState] = useState<{
     open: boolean;
@@ -318,10 +379,29 @@ export default function App() {
     }, 3000);
   }, []);
 
-  // Persist project config & libraries
+  // Persist project config & libraries (isolated per project when activeWorkspaceId is set)
   useEffect(() => {
+    saveProjectWorkspaces(workspaces);
+  }, [workspaces]);
+
+  useEffect(() => {
+    saveActiveProjectId(activeWorkspaceId);
+  }, [activeWorkspaceId]);
+
+  useEffect(() => {
+    if (workspaceHydratingRef.current) return;
+    if (activeWorkspaceId) {
+      setWorkspaces((prev) =>
+        prev.map((w) =>
+          w.id === activeWorkspaceId
+            ? { ...w, updatedAt: Date.now(), projectConfig }
+            : w
+        )
+      );
+      return;
+    }
     saveProjectConfig(projectConfig);
-  }, [projectConfig]);
+  }, [projectConfig, activeWorkspaceId]);
 
   useEffect(() => {
     saveCustomProfiles(customProfiles);
@@ -332,16 +412,45 @@ export default function App() {
   }, [customAcademicStyles]);
 
   useEffect(() => {
+    if (workspaceHydratingRef.current) return;
+    if (activeWorkspaceId) {
+      setWorkspaces((prev) =>
+        prev.map((w) =>
+          w.id === activeWorkspaceId ? { ...w, updatedAt: Date.now(), citations } : w
+        )
+      );
+      return;
+    }
     saveCitationsLibrary(citations);
-  }, [citations]);
+  }, [citations, activeWorkspaceId]);
 
   useEffect(() => {
+    if (workspaceHydratingRef.current) return;
+    if (activeWorkspaceId) {
+      setWorkspaces((prev) =>
+        prev.map((w) =>
+          w.id === activeWorkspaceId ? { ...w, updatedAt: Date.now(), readingNotes } : w
+        )
+      );
+      return;
+    }
     saveReadingNotes(readingNotes);
-  }, [readingNotes]);
+  }, [readingNotes, activeWorkspaceId]);
 
   useEffect(() => {
+    if (workspaceHydratingRef.current) return;
+    if (activeWorkspaceId) {
+      setWorkspaces((prev) =>
+        prev.map((w) =>
+          w.id === activeWorkspaceId
+            ? { ...w, updatedAt: Date.now(), checkedChecklistIds }
+            : w
+        )
+      );
+      return;
+    }
     saveChecklistState(checkedChecklistIds);
-  }, [checkedChecklistIds]);
+  }, [checkedChecklistIds, activeWorkspaceId]);
 
   const updateZoom = useCallback((next: number | ((cur: number) => number)) => {
     setZoom((cur) => {
@@ -488,11 +597,32 @@ export default function App() {
         suppressNextDirtyRef.current = false;
         return;
       }
+      if (activeWorkspaceId && activeSection) {
+        const container = document.createElement('div');
+        container.innerHTML = nextHtml || '<p><br></p>';
+        const sectionMd = domToMarkdown(container);
+        const now = Date.now();
+        setWorkspaces((prev) =>
+          prev.map((w) =>
+            w.id === activeWorkspaceId
+              ? {
+                  ...w,
+                  updatedAt: now,
+                  sections: w.sections.map((s) =>
+                    s.id === activeSection.id
+                      ? { ...s, content: sectionMd, updatedAt: now }
+                      : s
+                  ),
+                }
+              : w
+          )
+        );
+      }
       setDirty(true);
       setSaveStatus('draft');
       scheduleAutosave(meta, nextHtml);
     },
-    [meta, scheduleAutosave, syncFromHtml]
+    [activeSection, activeWorkspaceId, meta, scheduleAutosave, syncFromHtml]
   );
 
   const handleSelectionContext = useCallback((ctx: SelectionContextPayload) => {
@@ -616,6 +746,19 @@ export default function App() {
       if (!active) return;
       setFiles(loadedFiles);
 
+      if (activeWorkspace && activeSection) {
+        const wsMeta: DocumentMeta = {
+          ...DEFAULT_META(),
+          title: activeSection.title,
+          mode: activeWorkspace.projectConfig.mode,
+        };
+        const wsHtml = markdownToHtml(activeSection.content || `# ${activeSection.title}`);
+        setMeta(wsMeta);
+        setCurrentFile(null);
+        loadIntoEditor(wsHtml, wsMeta, false);
+        return;
+      }
+
       const firstMeta = DEFAULT_META();
       setMeta(firstMeta);
       setProjectConfig((prev) => ({
@@ -639,6 +782,283 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const getCurrentEditorMarkdown = useCallback(() => {
+    const container = document.createElement('div');
+    container.innerHTML = pmRef.current?.getHtml() || docHtml;
+    return domToMarkdown(container);
+  }, [docHtml]);
+
+  const flushActiveWorkspaceSection = useCallback(
+    (list: ProjectWorkspace[] = workspaces): ProjectWorkspace[] => {
+      if (!activeWorkspaceId || !activeSection) return list;
+      const bodyMd = getCurrentEditorMarkdown();
+      const now = Date.now();
+      return list.map((w) =>
+        w.id === activeWorkspaceId
+          ? {
+              ...w,
+              updatedAt: now,
+              sections: w.sections.map((s) =>
+                s.id === activeSection.id ? { ...s, content: bodyMd, updatedAt: now } : s
+              ),
+            }
+          : w
+      );
+    },
+    [activeSection, activeWorkspaceId, getCurrentEditorMarkdown, workspaces]
+  );
+
+  const handleSelectWorkspace = useCallback(
+    (nextWorkspaceId: string | null) => {
+      const flushed = flushActiveWorkspaceSection();
+      setWorkspaces(flushed);
+      workspaceHydratingRef.current = true;
+
+      if (!nextWorkspaceId) {
+        setActiveWorkspaceId(null);
+        const standaloneCfg = loadProjectConfig();
+        setProjectConfig(standaloneCfg);
+        setCitations(loadCitationsLibrary());
+        setReadingNotes(loadReadingNotes());
+        setCheckedChecklistIds(loadChecklistState());
+        const fallbackMeta: DocumentMeta = {
+          ...DEFAULT_META(),
+          mode: standaloneCfg.mode,
+        };
+        setMeta(fallbackMeta);
+        loadIntoEditor(INITIAL_SAMPLE_HTML, fallbackMeta, false);
+        setDirty(false);
+        setSaveStatus('saved');
+        queueMicrotask(() => {
+          workspaceHydratingRef.current = false;
+        });
+        showToast('Modo de documento avulso ativado');
+        return;
+      }
+
+      const target = flushed.find((w) => w.id === nextWorkspaceId);
+      if (!target) {
+        workspaceHydratingRef.current = false;
+        return;
+      }
+      const targetSec =
+        target.sections.find((s) => s.id === target.activeSectionId) || target.sections[0];
+      setActiveWorkspaceId(target.id);
+      setProjectConfig(target.projectConfig);
+      setCitations(target.citations);
+      setReadingNotes(target.readingNotes);
+      setCheckedChecklistIds(target.checkedChecklistIds);
+      const wsMeta: DocumentMeta = {
+        ...DEFAULT_META(),
+        title: targetSec?.title || target.name,
+        mode: target.projectConfig.mode,
+      };
+      setMeta(wsMeta);
+      setCurrentFile(null);
+      loadIntoEditor(
+        markdownToHtml(targetSec?.content || `# ${wsMeta.title}`),
+        wsMeta,
+        false
+      );
+      setDirty(false);
+      setSaveStatus('saved');
+      queueMicrotask(() => {
+        workspaceHydratingRef.current = false;
+      });
+      showToast(`Projeto ativo: ${target.name}`);
+    },
+    [flushActiveWorkspaceSection, loadIntoEditor, showToast]
+  );
+
+  const handleCreateWorkspace = useCallback(
+    ({ name, templateMode }: { name: string; templateMode: 'current' | 'academic' }) => {
+      const flushed = flushActiveWorkspaceSection();
+      const initialSections =
+        templateMode === 'current'
+          ? [
+              {
+                title: meta.title || 'Capítulo 1',
+                content: getCurrentEditorMarkdown(),
+              },
+            ]
+          : undefined;
+
+      const created = createAcademicProjectWorkspace({
+        name,
+        projectConfig,
+        initialSections,
+        citations,
+        readingNotes,
+        checkedChecklistIds,
+      });
+
+      const nextList = [created, ...flushed];
+      setWorkspaces(nextList);
+      workspaceHydratingRef.current = true;
+      setActiveWorkspaceId(created.id);
+      const firstSec = created.sections[0];
+      const wsMeta: DocumentMeta = {
+        ...DEFAULT_META(),
+        title: firstSec.title,
+        mode: created.projectConfig.mode,
+      };
+      setMeta(wsMeta);
+      setCurrentFile(null);
+      loadIntoEditor(markdownToHtml(firstSec.content), wsMeta, false);
+      setDirty(false);
+      setSaveStatus('saved');
+      queueMicrotask(() => {
+        workspaceHydratingRef.current = false;
+      });
+      showToast(`Projeto multi-ficheiro "${created.name}" criado (${created.sections.length} secções)`);
+    },
+    [
+      checkedChecklistIds,
+      citations,
+      flushActiveWorkspaceSection,
+      getCurrentEditorMarkdown,
+      loadIntoEditor,
+      meta.title,
+      projectConfig,
+      readingNotes,
+      showToast,
+    ]
+  );
+
+  const handleDeleteWorkspace = useCallback(
+    (workspaceId: string) => {
+      const target = workspaces.find((w) => w.id === workspaceId);
+      const next = workspaces.filter((w) => w.id !== workspaceId);
+      setWorkspaces(next);
+      if (activeWorkspaceId === workspaceId) {
+        workspaceHydratingRef.current = true;
+        setActiveWorkspaceId(null);
+        setProjectConfig(loadProjectConfig());
+        setCitations(loadCitationsLibrary());
+        setReadingNotes(loadReadingNotes());
+        setCheckedChecklistIds(loadChecklistState());
+        const fallbackMeta = DEFAULT_META();
+        setMeta(fallbackMeta);
+        loadIntoEditor(INITIAL_SAMPLE_HTML, fallbackMeta, false);
+        queueMicrotask(() => {
+          workspaceHydratingRef.current = false;
+        });
+      }
+      if (target) showToast(`Projeto removido: ${target.name}`);
+    },
+    [activeWorkspaceId, loadIntoEditor, showToast, workspaces]
+  );
+
+  const handleSelectWorkspaceSection = useCallback(
+    (sectionId: string) => {
+      if (!activeWorkspace) return;
+      const flushed = flushActiveWorkspaceSection();
+      const updatedWs = flushed.find((w) => w.id === activeWorkspace.id);
+      if (!updatedWs) return;
+      const nextSec = updatedWs.sections.find((s) => s.id === sectionId);
+      if (!nextSec) return;
+
+      const withActive = flushed.map((w) =>
+        w.id === updatedWs.id ? { ...w, activeSectionId: sectionId } : w
+      );
+      setWorkspaces(withActive);
+      const nextMeta: DocumentMeta = {
+        ...meta,
+        title: nextSec.title,
+        mode: updatedWs.projectConfig.mode,
+      };
+      setMeta(nextMeta);
+      loadIntoEditor(markdownToHtml(nextSec.content || `# ${nextSec.title}`), nextMeta, false);
+      setDirty(false);
+      setSaveStatus('saved');
+    },
+    [activeWorkspace, flushActiveWorkspaceSection, loadIntoEditor, meta]
+  );
+
+  const handleAddWorkspaceSection = useCallback(
+    (title: string) => {
+      if (!activeWorkspace) return;
+      const flushed = flushActiveWorkspaceSection();
+      const target = flushed.find((w) => w.id === activeWorkspace.id);
+      if (!target) return;
+      const { workspace: updated, newSection } = addSectionToWorkspace(target, title);
+      updated.activeSectionId = newSection.id;
+      setWorkspaces(flushed.map((w) => (w.id === updated.id ? updated : w)));
+      const nextMeta: DocumentMeta = {
+        ...meta,
+        title: newSection.title,
+        mode: updated.projectConfig.mode,
+      };
+      setMeta(nextMeta);
+      loadIntoEditor(markdownToHtml(newSection.content), nextMeta, false);
+      showToast(`Secção adicionada: ${newSection.filename}`);
+    },
+    [activeWorkspace, flushActiveWorkspaceSection, loadIntoEditor, meta, showToast]
+  );
+
+  const handleRenameWorkspaceSection = useCallback(
+    (sectionId: string, newTitle: string) => {
+      if (!activeWorkspace) return;
+      setWorkspaces((prev) =>
+        prev.map((w) =>
+          w.id === activeWorkspace.id ? renameSectionInWorkspace(w, sectionId, newTitle) : w
+        )
+      );
+      if (activeSection?.id === sectionId) {
+        setMeta((m) => ({ ...m, title: newTitle.trim() || m.title }));
+      }
+      showToast('Secção renomeada');
+    },
+    [activeSection?.id, activeWorkspace, showToast]
+  );
+
+  const handleMoveWorkspaceSection = useCallback(
+    (sectionId: string, dir: 'up' | 'down') => {
+      if (!activeWorkspace) return;
+      setWorkspaces((prev) =>
+        prev.map((w) =>
+          w.id === activeWorkspace.id ? moveSectionInWorkspace(w, sectionId, dir) : w
+        )
+      );
+    },
+    [activeWorkspace]
+  );
+
+  const handleDeleteWorkspaceSection = useCallback(
+    (sectionId: string) => {
+      if (!activeWorkspace || activeWorkspace.sections.length <= 1) return;
+      const updated = deleteSectionFromWorkspace(activeWorkspace, sectionId);
+      setWorkspaces((prev) => prev.map((w) => (w.id === activeWorkspace.id ? updated : w)));
+      const nextSec =
+        updated.sections.find((s) => s.id === updated.activeSectionId) || updated.sections[0];
+      if (activeSection?.id === sectionId && nextSec) {
+        const nextMeta: DocumentMeta = { ...meta, title: nextSec.title };
+        setMeta(nextMeta);
+        loadIntoEditor(markdownToHtml(nextSec.content), nextMeta, false);
+      }
+      showToast('Secção removida do projeto');
+    },
+    [activeSection?.id, activeWorkspace, loadIntoEditor, meta, showToast]
+  );
+
+  const handleExportProjectZip = useCallback(async () => {
+    if (!activeWorkspace) return;
+    const flushed = flushActiveWorkspaceSection();
+    setWorkspaces(flushed);
+    const currentWs = flushed.find((w) => w.id === activeWorkspace.id) || activeWorkspace;
+    const { bytes, filename } = await buildProjectBundleZipBytes(currentWs);
+    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/zip' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Pacote do projeto exportado: ${filename}`);
+  }, [activeWorkspace, flushActiveWorkspaceSection, showToast]);
+
   const execEditorCmd = useCallback((cmd: string, value?: string) => {
     pmRef.current?.execCommand(cmd, value);
   }, []);
@@ -652,6 +1072,15 @@ export default function App() {
       '<ul class="task-list"><li data-checked="false"><input type="checkbox" /><div class="task-content"><p>Tarefa pendente</p></div></li><li data-checked="false"><input type="checkbox" /><div class="task-content"><p>Segunda tarefa</p></div></li></ul><p><br></p>'
     );
   }, []);
+
+  const handleOpenTableCaption = useCallback(() => {
+    const cur = pmRef.current?.getCurrentTableCaption();
+    if (cur === null || cur === undefined) {
+      showToast('Coloque o cursor dentro de uma tabela para definir a legenda.');
+      return;
+    }
+    setPromptModal({ mode: 'table-caption', initialValue: cur });
+  }, [showToast]);
 
   const handleToggleInlineCode = useCallback(() => {
     pmRef.current?.execCommand('inlineCode');
@@ -847,6 +1276,25 @@ export default function App() {
       const now = Date.now();
       const createdAt = currentFile?.createdAt ?? currentFile?.updatedAt ?? now;
 
+      if (activeWorkspace && activeSection) {
+        const updatedList = flushActiveWorkspaceSection();
+        setWorkspaces(updatedList);
+        saveProjectWorkspaces(updatedList);
+        const updatedHistory = pushVersionSnapshot({
+          timestamp: now,
+          title: `${activeWorkspace.name} · ${activeSection.title}`,
+          filename: activeSection.filename,
+          markdown: fullMd,
+        });
+        setVersions(updatedHistory);
+        clearDraftStorage();
+        setDirty(false);
+        setSaveStatus('saved');
+        setMarkdownOutput(fullMd);
+        showToast(`Guardado no projeto: ${activeSection.filename}`);
+        return true;
+      }
+
       if (rootHandle && (await verifyDirPermission(rootHandle, true))) {
         const targetPath = currentFile?.source === 'fs' ? currentFile.path : filename;
         await writeFsFile(rootHandle, targetPath, fullMd);
@@ -895,7 +1343,16 @@ export default function App() {
       showToast(`Guardado: ${filename}`);
       return true;
     },
-    [currentFile, docHtml, refreshFileList, rootHandle, showToast]
+    [
+      activeSection,
+      activeWorkspace,
+      currentFile,
+      docHtml,
+      flushActiveWorkspaceSection,
+      refreshFileList,
+      rootHandle,
+      showToast,
+    ]
   );
 
   const downloadCurrentMarkdown = useCallback(() => {
@@ -1322,6 +1779,9 @@ export default function App() {
       case 'table':
         setPromptModal({ mode: 'table' });
         break;
+      case 'table-caption':
+        handleOpenTableCaption();
+        break;
       case 'code':
         setPromptModal({ mode: 'code' });
         break;
@@ -1342,6 +1802,9 @@ export default function App() {
         break;
       case 'insert-chart':
         setChartModalState({ open: true, spec: null, editPos: null });
+        break;
+      case 'insert-cross-ref':
+        setCrossRefModalOpen(true);
         break;
       case 'page-break':
         pmRef.current?.insertPageBreak();
@@ -1475,6 +1938,7 @@ export default function App() {
         setProfileModalOpen(false);
         setAcademicStyleModalOpen(false);
         setCitationModalOpen(false);
+        setCrossRefModalOpen(false);
         setExportModalOpen(false);
         setEquationModalState({ open: false, spec: null, editPos: null });
         setChartModalState({ open: false, spec: null, editPos: null });
@@ -1661,6 +2125,7 @@ export default function App() {
         onIndent={handleIndent}
         onOutdent={handleOutdent}
         onOpenInsertTable={() => setPromptModal({ mode: 'table' })}
+        onOpenTableCaption={handleOpenTableCaption}
         onOpenInsertCode={() => setPromptModal({ mode: 'code' })}
         onInsertTaskList={insertTaskList}
         onOpenInsertLink={() => setPromptModal({ mode: 'link' })}
@@ -1669,6 +2134,7 @@ export default function App() {
         onOpenFootnote={() => setPromptModal({ mode: 'footnote' })}
         onOpenEquation={() => setEquationModalState({ open: true, spec: null, editPos: null })}
         onOpenChart={() => setChartModalState({ open: true, spec: null, editPos: null })}
+        onOpenCrossRef={() => setCrossRefModalOpen(true)}
         onInsertPageBreak={() => {
           pmRef.current?.insertPageBreak();
           showToast('Quebra de página inserida');
@@ -1766,6 +2232,17 @@ export default function App() {
                   setVersions(loadVersionHistory());
                   setHistoryOpen(true);
                 }}
+                workspaces={workspaces}
+                activeWorkspaceId={activeWorkspaceId}
+                onSelectWorkspace={handleSelectWorkspace}
+                onCreateWorkspace={handleCreateWorkspace}
+                onDeleteWorkspace={handleDeleteWorkspace}
+                onSelectWorkspaceSection={handleSelectWorkspaceSection}
+                onAddWorkspaceSection={handleAddWorkspaceSection}
+                onRenameWorkspaceSection={handleRenameWorkspaceSection}
+                onMoveWorkspaceSection={handleMoveWorkspaceSection}
+                onDeleteWorkspaceSection={handleDeleteWorkspaceSection}
+                onExportProjectZip={handleExportProjectZip}
               />
             </div>
             <div
@@ -1945,7 +2422,11 @@ export default function App() {
         paragraphIndex={paragraphCtx.paragraphIndex}
         totalParagraphs={paragraphCtx.totalParagraphs}
         saveStatus={saveStatus}
-        filename={buildFilename(meta)}
+        filename={
+          activeWorkspace && activeSection
+            ? `${activeWorkspace.name} / ${activeSection.filename}`
+            : buildFilename(meta)
+        }
         dirty={dirty}
         view={view}
         previewKind={previewKind}
@@ -2054,6 +2535,8 @@ export default function App() {
           onOutdent={handleOutdent}
           onReplaceWordWithSynonym={handleReplaceContextWord}
           onOpenInsertTable={() => setPromptModal({ mode: 'table' })}
+          onOpenTableCaption={handleOpenTableCaption}
+          onOpenCrossRef={() => setCrossRefModalOpen(true)}
           onOpenInsertCode={() => setPromptModal({ mode: 'code' })}
           onInsertTaskList={insertTaskList}
           onOpenInsertLink={() => setPromptModal({ mode: 'link' })}
@@ -2089,18 +2572,44 @@ export default function App() {
       {promptModal && (
         <SimplePromptModal
           mode={promptModal.mode}
-          initialValue={promptModal.fileTarget?.name || ''}
+          initialValue={
+            promptModal.initialValue ?? promptModal.fileTarget?.name ?? ''
+          }
           onClose={() => setPromptModal(null)}
-          onConfirm={({ f1, f2 }) => {
+          onConfirm={({ f1, f2, f3 }) => {
             if (promptModal.mode === 'table') {
               const rows = Math.max(2, Math.min(20, Number(f1) || 3));
               const cols = Math.max(1, Math.min(10, Number(f2) || 3));
+              const rawCaption = (f3 || '')
+                .replace(/^tabela\s+\d+\s*[—–:-]\s*/i, '')
+                .trim();
+              const escAttr = (s: string) =>
+                s
+                  .replace(/&/g, '&amp;')
+                  .replace(/"/g, '&quot;')
+                  .replace(/</g, '&lt;')
+                  .replace(/>/g, '&gt;');
+              const tableId = `tbl-${Date.now().toString(36)}`;
+              const captionAttr = rawCaption ? ` data-caption="${escAttr(rawCaption)}"` : '';
               const head = `<thead><tr>${Array.from({ length: cols }, (_, i) => `<th><p>Coluna ${i + 1}</p></th>`).join('')}</tr></thead>`;
               const bodyRows = Array.from(
                 { length: rows - 1 },
                 () => `<tr>${Array.from({ length: cols }, () => '<td><p>Célula</p></td>').join('')}</tr>`
               ).join('');
-              insertHtmlAtCursor(`<table>${head}<tbody>${bodyRows}</tbody></table><p><br></p>`);
+              insertHtmlAtCursor(
+                `<table data-table-id="${tableId}"${captionAttr}>${head}<tbody>${bodyRows}</tbody></table><p><br></p>`
+              );
+            } else if (promptModal.mode === 'table-caption') {
+              const ok = pmRef.current?.setCurrentTableCaption(f1 || '');
+              if (ok) {
+                showToast(
+                  (f1 || '').trim()
+                    ? 'Legenda da tabela atualizada'
+                    : 'Legenda da tabela removida'
+                );
+              } else {
+                showToast('Coloque o cursor dentro de uma tabela para definir a legenda.');
+              }
             } else if (promptModal.mode === 'code') {
               const lang = (f1 || '').trim();
               const esc = (f2 || '// código aqui')
@@ -2144,6 +2653,7 @@ export default function App() {
         activeProfile={activeProfile}
         allProfiles={allProfiles}
         academicMeta={projectConfig.academicMeta}
+        apaPaperSizeOverride={projectConfig.apaPaperSizeOverride ?? 'A4'}
         docTitle={meta.title}
         docAuthor={meta.author}
         onClose={() => setProfileModalOpen(false)}
@@ -2155,6 +2665,9 @@ export default function App() {
             citationStyle: prof.defaultCitationStyle,
           }));
           showToast(`Perfil ativo: ${prof.shortName}`);
+        }}
+        onChangeApaPaperSize={(size) => {
+          setProjectConfig((p) => ({ ...p, apaPaperSizeOverride: size }));
         }}
         onSaveCustomProfile={(profile) => {
           setCustomProfiles((prev) => {
@@ -2218,6 +2731,24 @@ export default function App() {
         }
       />
 
+      <CrossRefModal
+        open={crossRefModalOpen}
+        docHtml={docHtml}
+        onClose={() => setCrossRefModalOpen(false)}
+        onInsertCrossRef={(payload) => {
+          pmRef.current?.insertCrossRef(payload);
+          showToast(`Referência cruzada inserida (${payload.displayText})`);
+        }}
+        onSyncAllCrossRefs={() => {
+          const n = pmRef.current?.syncCrossRefs() ?? 0;
+          showToast(
+            n > 0
+              ? `${n} referência(s) cruzada(s) atualizada(s)`
+              : 'Todas as referências cruzadas já estão atualizadas'
+          );
+        }}
+      />
+
       <Suspense fallback={null}>
       {equationModalState.open && (
       <EquationModal
@@ -2263,6 +2794,8 @@ export default function App() {
         profile={activeProfile}
         config={projectConfig}
         citations={citations}
+        activeWorkspace={activeWorkspace}
+        onExportProjectZip={handleExportProjectZip}
         onClose={() => setExportModalOpen(false)}
         onExportSuccess={(msg) => showToast(msg)}
       />
@@ -2291,6 +2824,7 @@ export default function App() {
           citationStyle: projectConfig.citationStyle,
           methodology: projectConfig.methodology,
           apaPaperVariant: projectConfig.academicMeta.apaPaperVariant,
+          apaPaperSizeOverride: projectConfig.apaPaperSizeOverride ?? 'A4',
           defaultAuthor: meta.author,
           defaultInstitution: projectConfig.academicMeta.institution,
         }}
@@ -2315,6 +2849,7 @@ export default function App() {
             profileId: next.profileId,
             citationStyle: next.citationStyle,
             methodology: next.methodology,
+            apaPaperSizeOverride: next.apaPaperSizeOverride,
             academicMeta: {
               ...p.academicMeta,
               apaPaperVariant: next.apaPaperVariant,

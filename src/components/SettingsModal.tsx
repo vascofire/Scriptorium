@@ -64,6 +64,7 @@ export interface UnifiedSettingsSnapshot {
   citationStyle: CitationStyleId;
   methodology: MethodologyId;
   apaPaperVariant: 'student' | 'professional';
+  apaPaperSizeOverride: 'A4' | 'Letter';
   defaultAuthor: string;
   defaultInstitution: string;
 }
@@ -223,6 +224,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         profileId: 'apa-7-student',
         citationStyle: 'apa-7',
         apaPaperVariant: 'student',
+        apaPaperSizeOverride: 'A4',
         methodology: 'qualitativa',
       }));
     }
@@ -1019,6 +1021,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       >
                         <option value="student">Estudante (Sem running head obrigatório)</option>
                         <option value="professional">Profissional (Com running head e nota)</option>
+                      </select>
+                    </FieldRow>
+
+                    <FieldRow
+                      label="Tamanho de papel nos perfis APA (A4 vs Letter)"
+                      htmlFor="opt-apa-paper"
+                      hint="O manual APA (EUA) usa US Letter; em Portugal e Brasil recomenda-se A4 para impressão e depósito."
+                    >
+                      <select
+                        id="opt-apa-paper"
+                        value={draft.apaPaperSizeOverride}
+                        onChange={(e) =>
+                          updateDraft((p) => ({
+                            ...p,
+                            apaPaperSizeOverride: e.target.value as 'A4' | 'Letter',
+                          }))
+                        }
+                        className={selectCls}
+                        style={controlStyle}
+                      >
+                        <option value="A4">A4 (21,0 × 29,7 cm — Europa / Brasil)</option>
+                        <option value="Letter">US Letter (21,59 × 27,94 cm — Padrão EUA APA)</option>
                       </select>
                     </FieldRow>
 

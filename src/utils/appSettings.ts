@@ -116,6 +116,9 @@ export const SETTINGS_CATEGORIES: SettingsCategoryMeta[] = [
       'metodologia',
       'estudante',
       'profissional',
+      'papel',
+      'a4',
+      'letter',
     ],
   },
   {

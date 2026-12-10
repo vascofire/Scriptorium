@@ -100,7 +100,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   const handleInsertPrisma = () => {
     const svg = buildPrismaSvg(prismaCounts);
     onInsertPrismaDiagram(
-      'Figura 1 — Fluxograma de seleção de estudos (PRISMA 2020)',
+      'Fluxograma de seleção de estudos (PRISMA 2020)',
       svgToDataUrl(svg)
     );
   };

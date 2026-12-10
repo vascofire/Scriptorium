@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import {
   Bold,
+  Captions,
   CheckSquare,
   Clipboard,
   Code,
@@ -11,6 +12,7 @@ import {
   IndentIncrease,
   Italic,
   Link as LinkIcon,
+  Link2,
   Quote,
   Scissors,
   Sparkles,
@@ -39,6 +41,8 @@ interface EditorContextMenuProps {
   onOutdent: () => void;
   onReplaceWordWithSynonym: (originalWord: string, synonym: string) => void;
   onOpenInsertTable: () => void;
+  onOpenTableCaption?: () => void;
+  onOpenCrossRef?: () => void;
   onOpenInsertCode: () => void;
   onInsertTaskList: () => void;
   onOpenInsertLink: () => void;
@@ -57,6 +61,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
   onOutdent,
   onReplaceWordWithSynonym,
   onOpenInsertTable,
+  onOpenTableCaption,
+  onOpenCrossRef,
   onOpenInsertCode,
   onInsertTaskList,
   onOpenInsertLink,
@@ -299,6 +305,32 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
           <span>Inserir tabela…</span>
         </span>
       </button>
+      {onOpenTableCaption && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => runAndClose(onOpenTableCaption)}
+          className={itemBtn}
+        >
+          <span className="flex items-center gap-2">
+            <Captions className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
+            <span>Legenda da tabela atual…</span>
+          </span>
+        </button>
+      )}
+      {onOpenCrossRef && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => runAndClose(onOpenCrossRef)}
+          className={itemBtn}
+        >
+          <span className="flex items-center gap-2">
+            <Link2 className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
+            <span>Inserir referência cruzada…</span>
+          </span>
+        </button>
+      )}
       <button
         type="button"
         role="menuitem"

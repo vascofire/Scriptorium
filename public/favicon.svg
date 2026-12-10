@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bgGrad)" />
+  <!-- Left page -->
+  <path d="M116 146 C116 132 128 122 142 124 L244 142 L244 378 L138 358 C124 355 116 344 116 330 Z" fill="#FAF8F5" />
+  <!-- Right page -->
+  <path d="M396 146 C396 132 384 122 370 124 L268 142 L268 378 L374 358 C388 355 396 344 396 330 Z" fill="#F1ECE2" />
+  <!-- Spine -->
+  <rect x="244" y="142" width="24" height="236" rx="4" fill="#CBD5E1" />
+  <!-- Ink lines left -->
+  <rect x="142" y="176" width="76" height="12" rx="6" fill="#334155" opacity="0.82" />
+  <rect x="142" y="210" width="84" height="10" rx="5" fill="#64748B" opacity="0.7" />
+  <rect x="142" y="238" width="72" height="10" rx="5" fill="#64748B" opacity="0.7" />
+  <rect x="142" y="266" width="80" height="10" rx="5" fill="#64748B" opacity="0.7" />
+  <rect x="142" y="294" width="60" height="10" rx="5" fill="#64748B" opacity="0.7" />
+  <!-- Ink lines right -->
+  <rect x="288" y="176" width="80" height="12" rx="6" fill="#1E3A8A" opacity="0.85" />
+  <rect x="288" y="210" width="82" height="10" rx="5" fill="#64748B" opacity="0.65" />
+  <rect x="288" y="238" width="68" height="10" rx="5" fill="#64748B" opacity="0.65" />
+  <rect x="288" y="266" width="78" height="10" rx="5" fill="#64748B" opacity="0.65" />
+  <!-- Gold bookmark ribbon -->
+  <path d="M332 126 L364 122 L364 218 L348 202 L332 218 Z" fill="#D97706" />
+</svg>

@@ -1745,6 +1745,7 @@ export const DEFAULT_PROJECT_CONFIG = (): ProjectConfig => ({
   profileId: 'apa-7-student',
   academicStyleId: 'acad-style-classic-12',
   citationStyle: 'apa-7',
+  apaPaperSizeOverride: 'A4',
   language: 'pt-PT',
   orthography: 'ao90',
   uiLocale: 'pt',

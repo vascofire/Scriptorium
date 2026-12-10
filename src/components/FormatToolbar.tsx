@@ -6,6 +6,7 @@ import {
   AlignRight,
   AtSign,
   Bold,
+  Captions,
   CaseSensitive,
   CheckSquare,
   Code,
@@ -19,6 +20,7 @@ import {
   Italic,
   LineChart,
   Link as LinkIcon,
+  Link2,
   List,
   ListOrdered,
   Lock,
@@ -92,6 +94,7 @@ interface FormatToolbarProps {
   onIndent: () => void;
   onOutdent: () => void;
   onOpenInsertTable: () => void;
+  onOpenTableCaption?: () => void;
   onOpenInsertCode: () => void;
   onInsertTaskList: () => void;
   onOpenInsertLink: () => void;
@@ -100,6 +103,7 @@ interface FormatToolbarProps {
   onOpenFootnote: () => void;
   onOpenEquation: () => void;
   onOpenChart: () => void;
+  onOpenCrossRef?: () => void;
   onInsertPageBreak: () => void;
   onOpenSearch: () => void;
 }
@@ -129,6 +133,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   onIndent,
   onOutdent,
   onOpenInsertTable,
+  onOpenTableCaption,
   onOpenInsertCode,
   onInsertTaskList,
   onOpenInsertLink,
@@ -137,6 +142,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   onOpenFootnote,
   onOpenEquation,
   onOpenChart,
+  onOpenCrossRef,
   onInsertPageBreak,
   onOpenSearch,
 }) => {
@@ -720,6 +726,17 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       >
         <Table className="w-3.5 h-3.5" />
       </button>
+      {onOpenTableCaption && (
+        <button
+          type="button"
+          aria-label="Legenda da tabela"
+          title="Definir legenda numerada da tabela atual (Tabela X)"
+          onClick={onOpenTableCaption}
+          className={cmdBtnClass()}
+        >
+          <Captions className="w-3.5 h-3.5" />
+        </button>
+      )}
       <button
         type="button"
         aria-label="Inserir bloco de código"
@@ -807,6 +824,17 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       >
         <LineChart className="w-3.5 h-3.5" />
       </button>
+      {onOpenCrossRef && (
+        <button
+          type="button"
+          aria-label="Inserir referência cruzada"
+          title="Inserir Referência Cruzada (Figura X / Tabela X)"
+          onClick={onOpenCrossRef}
+          className={cmdBtnClass()}
+        >
+          <Link2 className="w-3.5 h-3.5" />
+        </button>
+      )}
       <button
         type="button"
         aria-label="Quebra de página"

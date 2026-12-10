@@ -316,20 +316,24 @@ export function extractDocumentIndices(docHtml: string): DocumentIndices {
       }
     }
     if (!id) id = `fig-${idx + 1}`;
-    const caption =
+    const rawFigCaption =
       el.getAttribute('data-caption') ||
       el.querySelector('figcaption')?.textContent?.trim() ||
       `Figura ${idx + 1}`;
+    const caption =
+      rawFigCaption.replace(/^figura\s+\d+\s*[—–:-]\s*/i, '').trim() || `Figura ${idx + 1}`;
     const source = el.getAttribute('data-source') || 'Elaboração própria';
     figures.push({ index: idx + 1, id, caption, source });
   });
 
   root.querySelectorAll('table').forEach((el, idx) => {
     const id = el.getAttribute('data-table-id') || `tbl-${idx + 1}`;
-    const caption =
+    const rawTblCaption =
       el.getAttribute('data-caption') ||
       el.querySelector('caption')?.textContent?.trim() ||
       `Tabela ${idx + 1}`;
+    const caption =
+      rawTblCaption.replace(/^tabela\s+\d+\s*[—–:-]\s*/i, '').trim() || `Tabela ${idx + 1}`;
     tables.push({ index: idx + 1, id, caption });
   });
 

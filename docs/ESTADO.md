@@ -9,14 +9,14 @@ Legenda: ✔ feito · ◐ parcial · ✗ por fazer.
 
 ## Fase 1 · Editor e projeto
 - ✔ Editor ProseMirror (citação, nota de rodapé, equação, figura de gráfico, quebra de página).
-- ✗ Projeto em vários ficheiros e armazenamento por projeto (hoje: um projeto global em `localStorage`).
-- ✗ Legendas numeradas de tabelas e figuras; referências cruzadas.
+- ✔ Projeto em vários ficheiros e armazenamento por projeto (workspaces com secções `.md` ordenadas, referências, fichas e checklist isolados por projeto e exportação `.ZIP`).
+- ✔ Legendas numeradas de tabelas e figuras; referências cruzadas (`Figura X` / `Tabela X` com numeração automática, sincronização em tempo real e lista pré-textual).
 
 ## Fase 2 · Perfis, APA e DOCX
 - ✔ Perfis APA 7 (estudante e profissional), APA 6, ABNT 2024/2011, NP ISO 690:2024; capa com insígnias.
 - ✔ Exportação DOCX no navegador; notas de rodapé nativas; títulos a preto; sem rota Pandoc.
-- ◐ Papel por defeito dos perfis APA é Letter (decisão A4 vs Letter por tomar).
-- ✗ PWA (manifest e service worker); fontes tipográficas locais.
+- ✔ Papel dos perfis APA configurável entre A4 (por defeito) e US Letter (decisão tomada com seletor persistente em Opções e Capa & Perfil).
+- ✔ PWA completo (`manifest.webmanifest`, service worker com offline total, ícones PNG/maskable e controlo de instalação/offline) e fontes tipográficas locais (`@fontsource/*`).
 
 ## Fase 3 · Citações
 - ✔ Estilos APA 7/6, ABNT, NP ISO 690, NP 405, Vancouver, IEEE, Chicago; BibTeX/RIS; DOI; verificações.

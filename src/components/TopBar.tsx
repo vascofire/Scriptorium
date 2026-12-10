@@ -21,6 +21,8 @@ import {
 import { ARTICLE_TEMPLATES } from '../data/editorialData';
 import type { PreviewKind, ThemeMode, UiLocale, ViewMode } from '../types/editor';
 import { t } from '../utils/i18n';
+import { OfflineIndicator } from './OfflineIndicator';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export type MenuAction =
   | 'new'
@@ -71,6 +73,8 @@ export type MenuAction =
   | 'insert-footnote'
   | 'insert-equation'
   | 'insert-chart'
+  | 'insert-cross-ref'
+  | 'table-caption'
   | 'page-break'
   | 'view-editor'
   | 'view-preview'
@@ -234,9 +238,11 @@ const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
       { label: 'Inserir Nota de Rodapé…', action: 'insert-footnote' },
       { label: 'Editor Visual de Equações…', action: 'insert-equation' },
       { label: 'Gráficos & Eixo Numérico…', action: 'insert-chart' },
+      { label: 'Inserir Referência Cruzada (Fig./Tab.)…', action: 'insert-cross-ref' },
       { label: 'Quebra de Página', action: 'page-break' },
       { divider: true, label: '' },
       { label: 'Inserir tabela…', action: 'table' },
+      { label: 'Legenda da tabela atual…', action: 'table-caption' },
       { label: 'Inserir bloco de código…', action: 'code' },
       { label: 'Inserir lista de tarefas', action: 'task' },
       { label: 'Inserir separador horizontal', action: 'hr' },
@@ -661,6 +667,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             <PanelRight className="w-4 h-4" />
           </button>
         )}
+
+        <OfflineIndicator uiLocale={uiLocale} />
+        <PWAInstallButton uiLocale={uiLocale} />
 
         <button
           type="button"

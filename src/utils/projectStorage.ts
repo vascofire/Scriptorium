@@ -3,6 +3,7 @@ import {
   BUILT_IN_PROFILES,
   DEFAULT_ACADEMIC_STYLE_PRESETS,
   DEFAULT_PROJECT_CONFIG,
+  DEFAULT_WORK_MODES,
   INITIAL_SAMPLE_CITATIONS,
 } from '../data/academicCatalog';
 import type {
@@ -11,11 +12,13 @@ import type {
   CslReference,
   InstitutionProfile,
   ProjectConfig,
+  ProjectSectionFile,
   ProjectWorkspace,
   ReadingNoteCard,
   SessionGoalState,
 } from '../types/editor';
 import { generateBibtexFromLibrary } from './latexExport';
+import { markdownToHtml } from './markdown';
 
 const KEY_CONFIG = 'scriptorium_v3_project_config';
 const KEY_PROFILES = 'scriptorium_v3_custom_profiles';
@@ -474,4 +477,186 @@ export async function buildProjectBundleZipBytes(
   const bytes = await zip.generateAsync({ type: 'uint8array' });
   return { bytes, filename: `${safeName}.zip` };
 }
+
+function slugifySectionTitle(name: string, fallback = 'secao'): string {
+  return (
+    (name || fallback)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || fallback
+  );
+}
+
+function normalizeSectionOrder(sections: ProjectSectionFile[]): ProjectSectionFile[] {
+  return sections.map((sec, idx) => {
+    const order = idx + 1;
+    const prefix = String(order).padStart(2, '0');
+    const slug = slugifySectionTitle(sec.title, `secao-${order}`);
+    return {
+      ...sec,
+      order,
+      filename: `${prefix}-${slug}.md`,
+    };
+  });
+}
+
+export function createAcademicProjectWorkspace(params: {
+  name: string;
+  projectConfig: ProjectConfig;
+  initialSections?: { title: string; content?: string }[];
+  citations: CslReference[];
+  readingNotes: ReadingNoteCard[];
+  checkedChecklistIds?: Record<string, boolean>;
+}): ProjectWorkspace {
+  const now = Date.now();
+  const modeDef =
+    DEFAULT_WORK_MODES.find((m) => m.id === params.projectConfig.mode) || DEFAULT_WORK_MODES[0];
+  const rawList: { title: string; content?: string }[] =
+    params.initialSections && params.initialSections.length > 0
+      ? params.initialSections
+      : (modeDef.requiredSections.length > 0
+          ? modeDef.requiredSections
+          : ['Introdução', 'Desenvolvimento', 'Conclusão']
+        ).map((title) => ({ title }));
+
+  const sections: ProjectSectionFile[] = normalizeSectionOrder(
+    rawList.map((item, idx) => {
+      const cleanTitle = item.title.trim() || `Secção ${idx + 1}`;
+      return {
+        id: `sec-${now}-${idx + 1}`,
+        order: idx + 1,
+        title: cleanTitle,
+        filename: `${String(idx + 1).padStart(2, '0')}-${slugifySectionTitle(cleanTitle)}.md`,
+        content:
+          item.content !== undefined
+            ? item.content
+            : `# ${cleanTitle}\n\nEscreva aqui o conteúdo de "${cleanTitle}"…\n`,
+        updatedAt: now,
+      };
+    })
+  );
+
+  return {
+    id: `proj-${now}`,
+    name: params.name.trim() || modeDef.name || 'Projeto Académico',
+    createdAt: now,
+    updatedAt: now,
+    projectConfig: params.projectConfig,
+    activeSectionId: sections[0].id,
+    sections,
+    citations: params.citations,
+    readingNotes: params.readingNotes,
+    checkedChecklistIds: params.checkedChecklistIds || {},
+    checklistSectionLinks: {},
+  };
+}
+
+export function addSectionToWorkspace(
+  workspace: ProjectWorkspace,
+  title: string,
+  content?: string
+): { workspace: ProjectWorkspace; newSection: ProjectSectionFile } {
+  const now = Date.now();
+  const cleanTitle = title.trim() || `Nova secção ${workspace.sections.length + 1}`;
+  const rawNew: ProjectSectionFile = {
+    id: `sec-${now}-${Math.random().toString(36).slice(2, 6)}`,
+    order: workspace.sections.length + 1,
+    title: cleanTitle,
+    filename: '',
+    content: content !== undefined ? content : `# ${cleanTitle}\n\n`,
+    updatedAt: now,
+  };
+  const nextSections = normalizeSectionOrder([...workspace.sections, rawNew]);
+  const created = nextSections[nextSections.length - 1];
+  return {
+    workspace: {
+      ...workspace,
+      updatedAt: now,
+      sections: nextSections,
+    },
+    newSection: created,
+  };
+}
+
+export function renameSectionInWorkspace(
+  workspace: ProjectWorkspace,
+  sectionId: string,
+  newTitle: string
+): ProjectWorkspace {
+  const clean = newTitle.trim();
+  if (!clean) return workspace;
+  const now = Date.now();
+  const nextSections = normalizeSectionOrder(
+    workspace.sections.map((s) =>
+      s.id === sectionId ? { ...s, title: clean, updatedAt: now } : s
+    )
+  );
+  return {
+    ...workspace,
+    updatedAt: now,
+    sections: nextSections,
+  };
+}
+
+export function moveSectionInWorkspace(
+  workspace: ProjectWorkspace,
+  sectionId: string,
+  dir: 'up' | 'down'
+): ProjectWorkspace {
+  const ordered = [...workspace.sections].sort((a, b) => a.order - b.order);
+  const idx = ordered.findIndex((s) => s.id === sectionId);
+  if (idx === -1) return workspace;
+  const targetIdx = dir === 'up' ? idx - 1 : idx + 1;
+  if (targetIdx < 0 || targetIdx >= ordered.length) return workspace;
+  const copy = [...ordered];
+  const [moved] = copy.splice(idx, 1);
+  copy.splice(targetIdx, 0, moved);
+  return {
+    ...workspace,
+    updatedAt: Date.now(),
+    sections: normalizeSectionOrder(copy),
+  };
+}
+
+export function deleteSectionFromWorkspace(
+  workspace: ProjectWorkspace,
+  sectionId: string
+): ProjectWorkspace {
+  if (workspace.sections.length <= 1) return workspace;
+  const ordered = [...workspace.sections]
+    .sort((a, b) => a.order - b.order)
+    .filter((s) => s.id !== sectionId);
+  const nextSections = normalizeSectionOrder(ordered);
+  const activeStillExists = nextSections.some((s) => s.id === workspace.activeSectionId);
+  return {
+    ...workspace,
+    updatedAt: Date.now(),
+    activeSectionId: activeStillExists ? workspace.activeSectionId : nextSections[0].id,
+    sections: nextSections,
+  };
+}
+
+export function compileWorkspaceMarkdown(workspace: ProjectWorkspace): string {
+  return [...workspace.sections]
+    .sort((a, b) => a.order - b.order)
+    .map((s) => s.content.trim())
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+export function compileWorkspaceHtml(workspace: ProjectWorkspace): string {
+  const md = compileWorkspaceMarkdown(workspace);
+  return markdownToHtml(md || '<p><br></p>');
+}
+
+export function getWorkspaceWordCount(workspace: ProjectWorkspace): number {
+  return workspace.sections.reduce((acc, s) => {
+    const clean = (s.content || '').replace(/[#*_`>\[\]()!|-]/g, ' ').trim();
+    if (!clean) return acc;
+    return acc + clean.split(/\s+/).filter(Boolean).length;
+  }, 0);
+}
+
 

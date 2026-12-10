@@ -17,10 +17,12 @@ interface ProfileCoverModalProps {
   activeProfile: InstitutionProfile;
   allProfiles: InstitutionProfile[];
   academicMeta: AcademicMeta;
+  apaPaperSizeOverride?: 'A4' | 'Letter';
   docTitle: string;
   docAuthor: string;
   onClose: () => void;
   onSelectProfile: (profileId: string) => void;
+  onChangeApaPaperSize?: (size: 'A4' | 'Letter') => void;
   onSaveCustomProfile: (profile: InstitutionProfile) => void;
   onDeleteCustomProfile: (profileId: string) => void;
   onSaveAcademicMeta: (meta: AcademicMeta) => void;
@@ -31,10 +33,12 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
   activeProfile,
   allProfiles,
   academicMeta,
+  apaPaperSizeOverride = 'A4',
   docTitle,
   docAuthor,
   onClose,
   onSelectProfile,
+  onChangeApaPaperSize,
   onSaveCustomProfile,
   onDeleteCustomProfile,
   onSaveAcademicMeta,
@@ -118,9 +122,16 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
     onSaveAcademicMeta(cleanMeta);
 
     if (draftProfile.isBuiltIn) {
-      // If user edited insignias/margins/pagination on a built-in preset, automatically save as custom profile or clone
+      const isApaBuiltIn =
+        draftProfile.standardFamily === 'apa7' || draftProfile.standardFamily === 'apa6';
+      if (isApaBuiltIn && onChangeApaPaperSize) {
+        onChangeApaPaperSize(draftProfile.page.size);
+      }
+      const normalizeForDiff = (prof: InstitutionProfile) =>
+        isApaBuiltIn ? { ...prof, page: { ...prof.page, size: 'A4' as const } } : prof;
       const modifiedBuiltIn =
-        JSON.stringify(draftProfile) !== JSON.stringify(activeProfile);
+        JSON.stringify(normalizeForDiff(draftProfile)) !==
+        JSON.stringify(normalizeForDiff(activeProfile));
       if (modifiedBuiltIn) {
         const customCopy: InstitutionProfile = {
           ...draftProfile,
@@ -294,10 +305,22 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {allProfiles.map((prof) => {
                   const selected = draftProfile.id === prof.id;
+                  const isApa = prof.standardFamily === 'apa7' || prof.standardFamily === 'apa6';
+                  const effectivePaper = selected
+                    ? draftProfile.page.size
+                    : isApa
+                    ? apaPaperSizeOverride
+                    : prof.page.size;
                   return (
                     <div
                       key={prof.id}
-                      onClick={() => setDraftProfile(prof)}
+                      onClick={() =>
+                        setDraftProfile(
+                          isApa
+                            ? { ...prof, page: { ...prof.page, size: apaPaperSizeOverride } }
+                            : prof
+                        )
+                      }
                       className="p-3 rounded-lg border cursor-pointer transition-colors relative"
                       style={{
                         backgroundColor: selected ? 'var(--bg-elevated)' : 'var(--bg-surface)',
@@ -324,7 +347,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       </div>
                       <div className="mt-1.5 text-[11px] text-[var(--text-muted)] space-y-0.5">
                         <div>
-                          Papel {prof.page.size} · Margens {prof.page.marginTopCm}/{prof.page.marginLeftCm}/{prof.page.marginBottomCm}/{prof.page.marginRightCm} cm
+                          Papel {effectivePaper} · Margens {prof.page.marginTopCm}/{prof.page.marginLeftCm}/{prof.page.marginBottomCm}/{prof.page.marginRightCm} cm
                         </div>
                         <div>
                           {prof.typography.fontFamily} {prof.typography.fontSizePt}pt · Entrelinha {prof.typography.lineSpacing}
@@ -337,6 +360,46 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                   );
                 })}
               </div>
+
+              {(draftProfile.standardFamily === 'apa7' || draftProfile.standardFamily === 'apa6') && (
+                <div
+                  className="p-3 rounded-lg border flex flex-wrap items-center justify-between gap-2"
+                  style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
+                >
+                  <div>
+                    <div className="font-medium">Papel nos perfis APA: A4 vs US Letter</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      A norma americana especifica Letter (21,59 × 27,94 cm); instituições lusófonas usam A4 (21,0 × 29,7 cm).
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {(['A4', 'Letter'] as const).map((sz) => {
+                      const active = draftProfile.page.size === sz;
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => {
+                            setDraftProfile({
+                              ...draftProfile,
+                              page: { ...draftProfile.page, size: sz },
+                            });
+                            onChangeApaPaperSize?.(sz);
+                          }}
+                          className="px-2.5 py-1 rounded border text-xs font-medium cursor-pointer"
+                          style={{
+                            backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
+                            borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                            color: active ? '#FFFFFF' : 'var(--text-ink)',
+                          }}
+                        >
+                          {sz === 'A4' ? 'A4 (21 × 29,7 cm)' : 'Letter (EUA)'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {!draftProfile.isBuiltIn && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }}>

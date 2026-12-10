@@ -16,8 +16,21 @@ import {
   buildPrismaSvg,
   buildUnstuckSteps,
   evaluateCompassDrift,
+  extractDocumentIndices,
   recommendMethodologyFromAnswers,
+  resolveCrossRefLabel,
+  syncCrossReferenceLabels,
 } from './academicEngine';
+import {
+  addSectionToWorkspace,
+  buildProjectBundleZipBytes,
+  compileWorkspaceHtml,
+  compileWorkspaceMarkdown,
+  createAcademicProjectWorkspace,
+  deleteSectionFromWorkspace,
+  moveSectionInWorkspace,
+  renameSectionInWorkspace,
+} from './projectStorage';
 import { compileMathExpression, createDefaultChartSpec, renderChartSpecToSvg } from './chartSvg';
 import {
   exportBibTeX,
@@ -489,5 +502,105 @@ test('expanded academic font catalog includes common fonts and exports inline fo
   assert.ok(docXml.includes('Calibri'), 'Run inline em Calibri deve exportar para DOCX');
   assert.ok(docXml.includes('Garamond'), 'Run inline em Garamond deve exportar para DOCX');
 });
+
+test('numbered figure/table indices and cross-reference label syncing work cleanly', () => {
+  const html = [
+    '<p>Veja a <span data-type="cross-ref" data-target-type="figure" data-target-id="fig-b">Figura 99</span> e a <span data-type="cross-ref" data-target-type="table" data-target-id="tbl-1">Tabela ?</span>.</p>',
+    '<div data-type="chart-figure" data-figure-id="fig-a" data-caption="Figura 1 — Curva A"></div>',
+    '<div data-type="chart-figure" data-figure-id="fig-b" data-caption="Curva B"></div>',
+    '<table data-table-id="tbl-1" data-caption="Tabela 1 — Resumo da Amostra"><tbody><tr><td>1</td></tr></tbody></table>',
+  ].join('');
+
+  const indices = extractDocumentIndices(html);
+  assert.equal(indices.figures.length, 2);
+  assert.equal(indices.figures[0].caption, 'Curva A');
+  assert.equal(indices.figures[1].index, 2);
+  assert.equal(indices.tables.length, 1);
+  assert.equal(indices.tables[0].caption, 'Resumo da Amostra');
+
+  assert.equal(resolveCrossRefLabel(html, 'figure', 'fig-b'), 'Figura 2');
+  assert.equal(resolveCrossRefLabel(html, 'table', 'tbl-1'), 'Tabela 1');
+
+  const synced = syncCrossReferenceLabels(html);
+  assert.ok(synced.includes('>Figura 2</span>'));
+  assert.ok(synced.includes('>Tabela 1</span>'));
+});
+
+test('multi-file ProjectWorkspace supports section lifecycle, compilation and ZIP bundle export', async () => {
+  const cfg = DEFAULT_PROJECT_CONFIG();
+  cfg.mode = 'dissertacao';
+  let ws = createAcademicProjectWorkspace({
+    name: 'Tese de Teste',
+    projectConfig: cfg,
+    citations: INITIAL_SAMPLE_CITATIONS,
+    readingNotes: [],
+  });
+  assert.ok(ws.sections.length >= 3);
+  assert.ok(ws.sections[0].filename.startsWith('01-'));
+
+  const added = addSectionToWorkspace(ws, 'Anexos Metodológicos', '# Anexos\n\nTexto extra.');
+  ws = added.workspace;
+  assert.ok(added.newSection.filename.endsWith('anexos-metodologicos.md'));
+
+  ws = renameSectionInWorkspace(ws, added.newSection.id, 'Apêndices Finais');
+  assert.ok(ws.sections.some((s) => s.title === 'Apêndices Finais'));
+
+  const lastId = ws.sections[ws.sections.length - 1].id;
+  ws = moveSectionInWorkspace(ws, lastId, 'up');
+  assert.equal(ws.sections[ws.sections.length - 2].id, lastId);
+
+  const countBeforeDelete = ws.sections.length;
+  ws = deleteSectionFromWorkspace(ws, lastId);
+  assert.equal(ws.sections.length, countBeforeDelete - 1);
+
+  const compiledMd = compileWorkspaceMarkdown(ws);
+  const compiledHtml = compileWorkspaceHtml(ws);
+  assert.ok(compiledMd.includes('# '));
+  assert.ok(compiledHtml.includes('<h1>'));
+
+  const bundle = await buildProjectBundleZipBytes(ws);
+  assert.ok(bundle.filename.endsWith('.zip'));
+  const zip = await JSZip.loadAsync(bundle.bytes);
+  assert.ok(zip.file('scriptorium.project.json'));
+  assert.ok(zip.file('referencias.json'));
+  assert.ok(zip.file('referencias.bib'));
+  assert.ok(zip.file('fichamento-notas.json'));
+  assert.ok(Object.keys(zip.files).some((k) => k.startsWith('secoes/') && k.endsWith('.md')));
+});
+
+test('applyApaPaperSizeOverride switches APA profiles between A4 and Letter without altering non-APA profiles', async () => {
+  const { applyApaPaperSizeOverride } = await import('./projectStorage');
+  const dom = new JSDOM('');
+  (globalThis as any).document ??= dom.window.document;
+
+  const apa7 = BUILT_IN_PROFILES.find((p) => p.id === 'apa-7-student')!;
+  const abnt = BUILT_IN_PROFILES.find((p) => p.id === 'abnt-2024')!;
+
+  const apaA4 = applyApaPaperSizeOverride(apa7, 'A4');
+  const apaLetter = applyApaPaperSizeOverride(apa7, 'Letter');
+  const abntIgnored = applyApaPaperSizeOverride(abnt, 'Letter');
+
+  assert.equal(apaA4.page.size, 'A4');
+  assert.equal(apaLetter.page.size, 'Letter');
+  assert.equal(abntIgnored.page.size, 'A4');
+
+  const cfg = DEFAULT_PROJECT_CONFIG();
+  const a4Bytes = await exportDocxViaAst({
+    title: 'APA A4',
+    author: 'Autora',
+    docHtml: '<p>Parágrafo de teste.</p>',
+    markdownDocument: 'Parágrafo de teste.',
+    profile: apaA4,
+    meta: cfg.academicMeta,
+    modeId: 'artigo-cientifico',
+    citationStyle: 'apa-7',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+  const a4Zip = await JSZip.loadAsync(a4Bytes);
+  const a4Xml = (await a4Zip.file('word/document.xml')?.async('string')) || '';
+  assert.ok(a4Xml.includes('w:w="11906"') && a4Xml.includes('w:h="16838"'));
+});
+
+
 
 

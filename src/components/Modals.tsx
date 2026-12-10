@@ -498,9 +498,9 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
   );
 };
 
-// 3. Insert Table / Code / Link / Image / Rename Modals
+// 3. Insert Table / Code / Link / Image / Rename / Table Caption Modals
 interface SimplePromptModalProps {
-  mode: 'table' | 'code' | 'link' | 'image' | 'rename' | 'footnote';
+  mode: 'table' | 'table-caption' | 'code' | 'link' | 'image' | 'rename' | 'footnote';
   initialValue?: string;
   onConfirm: (payload: Record<string, string>) => void;
   onClose: () => void;
@@ -516,9 +516,11 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
     mode === 'table' ? '3' : mode === 'code' ? 'ts' : initialValue
   );
   const [f2, setF2] = useState(mode === 'table' ? '3' : '');
+  const [f3, setF3] = useState('');
 
   const titles: Record<SimplePromptModalProps['mode'], string> = {
     table: 'Inserir Tabela',
+    'table-caption': 'Legenda da Tabela',
     code: 'Inserir Bloco de Código',
     link: 'Inserir Ligação',
     image: 'Inserir Imagem',
@@ -528,7 +530,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onConfirm({ f1, f2 });
+    onConfirm({ f1, f2, f3 });
   };
 
   const inputStyle = {
@@ -541,37 +543,71 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
     <ModalBackdrop title={titles[mode]} onClose={onClose} maxWidthClass="max-w-md">
       <form onSubmit={handleSubmit} className="space-y-3 text-xs">
         {mode === 'table' && (
-          <div className="grid grid-cols-2 gap-3">
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="tbl-rows" className="block font-semibold mb-1">
+                  Linhas
+                </label>
+                <input
+                  id="tbl-rows"
+                  type="number"
+                  min={2}
+                  max={20}
+                  value={f1}
+                  onChange={(e) => setF1(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded border"
+                  style={inputStyle}
+                />
+              </div>
+              <div>
+                <label htmlFor="tbl-cols" className="block font-semibold mb-1">
+                  Colunas
+                </label>
+                <input
+                  id="tbl-cols"
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={f2}
+                  onChange={(e) => setF2(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded border"
+                  style={inputStyle}
+                />
+              </div>
+            </div>
             <div>
-              <label htmlFor="tbl-rows" className="block font-semibold mb-1">
-                Linhas
+              <label htmlFor="tbl-caption-new" className="block font-semibold mb-1">
+                Legenda numerada (opcional)
               </label>
               <input
-                id="tbl-rows"
-                type="number"
-                min={2}
-                max={20}
-                value={f1}
-                onChange={(e) => setF1(e.target.value)}
+                id="tbl-caption-new"
+                type="text"
+                value={f3}
+                onChange={(e) => setF3(e.target.value)}
+                placeholder="Ex.: Resultados comparativos da amostra"
                 className="w-full px-3 py-1.5 rounded border"
                 style={inputStyle}
               />
             </div>
-            <div>
-              <label htmlFor="tbl-cols" className="block font-semibold mb-1">
-                Colunas
-              </label>
-              <input
-                id="tbl-cols"
-                type="number"
-                min={1}
-                max={10}
-                value={f2}
-                onChange={(e) => setF2(e.target.value)}
-                className="w-full px-3 py-1.5 rounded border"
-                style={inputStyle}
-              />
-            </div>
+          </>
+        )}
+
+        {mode === 'table-caption' && (
+          <div>
+            <label htmlFor="tbl-caption-edit" className="block font-semibold mb-1">
+              Texto da legenda da tabela (numeração automática: Tabela X)
+            </label>
+            <input
+              id="tbl-caption-edit"
+              type="text"
+              value={f1}
+              onChange={(e) => setF1(e.target.value)}
+              placeholder="Ex.: Distribuição sociodemográfica dos participantes (deixe vazio para remover)"
+              className="w-full px-3 py-1.5 rounded border"
+              style={inputStyle}
+              autoFocus
+            />
           </div>
         )}
 

@@ -502,7 +502,7 @@ const rawNodes = {
     attrs: {
       figureId: { default: '' },
       specJson: { default: '' },
-      caption: { default: 'Figura 1' },
+      caption: { default: 'Gráfico / Figura' },
       sourceNote: { default: 'Elaboração própria' },
       svgDataUrl: { default: '' },
     },
@@ -522,10 +522,13 @@ const rawNodes = {
               // ignore
             }
           }
+          const rawCaption = (dom.getAttribute('data-caption') || 'Gráfico / Figura')
+            .replace(/^figura\s+\d+\s*[—–:-]\s*/i, '')
+            .trim();
           return {
             figureId,
             specJson,
-            caption: dom.getAttribute('data-caption') || 'Figura',
+            caption: rawCaption || 'Gráfico / Figura',
             sourceNote: dom.getAttribute('data-source') || '',
             svgDataUrl: dom.getAttribute('data-svg') || img?.getAttribute('src') || '',
           };
@@ -542,13 +545,16 @@ const rawNodes = {
           // ignore
         }
       }
+      const cleanCaption = String(node.attrs.caption || 'Gráfico / Figura')
+        .replace(/^figura\s+\d+\s*[—–:-]\s*/i, '')
+        .trim() || 'Gráfico / Figura';
       return [
         'div',
         {
           'data-type': 'chart-figure',
           ...(figureId ? { 'data-figure-id': figureId } : {}),
           'data-spec': node.attrs.specJson || '',
-          'data-caption': node.attrs.caption || '',
+          'data-caption': cleanCaption,
           'data-source': node.attrs.sourceNote || '',
           'data-svg': node.attrs.svgDataUrl || '',
           class: 'pm-chart-figure',
@@ -558,10 +564,10 @@ const rawNodes = {
         [
           'div',
           { class: 'pm-chart-caption' },
-          node.attrs.caption || 'Figura',
+          cleanCaption,
         ],
         node.attrs.svgDataUrl
-          ? ['img', { src: node.attrs.svgDataUrl, alt: node.attrs.caption, class: 'pm-chart-img' }]
+          ? ['img', { src: node.attrs.svgDataUrl, alt: cleanCaption, class: 'pm-chart-img' }]
           : ['div', { class: 'pm-chart-empty' }, '[Gráfico / Diagrama]'],
         ...(node.attrs.sourceNote
           ? [['div', { class: 'pm-chart-source' }, `Fonte: ${node.attrs.sourceNote}`]]

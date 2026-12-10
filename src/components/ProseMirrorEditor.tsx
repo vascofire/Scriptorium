@@ -233,7 +233,9 @@ export interface ProseMirrorController {
     targetId: string;
     displayText: string;
   }) => void;
+  getCurrentTableCaption: () => string | null;
   setCurrentTableCaption: (caption: string) => boolean;
+  syncCrossRefs: () => number;
   insertPageBreak: () => void;
   replaceText: (query: string, replacement: string, all?: boolean) => number;
   scrollToBlockIndex: (index: number) => void;
@@ -641,6 +643,65 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         },
       });
 
+      const crossRefSyncPlugin = new Plugin({
+        appendTransaction(transactions, _oldState, newState) {
+          if (!transactions.some((tr) => tr.docChanged)) return null;
+          const figMap = new Map<string, number>();
+          const tblMap = new Map<string, number>();
+          let figCount = 0;
+          let tblCount = 0;
+          newState.doc.descendants((node) => {
+            if (node.type.name === 'chart_figure') {
+              figCount++;
+              let id = node.attrs.figureId || '';
+              if (!id && node.attrs.specJson) {
+                try {
+                  const parsed = JSON.parse(node.attrs.specJson) as { figureId?: string };
+                  if (parsed.figureId) id = parsed.figureId;
+                } catch {
+                  // ignore
+                }
+              }
+              if (id) figMap.set(id, figCount);
+              figMap.set(`fig-${figCount}`, figCount);
+              return false;
+            }
+            if (node.type.name === 'table') {
+              tblCount++;
+              const id = node.attrs.tableId || '';
+              if (id) tblMap.set(id, tblCount);
+              tblMap.set(`tbl-${tblCount}`, tblCount);
+              return false;
+            }
+            return true;
+          });
+
+          let tr = newState.tr;
+          let changed = false;
+          newState.doc.descendants((node, pos) => {
+            if (node.type.name === 'cross_ref') {
+              const tType = node.attrs.targetType === 'table' ? 'table' : 'figure';
+              const tId = node.attrs.targetId || '';
+              const idx = tType === 'table' ? tblMap.get(tId) : figMap.get(tId);
+              const nextLabel = idx
+                ? `${tType === 'table' ? 'Tabela' : 'Figura'} ${idx}`
+                : `${tType === 'table' ? 'Tabela' : 'Figura'} (${tId || '?'})`;
+              if (node.attrs.displayText !== nextLabel) {
+                tr = tr.setNodeMarkup(pos, undefined, {
+                  ...node.attrs,
+                  displayText: nextLabel,
+                });
+                changed = true;
+              }
+              return false;
+            }
+            return true;
+          });
+          if (!changed) return null;
+          return tr.setMeta('addToHistory', false);
+        },
+      });
+
       const doc = parseHtmlToPmDoc(initialHtml);
       const state = EditorState.create({
         doc,
@@ -670,6 +731,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           gapCursor(),
           tableEditing(),
           decoPlugin,
+          crossRefSyncPlugin,
         ],
       });
 
@@ -1134,6 +1196,18 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         view.dispatch(view.state.tr.replaceSelectionWith(node).insertText(' '));
         view.focus();
       },
+      getCurrentTableCaption: () => {
+        const view = viewRef.current;
+        if (!view) return null;
+        const { $from } = view.state.selection;
+        for (let d = $from.depth; d >= 0; d--) {
+          const n = $from.node(d);
+          if (n.type.name === 'table') {
+            return String(n.attrs.caption || '');
+          }
+        }
+        return null;
+      },
       setCurrentTableCaption: (caption: string) => {
         const view = viewRef.current;
         if (!view) return false;
@@ -1142,12 +1216,37 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           const n = $from.node(d);
           if (n.type.name === 'table') {
             const pos = $from.before(d);
-            const tableId = n.attrs.tableId || `tbl-${Date.now().toString(36)}`;
+            let tblOrder = 0;
+            view.state.doc.descendants((node, p) => {
+              if (node.type.name === 'table') {
+                tblOrder++;
+                if (p === pos) return false;
+              }
+              return true;
+            });
+            const fallbackId = `tbl-${tblOrder || 1}`;
+            let hasFallbackRef = false;
+            view.state.doc.descendants((node) => {
+              if (
+                node.type.name === 'cross_ref' &&
+                node.attrs.targetType === 'table' &&
+                node.attrs.targetId === fallbackId
+              ) {
+                hasFallbackRef = true;
+                return false;
+              }
+              return true;
+            });
+            const tableId =
+              n.attrs.tableId || (hasFallbackRef ? fallbackId : `tbl-${Date.now().toString(36)}`);
+            const cleanCaption = caption
+              .replace(/^tabela\s+\d+\s*[—–:-]\s*/i, '')
+              .trim();
             view.dispatch(
               view.state.tr.setNodeMarkup(pos, undefined, {
                 ...n.attrs,
                 tableId,
-                caption: caption.trim(),
+                caption: cleanCaption,
               })
             );
             view.focus();
@@ -1155,6 +1254,65 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           }
         }
         return false;
+      },
+      syncCrossRefs: () => {
+        const view = viewRef.current;
+        if (!view) return 0;
+        const figMap = new Map<string, number>();
+        const tblMap = new Map<string, number>();
+        let figCount = 0;
+        let tblCount = 0;
+        view.state.doc.descendants((node) => {
+          if (node.type.name === 'chart_figure') {
+            figCount++;
+            let id = node.attrs.figureId || '';
+            if (!id && node.attrs.specJson) {
+              try {
+                const parsed = JSON.parse(node.attrs.specJson) as { figureId?: string };
+                if (parsed.figureId) id = parsed.figureId;
+              } catch {
+                // ignore
+              }
+            }
+            if (id) figMap.set(id, figCount);
+            figMap.set(`fig-${figCount}`, figCount);
+            return false;
+          }
+          if (node.type.name === 'table') {
+            tblCount++;
+            const id = node.attrs.tableId || '';
+            if (id) tblMap.set(id, tblCount);
+            tblMap.set(`tbl-${tblCount}`, tblCount);
+            return false;
+          }
+          return true;
+        });
+
+        let tr = view.state.tr;
+        let updated = 0;
+        view.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'cross_ref') {
+            const tType = node.attrs.targetType === 'table' ? 'table' : 'figure';
+            const tId = node.attrs.targetId || '';
+            const idx = tType === 'table' ? tblMap.get(tId) : figMap.get(tId);
+            const nextLabel = idx
+              ? `${tType === 'table' ? 'Tabela' : 'Figura'} ${idx}`
+              : `${tType === 'table' ? 'Tabela' : 'Figura'} (${tId || '?'})`;
+            if (node.attrs.displayText !== nextLabel) {
+              tr = tr.setNodeMarkup(pos, undefined, {
+                ...node.attrs,
+                displayText: nextLabel,
+              });
+              updated++;
+            }
+            return false;
+          }
+          return true;
+        });
+        if (updated > 0) {
+          view.dispatch(tr);
+        }
+        return updated;
       },
       insertPageBreak: () => {
         const view = viewRef.current;
