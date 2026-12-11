@@ -1,23 +1,46 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BarChart3,
+  CircleDot,
   Download,
   FileSpreadsheet,
   GitCommitHorizontal,
+  Grid2x2,
   LineChart,
+  PieChart,
   Plus,
+  RotateCcw,
   ScatterChart,
   Trash2,
   TrendingUp,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
-import type { ChartBuilderSpec, ChartKind } from '../types/editor';
+import type {
+  ChartBuilderSpec,
+  ChartColorPaletteId,
+  ChartKind,
+  IntervalNotationStandard,
+  NumberLineIntervalSpec,
+  NumberLineSetOp,
+} from '../types/editor';
 import {
+  CHART_COLOR_PALETTES,
   createDefaultChartSpec,
+  extractCustomTextOverlayPositions,
+  formatIntervalNotation,
   parseTabularCsvToChartData,
   renderChartSpecToSvg,
 } from '../utils/chartSvg';
 import { svgToDataUrl } from '../utils/svgUtil';
+import { CustomTextsControlsPanel } from './chart/CustomTextsControlsPanel';
+import { FractionControlsPanel } from './chart/FractionControlsPanel';
+import { SetsControlsPanel } from './chart/SetsControlsPanel';
 
 interface ChartBuilderModalProps {
   open: boolean;
@@ -26,14 +49,16 @@ interface ChartBuilderModalProps {
   onInsert: (spec: ChartBuilderSpec, svgDataUrl: string) => void;
 }
 
-const CHART_SERIES_COLORS = ['#1D4ED8', '#B45309', '#0F766E', '#7C3AED', '#BE123C'];
-
 const DEFAULT_CHART_TITLES = new Set([
   'Gráfico da Função Quadrática e Linear',
   'Intervalo na Reta Numérica',
+  'Intervalo na Reta Real',
   'Evolução Longitudinal dos Indicadores',
   'Comparação por Categoria / Grupo',
   'Dispersão entre Variáveis X e Y',
+  'Distribuição Percentual por Categoria',
+  'Representação Gráfica de Fração',
+  'Diagrama de Venn e Operações de Conjuntos',
 ]);
 
 const CHART_KINDS: {
@@ -43,10 +68,13 @@ const CHART_KINDS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'cartesian', label: 'Plano Cartesiano', shortLabel: 'Cartesiano', icon: LineChart },
-  { id: 'number-line', label: 'Reta Numérica', shortLabel: 'Reta', icon: GitCommitHorizontal },
+  { id: 'number-line', label: 'Reta Numérica & Intervalos', shortLabel: 'Reta / Interv.', icon: GitCommitHorizontal },
+  { id: 'fractions', label: 'Representação de Frações', shortLabel: 'Frações', icon: Grid2x2 },
+  { id: 'sets', label: 'Conjuntos & Operações (Venn)', shortLabel: 'Conjuntos', icon: CircleDot },
   { id: 'line', label: 'Gráfico de Linhas', shortLabel: 'Linhas', icon: TrendingUp },
   { id: 'bar', label: 'Gráfico de Barras', shortLabel: 'Barras', icon: BarChart3 },
   { id: 'scatter', label: 'Dispersão (X, Y)', shortLabel: 'Dispersão', icon: ScatterChart },
+  { id: 'pie', label: 'Gráfico de Pizza / Anel', shortLabel: 'Pizza / Anel', icon: PieChart },
 ];
 
 const SAMPLE_CSV_TABULAR = `Período;Experimental;Controlo
@@ -63,6 +91,12 @@ const SAMPLE_CSV_SCATTER = `Horas de Estudo;Pontuação (%)
 4.5;84
 5.2;91`;
 
+const SAMPLE_CSV_PIE = `Categoria;Valor
+Ensino Superior;42
+Investigação Aplicada;28
+Formação Contínua;18
+Extensão Comunitária;12`;
+
 export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
   open,
   initialSpec,
@@ -72,15 +106,42 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
   const [spec, setSpec] = useState<ChartBuilderSpec>(() =>
     initialSpec ? initialSpec : createDefaultChartSpec('cartesian')
   );
-  const [activeTab, setActiveTab] = useState<'dados' | 'eixos' | 'legenda'>('dados');
+  const [activeTab, setActiveTab] = useState<'dados' | 'eixos' | 'textos' | 'legenda'>('dados');
+  const [selectedCustomTextId, setSelectedCustomTextId] = useState<string | null>(
+    () => initialSpec?.customTexts?.[0]?.id || null
+  );
   const [csvOpen, setCsvOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
   const [csvFeedback, setCsvFeedback] = useState<string | null>(null);
+  const [legendNudgeStep, setLegendNudgeStep] = useState<2 | 6 | 14>(6);
+  const [isPanningPreview, setIsPanningPreview] = useState(false);
+  const previewBoxRef = useRef<HTMLDivElement | null>(null);
+  const panStartRef = useRef<{
+    clientX: number;
+    clientY: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
+  const dragTextRef = useRef<{
+    id: string;
+    mode: 'move' | 'rotate';
+    startClientX: number;
+    startClientY: number;
+    startXPct: number;
+    startYPct: number;
+    rectW: number;
+    rectH: number;
+    bw: number;
+    bh: number;
+    centerClientX: number;
+    centerClientY: number;
+  } | null>(null);
 
   React.useEffect(() => {
     if (open) {
       setSpec(initialSpec ? initialSpec : createDefaultChartSpec('cartesian'));
       setActiveTab('dados');
+      setSelectedCustomTextId(initialSpec?.customTexts?.[0]?.id || null);
       setCsvOpen(false);
       setCsvText('');
       setCsvFeedback(null);
@@ -89,15 +150,25 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
   const rendered = useMemo(() => renderChartSpecToSvg(spec), [spec]);
   const svgDataUrl = useMemo(() => svgToDataUrl(rendered.svg), [rendered.svg]);
+  const overlayMetrics = useMemo(
+    () => extractCustomTextOverlayPositions(rendered.svg),
+    [rendered.svg]
+  );
 
   if (!open) return null;
 
-  const isDataChart = spec.kind === 'line' || spec.kind === 'bar' || spec.kind === 'scatter';
+  const isDataChart =
+    spec.kind === 'line' || spec.kind === 'bar' || spec.kind === 'scatter' || spec.kind === 'pie';
   const categories = spec.categories && spec.categories.length > 0 ? spec.categories : ['C1', 'C2', 'C3'];
   const dataSeries = spec.dataSeries || [];
+  const pieSlices = spec.pieSlices || [];
+  const currentPalette =
+    CHART_COLOR_PALETTES[spec.colorPaletteId || 'editorial']?.colors ||
+    CHART_COLOR_PALETTES.editorial.colors;
 
   const switchKind = (kind: ChartKind) => {
     setCsvFeedback(null);
+    setActiveTab('dados');
     setSpec((prev) => {
       const fresh = createDefaultChartSpec(kind);
       const keepCustomTitle = prev.title && !DEFAULT_CHART_TITLES.has(prev.title);
@@ -106,6 +177,24 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
         (prev.kind === 'line' || prev.kind === 'bar') &&
         prev.dataSeries &&
         prev.dataSeries.length > 0;
+      const preserveCategoriesAsPie =
+        kind === 'pie' &&
+        (prev.kind === 'line' || prev.kind === 'bar') &&
+        prev.categories &&
+        prev.categories.length > 0 &&
+        prev.dataSeries &&
+        prev.dataSeries[0] &&
+        prev.dataSeries[0].values.some((v) => v > 0);
+
+      const convertedSlices = preserveCategoriesAsPie
+        ? prev.categories!.map((cat, idx) => ({
+            id: `sl-${idx + 1}`,
+            label: cat,
+            value: Math.max(0, prev.dataSeries![0].values[idx] ?? 0),
+            color: currentPalette[idx % currentPalette.length],
+          })).filter((s) => s.value > 0)
+        : undefined;
+
       return {
         ...fresh,
         figureId: prev.figureId || fresh.figureId,
@@ -113,17 +202,81 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
         caption: keepCustomTitle ? prev.caption : fresh.caption,
         sourceNote: prev.sourceNote,
         themeStyle: prev.themeStyle,
+        colorPaletteId: prev.colorPaletteId,
+        fontFamily: prev.fontFamily,
+        fontScale: prev.fontScale,
+        legendScale: prev.legendScale,
+        textColorMode: prev.textColorMode,
+        textColor: prev.textColor,
+        backgroundColor: prev.backgroundColor,
+        plotBackgroundColor: prev.plotBackgroundColor,
+        titleAlign: prev.titleAlign,
+        gridStyle: prev.gridStyle,
+        gridOpacity: prev.gridOpacity,
         showGrid: prev.showGrid,
+        valueSuffix: prev.valueSuffix,
+        decimalPlaces: prev.decimalPlaces,
+        customTexts: prev.customTexts || [],
         ...(preserveDataSeries
           ? { categories: prev.categories, dataSeries: prev.dataSeries }
+          : {}),
+        ...(convertedSlices && convertedSlices.length > 0
+          ? { pieSlices: convertedSlices }
           : {}),
       };
     });
   };
 
+  const handleApplyPalette = (paletteId: ChartColorPaletteId) => {
+    const colors = CHART_COLOR_PALETTES[paletteId].colors;
+    setSpec((prev) => ({
+      ...prev,
+      colorPaletteId: paletteId,
+      themeStyle: paletteId === 'grayscale' ? 'grayscale-print' : 'editorial-color',
+      functions: prev.functions.map((fn, idx) => ({
+        ...fn,
+        color: colors[idx % colors.length],
+      })),
+      dataSeries: (prev.dataSeries || []).map((ser, idx) => ({
+        ...ser,
+        color: colors[idx % colors.length],
+      })),
+      pieSlices: (prev.pieSlices || []).map((sl, idx) => ({
+        ...sl,
+        color: colors[idx % colors.length],
+      })),
+      numberLineIntervals: prev.numberLineIntervals.map((iv, idx) => ({
+        ...iv,
+        color: colors[idx % colors.length],
+      })),
+      fractionFillColor: colors[0],
+      fractionFillColor2: colors[1],
+      setsColorA: colors[0],
+      setsColorB: colors[1],
+      setsColorC: colors[2],
+      setsHighlightColor: colors[0],
+    }));
+  };
+
   const handleApplyCsv = () => {
-    if (spec.kind !== 'line' && spec.kind !== 'bar' && spec.kind !== 'scatter') return;
+    if (
+      spec.kind !== 'line' &&
+      spec.kind !== 'bar' &&
+      spec.kind !== 'scatter' &&
+      spec.kind !== 'pie'
+    ) {
+      return;
+    }
     const parsed = parseTabularCsvToChartData(csvText, spec.kind);
+    if (spec.kind === 'pie') {
+      if (!parsed.pieSlices || parsed.pieSlices.length === 0) {
+        setCsvFeedback('Cole pelo menos 2 linhas (cabeçalho + Categoria;Valor positivo).');
+        return;
+      }
+      setSpec((prev) => ({ ...prev, pieSlices: parsed.pieSlices }));
+      setCsvFeedback(`Importadas ${parsed.pieSlices.length} fatias válidas.`);
+      return;
+    }
     if (parsed.dataSeries.length === 0) {
       setCsvFeedback('Cole pelo menos 2 linhas (cabeçalho + dados separados por ; , ou Tab).');
       return;
@@ -163,9 +316,36 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
       ? 'Curvas & Pontos'
       : spec.kind === 'number-line'
       ? 'Intervalos & Marcas'
+      : spec.kind === 'fractions'
+      ? 'Fração & Forma'
+      : spec.kind === 'sets'
+      ? 'Conjuntos & Operações'
       : spec.kind === 'scatter'
       ? 'Pontos (X, Y)'
+      : spec.kind === 'pie'
+      ? 'Fatias & Valores'
       : 'Tabela & Séries';
+
+  const middleTabLabel =
+    spec.kind === 'pie'
+      ? 'Anel & Rótulos'
+      : spec.kind === 'fractions'
+      ? 'Cores & Comparação'
+      : spec.kind === 'sets'
+      ? 'Aparência & Nomes'
+      : 'Eixos & Opções';
+
+  const inputStyle = {
+    backgroundColor: 'var(--bg-elevated)',
+    borderColor: 'var(--border-hairline)',
+    color: 'var(--text-ink)',
+  };
+
+  const surfaceInputStyle = {
+    backgroundColor: 'var(--bg-surface)',
+    borderColor: 'var(--border-hairline)',
+    color: 'var(--text-ink)',
+  };
 
   return (
     <div
@@ -175,7 +355,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
       aria-label="Construtor de Gráficos Científicos e Reta Numérica"
     >
       <div
-        className="w-full max-w-5xl rounded-xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="w-full max-w-6xl rounded-xl border shadow-2xl overflow-hidden flex flex-col max-h-[93vh]"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-strong)',
@@ -192,7 +372,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <LineChart className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
             <h2 className="font-editorial-display text-base font-semibold truncate">
-              Construtor de Gráficos Científicos &amp; Reta Numérica
+              Construtor de Gráficos Personalizáveis &amp; Reta Numérica
             </h2>
           </div>
           <button
@@ -211,12 +391,12 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
             className="lg:col-span-5 p-4 border-b lg:border-b-0 lg:border-r overflow-y-auto space-y-3 text-xs"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
-            {/* 5-Mode Kind Switch */}
+            {/* 8-Mode Kind Switch */}
             <div>
               <div className="text-[11px] font-medium text-[var(--text-subtle)] mb-1.5">
-                Tipo de Gráfico
+                Tipo de Gráfico / Representação
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {CHART_KINDS.map((item) => {
                   const Icon = item.icon;
                   const active = spec.kind === item.id;
@@ -224,9 +404,10 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                     <button
                       key={item.id}
                       type="button"
+                      data-chart-kind={item.id}
                       onClick={() => switchKind(item.id)}
                       title={item.label}
-                      className="py-1.5 px-2 rounded border font-medium flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                      className="py-1.5 px-1.5 rounded border text-[11px] font-medium flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
                       style={{
                         backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                         borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -234,7 +415,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       }}
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{item.shortLabel}</span>
+                      <span className="truncate">{item.shortLabel}</span>
                     </button>
                   );
                 })}
@@ -246,15 +427,22 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
               {(
                 [
                   ['dados', dataTabLabel],
-                  ['eixos', 'Eixos & Grelha'],
-                  ['legenda', 'Legenda & Estilo'],
+                  ['eixos', middleTabLabel],
+                  [
+                    'textos',
+                    (spec.customTexts?.length || 0) > 0
+                      ? `Textos (${spec.customTexts!.length})`
+                      : 'Textos',
+                  ],
+                  ['legenda', 'Estilo & Legenda'],
                 ] as const
               ).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
+                  data-chart-tab={id}
                   onClick={() => setActiveTab(id)}
-                  className="px-3 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap cursor-pointer"
+                  className="px-2.5 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap cursor-pointer"
                   style={{
                     borderColor: activeTab === id ? 'var(--accent-ink)' : 'transparent',
                     color: activeTab === id ? 'var(--accent-ink)' : 'var(--text-muted)',
@@ -265,12 +453,331 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
               ))}
             </div>
 
+            {/* TAB DADOS: PIE / DONUT */}
+            {activeTab === 'dados' && spec.kind === 'pie' && (
+              <div className="space-y-3">
+                {/* Quick Pie <-> Donut Mode Switch */}
+                <div
+                  className="p-2.5 rounded border space-y-2"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">Formato Circular</span>
+                    <div
+                      role="group"
+                      aria-label="Alternar entre Pizza e Anel"
+                      className="inline-flex rounded border p-0.5 gap-0.5"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        data-pie-shape="pie"
+                        onClick={() => setSpec((s) => ({ ...s, donutInnerRatio: 0 }))}
+                        className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                        style={{
+                          backgroundColor:
+                            (spec.donutInnerRatio ?? 0) <= 0.01 ? 'var(--accent-ink)' : 'transparent',
+                          color: (spec.donutInnerRatio ?? 0) <= 0.01 ? '#FFFFFF' : 'var(--text-ink)',
+                        }}
+                      >
+                        Pizza completa
+                      </button>
+                      <button
+                        type="button"
+                        data-pie-shape="donut"
+                        onClick={() =>
+                          setSpec((s) => ({
+                            ...s,
+                            donutInnerRatio: (s.donutInnerRatio ?? 0) > 0.05 ? s.donutInnerRatio : 0.54,
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                        style={{
+                          backgroundColor:
+                            (spec.donutInnerRatio ?? 0) > 0.01 ? 'var(--accent-ink)' : 'transparent',
+                          color: (spec.donutInnerRatio ?? 0) > 0.01 ? '#FFFFFF' : 'var(--text-ink)',
+                        }}
+                      >
+                        Gráfico em Anel
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between text-[11px] text-[var(--text-subtle)] mb-1">
+                      <label htmlFor="pie-donut-ratio">Abertura do Anel (0% = Pizza cheia)</label>
+                      <span className="font-mono font-semibold text-[var(--text-ink)]">
+                        {Math.round((spec.donutInnerRatio ?? 0) * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      id="pie-donut-ratio"
+                      type="range"
+                      min={0}
+                      max={75}
+                      step={1}
+                      value={Math.round((spec.donutInnerRatio ?? 0) * 100)}
+                      onChange={(e) =>
+                        setSpec({ ...spec, donutInnerRatio: Number(e.target.value) / 100 })
+                      }
+                      className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Declared Total Validation */}
+                {(() => {
+                  const sliceSum = pieSlices.reduce(
+                    (acc, sl) => acc + (Number.isFinite(sl.value) ? sl.value : 0),
+                    0
+                  );
+                  const declared =
+                    typeof spec.pieDeclaredTotal === 'number' && Number.isFinite(spec.pieDeclaredTotal)
+                      ? spec.pieDeclaredTotal
+                      : null;
+                  const exceedsTotal = declared !== null && declared > 0 && sliceSum > declared + 1e-6;
+                  const missingToTotal = declared !== null && declared > 0 && sliceSum < declared - 1e-6;
+                  return (
+                    <div
+                      className="p-2.5 rounded border space-y-1.5"
+                      style={{
+                        backgroundColor: exceedsTotal ? 'rgba(220, 38, 38, 0.08)' : 'var(--bg-elevated)',
+                        borderColor: exceedsTotal ? '#EF4444' : 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="pie-declared-total" className="font-semibold">
+                          Total da amostra declarado
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            id="pie-declared-total"
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="Livre"
+                            value={declared ?? ''}
+                            onChange={(e) => {
+                              const raw = e.target.value.trim();
+                              if (!raw) {
+                                setSpec({ ...spec, pieDeclaredTotal: null });
+                                return;
+                              }
+                              const num = Number(raw);
+                              setSpec({
+                                ...spec,
+                                pieDeclaredTotal: Number.isFinite(num) && num >= 0 ? num : null,
+                              });
+                            }}
+                            className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                            style={surfaceInputStyle}
+                          />
+                          {declared !== null && (
+                            <button
+                              type="button"
+                              onClick={() => setSpec({ ...spec, pieDeclaredTotal: null })}
+                              className="text-[10.5px] text-[var(--text-subtle)] hover:underline cursor-pointer"
+                            >
+                              Livre
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                        <span>Soma atual das fatias:</span>
+                        <span
+                          className="font-mono font-semibold"
+                          style={{ color: exceedsTotal ? '#DC2626' : 'var(--text-ink)' }}
+                        >
+                          {Number(sliceSum.toFixed(2))}
+                          {declared !== null && declared > 0 ? ` / ${Number(declared.toFixed(2))}` : ''}
+                        </span>
+                      </div>
+                      {exceedsTotal && (
+                        <div
+                          role="alert"
+                          data-testid="pie-total-warning"
+                          className="text-[11px] text-red-700 dark:text-red-300 space-y-1 pt-0.5"
+                        >
+                          <div>
+                            Aviso: a soma das fatias supera o total declarado em{' '}
+                            <strong>+{(sliceSum - declared!).toFixed(2).replace(/\.00$/, '')}</strong>.
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSpec({ ...spec, pieDeclaredTotal: Number(sliceSum.toFixed(2)) })
+                            }
+                            className="px-2 py-0.5 rounded border border-red-400 bg-white/80 text-red-700 text-[10.5px] font-medium cursor-pointer hover:bg-red-50"
+                          >
+                            Ajustar total para {Number(sliceSum.toFixed(2))}
+                          </button>
+                        </div>
+                      )}
+                      {missingToTotal && (
+                        <div className="flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-subtle)] pt-0.5">
+                          <span>
+                            Faltam {(declared! - sliceSum).toFixed(2).replace(/\.00$/, '')} para completar{' '}
+                            {Number(declared!.toFixed(2))}.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSpec((s) => ({
+                                ...s,
+                                pieSlices: [
+                                  ...(s.pieSlices || []),
+                                  {
+                                    id: `sl-${Date.now()}`,
+                                    label: 'Restante',
+                                    value: Number((declared! - sliceSum).toFixed(2)),
+                                    color: currentPalette[(s.pieSlices?.length || 0) % currentPalette.length],
+                                  },
+                                ],
+                              }))
+                            }
+                            className="text-[var(--accent-ink)] font-medium hover:underline cursor-pointer whitespace-nowrap"
+                          >
+                            + Completar restante
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* Slices List */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="font-semibold">Fatias &amp; Proporções</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSpec((s) => {
+                          const cur = s.pieSlices || [];
+                          const idx = cur.length;
+                          return {
+                            ...s,
+                            pieSlices: [
+                              ...cur,
+                              {
+                                id: `sl-${Date.now()}`,
+                                label: `Categoria ${idx + 1}`,
+                                value: 15,
+                                color: currentPalette[idx % currentPalette.length],
+                              },
+                            ],
+                          };
+                        })
+                      }
+                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline whitespace-nowrap"
+                    >
+                      <Plus className="w-3 h-3" /> Nova Fatia
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                    {pieSlices.map((sl, idx) => (
+                      <div
+                        key={sl.id}
+                        className="flex items-center gap-1.5 p-1.5 rounded border"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-hairline)',
+                        }}
+                      >
+                        <input
+                          type="color"
+                          value={sl.color}
+                          onChange={(e) => {
+                            const next = [...pieSlices];
+                            next[idx] = { ...sl, color: e.target.value };
+                            setSpec({ ...spec, pieSlices: next });
+                          }}
+                          className="w-6 h-6 rounded border-0 cursor-pointer shrink-0"
+                          title="Cor da fatia"
+                        />
+                        <input
+                          type="text"
+                          value={sl.label}
+                          onChange={(e) => {
+                            const next = [...pieSlices];
+                            next[idx] = { ...sl, label: e.target.value };
+                            setSpec({ ...spec, pieSlices: next });
+                          }}
+                          placeholder="Categoria"
+                          className="flex-1 min-w-0 px-2 py-1 rounded border text-xs"
+                          style={surfaceInputStyle}
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={sl.value}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            const next = [...pieSlices];
+                            next[idx] = { ...sl, value: Number.isFinite(val) && val >= 0 ? val : 0 };
+                            setSpec({ ...spec, pieSlices: next });
+                          }}
+                          aria-label={`Valor de ${sl.label}`}
+                          className="w-16 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                          style={surfaceInputStyle}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = [...pieSlices];
+                            next[idx] = { ...sl, exploded: !sl.exploded };
+                            setSpec({ ...spec, pieSlices: next });
+                          }}
+                          title="Destacar / Separar fatia (Explode)"
+                          aria-pressed={!!sl.exploded}
+                          className="px-1.5 py-1 rounded border text-[10.5px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+                          style={{
+                            backgroundColor: sl.exploded ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                            borderColor: sl.exploded ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                            color: sl.exploded ? 'var(--accent-ink)' : 'var(--text-muted)',
+                          }}
+                        >
+                          Destacar
+                        </button>
+                        {pieSlices.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSpec({
+                                ...spec,
+                                pieSlices: pieSlices.filter((_, i) => i !== idx),
+                              })
+                            }
+                            className="p-1 text-[var(--danger-ink)] cursor-pointer shrink-0"
+                            title="Remover fatia"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* TAB DADOS: CARTESIAN */}
             {activeTab === 'dados' && spec.kind === 'cartesian' && (
               <div className="space-y-3">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-semibold">Funções y = f(x)</span>
+                    <span className="font-semibold">
+                      {spec.cartesianFunctionNotation === 'y' ? 'Funções (y = ...)' : 'Funções y = f(x)'}
+                    </span>
                     <button
                       type="button"
                       onClick={() =>
@@ -281,9 +788,12 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             {
                               id: `fn-${Date.now()}`,
                               expression: 'sin(x)',
-                              label: 'h(x) = sin(x)',
-                              color: '#047857',
-                              strokeWidth: 2,
+                              label:
+                                s.cartesianFunctionNotation === 'y'
+                                  ? 'y = sin(x)'
+                                  : 'h(x) = sin(x)',
+                              color: currentPalette[s.functions.length % currentPalette.length],
+                              strokeWidth: 2.2,
                             },
                           ],
                         }))
@@ -298,10 +808,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       <div
                         key={fn.id}
                         className="p-2 rounded border space-y-1.5"
-                        style={{
-                          backgroundColor: 'var(--bg-elevated)',
-                          borderColor: 'var(--border-hairline)',
-                        }}
+                        style={inputStyle}
                       >
                         <div className="flex items-center gap-1.5">
                           <input
@@ -325,10 +832,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             }}
                             placeholder="ex: 0.5*x^2 - 1"
                             className="flex-1 px-2 py-1 rounded border font-code text-xs"
-                            style={{
-                              backgroundColor: 'var(--bg-surface)',
-                              borderColor: 'var(--border-hairline)',
-                            }}
+                            style={surfaceInputStyle}
                           />
                           <button
                             type="button"
@@ -355,10 +859,22 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             }}
                             placeholder="Etiqueta na legenda"
                             className="flex-1 px-2 py-1 rounded border text-[11px]"
-                            style={{
-                              backgroundColor: 'var(--bg-surface)',
-                              borderColor: 'var(--border-hairline)',
+                            style={surfaceInputStyle}
+                          />
+                          <input
+                            type="number"
+                            min={1}
+                            max={6}
+                            step={0.5}
+                            value={fn.strokeWidth || 2.2}
+                            onChange={(e) => {
+                              const next = [...spec.functions];
+                              next[idx] = { ...fn, strokeWidth: Number(e.target.value) || 2 };
+                              setSpec({ ...spec, functions: next });
                             }}
+                            title="Espessura (px)"
+                            className="w-12 px-1 py-1 rounded border font-mono text-[11px]"
+                            style={surfaceInputStyle}
                           />
                           <label className="flex items-center gap-1 text-[11px] cursor-pointer">
                             <input
@@ -380,227 +896,529 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-semibold">Pontos Marcados (x, y)</span>
+                    <span className="font-semibold">Pontos Marcados (Designação e Posição do Rótulo)</span>
                     <button
                       type="button"
                       onClick={() =>
-                        setSpec((s) => ({
-                          ...s,
-                          points: [
-                            ...s.points,
-                            {
-                              id: `pt-${Date.now()}`,
-                              x: 0,
-                              y: 0,
-                              label: 'O(0,0)',
-                              filled: true,
-                              color: '#0F172A',
-                            },
-                          ],
-                        }))
+                        setSpec((s) => {
+                          const nextChar = String.fromCharCode(65 + (s.points.length % 26));
+                          return {
+                            ...s,
+                            points: [
+                              ...s.points,
+                              {
+                                id: `pt-${Date.now()}`,
+                                x: 0,
+                                y: 0,
+                                label: nextChar,
+                                showCoords: true,
+                                labelDx: 8,
+                                labelDy: -8,
+                                filled: true,
+                                color: '#0F172A',
+                              },
+                            ],
+                          };
+                        })
                       }
                       className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline"
                     >
                       <Plus className="w-3 h-3" /> Adicionar ponto
                     </button>
                   </div>
-                  <div className="space-y-1.5">
-                    {spec.points.map((pt, idx) => (
-                      <div
-                        key={pt.id}
-                        className="flex items-center gap-1.5 p-1.5 rounded border"
-                        style={{
-                          backgroundColor: 'var(--bg-elevated)',
-                          borderColor: 'var(--border-hairline)',
-                        }}
-                      >
-                        <input
-                          type="number"
-                          step="0.5"
-                          value={pt.x}
-                          onChange={(e) => {
-                            const next = [...spec.points];
-                            next[idx] = { ...pt, x: Number(e.target.value) };
-                            setSpec({ ...spec, points: next });
-                          }}
-                          className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
-                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                        />
-                        <input
-                          type="number"
-                          step="0.5"
-                          value={pt.y}
-                          onChange={(e) => {
-                            const next = [...spec.points];
-                            next[idx] = { ...pt, y: Number(e.target.value) };
-                            setSpec({ ...spec, points: next });
-                          }}
-                          className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
-                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                        />
-                        <input
-                          type="text"
-                          value={pt.label}
-                          onChange={(e) => {
-                            const next = [...spec.points];
-                            next[idx] = { ...pt, label: e.target.value };
-                            setSpec({ ...spec, points: next });
-                          }}
-                          placeholder="Rótulo"
-                          className="flex-1 px-1.5 py-1 rounded border text-xs"
-                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSpec({
-                              ...spec,
-                              points: spec.points.filter((_, i) => i !== idx),
-                            })
-                          }
-                          className="p-1 text-[var(--danger-ink)] cursor-pointer"
+                  <div className="space-y-2">
+                    {spec.points.map((pt, idx) => {
+                      const dx = typeof pt.labelDx === 'number' ? pt.labelDx : 8;
+                      const dy = typeof pt.labelDy === 'number' ? pt.labelDy : -8;
+                      const showCoords = pt.showCoords !== false;
+                      const desig = (pt.label || '').trim();
+                      const previewTag = showCoords
+                        ? desig
+                          ? /\([^)]*\)/.test(desig)
+                            ? desig
+                            : `${desig}(${pt.x}, ${pt.y})`
+                          : `(${pt.x}, ${pt.y})`
+                        : desig || '—';
+                      const nudge = (ddx: number, ddy: number) => {
+                        const next = [...spec.points];
+                        next[idx] = { ...pt, labelDx: dx + ddx, labelDy: dy + ddy };
+                        setSpec({ ...spec, points: next });
+                      };
+                      return (
+                        <div
+                          key={pt.id}
+                          className="p-2 rounded border space-y-1.5"
+                          style={inputStyle}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="color"
+                              value={pt.color}
+                              onChange={(e) => {
+                                const next = [...spec.points];
+                                next[idx] = { ...pt, color: e.target.value };
+                                setSpec({ ...spec, points: next });
+                              }}
+                              className="w-5 h-5 rounded border-0 cursor-pointer shrink-0"
+                              title="Cor do ponto"
+                            />
+                            <input
+                              type="text"
+                              value={pt.label}
+                              onChange={(e) => {
+                                const next = [...spec.points];
+                                next[idx] = { ...pt, label: e.target.value };
+                                setSpec({ ...spec, points: next });
+                              }}
+                              placeholder="A"
+                              aria-label={`Designação do ponto ${idx + 1}`}
+                              title="Designação do ponto (ex.: A, P, V). As coordenadas (x, y) são anexadas automaticamente."
+                              className="w-12 px-1.5 py-1 rounded border text-xs font-semibold text-center"
+                              style={surfaceInputStyle}
+                            />
+                            <input
+                              type="number"
+                              step="0.5"
+                              value={pt.x}
+                              aria-label={`Coordenada X do ponto ${idx + 1}`}
+                              onChange={(e) => {
+                                const next = [...spec.points];
+                                next[idx] = { ...pt, x: Number(e.target.value) };
+                                setSpec({ ...spec, points: next });
+                              }}
+                              className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                              style={surfaceInputStyle}
+                            />
+                            <input
+                              type="number"
+                              step="0.5"
+                              value={pt.y}
+                              aria-label={`Coordenada Y do ponto ${idx + 1}`}
+                              onChange={(e) => {
+                                const next = [...spec.points];
+                                next[idx] = { ...pt, y: Number(e.target.value) };
+                                setSpec({ ...spec, points: next });
+                              }}
+                              className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                              style={surfaceInputStyle}
+                            />
+                            <span
+                              className="flex-1 text-[11px] font-mono text-[var(--text-subtle)] truncate px-1"
+                              title="Texto exibido no gráfico"
+                            >
+                              {previewTag}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSpec({
+                                  ...spec,
+                                  points: spec.points.filter((_, i) => i !== idx),
+                                })
+                              }
+                              className="p-1 text-[var(--danger-ink)] cursor-pointer shrink-0"
+                              title="Remover ponto"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
+                            <label className="flex items-center gap-1 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={showCoords}
+                                onChange={(e) => {
+                                  const next = [...spec.points];
+                                  next[idx] = { ...pt, showCoords: e.target.checked };
+                                  setSpec({ ...spec, points: next });
+                                }}
+                              />
+                              Mostrar ({pt.x}, {pt.y})
+                            </label>
+                            <div className="flex items-center gap-0.5" title="Ajustar posição do texto para evitar cortes pelas linhas">
+                              <span className="text-[10px] text-[var(--text-subtle)] mr-1">Posição:</span>
+                              <button
+                                type="button"
+                                onClick={() => nudge(-5, 0)}
+                                aria-label={`Mover texto do ponto ${pt.label || idx + 1} para esquerda`}
+                                className="p-1 rounded border hover:bg-[var(--bg-surface)] cursor-pointer"
+                                style={surfaceInputStyle}
+                              >
+                                <ArrowLeft className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => nudge(0, -5)}
+                                aria-label={`Mover texto do ponto ${pt.label || idx + 1} para cima`}
+                                className="p-1 rounded border hover:bg-[var(--bg-surface)] cursor-pointer"
+                                style={surfaceInputStyle}
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => nudge(0, 5)}
+                                aria-label={`Mover texto do ponto ${pt.label || idx + 1} para baixo`}
+                                className="p-1 rounded border hover:bg-[var(--bg-surface)] cursor-pointer"
+                                style={surfaceInputStyle}
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => nudge(5, 0)}
+                                aria-label={`Mover texto do ponto ${pt.label || idx + 1} para direita`}
+                                className="p-1 rounded border hover:bg-[var(--bg-surface)] cursor-pointer"
+                                style={surfaceInputStyle}
+                              >
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = [...spec.points];
+                                  next[idx] = { ...pt, labelDx: 8, labelDy: -8 };
+                                  setSpec({ ...spec, points: next });
+                                }}
+                                title="Repor deslocamento do rótulo"
+                                className="p-1 rounded border hover:bg-[var(--bg-surface)] cursor-pointer ml-0.5"
+                                style={surfaceInputStyle}
+                              >
+                                <RotateCcw className="w-2.5 h-2.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
             )}
 
+            {/* TAB DADOS: FRACTIONS */}
+            {activeTab === 'dados' && spec.kind === 'fractions' && (
+              <FractionControlsPanel
+                spec={spec}
+                tab="dados"
+                onChange={setSpec}
+                inputStyle={inputStyle}
+                surfaceInputStyle={surfaceInputStyle}
+              />
+            )}
+
+            {/* TAB DADOS: SETS */}
+            {activeTab === 'dados' && spec.kind === 'sets' && (
+              <SetsControlsPanel
+                spec={spec}
+                tab="dados"
+                onChange={setSpec}
+                inputStyle={inputStyle}
+                surfaceInputStyle={surfaceInputStyle}
+              />
+            )}
+
             {/* TAB DADOS: NUMBER LINE */}
             {activeTab === 'dados' && spec.kind === 'number-line' && (
               <div className="space-y-3">
+                {/* Interval Notation Standard Selector (PT vs BR) */}
+                <div className="p-2.5 rounded border space-y-1.5" style={inputStyle}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">Notação dos Intervalos</span>
+                    <div
+                      role="group"
+                      aria-label="Notação de intervalos Portuguesa ou Brasileira"
+                      id="interval-notation-toggle"
+                      className="inline-flex rounded border p-0.5 gap-0.5"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      {(
+                        [
+                          ['pt', 'Portuguesa [a, b['],
+                          ['br', 'Brasileira [a, b)'],
+                        ] as const
+                      ).map(([code, label]) => {
+                        const active = (spec.intervalNotation || 'pt') === code;
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            data-interval-notation={code}
+                            onClick={() =>
+                              setSpec((s) => ({
+                                ...s,
+                                intervalNotation: code as IntervalNotationStandard,
+                                numberLineIntervals: s.numberLineIntervals.map((item) =>
+                                  item.autoLabel !== false
+                                    ? {
+                                        ...item,
+                                        label: formatIntervalNotation(
+                                          item,
+                                          code,
+                                          s.decimalPlaces
+                                        ),
+                                      }
+                                    : item
+                                ),
+                              }))
+                            }
+                            className="px-2 py-1 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors"
+                            style={{
+                              backgroundColor: active ? 'var(--accent-ink)' : 'transparent',
+                              color: active ? '#FFFFFF' : 'var(--text-ink)',
+                            }}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="text-[10.5px] text-[var(--text-muted)]">
+                    {(spec.intervalNotation || 'pt') === 'pt'
+                      ? 'Padrão de Portugal: colchetes invertidos para aberto (]a, b[, [a, +∞[).'
+                      : 'Padrão do Brasil: parênteses curvos para aberto ((a, b), [a, +∞)).'}
+                  </div>
+                </div>
+
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-semibold">Intervalos (Aberto/Fechado/Semirreta)</span>
+                    <span className="font-semibold">Intervalos (Finitos ou Infinitos)</span>
                     <button
                       type="button"
                       onClick={() =>
-                        setSpec((s) => ({
-                          ...s,
-                          numberLineIntervals: [
-                            ...s.numberLineIntervals,
-                            {
-                              id: `iv-${Date.now()}`,
-                              from: 0,
-                              to: 4,
-                              leftInclusive: true,
-                              rightInclusive: false,
-                              color: '#047857',
-                              label: '[0, 4)',
-                            },
-                          ],
-                        }))
+                        setSpec((s) => {
+                          const notation = s.intervalNotation || 'pt';
+                          const newIv: NumberLineIntervalSpec = {
+                            id: `iv-${Date.now()}`,
+                            from: 0,
+                            to: 4,
+                            leftInclusive: true,
+                            rightInclusive: false,
+                            leftRay: false,
+                            rightRay: false,
+                            autoLabel: true,
+                            color: currentPalette[s.numberLineIntervals.length % currentPalette.length],
+                            label: '',
+                          };
+                          newIv.label = formatIntervalNotation(newIv, notation, s.decimalPlaces);
+                          return {
+                            ...s,
+                            numberLineIntervals: [...s.numberLineIntervals, newIv],
+                          };
+                        })
                       }
                       className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline"
                     >
                       <Plus className="w-3 h-3" /> Intervalo
                     </button>
                   </div>
-                  {spec.numberLineIntervals.map((iv, idx) => (
-                    <div
-                      key={iv.id}
-                      className="p-2 rounded border space-y-1.5 mb-2"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--border-hairline)',
-                      }}
+                  {spec.numberLineIntervals.map((iv, idx) => {
+                    const notation = spec.intervalNotation || 'pt';
+                    const updateIv = (patch: Partial<NumberLineIntervalSpec>, keepManualLabel = false) => {
+                      const next = [...spec.numberLineIntervals];
+                      const updated: NumberLineIntervalSpec = { ...iv, ...patch };
+                      if (!keepManualLabel && updated.autoLabel !== false) {
+                        updated.label = formatIntervalNotation(updated, notation, spec.decimalPlaces);
+                      }
+                      next[idx] = updated;
+                      setSpec({ ...spec, numberLineIntervals: next });
+                    };
+
+                    const openLeftSym = notation === 'pt' ? ']' : '(';
+                    const openRightSym = notation === 'pt' ? '[' : ')';
+                    const displayLabel =
+                      iv.autoLabel !== false
+                        ? formatIntervalNotation(iv, notation, spec.decimalPlaces)
+                        : iv.label;
+
+                    return (
+                      <div
+                        key={iv.id}
+                        className="p-2 rounded border space-y-2 mb-2"
+                        style={inputStyle}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={iv.color}
+                            onChange={(e) => updateIv({ color: e.target.value }, true)}
+                            className="w-6 h-6 rounded border-0 cursor-pointer shrink-0"
+                            title="Cor do intervalo"
+                          />
+                          <input
+                            type="number"
+                            value={iv.from}
+                            disabled={!!iv.leftRay}
+                            onChange={(e) => updateIv({ from: Number(e.target.value) })}
+                            aria-label={`Extremo esquerdo do intervalo ${idx + 1}`}
+                            title={iv.leftRay ? 'Extremo esquerdo em -∞' : 'Valor inicial'}
+                            className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs disabled:opacity-45"
+                            style={surfaceInputStyle}
+                          />
+                          <span className="text-[11px] text-[var(--text-subtle)]">até</span>
+                          <input
+                            type="number"
+                            value={iv.to}
+                            disabled={!!iv.rightRay}
+                            onChange={(e) => updateIv({ to: Number(e.target.value) })}
+                            aria-label={`Extremo direito do intervalo ${idx + 1}`}
+                            title={iv.rightRay ? 'Extremo direito em +∞' : 'Valor final'}
+                            className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs disabled:opacity-45"
+                            style={surfaceInputStyle}
+                          />
+                          <input
+                            type="text"
+                            value={displayLabel}
+                            onChange={(e) =>
+                              updateIv({ label: e.target.value, autoLabel: false }, true)
+                            }
+                            aria-label={`Rótulo do intervalo ${idx + 1}`}
+                            className="flex-1 min-w-0 px-1.5 py-1 rounded border font-mono text-xs"
+                            style={surfaceInputStyle}
+                          />
+                          {iv.autoLabel === false && (
+                            <button
+                              type="button"
+                              onClick={() => updateIv({ autoLabel: true })}
+                              title="Sincronizar etiqueta automática com a notação"
+                              className="px-1.5 py-1 rounded border text-[10px] cursor-pointer whitespace-nowrap"
+                              style={surfaceInputStyle}
+                            >
+                              Auto
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSpec({
+                                ...spec,
+                                numberLineIntervals: spec.numberLineIntervals.filter(
+                                  (_, i) => i !== idx
+                                ),
+                              })
+                            }
+                            className="p-1 text-[var(--danger-ink)] cursor-pointer shrink-0"
+                            title="Remover intervalo"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={!!iv.leftRay}
+                              onChange={(e) => updateIv({ leftRay: e.target.checked })}
+                            />
+                            Infinito à esquerda (-∞)
+                          </label>
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={!!iv.rightRay}
+                              onChange={(e) => updateIv({ rightRay: e.target.checked })}
+                            />
+                            Infinito à direita (+∞)
+                          </label>
+                          <label
+                            className={`flex items-center gap-1.5 ${
+                              iv.leftRay ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              disabled={!!iv.leftRay}
+                              checked={iv.leftInclusive}
+                              onChange={(e) => updateIv({ leftInclusive: e.target.checked })}
+                            />
+                            Esq. fechado ● ({iv.leftInclusive ? '[' : openLeftSym})
+                          </label>
+                          <label
+                            className={`flex items-center gap-1.5 ${
+                              iv.rightRay ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              disabled={!!iv.rightRay}
+                              checked={iv.rightInclusive}
+                              onChange={(e) => updateIv({ rightInclusive: e.target.checked })}
+                            />
+                            Dir. fechado ● ({iv.rightInclusive ? ']' : openRightSym})
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Interval Set Operation (Hatching) */}
+                <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
+                  <div>
+                    <label htmlFor="nl-set-op" className="block font-semibold mb-1">
+                      Operação entre Intervalos (Hachura)
+                    </label>
+                    <select
+                      id="nl-set-op"
+                      value={spec.numberLineSetOp || 'none'}
+                      onChange={(e) =>
+                        setSpec({
+                          ...spec,
+                          numberLineSetOp: e.target.value as NumberLineSetOp,
+                        })
+                      }
+                      className="w-full p-1.5 rounded border text-xs"
+                      style={surfaceInputStyle}
                     >
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          value={iv.from}
-                          onChange={(e) => {
-                            const next = [...spec.numberLineIntervals];
-                            next[idx] = { ...iv, from: Number(e.target.value) };
-                            setSpec({ ...spec, numberLineIntervals: next });
-                          }}
-                          className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
-                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                        />
-                        <span>até</span>
-                        <input
-                          type="number"
-                          value={iv.to}
-                          onChange={(e) => {
-                            const next = [...spec.numberLineIntervals];
-                            next[idx] = { ...iv, to: Number(e.target.value) };
-                            setSpec({ ...spec, numberLineIntervals: next });
-                          }}
-                          className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
-                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                        />
-                        <input
-                          type="text"
-                          value={iv.label}
-                          onChange={(e) => {
-                            const next = [...spec.numberLineIntervals];
-                            next[idx] = { ...iv, label: e.target.value };
-                            setSpec({ ...spec, numberLineIntervals: next });
-                          }}
-                          className="flex-1 px-1.5 py-1 rounded border text-xs"
-                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSpec({
-                              ...spec,
-                              numberLineIntervals: spec.numberLineIntervals.filter((_, i) => i !== idx),
-                            })
-                          }
-                          className="p-1 text-[var(--danger-ink)] cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap gap-3 text-[11px]">
-                        <label className="flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={iv.leftInclusive}
-                            onChange={(e) => {
-                              const next = [...spec.numberLineIntervals];
-                              next[idx] = { ...iv, leftInclusive: e.target.checked };
-                              setSpec({ ...spec, numberLineIntervals: next });
-                            }}
-                          />
-                          Esq. fechado ●
-                        </label>
-                        <label className="flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={iv.rightInclusive}
-                            onChange={(e) => {
-                              const next = [...spec.numberLineIntervals];
-                              next[idx] = { ...iv, rightInclusive: e.target.checked };
-                              setSpec({ ...spec, numberLineIntervals: next });
-                            }}
-                          />
-                          Dir. fechado ●
-                        </label>
-                        <label className="flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={!!iv.rightRay}
-                            onChange={(e) => {
-                              const next = [...spec.numberLineIntervals];
-                              next[idx] = { ...iv, rightRay: e.target.checked };
-                              setSpec({ ...spec, numberLineIntervals: next });
-                            }}
-                          />
-                          Semirreta +∞
-                        </label>
-                      </div>
+                      <option value="none">Nenhuma (mostrar apenas intervalos)</option>
+                      <option value="intersection">Interseção (A ∩ B)</option>
+                      <option value="union">Reunião (A ∪ B)</option>
+                      <option value="diff-ab">Diferença (A \ B)</option>
+                      <option value="diff-ba">Diferença (B \ A)</option>
+                      <option value="sym-diff">Diferença Simétrica (A △ B)</option>
+                    </select>
+                  </div>
+                  {(spec.numberLineSetOp || 'none') !== 'none' && (
+                    <div>
+                      <label htmlFor="nl-hatch-height" className="block font-medium mb-1">
+                        Altura da hachura
+                      </label>
+                      <select
+                        id="nl-hatch-height"
+                        value={spec.numberLineHatchHeightMode || 'low'}
+                        onChange={(e) =>
+                          setSpec({
+                            ...spec,
+                            numberLineHatchHeightMode: e.target.value as 'low' | 'highest-bar',
+                          })
+                        }
+                        className="w-full p-1.5 rounded border text-xs"
+                        style={surfaceInputStyle}
+                      >
+                        <option value="low">Base junto à reta</option>
+                        <option value="highest-bar">
+                          Até às barras mais altas (sem ultrapassar)
+                        </option>
+                      </select>
                     </div>
-                  ))}
+                  )}
+                  {(spec.numberLineSetOp || 'none') !== 'none' &&
+                    spec.numberLineIntervals.length < 2 && (
+                      <div className="text-[10.5px] text-amber-700 dark:text-amber-300">
+                        Adicione pelo menos 2 intervalos acima (A e B) para hachurar o resultado na reta.
+                      </div>
+                    )}
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-semibold">Marcadores Pontuais</span>
+                    <span className="font-semibold">Marcadores Pontuais (Frações &amp; Decimais)</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -608,7 +1426,17 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           ...s,
                           numberLineMarkers: [
                             ...s.numberLineMarkers,
-                            { id: `mk-${Date.now()}`, value: 1, label: 'x = 1', kind: 'open-dot', color: '#B45309' },
+                            {
+                              id: `mk-${Date.now()}`,
+                              value: 0.75,
+                              label: '3/4',
+                              kind: 'closed-dot',
+                              color: '#B45309',
+                              displayMode: 'fraction',
+                              fractionNum: 3,
+                              fractionDen: 4,
+                              position: 'below',
+                            },
                           ],
                         }))
                       }
@@ -617,66 +1445,182 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       <Plus className="w-3 h-3" /> Marcador
                     </button>
                   </div>
-                  {spec.numberLineMarkers.map((mk, idx) => (
-                    <div key={mk.id} className="flex items-center gap-1.5 mb-1.5">
-                      <input
-                        type="number"
-                        step="0.5"
-                        value={mk.value}
-                        onChange={(e) => {
-                          const next = [...spec.numberLineMarkers];
-                          next[idx] = { ...mk, value: Number(e.target.value) };
-                          setSpec({ ...spec, numberLineMarkers: next });
-                        }}
-                        className="w-16 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
-                        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                      />
-                      <select
-                        value={mk.kind}
-                        onChange={(e) => {
-                          const next = [...spec.numberLineMarkers];
-                          next[idx] = { ...mk, kind: e.target.value as 'closed-dot' | 'open-dot' | 'tick-label' };
-                          setSpec({ ...spec, numberLineMarkers: next });
-                        }}
-                        className="px-1.5 py-1 rounded border text-xs"
-                        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                  {spec.numberLineMarkers.map((mk, idx) => {
+                    const dMode = mk.displayMode || 'text';
+                    const pos = mk.position === 'above' ? 'above' : 'below';
+                    return (
+                      <div
+                        key={mk.id}
+                        className="p-2 rounded border space-y-1.5 mb-1.5"
+                        style={inputStyle}
                       >
-                        <option value="closed-dot">Bola fechada ●</option>
-                        <option value="open-dot">Bola aberta ○</option>
-                      </select>
-                      <input
-                        type="text"
-                        value={mk.label}
-                        onChange={(e) => {
-                          const next = [...spec.numberLineMarkers];
-                          next[idx] = { ...mk, label: e.target.value };
-                          setSpec({ ...spec, numberLineMarkers: next });
-                        }}
-                        className="flex-1 px-1.5 py-1 rounded border text-xs"
-                        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSpec({
-                            ...spec,
-                            numberLineMarkers: spec.numberLineMarkers.filter((_, i) => i !== idx),
-                          })
-                        }
-                        className="p-1 text-[var(--danger-ink)] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={mk.color}
+                            onChange={(e) => {
+                              const next = [...spec.numberLineMarkers];
+                              next[idx] = { ...mk, color: e.target.value };
+                              setSpec({ ...spec, numberLineMarkers: next });
+                            }}
+                            className="w-6 h-6 rounded border-0 cursor-pointer shrink-0"
+                            title="Cor do marcador"
+                          />
+                          <select
+                            value={dMode}
+                            aria-label={`Formato do marcador ${idx + 1}`}
+                            onChange={(e) => {
+                              const mode = e.target.value as 'text' | 'fraction' | 'decimal';
+                              const next = [...spec.numberLineMarkers];
+                              const fNum = mk.fractionNum ?? Math.round(mk.value * 4);
+                              const fDen = mk.fractionDen && mk.fractionDen !== 0 ? mk.fractionDen : 4;
+                              next[idx] = {
+                                ...mk,
+                                displayMode: mode,
+                                fractionNum: fNum,
+                                fractionDen: fDen,
+                                value: mode === 'fraction' ? fNum / fDen : mk.value,
+                              };
+                              setSpec({ ...spec, numberLineMarkers: next });
+                            }}
+                            className="px-1.5 py-1 rounded border text-xs"
+                            style={surfaceInputStyle}
+                          >
+                            <option value="text">Etiqueta livre</option>
+                            <option value="fraction">Fração (a/b)</option>
+                            <option value="decimal">Decimal</option>
+                          </select>
+
+                          {dMode === 'fraction' ? (
+                            <div className="flex items-center gap-1 flex-1 min-w-0">
+                              <input
+                                type="number"
+                                step="1"
+                                value={mk.fractionNum ?? 3}
+                                aria-label={`Numerador do marcador ${idx + 1}`}
+                                onChange={(e) => {
+                                  const num = Number(e.target.value);
+                                  const den = mk.fractionDen && mk.fractionDen !== 0 ? mk.fractionDen : 4;
+                                  const next = [...spec.numberLineMarkers];
+                                  next[idx] = {
+                                    ...mk,
+                                    fractionNum: num,
+                                    value: Number.isFinite(num / den) ? num / den : mk.value,
+                                  };
+                                  setSpec({ ...spec, numberLineMarkers: next });
+                                }}
+                                className="w-12 px-1.5 py-1 rounded border font-mono tabular-nums text-xs text-center"
+                                style={surfaceInputStyle}
+                              />
+                              <span className="font-bold text-xs">/</span>
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={mk.fractionDen ?? 4}
+                                aria-label={`Denominador do marcador ${idx + 1}`}
+                                onChange={(e) => {
+                                  const den = Math.max(1, Math.round(Number(e.target.value) || 1));
+                                  const num = mk.fractionNum ?? 3;
+                                  const next = [...spec.numberLineMarkers];
+                                  next[idx] = {
+                                    ...mk,
+                                    fractionDen: den,
+                                    value: num / den,
+                                  };
+                                  setSpec({ ...spec, numberLineMarkers: next });
+                                }}
+                                className="w-12 px-1.5 py-1 rounded border font-mono tabular-nums text-xs text-center"
+                                style={surfaceInputStyle}
+                              />
+                            </div>
+                          ) : (
+                            <input
+                              type="number"
+                              step="any"
+                              value={mk.value}
+                              aria-label={`Valor do marcador ${idx + 1}`}
+                              onChange={(e) => {
+                                const next = [...spec.numberLineMarkers];
+                                next[idx] = { ...mk, value: Number(e.target.value) };
+                                setSpec({ ...spec, numberLineMarkers: next });
+                              }}
+                              className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                              style={surfaceInputStyle}
+                            />
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSpec({
+                                ...spec,
+                                numberLineMarkers: spec.numberLineMarkers.filter((_, i) => i !== idx),
+                              })
+                            }
+                            className="p-1 text-[var(--danger-ink)] cursor-pointer ml-auto shrink-0"
+                            title="Remover marcador"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={mk.kind}
+                            onChange={(e) => {
+                              const next = [...spec.numberLineMarkers];
+                              next[idx] = {
+                                ...mk,
+                                kind: e.target.value as 'closed-dot' | 'open-dot' | 'tick-label',
+                              };
+                              setSpec({ ...spec, numberLineMarkers: next });
+                            }}
+                            className="px-1.5 py-1 rounded border text-[11px]"
+                            style={surfaceInputStyle}
+                          >
+                            <option value="closed-dot">Bola ●</option>
+                            <option value="open-dot">Aberta ○</option>
+                          </select>
+                          <select
+                            value={pos}
+                            aria-label={`Posição do marcador ${idx + 1}`}
+                            onChange={(e) => {
+                              const next = [...spec.numberLineMarkers];
+                              next[idx] = { ...mk, position: e.target.value as 'below' | 'above' };
+                              setSpec({ ...spec, numberLineMarkers: next });
+                            }}
+                            className="px-1.5 py-1 rounded border text-[11px]"
+                            style={surfaceInputStyle}
+                          >
+                            <option value="below">Abaixo da reta</option>
+                            <option value="above">Acima da reta</option>
+                          </select>
+                          {dMode !== 'fraction' && (
+                            <input
+                              type="text"
+                              value={mk.label}
+                              placeholder={dMode === 'decimal' ? 'Prefixo (opc.)' : 'Rótulo'}
+                              onChange={(e) => {
+                                const next = [...spec.numberLineMarkers];
+                                next[idx] = { ...mk, label: e.target.value };
+                                setSpec({ ...spec, numberLineMarkers: next });
+                              }}
+                              className="flex-1 min-w-0 px-1.5 py-1 rounded border text-xs"
+                              style={surfaceInputStyle}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {/* TAB DADOS: LINE & BAR (TABULAR CATEGORIES + SERIES) */}
+            {/* TAB DADOS: LINE & BAR */}
             {activeTab === 'dados' && (spec.kind === 'line' || spec.kind === 'bar') && (
               <div className="space-y-3">
-                {/* Series Metadata */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="font-semibold">Séries Numéricas</span>
@@ -695,7 +1639,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               {
                                 id: `ser-${Date.now()}`,
                                 label: `Série ${nextIdx + 1}`,
-                                color: CHART_SERIES_COLORS[nextIdx % CHART_SERIES_COLORS.length],
+                                color: currentPalette[nextIdx % currentPalette.length],
                                 values: cats.map((_, i) => 20 + i * 10),
                               },
                             ],
@@ -713,10 +1657,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       <div
                         key={ser.id}
                         className="flex items-center gap-1.5 p-1.5 rounded border"
-                        style={{
-                          backgroundColor: 'var(--bg-elevated)',
-                          borderColor: 'var(--border-hairline)',
-                        }}
+                        style={inputStyle}
                       >
                         <input
                           type="color"
@@ -739,24 +1680,49 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           }}
                           placeholder={`Série ${sIdx + 1}`}
                           className="flex-1 min-w-0 px-2 py-1 rounded border text-xs"
-                          style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            borderColor: 'var(--border-hairline)',
-                          }}
+                          style={surfaceInputStyle}
                         />
                         {spec.kind === 'line' && (
-                          <label className="flex items-center gap-1 text-[11px] cursor-pointer whitespace-nowrap">
+                          <div className="flex items-center gap-2 shrink-0">
                             <input
-                              type="checkbox"
-                              checked={!!ser.dashed}
+                              type="number"
+                              min={0.5}
+                              max={8}
+                              step={0.5}
+                              value={ser.strokeWidth ?? spec.lineStrokeWidth ?? 2.3}
+                              aria-label={`Espessura da linha ${ser.label}`}
+                              title="Espessura desta linha (px)"
                               onChange={(e) => {
+                                const raw = e.target.value;
+                                const w = Number(raw);
                                 const next = [...dataSeries];
-                                next[sIdx] = { ...ser, dashed: e.target.checked };
+                                next[sIdx] = {
+                                  ...ser,
+                                  strokeWidth:
+                                    raw === ''
+                                      ? undefined
+                                      : Number.isFinite(w) && w >= 0.5
+                                      ? w
+                                      : ser.strokeWidth,
+                                };
                                 setSpec({ ...spec, dataSeries: next });
                               }}
+                              className="w-12 px-1 py-0.5 rounded border font-mono tabular-nums text-[11px] text-center"
+                              style={surfaceInputStyle}
                             />
-                            Tracejada
-                          </label>
+                            <label className="flex items-center gap-1 text-[11px] cursor-pointer whitespace-nowrap">
+                              <input
+                                type="checkbox"
+                                checked={!!ser.dashed}
+                                onChange={(e) => {
+                                  const next = [...dataSeries];
+                                  next[sIdx] = { ...ser, dashed: e.target.checked };
+                                  setSpec({ ...spec, dataSeries: next });
+                                }}
+                              />
+                              Tracejada
+                            </label>
+                          </div>
                         )}
                         {dataSeries.length > 1 && (
                           <button
@@ -778,7 +1744,6 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                   </div>
                 </div>
 
-                {/* Editable Categories x Values Table */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="font-semibold">Tabela de Valores</span>
@@ -806,7 +1771,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
                   <div
                     className="rounded border overflow-x-auto"
-                    style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
+                    style={inputStyle}
                   >
                     <table className="w-full text-[11px] border-collapse">
                       <thead>
@@ -844,10 +1809,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 }}
                                 aria-label={`Categoria ${rIdx + 1}`}
                                 className="w-24 px-1.5 py-1 rounded border text-xs"
-                                style={{
-                                  backgroundColor: 'var(--bg-surface)',
-                                  borderColor: 'var(--border-hairline)',
-                                }}
+                                style={surfaceInputStyle}
                               />
                             </td>
                             {dataSeries.map((ser, sIdx) => (
@@ -867,10 +1829,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                   }}
                                   aria-label={`${ser.label} — ${cat}`}
                                   className="w-16 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
-                                  style={{
-                                    backgroundColor: 'var(--bg-surface)',
-                                    borderColor: 'var(--border-hairline)',
-                                  }}
+                                  style={surfaceInputStyle}
                                 />
                               </td>
                             ))}
@@ -922,7 +1881,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             {
                               id: `sc-${Date.now()}`,
                               label: `Amostra ${idx + 1}`,
-                              color: CHART_SERIES_COLORS[idx % CHART_SERIES_COLORS.length],
+                              color: currentPalette[idx % currentPalette.length],
                               values: [],
                               xyPoints: [
                                 { x: 1, y: 2 },
@@ -946,10 +1905,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                     <div
                       key={ser.id}
                       className="p-2.5 rounded border space-y-2"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--border-hairline)',
-                      }}
+                      style={inputStyle}
                     >
                       <div className="flex items-center gap-1.5">
                         <input
@@ -972,10 +1928,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           }}
                           placeholder="Nome da amostra"
                           className="flex-1 min-w-0 px-2 py-1 rounded border text-xs"
-                          style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            borderColor: 'var(--border-hairline)',
-                          }}
+                          style={surfaceInputStyle}
                         />
                         <button
                           type="button"
@@ -984,12 +1937,15 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             const last = pts[pts.length - 1] || { x: 0, y: 0 };
                             next[sIdx] = {
                               ...ser,
-                              xyPoints: [...pts, { x: Number((last.x + 1).toFixed(1)), y: Number((last.y + 1).toFixed(1)) }],
+                              xyPoints: [
+                                ...pts,
+                                { x: Number((last.x + 1).toFixed(1)), y: Number((last.y + 1).toFixed(1)) },
+                              ],
                             };
                             setSpec({ ...spec, dataSeries: next });
                           }}
                           className="px-2 py-1 rounded border text-[11px] text-[var(--accent-ink)] cursor-pointer whitespace-nowrap"
-                          style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                          style={surfaceInputStyle}
                         >
                           + Ponto
                         </button>
@@ -1029,10 +1985,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 setSpec({ ...spec, dataSeries: next });
                               }}
                               className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
-                              style={{
-                                backgroundColor: 'var(--bg-surface)',
-                                borderColor: 'var(--border-hairline)',
-                              }}
+                              style={surfaceInputStyle}
                             />
                             <label className="text-[10px] text-[var(--text-subtle)]">Y</label>
                             <input
@@ -1047,10 +2000,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 setSpec({ ...spec, dataSeries: next });
                               }}
                               className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
-                              style={{
-                                backgroundColor: 'var(--bg-surface)',
-                                borderColor: 'var(--border-hairline)',
-                              }}
+                              style={surfaceInputStyle}
                             />
                             {pts.length > 1 && (
                               <button
@@ -1075,15 +2025,9 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
               </div>
             )}
 
-            {/* CSV / TSV Importer for Data Charts (line, bar, scatter) */}
+            {/* CSV / TSV Importer for Data Charts (line, bar, scatter, pie) */}
             {activeTab === 'dados' && isDataChart && (
-              <div
-                className="rounded border p-2.5 space-y-2"
-                style={{
-                  borderColor: 'var(--border-hairline)',
-                  backgroundColor: 'var(--bg-elevated)',
-                }}
-              >
+              <div className="rounded border p-2.5 space-y-2" style={inputStyle}>
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
@@ -1097,7 +2041,13 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setCsvText(spec.kind === 'scatter' ? SAMPLE_CSV_SCATTER : SAMPLE_CSV_TABULAR);
+                        setCsvText(
+                          spec.kind === 'scatter'
+                            ? SAMPLE_CSV_SCATTER
+                            : spec.kind === 'pie'
+                            ? SAMPLE_CSV_PIE
+                            : SAMPLE_CSV_TABULAR
+                        );
                         setCsvFeedback(null);
                       }}
                       className="text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
@@ -1116,14 +2066,12 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       placeholder={
                         spec.kind === 'scatter'
                           ? 'Cole duas colunas (X;Y ou X,Y) com cabeçalho na 1.ª linha...'
+                          : spec.kind === 'pie'
+                          ? 'Cole duas colunas (Categoria;Valor) com cabeçalho na 1.ª linha...'
                           : 'Cole tabela (Categoria;Série 1;Série 2) com cabeçalho na 1.ª linha...'
                       }
                       className="w-full p-2 rounded border font-mono text-[11px]"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-hairline)',
-                        color: 'var(--text-ink)',
-                      }}
+                      style={surfaceInputStyle}
                     />
                     <div className="flex items-center justify-between gap-2">
                       <button
@@ -1143,10 +2091,198 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
               </div>
             )}
 
-            {/* TAB EIXOS & GRELHA */}
+            {/* TAB EIXOS & OPÇÕES ESPECÍFICAS */}
             {activeTab === 'eixos' && (
-              <div className="space-y-2.5">
-                {spec.kind === 'cartesian' ? (
+              <div className="space-y-3">
+                {spec.kind === 'fractions' ? (
+                  <FractionControlsPanel
+                    spec={spec}
+                    tab="eixos"
+                    onChange={setSpec}
+                    inputStyle={inputStyle}
+                    surfaceInputStyle={surfaceInputStyle}
+                  />
+                ) : spec.kind === 'sets' ? (
+                  <SetsControlsPanel
+                    spec={spec}
+                    tab="eixos"
+                    onChange={setSpec}
+                    inputStyle={inputStyle}
+                    surfaceInputStyle={surfaceInputStyle}
+                  />
+                ) : spec.kind === 'pie' ? (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block mb-1 font-medium" htmlFor="pie-label-mode">
+                          Conteúdo dos rótulos
+                        </label>
+                        <select
+                          id="pie-label-mode"
+                          value={spec.pieLabelMode || 'label-percent'}
+                          onChange={(e) =>
+                            setSpec({
+                              ...spec,
+                              pieLabelMode: e.target.value as ChartBuilderSpec['pieLabelMode'],
+                            })
+                          }
+                          className="w-full p-1.5 rounded border"
+                          style={inputStyle}
+                        >
+                          <option value="label-percent">Categoria + %</option>
+                          <option value="percent">Apenas %</option>
+                          <option value="value">Apenas Valor</option>
+                          <option value="label-value">Categoria + Valor</option>
+                          <option value="all">Categoria + Valor + %</option>
+                          <option value="none">Sem rótulos</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block mb-1 font-medium" htmlFor="pie-label-pos">
+                          Posição dos rótulos
+                        </label>
+                        <select
+                          id="pie-label-pos"
+                          value={spec.pieLabelPosition || 'outside'}
+                          onChange={(e) =>
+                            setSpec({
+                              ...spec,
+                              pieLabelPosition: e.target.value as 'outside' | 'inside',
+                            })
+                          }
+                          className="w-full p-1.5 rounded border"
+                          style={inputStyle}
+                        >
+                          <option value="outside">Externo (com linhas guia)</option>
+                          <option value="inside">Interno (dentro da fatia)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block mb-1 font-medium" htmlFor="pie-sort">
+                          Ordenação das fatias
+                        </label>
+                        <select
+                          id="pie-sort"
+                          value={spec.pieSortMode || 'none'}
+                          onChange={(e) =>
+                            setSpec({
+                              ...spec,
+                              pieSortMode: e.target.value as 'none' | 'desc' | 'asc',
+                            })
+                          }
+                          className="w-full p-1.5 rounded border"
+                          style={inputStyle}
+                        >
+                          <option value="none">Ordem da tabela</option>
+                          <option value="desc">Maior → Menor</option>
+                          <option value="asc">Menor → Maior</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block mb-1 font-medium" htmlFor="pie-stroke-w">
+                          Borda entre fatias (px)
+                        </label>
+                        <input
+                          id="pie-stroke-w"
+                          type="number"
+                          min={0}
+                          max={5}
+                          step={0.5}
+                          value={spec.pieStrokeWidth ?? 2}
+                          onChange={(e) =>
+                            setSpec({ ...spec, pieStrokeWidth: Number(e.target.value) })
+                          }
+                          className="w-full p-1.5 rounded border font-mono tabular-nums"
+                          style={inputStyle}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <div className="flex justify-between mb-1">
+                          <label htmlFor="pie-start-angle">Ângulo inicial</label>
+                          <span className="font-mono">{spec.pieStartAngleDeg ?? -90}°</span>
+                        </div>
+                        <input
+                          id="pie-start-angle"
+                          type="range"
+                          min={-180}
+                          max={180}
+                          step={15}
+                          value={spec.pieStartAngleDeg ?? -90}
+                          onChange={(e) =>
+                            setSpec({ ...spec, pieStartAngleDeg: Number(e.target.value) })
+                          }
+                          className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between mb-1">
+                          <label htmlFor="pie-pad-angle">Folga entre fatias</label>
+                          <span className="font-mono">{spec.piePadAngleDeg ?? 0}°</span>
+                        </div>
+                        <input
+                          id="pie-pad-angle"
+                          type="range"
+                          min={0}
+                          max={8}
+                          step={0.5}
+                          value={spec.piePadAngleDeg ?? 0}
+                          onChange={(e) =>
+                            setSpec({ ...spec, piePadAngleDeg: Number(e.target.value) })
+                          }
+                          className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                        />
+                      </div>
+                    </div>
+
+                    {(spec.donutInnerRatio ?? 0) > 0.15 && (
+                      <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
+                        <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                          Texto no Centro do Anel
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block mb-1" htmlFor="donut-center-title">
+                              Valor / Destaque central
+                            </label>
+                            <input
+                              id="donut-center-title"
+                              type="text"
+                              value={spec.donutCenterTitle ?? ''}
+                              onChange={(e) =>
+                                setSpec({ ...spec, donutCenterTitle: e.target.value })
+                              }
+                              placeholder="Ex.: 100% ou n=240"
+                              className="w-full p-1.5 rounded border text-xs"
+                              style={surfaceInputStyle}
+                            />
+                          </div>
+                          <div>
+                            <label className="block mb-1" htmlFor="donut-center-sub">
+                              Subtítulo central
+                            </label>
+                            <input
+                              id="donut-center-sub"
+                              type="text"
+                              value={spec.donutCenterSubtitle ?? ''}
+                              onChange={(e) =>
+                                setSpec({ ...spec, donutCenterSubtitle: e.target.value })
+                              }
+                              placeholder="Ex.: Total"
+                              className="w-full p-1.5 rounded border text-xs"
+                              style={surfaceInputStyle}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : spec.kind === 'cartesian' ? (
                   <>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
@@ -1156,7 +2292,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.xMin}
                           onChange={(e) => setSpec({ ...spec, xMin: Number(e.target.value) })}
                           className="w-full p-1.5 rounded border font-mono tabular-nums"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                       <div>
@@ -1166,7 +2302,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.xMax}
                           onChange={(e) => setSpec({ ...spec, xMax: Number(e.target.value) })}
                           className="w-full p-1.5 rounded border font-mono tabular-nums"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                       <div>
@@ -1178,7 +2314,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.xStep}
                           onChange={(e) => setSpec({ ...spec, xStep: Number(e.target.value) || 1 })}
                           className="w-full p-1.5 rounded border font-mono tabular-nums"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                     </div>
@@ -1190,7 +2326,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.yMin}
                           onChange={(e) => setSpec({ ...spec, yMin: Number(e.target.value) })}
                           className="w-full p-1.5 rounded border font-mono tabular-nums"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                       <div>
@@ -1200,7 +2336,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.yMax}
                           onChange={(e) => setSpec({ ...spec, yMax: Number(e.target.value) })}
                           className="w-full p-1.5 rounded border font-mono tabular-nums"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                       <div>
@@ -1212,7 +2348,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.yStep}
                           onChange={(e) => setSpec({ ...spec, yStep: Number(e.target.value) || 1 })}
                           className="w-full p-1.5 rounded border font-mono tabular-nums"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                     </div>
@@ -1224,7 +2360,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.xLabel}
                           onChange={(e) => setSpec({ ...spec, xLabel: e.target.value })}
                           className="w-full p-1.5 rounded border"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                       <div>
@@ -1234,11 +2370,95 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.yLabel}
                           onChange={(e) => setSpec({ ...spec, yLabel: e.target.value })}
                           className="w-full p-1.5 rounded border"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                     </div>
-                    <div className="flex gap-4 pt-1">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block mb-1">Notação vertical</label>
+                        <div
+                          role="group"
+                          aria-label="Notação do eixo vertical f(x) ou y"
+                          className="grid grid-cols-2 rounded border p-0.5 gap-0.5"
+                          style={{
+                            backgroundColor: 'var(--bg-elevated)',
+                            borderColor: 'var(--border-hairline)',
+                          }}
+                        >
+                          {(
+                            [
+                              ['fx', 'f(x)'],
+                              ['y', 'y'],
+                            ] as const
+                          ).map(([val, lbl]) => {
+                            const active = (spec.cartesianFunctionNotation || 'fx') === val;
+                            return (
+                              <button
+                                key={val}
+                                type="button"
+                                data-cartesian-notation={val}
+                                onClick={() =>
+                                  setSpec((s) => {
+                                    const nextYLabel =
+                                      s.yLabel === 'f(x)' || s.yLabel === 'y' || !s.yLabel.trim()
+                                        ? val === 'y'
+                                          ? 'y'
+                                          : 'f(x)'
+                                        : s.yLabel;
+                                    const nextFns = s.functions.map((fn) => {
+                                      if (val === 'y' && /^[a-z]\(x\)\s*=/.test(fn.label)) {
+                                        return { ...fn, label: fn.label.replace(/^[a-z]\(x\)\s*=/, 'y =') };
+                                      }
+                                      if (val === 'fx' && /^y\s*=/.test(fn.label)) {
+                                        return { ...fn, label: fn.label.replace(/^y\s*=/, 'f(x) =') };
+                                      }
+                                      return fn;
+                                    });
+                                    return {
+                                      ...s,
+                                      cartesianFunctionNotation: val,
+                                      yLabel: nextYLabel,
+                                      functions: nextFns,
+                                    };
+                                  })
+                                }
+                                className="py-1 px-2 rounded text-[11px] font-serif font-semibold cursor-pointer transition-colors"
+                                style={{
+                                  backgroundColor: active ? 'var(--accent-ink)' : 'transparent',
+                                  color: active ? '#FFFFFF' : 'var(--text-ink)',
+                                }}
+                              >
+                                {lbl}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block mb-1" htmlFor="cartesian-point-size">
+                          Tamanho dos pontos
+                        </label>
+                        <select
+                          id="cartesian-point-size"
+                          value={spec.cartesianPointSize || 'large'}
+                          onChange={(e) =>
+                            setSpec({
+                              ...spec,
+                              cartesianPointSize: e.target.value as 'small' | 'medium' | 'large',
+                            })
+                          }
+                          className="w-full p-1.5 rounded border text-xs"
+                          style={inputStyle}
+                        >
+                          <option value="small">Pequeno</option>
+                          <option value="medium">Médio</option>
+                          <option value="large">Grande (atual)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
                       <label className="flex items-center gap-1.5 cursor-pointer">
                         <input
                           type="checkbox"
@@ -1255,51 +2475,461 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                         />
                         Setas nos eixos
                       </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={spec.cartesianShowFrame !== false}
+                          onChange={(e) => setSpec({ ...spec, cartesianShowFrame: e.target.checked })}
+                        />
+                        Moldura externa
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={!!spec.cartesianShowOriginZero}
+                          onChange={(e) => setSpec({ ...spec, cartesianShowOriginZero: e.target.checked })}
+                        />
+                        Mostrar “0” na origem
+                      </label>
+                    </div>
+
+                    {/* Tick label positioning */}
+                    <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
+                      <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                        Posição da Legenda dos Traços
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block mb-1" htmlFor="cartesian-x-tick-pos">
+                            Números no eixo X
+                          </label>
+                          <select
+                            id="cartesian-x-tick-pos"
+                            value={spec.cartesianXTickPosition || 'below'}
+                            onChange={(e) =>
+                              setSpec({
+                                ...spec,
+                                cartesianXTickPosition: e.target.value as 'below' | 'above' | 'none',
+                              })
+                            }
+                            className="w-full p-1.5 rounded border text-xs"
+                            style={surfaceInputStyle}
+                          >
+                            <option value="below">Abaixo do eixo</option>
+                            <option value="above">Acima do eixo</option>
+                            <option value="none">Ocultar</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block mb-1" htmlFor="cartesian-y-tick-pos">
+                            Números no eixo Y
+                          </label>
+                          <select
+                            id="cartesian-y-tick-pos"
+                            value={spec.cartesianYTickPosition || 'left'}
+                            onChange={(e) =>
+                              setSpec({
+                                ...spec,
+                                cartesianYTickPosition: e.target.value as 'left' | 'right' | 'none',
+                              })
+                            }
+                            className="w-full p-1.5 rounded border text-xs"
+                            style={surfaceInputStyle}
+                          >
+                            <option value="left">À esquerda do eixo</option>
+                            <option value="right">À direita do eixo</option>
+                            <option value="none">Ocultar</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[11px] mb-0.5">
+                          <label htmlFor="cartesian-tick-offset">Afastamento dos números ao eixo</label>
+                          <span className="font-mono">{spec.cartesianTickOffset ?? 0}px</span>
+                        </div>
+                        <input
+                          id="cartesian-tick-offset"
+                          type="range"
+                          min={-6}
+                          max={16}
+                          step={1}
+                          value={spec.cartesianTickOffset ?? 0}
+                          onChange={(e) =>
+                            setSpec({ ...spec, cartesianTickOffset: Number(e.target.value) })
+                          }
+                          className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Aspect ratio 1:1 & Ruler Graduations */}
+                    <div className="p-2.5 rounded border space-y-2.5" style={inputStyle}>
+                      <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                        Proporção &amp; Régua Graduada dos Eixos
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label htmlFor="cartesian-aspect-mode" className="text-[11px] shrink-0">
+                          Proporção visual (X : Y)
+                        </label>
+                        <select
+                          id="cartesian-aspect-mode"
+                          value={spec.cartesianAspectMode || 'auto'}
+                          onChange={(e) =>
+                            setSpec({
+                              ...spec,
+                              cartesianAspectMode: e.target.value as ChartBuilderSpec['cartesianAspectMode'],
+                            })
+                          }
+                          className="flex-1 p-1.5 rounded border text-xs"
+                          style={surfaceInputStyle}
+                        >
+                          <option value="auto">Automática (preencher área)</option>
+                          <option value="1:1">1:1 (Unidades idênticas)</option>
+                          <option value="2:1">2:1 (X mais largo)</option>
+                          <option value="1:2">1:2 (Y mais alto)</option>
+                          <option value="custom">Personalizada…</option>
+                        </select>
+                        {spec.cartesianAspectMode === 'custom' && (
+                          <input
+                            type="number"
+                            min={0.2}
+                            max={5}
+                            step={0.1}
+                            value={spec.cartesianAspectRatio ?? 1}
+                            onChange={(e) =>
+                              setSpec({
+                                ...spec,
+                                cartesianAspectRatio: Number(e.target.value) || 1,
+                              })
+                            }
+                            aria-label="Razão personalizada X:Y"
+                            className="w-16 p-1 rounded border font-mono text-xs"
+                            style={surfaceInputStyle}
+                          />
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="text-[11px] font-medium mb-1">
+                          Marcas da régua graduada
+                        </div>
+                        <div className="flex flex-wrap gap-3 text-[11px]">
+                          <label className="flex items-center gap-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={spec.rulerShowUnits !== false}
+                              onChange={(e) =>
+                                setSpec({ ...spec, rulerShowUnits: e.target.checked })
+                              }
+                            />
+                            Unidades (maiores)
+                          </label>
+                          <label className="flex items-center gap-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={!!spec.rulerShowHalves}
+                              onChange={(e) =>
+                                setSpec({ ...spec, rulerShowHalves: e.target.checked })
+                              }
+                            />
+                            Meios 0,5 (médios)
+                          </label>
+                          <label className="flex items-center gap-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={!!spec.rulerShowTenths}
+                              onChange={(e) =>
+                                setSpec({ ...spec, rulerShowTenths: e.target.checked })
+                              }
+                            />
+                            Décimas 0,1 (menores)
+                          </label>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <div className="flex justify-between text-[11px] mb-0.5">
+                            <label>Espessura dos eixos</label>
+                            <span className="font-mono">{(spec.axisThickness ?? 1.6).toFixed(1)}px</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.8}
+                            max={4.5}
+                            step={0.2}
+                            value={spec.axisThickness ?? 1.6}
+                            onChange={(e) =>
+                              setSpec({ ...spec, axisThickness: Number(e.target.value) })
+                            }
+                            className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex justify-between text-[11px] mb-0.5">
+                            <label>Espessura dos traços</label>
+                            <span className="font-mono">{(spec.tickThickness ?? 1.1).toFixed(1)}px</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={3.5}
+                            step={0.2}
+                            value={spec.tickThickness ?? 1.1}
+                            onChange={(e) =>
+                              setSpec({ ...spec, tickThickness: Number(e.target.value) })
+                            }
+                            className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </>
                 ) : spec.kind === 'number-line' ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block mb-1">Mínimo</label>
-                      <input
-                        type="number"
-                        value={spec.numberLineMin}
-                        onChange={(e) => setSpec({ ...spec, numberLineMin: Number(e.target.value) })}
-                        className="w-full p-1.5 rounded border font-mono tabular-nums"
-                        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                      />
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block mb-1">Mínimo</label>
+                        <input
+                          type="number"
+                          value={spec.numberLineMin}
+                          onChange={(e) => setSpec({ ...spec, numberLineMin: Number(e.target.value) })}
+                          className="w-full p-1.5 rounded border font-mono tabular-nums"
+                          style={inputStyle}
+                        />
+                      </div>
+                      <div>
+                        <label className="block mb-1">Máximo</label>
+                        <input
+                          type="number"
+                          value={spec.numberLineMax}
+                          onChange={(e) => setSpec({ ...spec, numberLineMax: Number(e.target.value) })}
+                          className="w-full p-1.5 rounded border font-mono tabular-nums"
+                          style={inputStyle}
+                        />
+                      </div>
+                      <div>
+                        <label className="block mb-1">Passo</label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0.1"
+                          value={spec.numberLineStep}
+                          onChange={(e) =>
+                            setSpec({ ...spec, numberLineStep: Number(e.target.value) || 1 })
+                          }
+                          className="w-full p-1.5 rounded border font-mono tabular-nums"
+                          style={inputStyle}
+                        />
+                      </div>
+                      <div>
+                        <label className="block mb-1">Conjunto / Unidade</label>
+                        <input
+                          type="text"
+                          value={spec.numberLineUnitLabel}
+                          onChange={(e) => setSpec({ ...spec, numberLineUnitLabel: e.target.value })}
+                          className="w-full p-1.5 rounded border"
+                          style={inputStyle}
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="block mb-1">Máximo</label>
-                      <input
-                        type="number"
-                        value={spec.numberLineMax}
-                        onChange={(e) => setSpec({ ...spec, numberLineMax: Number(e.target.value) })}
-                        className="w-full p-1.5 rounded border font-mono tabular-nums"
-                        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                      />
+
+                    <div className="p-2.5 rounded border space-y-2.5" style={inputStyle}>
+                      <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                        Régua Graduada &amp; Espessuras da Reta
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <div className="flex justify-between text-[11px] mb-1">
+                            <label>Espessura do eixo</label>
+                            <span className="font-mono">{(spec.numberLineThickness ?? 2).toFixed(1)}px</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={1.2}
+                            max={4.5}
+                            step={0.2}
+                            value={spec.numberLineThickness ?? 2}
+                            onChange={(e) =>
+                              setSpec({ ...spec, numberLineThickness: Number(e.target.value) })
+                            }
+                            className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex justify-between text-[11px] mb-1">
+                            <label>Espessura dos traços</label>
+                            <span className="font-mono">{(spec.tickThickness ?? 1.2).toFixed(1)}px</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.6}
+                            max={3.5}
+                            step={0.2}
+                            value={spec.tickThickness ?? 1.2}
+                            onChange={(e) =>
+                              setSpec({ ...spec, tickThickness: Number(e.target.value) })
+                            }
+                            className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-3 text-[11px]">
+                        <label className="flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={spec.rulerShowUnits !== false}
+                            onChange={(e) =>
+                              setSpec({ ...spec, rulerShowUnits: e.target.checked })
+                            }
+                          />
+                          Unidades
+                        </label>
+                        <label className="flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={!!spec.rulerShowHalves}
+                            onChange={(e) =>
+                              setSpec({ ...spec, rulerShowHalves: e.target.checked })
+                            }
+                          />
+                          Meios (0,5)
+                        </label>
+                        <label className="flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={!!spec.rulerShowTenths}
+                            onChange={(e) =>
+                              setSpec({ ...spec, rulerShowTenths: e.target.checked })
+                            }
+                          />
+                          Décimas (0,1)
+                        </label>
+                      </div>
+
+                      {!spec.rulerShowTenths && (
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <label className="flex items-center gap-1.5 cursor-pointer text-[11px]">
+                            <input
+                              type="checkbox"
+                              checked={!!spec.numberLineShowSubticks}
+                              onChange={(e) =>
+                                setSpec({ ...spec, numberLineShowSubticks: e.target.checked })
+                              }
+                            />
+                            Sub-divisões personalizadas
+                          </label>
+                          {spec.numberLineShowSubticks && (
+                            <select
+                              value={spec.numberLineSubdivisions || 4}
+                              onChange={(e) =>
+                                setSpec({ ...spec, numberLineSubdivisions: Number(e.target.value) })
+                              }
+                              className="px-2 py-1 rounded border text-xs"
+                              style={surfaceInputStyle}
+                            >
+                              <option value={2}>÷ 2</option>
+                              <option value={4}>÷ 4</option>
+                              <option value={5}>÷ 5</option>
+                              <option value={10}>÷ 10</option>
+                            </select>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <div>
-                      <label className="block mb-1">Passo</label>
-                      <input
-                        type="number"
-                        step="0.5"
-                        min="0.1"
-                        value={spec.numberLineStep}
-                        onChange={(e) => setSpec({ ...spec, numberLineStep: Number(e.target.value) || 1 })}
-                        className="w-full p-1.5 rounded border font-mono tabular-nums"
-                        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                      />
-                    </div>
-                    <div>
-                      <label className="block mb-1">Conjunto / Unidade</label>
-                      <input
-                        type="text"
-                        value={spec.numberLineUnitLabel}
-                        onChange={(e) => setSpec({ ...spec, numberLineUnitLabel: e.target.value })}
-                        className="w-full p-1.5 rounded border"
-                        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                      />
+
+                    <div className="p-2.5 rounded border space-y-2.5" style={inputStyle}>
+                      <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                        Barras dos Intervalos &amp; Delimitadores
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[11px] mb-1">
+                          <label htmlFor="nl-iv-elevation">Altura da barra superior</label>
+                          <span className="font-mono">{spec.numberLineIntervalElevation ?? 24}px</span>
+                        </div>
+                        <input
+                          id="nl-iv-elevation"
+                          type="range"
+                          min={14}
+                          max={60}
+                          step={2}
+                          value={spec.numberLineIntervalElevation ?? 24}
+                          onChange={(e) =>
+                            setSpec({
+                              ...spec,
+                              numberLineIntervalElevation: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <div className="flex justify-between text-[11px] mb-1">
+                            <label>Espessura da barra</label>
+                            <span className="font-mono">
+                              {(spec.numberLineIntervalStrokeWidth ?? 3.6).toFixed(1)}px
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={1.5}
+                            max={8}
+                            step={0.5}
+                            value={spec.numberLineIntervalStrokeWidth ?? 3.6}
+                            onChange={(e) =>
+                              setSpec({
+                                ...spec,
+                                numberLineIntervalStrokeWidth: Number(e.target.value),
+                              })
+                            }
+                            className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex justify-between text-[11px] mb-1">
+                            <label>Traços delimitadores</label>
+                            <span className="font-mono">
+                              {(spec.numberLineDropStrokeWidth ?? 1.2).toFixed(1)}px
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={4.5}
+                            step={0.2}
+                            value={spec.numberLineDropStrokeWidth ?? 1.2}
+                            onChange={(e) =>
+                              setSpec({
+                                ...spec,
+                                numberLineDropStrokeWidth: Number(e.target.value),
+                              })
+                            }
+                            className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="nl-drop-style" className="text-[11px]">
+                          Estilo dos traços delimitadores
+                        </label>
+                        <select
+                          id="nl-drop-style"
+                          value={spec.numberLineDropStyle || 'dashed'}
+                          onChange={(e) =>
+                            setSpec({
+                              ...spec,
+                              numberLineDropStyle: e.target.value as 'dashed' | 'solid',
+                            })
+                          }
+                          className="px-2 py-1 rounded border text-xs"
+                          style={surfaceInputStyle}
+                        >
+                          <option value="dashed">Tracejado</option>
+                          <option value="solid">Linha contínua</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -1312,7 +2942,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.xLabel}
                           onChange={(e) => setSpec({ ...spec, xLabel: e.target.value })}
                           className="w-full p-1.5 rounded border"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                       <div>
@@ -1322,10 +2952,205 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           value={spec.yLabel}
                           onChange={(e) => setSpec({ ...spec, yLabel: e.target.value })}
                           className="w-full p-1.5 rounded border"
-                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          style={inputStyle}
                         />
                       </div>
                     </div>
+
+                    {/* Mode-Specific Rich Customizations */}
+                    {spec.kind === 'line' && (
+                      <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
+                        <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                          Personalização de Linhas
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={!!spec.lineSmooth}
+                              onChange={(e) => setSpec({ ...spec, lineSmooth: e.target.checked })}
+                            />
+                            Curvas suaves (Bezier)
+                          </label>
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={!!spec.lineAreaFill}
+                              onChange={(e) => setSpec({ ...spec, lineAreaFill: e.target.checked })}
+                            />
+                            Preenchimento de área
+                          </label>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block mb-1">Marcador dos pontos</label>
+                            <select
+                              value={spec.linePointShape || 'circle'}
+                              onChange={(e) =>
+                                setSpec({
+                                  ...spec,
+                                  linePointShape: e.target.value as ChartBuilderSpec['linePointShape'],
+                                })
+                              }
+                              className="w-full p-1.5 rounded border"
+                              style={surfaceInputStyle}
+                            >
+                              <option value="circle">Círculo</option>
+                              <option value="square">Quadrado</option>
+                              <option value="diamond">Losango</option>
+                              <option value="none">Sem marcador</option>
+                            </select>
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <label htmlFor="line-global-stroke">Espessura da linha</label>
+                              <span className="font-mono">{(spec.lineStrokeWidth ?? 2.3).toFixed(1)}px</span>
+                            </div>
+                            <input
+                              id="line-global-stroke"
+                              type="range"
+                              min={0.5}
+                              max={8}
+                              step={0.5}
+                              value={spec.lineStrokeWidth ?? 2.3}
+                              onChange={(e) => {
+                                const nextW = Number(e.target.value);
+                                setSpec((s) => ({
+                                  ...s,
+                                  lineStrokeWidth: nextW,
+                                  dataSeries: (s.dataSeries || []).map((ser) => ({
+                                    ...ser,
+                                    strokeWidth: nextW,
+                                  })),
+                                }));
+                              }}
+                              className="w-full accent-[var(--accent-ink)] cursor-pointer mt-1"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {spec.kind === 'bar' && (
+                      <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
+                        <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                          Personalização de Barras
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block mb-1">Orientação</label>
+                            <select
+                              value={spec.barOrientation || 'vertical'}
+                              onChange={(e) =>
+                                setSpec({
+                                  ...spec,
+                                  barOrientation: e.target.value as 'vertical' | 'horizontal',
+                                })
+                              }
+                              className="w-full p-1.5 rounded border"
+                              style={surfaceInputStyle}
+                            >
+                              <option value="vertical">Colunas Verticais</option>
+                              <option value="horizontal">Barras Horizontais</option>
+                            </select>
+                          </div>
+                          <div className="flex items-end pb-1.5">
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={!!spec.barStacked}
+                                onChange={(e) => setSpec({ ...spec, barStacked: e.target.checked })}
+                              />
+                              Empilhar séries
+                            </label>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <label>Raio dos cantos</label>
+                              <span className="font-mono">{spec.barRadius ?? 2}px</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={10}
+                              step={1}
+                              value={spec.barRadius ?? 2}
+                              onChange={(e) =>
+                                setSpec({ ...spec, barRadius: Number(e.target.value) })
+                              }
+                              className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                            />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <label>Largura relativa</label>
+                              <span className="font-mono">
+                                {Math.round((spec.barWidthRatio ?? 0.72) * 100)}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={35}
+                              max={90}
+                              step={5}
+                              value={Math.round((spec.barWidthRatio ?? 0.72) * 100)}
+                              onChange={(e) =>
+                                setSpec({ ...spec, barWidthRatio: Number(e.target.value) / 100 })
+                              }
+                              className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {spec.kind === 'scatter' && (
+                      <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
+                        <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                          Personalização da Dispersão
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block mb-1">Forma dos pontos</label>
+                            <select
+                              value={spec.scatterPointShape || 'circle'}
+                              onChange={(e) =>
+                                setSpec({
+                                  ...spec,
+                                  scatterPointShape: e.target.value as ChartBuilderSpec['scatterPointShape'],
+                                })
+                              }
+                              className="w-full p-1.5 rounded border"
+                              style={surfaceInputStyle}
+                            >
+                              <option value="circle">Círculo</option>
+                              <option value="square">Quadrado</option>
+                              <option value="diamond">Losango</option>
+                              <option value="triangle">Triângulo</option>
+                            </select>
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <label>Tamanho do ponto</label>
+                              <span className="font-mono">{spec.scatterPointRadius ?? 4.8}px</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={2.5}
+                              max={9}
+                              step={0.5}
+                              value={spec.scatterPointRadius ?? 4.8}
+                              onChange={(e) =>
+                                setSpec({ ...spec, scatterPointRadius: Number(e.target.value) })
+                              }
+                              className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="flex flex-col gap-2 pt-1">
                       <label className="flex items-center gap-1.5 cursor-pointer">
@@ -1334,7 +3159,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           checked={spec.showGrid}
                           onChange={(e) => setSpec({ ...spec, showGrid: e.target.checked })}
                         />
-                        Mostrar grelha horizontal
+                        Mostrar grelha
                       </label>
                       <label className="flex items-center gap-1.5 cursor-pointer">
                         <input
@@ -1361,22 +3186,33 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                         </label>
                       )}
                       {spec.kind === 'scatter' && (
-                        <label className="flex items-center gap-1.5 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={spec.showTrendline !== false}
-                            onChange={(e) => setSpec({ ...spec, showTrendline: e.target.checked })}
-                          />
-                          Traçar reta de tendência linear (OLS, ≥ 3 pontos)
-                        </label>
+                        <>
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={spec.showTrendline !== false}
+                              onChange={(e) => setSpec({ ...spec, showTrendline: e.target.checked })}
+                            />
+                            Traçar reta de tendência linear (OLS, ≥ 3 pontos)
+                          </label>
+                          {spec.showTrendline !== false && (
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={spec.scatterShowRegressionEq !== false}
+                                onChange={(e) =>
+                                  setSpec({ ...spec, scatterShowRegressionEq: e.target.checked })
+                                }
+                              />
+                              Mostrar equação da reta e R² no gráfico
+                            </label>
+                          )}
+                        </>
                       )}
                     </div>
 
                     {spec.autoBounds === false && (
-                      <div
-                        className="p-2.5 rounded border space-y-2"
-                        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                      >
+                      <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <label className="block mb-1">Y Mínimo</label>
@@ -1385,7 +3221,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               value={spec.yMin}
                               onChange={(e) => setSpec({ ...spec, yMin: Number(e.target.value) })}
                               className="w-full p-1.5 rounded border font-mono tabular-nums"
-                              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                              style={surfaceInputStyle}
                             />
                           </div>
                           <div>
@@ -1395,7 +3231,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               value={spec.yMax}
                               onChange={(e) => setSpec({ ...spec, yMax: Number(e.target.value) })}
                               className="w-full p-1.5 rounded border font-mono tabular-nums"
-                              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                              style={surfaceInputStyle}
                             />
                           </div>
                         </div>
@@ -1408,7 +3244,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 value={spec.xMin}
                                 onChange={(e) => setSpec({ ...spec, xMin: Number(e.target.value) })}
                                 className="w-full p-1.5 rounded border font-mono tabular-nums"
-                                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                                style={surfaceInputStyle}
                               />
                             </div>
                             <div>
@@ -1418,7 +3254,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 value={spec.xMax}
                                 onChange={(e) => setSpec({ ...spec, xMax: Number(e.target.value) })}
                                 className="w-full p-1.5 rounded border font-mono tabular-nums"
-                                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                                style={surfaceInputStyle}
                               />
                             </div>
                           </div>
@@ -1430,19 +3266,48 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
               </div>
             )}
 
-            {/* TAB LEGENDA */}
+            {/* TAB TEXTOS PERSONALIZADOS NO DESENHO */}
+            {activeTab === 'textos' && (
+              <CustomTextsControlsPanel
+                spec={spec}
+                onChangeSpec={setSpec}
+                selectedId={selectedCustomTextId}
+                onSelectId={setSelectedCustomTextId}
+                inputStyle={inputStyle}
+                surfaceInputStyle={surfaceInputStyle}
+              />
+            )}
+
+            {/* TAB PERSONALIZAÇÃO & LEGENDA */}
             {activeTab === 'legenda' && (
-              <div className="space-y-2.5">
-                <div>
-                  <label className="block mb-1 font-medium">Título interno da figura</label>
-                  <input
-                    type="text"
-                    value={spec.title}
-                    onChange={(e) => setSpec({ ...spec, title: e.target.value })}
-                    className="w-full p-1.5 rounded border"
-                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                  />
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="sm:col-span-2">
+                    <label className="block mb-1 font-medium">Título interno da figura</label>
+                    <input
+                      type="text"
+                      value={spec.title}
+                      onChange={(e) => setSpec({ ...spec, title: e.target.value })}
+                      className="w-full p-1.5 rounded border"
+                      style={inputStyle}
+                    />
+                  </div>
+                  <div>
+                    <label className="block mb-1 font-medium">Alinhamento</label>
+                    <select
+                      value={spec.titleAlign || 'center'}
+                      onChange={(e) =>
+                        setSpec({ ...spec, titleAlign: e.target.value as 'center' | 'left' })
+                      }
+                      className="w-full p-1.5 rounded border"
+                      style={inputStyle}
+                    >
+                      <option value="center">Centrado</option>
+                      <option value="left">Esquerda</option>
+                    </select>
+                  </div>
                 </div>
+
                 <div>
                   <label className="block mb-1 font-medium">Legenda normativa (APA/ABNT)</label>
                   <input
@@ -1450,7 +3315,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                     value={spec.caption}
                     onChange={(e) => setSpec({ ...spec, caption: e.target.value })}
                     className="w-full p-1.5 rounded border"
-                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                    style={inputStyle}
                   />
                 </div>
                 <div>
@@ -1462,48 +3327,778 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                     value={spec.sourceNote}
                     onChange={(e) => setSpec({ ...spec, sourceNote: e.target.value })}
                     className="w-full p-1.5 rounded border"
-                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                    style={inputStyle}
                   />
                 </div>
-                <div>
-                  <label className="block mb-1 font-medium">Paleta de Impressão</label>
-                  <select
-                    value={spec.themeStyle}
-                    onChange={(e) =>
-                      setSpec({
-                        ...spec,
-                        themeStyle: e.target.value as 'editorial-color' | 'grayscale-print',
-                      })
-                    }
-                    className="w-full p-1.5 rounded border"
-                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-                  >
-                    <option value="editorial-color">Cores Editoriais (Ecrã e Impressão a Cores)</option>
-                    <option value="grayscale-print">Preto &amp; Branco Académico (Tracejados P&amp;B)</option>
-                  </select>
+
+                {(() => {
+                  const showLegendPos =
+                    spec.kind === 'cartesian' ||
+                    spec.kind === 'line' ||
+                    spec.kind === 'bar' ||
+                    spec.kind === 'scatter' ||
+                    spec.kind === 'pie';
+                  const showGridStyle =
+                    spec.kind === 'cartesian' ||
+                    spec.kind === 'line' ||
+                    spec.kind === 'bar' ||
+                    spec.kind === 'scatter';
+                  const showValueSuffix =
+                    spec.kind === 'line' ||
+                    spec.kind === 'bar' ||
+                    spec.kind === 'scatter' ||
+                    spec.kind === 'pie';
+                  const showDecimalPlaces =
+                    spec.kind !== 'fractions' && spec.kind !== 'sets';
+
+                  return (
+                    <>
+                      <div className={`grid ${showLegendPos ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                        <div>
+                          <label className="block mb-1 font-medium" htmlFor="chart-palette-select">
+                            Paleta de Cores
+                          </label>
+                          <select
+                            id="chart-palette-select"
+                            value={spec.colorPaletteId || 'editorial'}
+                            onChange={(e) =>
+                              handleApplyPalette(e.target.value as ChartColorPaletteId)
+                            }
+                            className="w-full p-1.5 rounded border"
+                            style={inputStyle}
+                          >
+                            {Object.entries(CHART_COLOR_PALETTES).map(([id, meta]) => (
+                              <option key={id} value={id}>
+                                {meta.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        {showLegendPos && (
+                          <div>
+                            <label className="block mb-1 font-medium" htmlFor="chart-legend-pos">
+                              Posição da legenda
+                            </label>
+                            <select
+                              id="chart-legend-pos"
+                              value={spec.legendPosition || (spec.kind === 'pie' ? 'bottom' : 'top')}
+                              onChange={(e) =>
+                                setSpec({
+                                  ...spec,
+                                  legendPosition: e.target.value as ChartBuilderSpec['legendPosition'],
+                                  legendOffsetX: 0,
+                                  legendOffsetY: 0,
+                                })
+                              }
+                              className="w-full p-1.5 rounded border"
+                              style={inputStyle}
+                            >
+                              <option value="top">Topo</option>
+                              <option value="bottom">Base</option>
+                              <option value="right">Direita</option>
+                              <option value="none">Ocultar legenda</option>
+                            </select>
+                          </div>
+                        )}
+                      </div>
+
+                      {showLegendPos && spec.legendPosition !== 'none' && (
+                        <div className="p-2 rounded border space-y-2.5" style={{ borderColor: 'var(--border-color)' }}>
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="font-medium" htmlFor="chart-legend-scale-slider">
+                                Tamanho da legenda (independente)
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-[11px]">
+                                  {Math.round((spec.legendScale ?? 1) * 100)}%
+                                </span>
+                                {Math.abs((spec.legendScale ?? 1) - 1) > 0.01 && (
+                                  <button
+                                    type="button"
+                                    data-testid="chart-legend-scale-reset"
+                                    onClick={() => setSpec({ ...spec, legendScale: 1 })}
+                                    className="px-1.5 py-0.5 rounded border text-[10px] hover:bg-black/5 cursor-pointer"
+                                    style={{ borderColor: 'var(--border-color)' }}
+                                  >
+                                    100%
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <input
+                              id="chart-legend-scale-slider"
+                              data-testid="chart-legend-scale-slider"
+                              type="range"
+                              min={60}
+                              max={200}
+                              step={5}
+                              value={Math.round((spec.legendScale ?? 1) * 100)}
+                              onChange={(e) =>
+                                setSpec({ ...spec, legendScale: Number(e.target.value) / 100 })
+                              }
+                              className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                            />
+                          </div>
+
+                          <div className="pt-2 border-t" style={{ borderColor: 'var(--border-color)' }}>
+                            {(() => {
+                              const dx = spec.legendOffsetX ?? 0;
+                              const dy = spec.legendOffsetY ?? 0;
+                              const nudgeLegend = (ddx: number, ddy: number) =>
+                                setSpec((prev) => ({
+                                  ...prev,
+                                  legendOffsetX: Math.max(-420, Math.min(420, (prev.legendOffsetX ?? 0) + ddx)),
+                                  legendOffsetY: Math.max(-320, Math.min(320, (prev.legendOffsetY ?? 0) + ddy)),
+                                }));
+
+                              return (
+                                <>
+                                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                                    <span className="font-medium text-[11px]">
+                                      Movimentação fina da legenda
+                                    </span>
+                                    <span
+                                      data-testid="legend-offset-readout"
+                                      className="font-mono text-[10.5px] opacity-80"
+                                    >
+                                      X: {dx > 0 ? `+${dx}` : dx}px · Y: {dy > 0 ? `+${dy}` : dy}px
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1" title="Ajustar posição da legenda para não cobrir elementos do gráfico">
+                                      <button
+                                        type="button"
+                                        data-testid="legend-nudge-left"
+                                        aria-label="Mover legenda para a esquerda"
+                                        onClick={() => nudgeLegend(-legendNudgeStep, 0)}
+                                        className="p-1.5 rounded border hover:bg-black/5 cursor-pointer"
+                                        style={inputStyle}
+                                      >
+                                        <ArrowLeft className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-testid="legend-nudge-up"
+                                        aria-label="Mover legenda para cima"
+                                        onClick={() => nudgeLegend(0, -legendNudgeStep)}
+                                        className="p-1.5 rounded border hover:bg-black/5 cursor-pointer"
+                                        style={inputStyle}
+                                      >
+                                        <ArrowUp className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-testid="legend-nudge-down"
+                                        aria-label="Mover legenda para baixo"
+                                        onClick={() => nudgeLegend(0, legendNudgeStep)}
+                                        className="p-1.5 rounded border hover:bg-black/5 cursor-pointer"
+                                        style={inputStyle}
+                                      >
+                                        <ArrowDown className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-testid="legend-nudge-right"
+                                        aria-label="Mover legenda para a direita"
+                                        onClick={() => nudgeLegend(legendNudgeStep, 0)}
+                                        className="p-1.5 rounded border hover:bg-black/5 cursor-pointer"
+                                        style={inputStyle}
+                                      >
+                                        <ArrowRight className="w-3.5 h-3.5" />
+                                      </button>
+                                      {(dx !== 0 || dy !== 0) && (
+                                        <button
+                                          type="button"
+                                          data-testid="legend-offset-reset"
+                                          aria-label="Repor posição da legenda"
+                                          title="Repor posição padrão da legenda"
+                                          onClick={() =>
+                                            setSpec((prev) => ({
+                                              ...prev,
+                                              legendOffsetX: 0,
+                                              legendOffsetY: 0,
+                                            }))
+                                          }
+                                          className="px-2 py-1 rounded border text-[10.5px] flex items-center gap-1 hover:bg-black/5 cursor-pointer ml-1"
+                                          style={inputStyle}
+                                        >
+                                          <RotateCcw className="w-3 h-3" />
+                                          Repor
+                                        </button>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-1" title="Passo de deslocamento por clique">
+                                      <span className="text-[10px] opacity-75">Passo:</span>
+                                      {([2, 6, 14] as const).map((stepVal) => (
+                                        <button
+                                          key={stepVal}
+                                          type="button"
+                                          data-testid={`legend-step-${stepVal}`}
+                                          onClick={() => setLegendNudgeStep(stepVal)}
+                                          className={`px-1.5 py-0.5 rounded border text-[10px] cursor-pointer ${
+                                            legendNudgeStep === stepVal
+                                              ? 'font-semibold bg-[var(--accent-soft)] border-[var(--accent-ink)]'
+                                              : 'hover:bg-black/5'
+                                          }`}
+                                          style={{ borderColor: legendNudgeStep === stepVal ? 'var(--accent-ink)' : 'var(--border-color)' }}
+                                        >
+                                          {stepVal}px
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </>
+                              );
+                            })()}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block mb-1 font-medium">Tipo de letra do gráfico</label>
+                          <select
+                            value={spec.fontFamily || 'serif'}
+                            onChange={(e) =>
+                              setSpec({
+                                ...spec,
+                                fontFamily: e.target.value as ChartBuilderSpec['fontFamily'],
+                              })
+                            }
+                            className="w-full p-1.5 rounded border"
+                            style={inputStyle}
+                          >
+                            <option value="serif">Serifada (Editorial)</option>
+                            <option value="sans">Sans-Serif (Moderna)</option>
+                            <option value="mono">Monoespaçada (Técnica)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <div className="flex justify-between mb-1 font-medium">
+                            <label>Escala de texto</label>
+                            <span className="font-mono">{Math.round((spec.fontScale ?? 1) * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={80}
+                            max={130}
+                            step={5}
+                            value={Math.round((spec.fontScale ?? 1) * 100)}
+                            onChange={(e) =>
+                              setSpec({ ...spec, fontScale: Number(e.target.value) / 100 })
+                            }
+                            className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                          />
+                        </div>
+                      </div>
+
+                      <div
+                        className="p-2 rounded border space-y-2"
+                        style={{ borderColor: 'var(--border-color)' }}
+                        data-testid="chart-text-color-mode"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="font-medium">Cor de todos os textos</label>
+                          <div className="inline-flex rounded border overflow-hidden text-[11px]" style={{ borderColor: 'var(--border-color)' }}>
+                            <button
+                              type="button"
+                              data-testid="chart-text-color-default-btn"
+                              onClick={() => setSpec({ ...spec, textColorMode: 'default' })}
+                              className="px-2 py-1 font-medium transition-colors"
+                              style={{
+                                backgroundColor:
+                                  (spec.textColorMode || 'default') === 'default'
+                                    ? 'var(--accent-ink)'
+                                    : 'transparent',
+                                color:
+                                  (spec.textColorMode || 'default') === 'default'
+                                    ? '#FFFFFF'
+                                    : 'var(--text-primary)',
+                              }}
+                            >
+                              Cores padrão
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="chart-text-color-custom-btn"
+                              onClick={() =>
+                                setSpec({
+                                  ...spec,
+                                  textColorMode: 'custom',
+                                  textColor: spec.textColor || '#0F172A',
+                                })
+                              }
+                              className="px-2 py-1 font-medium transition-colors border-l"
+                              style={{
+                                borderColor: 'var(--border-color)',
+                                backgroundColor:
+                                  spec.textColorMode === 'custom'
+                                    ? 'var(--accent-ink)'
+                                    : 'transparent',
+                                color:
+                                  spec.textColorMode === 'custom'
+                                    ? '#FFFFFF'
+                                    : 'var(--text-primary)',
+                              }}
+                            >
+                              Cor específica
+                            </button>
+                          </div>
+                        </div>
+                        {spec.textColorMode === 'custom' ? (
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <input
+                              type="color"
+                              data-testid="chart-text-color-input"
+                              value={spec.textColor || '#0F172A'}
+                              onChange={(e) =>
+                                setSpec({
+                                  ...spec,
+                                  textColorMode: 'custom',
+                                  textColor: e.target.value,
+                                })
+                              }
+                              className="w-7 h-7 rounded border-0 cursor-pointer shrink-0"
+                            />
+                            <span className="font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                              {spec.textColor || '#0F172A'}
+                            </span>
+                            <div className="flex items-center gap-1 ml-auto">
+                              {['#0F172A', '#1E3A8A', '#B91C1C', '#065F46', '#7C2D12', '#FFFFFF'].map((c) => (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  title={c}
+                                  onClick={() =>
+                                    setSpec({ ...spec, textColorMode: 'custom', textColor: c })
+                                  }
+                                  className="w-4 h-4 rounded-sm border cursor-pointer"
+                                  style={{
+                                    backgroundColor: c,
+                                    borderColor:
+                                      (spec.textColor || '').toUpperCase() === c
+                                        ? 'var(--accent-ink)'
+                                        : 'var(--border-color)',
+                                    boxShadow:
+                                      (spec.textColor || '').toUpperCase() === c
+                                        ? '0 0 0 1px var(--accent-ink)'
+                                        : undefined,
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-[10.5px]" style={{ color: 'var(--text-secondary)' }}>
+                            Mantém as cores padrão de títulos, eixos, legendas, séries e anotações.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className={`grid ${showGridStyle ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                        <div>
+                          <label className="block mb-1 font-medium">Cor de fundo</label>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="color"
+                              value={spec.backgroundColor || '#FFFFFF'}
+                              onChange={(e) => setSpec({ ...spec, backgroundColor: e.target.value })}
+                              className="w-7 h-7 rounded border-0 cursor-pointer shrink-0"
+                            />
+                            <select
+                              value={spec.backgroundColor || '#FFFFFF'}
+                              onChange={(e) => setSpec({ ...spec, backgroundColor: e.target.value })}
+                              className="flex-1 p-1.5 rounded border text-xs"
+                              style={inputStyle}
+                            >
+                              <option value="#FFFFFF">Branco puro</option>
+                              <option value="#FAF9F6">Papel quente</option>
+                              <option value="#F8FAFC">Cinza claro</option>
+                              <option value="#0F172A">Noturno escuro</option>
+                            </select>
+                          </div>
+                        </div>
+                        {showGridStyle && (
+                          <div>
+                            <label className="block mb-1 font-medium">Estilo da grelha</label>
+                            <select
+                              value={spec.gridStyle || 'solid'}
+                              onChange={(e) =>
+                                setSpec({
+                                  ...spec,
+                                  gridStyle: e.target.value as 'solid' | 'dashed' | 'dotted',
+                                })
+                              }
+                              className="w-full p-1.5 rounded border"
+                              style={inputStyle}
+                            >
+                              <option value="solid">Linha contínua</option>
+                              <option value="dashed">Tracejada</option>
+                              <option value="dotted">Pontilhada</option>
+                            </select>
+                          </div>
+                        )}
+                      </div>
+
+                      {(showValueSuffix || showDecimalPlaces) && (
+                        <div
+                          className={`grid ${
+                            showValueSuffix && showDecimalPlaces ? 'grid-cols-2' : 'grid-cols-1'
+                          } gap-2`}
+                        >
+                          {showValueSuffix && (
+                            <div>
+                              <label className="block mb-1 font-medium">Sufixo dos valores</label>
+                              <input
+                                type="text"
+                                value={spec.valueSuffix || ''}
+                                onChange={(e) => setSpec({ ...spec, valueSuffix: e.target.value })}
+                                placeholder="Ex.: %, €, pts"
+                                className="w-full p-1.5 rounded border"
+                                style={inputStyle}
+                              />
+                            </div>
+                          )}
+                          {showDecimalPlaces && (
+                            <div>
+                              <label className="block mb-1 font-medium">Casas decimais</label>
+                              <select
+                                value={
+                                  typeof spec.decimalPlaces === 'number'
+                                    ? String(spec.decimalPlaces)
+                                    : 'auto'
+                                }
+                                onChange={(e) =>
+                                  setSpec({
+                                    ...spec,
+                                    decimalPlaces:
+                                      e.target.value === 'auto' ? undefined : Number(e.target.value),
+                                  })
+                                }
+                                className="w-full p-1.5 rounded border"
+                                style={inputStyle}
+                              >
+                                <option value="auto">Automático</option>
+                                <option value="0">0 decimais (inteiro)</option>
+                                <option value="1">1 decimal (0.0)</option>
+                                <option value="2">2 decimais (0.00)</option>
+                              </select>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="flex justify-between mb-1 font-medium">
+                      <label>Largura SVG</label>
+                      <span className="font-mono">{spec.widthPx || 640}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={440}
+                      max={880}
+                      step={20}
+                      value={spec.widthPx || 640}
+                      onChange={(e) => setSpec({ ...spec, widthPx: Number(e.target.value) })}
+                      className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between mb-1 font-medium">
+                      <label>Altura SVG</label>
+                      <span className="font-mono">{spec.heightPx || 390}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={spec.kind === 'number-line' ? 150 : 280}
+                      max={spec.kind === 'number-line' ? 320 : 540}
+                      step={10}
+                      value={spec.heightPx || (spec.kind === 'number-line' ? 180 : 390)}
+                      onChange={(e) => setSpec({ ...spec, heightPx: Number(e.target.value) })}
+                      className="w-full accent-[var(--accent-ink)] cursor-pointer"
+                    />
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Live Canvas Preview */}
+          {/* Live Canvas Preview with Interactive Viewport Zoom/Crop */}
           <div className="lg:col-span-7 p-4 sm:p-5 overflow-y-auto flex flex-col justify-center bg-slate-50 dark:bg-slate-900/40">
             <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-sm text-center">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="text-xs font-semibold text-slate-800 text-left truncate">
+              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                <div className="text-xs font-semibold text-slate-800 text-left truncate min-w-0 flex-1">
                   {spec.caption || spec.title}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleDownloadSvg}
-                  className="flex items-center gap-1 px-2 py-1 rounded border border-slate-200 text-[11px] text-slate-600 hover:bg-slate-50 cursor-pointer shrink-0 whitespace-nowrap"
-                  title="Descarregar gráfico vetorial SVG"
-                >
-                  <Download className="w-3 h-3" />
-                  SVG
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div
+                    className="inline-flex items-center rounded border border-slate-200 bg-slate-50 p-0.5 gap-0.5 text-[11px] text-slate-700"
+                    title="Zoom interno delimitado (títulos, legendas e moldura permanecem fixos e visíveis)"
+                  >
+                    <button
+                      type="button"
+                      data-testid="chart-zoom-out"
+                      onClick={() =>
+                        setSpec((s) => ({
+                          ...s,
+                          chartZoom: Math.max(0.5, Number(((s.chartZoom ?? 1) - 0.15).toFixed(2))),
+                        }))
+                      }
+                      aria-label="Reduzir zoom do recorte"
+                      className="p-1 rounded hover:bg-white cursor-pointer"
+                    >
+                      <ZoomOut className="w-3.5 h-3.5" />
+                    </button>
+                    <span
+                      data-testid="chart-zoom-label"
+                      className="px-1.5 font-mono tabular-nums min-w-[42px] text-center"
+                    >
+                      {Math.round((spec.chartZoom ?? 1) * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="chart-zoom-in"
+                      onClick={() =>
+                        setSpec((s) => ({
+                          ...s,
+                          chartZoom: Math.min(3, Number(((s.chartZoom ?? 1) + 0.15).toFixed(2))),
+                        }))
+                      }
+                      aria-label="Aumentar zoom do recorte"
+                      className="p-1 rounded hover:bg-white cursor-pointer"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                    </button>
+                    {((spec.chartZoom ?? 1) !== 1 ||
+                      (spec.chartPanX ?? 0) !== 0 ||
+                      (spec.chartPanY ?? 0) !== 0) && (
+                      <button
+                        type="button"
+                        data-testid="chart-zoom-reset"
+                        onClick={() =>
+                          setSpec((s) => ({ ...s, chartZoom: 1, chartPanX: 0, chartPanY: 0 }))
+                        }
+                        title="Repor enquadramento 100%"
+                        aria-label="Repor zoom e enquadramento"
+                        className="p-1 rounded hover:bg-white cursor-pointer text-slate-500"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSvg}
+                    className="flex items-center gap-1 px-2 py-1 rounded border border-slate-200 text-[11px] text-slate-600 hover:bg-slate-50 cursor-pointer shrink-0 whitespace-nowrap"
+                    title="Descarregar gráfico vetorial SVG"
+                  >
+                    <Download className="w-3 h-3" />
+                    SVG
+                  </button>
+                </div>
               </div>
-              <img src={svgDataUrl} alt={spec.caption} className="w-full h-auto mx-auto" />
+              <div
+                ref={previewBoxRef}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  setIsPanningPreview(true);
+                  panStartRef.current = {
+                    clientX: e.clientX,
+                    clientY: e.clientY,
+                    panX: spec.chartPanX ?? 0,
+                    panY: spec.chartPanY ?? 0,
+                  };
+                }}
+                onPointerMove={(e) => {
+                  if (!panStartRef.current) return;
+                  const zoom = spec.chartZoom ?? 1;
+                  const dx = (e.clientX - panStartRef.current.clientX) / Math.max(0.5, zoom);
+                  const dy = (e.clientY - panStartRef.current.clientY) / Math.max(0.5, zoom);
+                  setSpec((s) => ({
+                    ...s,
+                    chartPanX: Math.round(panStartRef.current!.panX - dx),
+                    chartPanY: Math.round(panStartRef.current!.panY - dy),
+                  }));
+                }}
+                onPointerUp={() => {
+                  panStartRef.current = null;
+                  setIsPanningPreview(false);
+                }}
+                onPointerCancel={() => {
+                  panStartRef.current = null;
+                  setIsPanningPreview(false);
+                }}
+                title="Arraste sobre o gráfico para ajustar a vista interna sem ocultar título nem legenda (ou arraste um texto inserido)"
+                className={`relative rounded overflow-hidden border border-slate-100 select-none ${
+                  isPanningPreview ? 'cursor-grabbing' : 'cursor-grab'
+                }`}
+              >
+                <img
+                  src={svgDataUrl}
+                  alt={spec.caption}
+                  data-testid="chart-preview-image"
+                  draggable={false}
+                  className="w-full h-auto mx-auto pointer-events-none block"
+                />
+                {overlayMetrics.items.length > 0 && (
+                  <div className="absolute inset-0 pointer-events-none">
+                    {overlayMetrics.items.map((metric) => {
+                      const item = (spec.customTexts || []).find((t) => t.id === metric.id);
+                      if (!item) return null;
+                      const leftPct = (metric.sx / overlayMetrics.viewBoxW) * 100;
+                      const topPct = (metric.sy / overlayMetrics.viewBoxH) * 100;
+                      const isSel = selectedCustomTextId === item.id && activeTab === 'textos';
+                      const lines = item.text.split(/\r?\n/);
+                      const maxChars = Math.max(...lines.map((l) => l.length), 3);
+                      const fSize = Math.max(10, item.fontSize ?? 13);
+                      const estW = Math.max(48, Math.min(240, maxChars * fSize * 0.62 + 16));
+                      const estH = Math.max(24, lines.length * fSize * 1.25 + 10);
+
+                      return (
+                        <div
+                          key={item.id}
+                          data-testid={`custom-text-handle-${item.id}`}
+                          onPointerDown={(e) => {
+                            if (e.button !== 0) return;
+                            e.stopPropagation();
+                            const boxEl = previewBoxRef.current;
+                            if (!boxEl) return;
+                            const rect = boxEl.getBoundingClientRect();
+                            e.currentTarget.setPointerCapture?.(e.pointerId);
+                            setSelectedCustomTextId(item.id);
+                            setActiveTab('textos');
+                            dragTextRef.current = {
+                              id: item.id,
+                              mode: 'move',
+                              startClientX: e.clientX,
+                              startClientY: e.clientY,
+                              startXPct: item.xPct,
+                              startYPct: item.yPct,
+                              rectW: Math.max(100, rect.width),
+                              rectH: Math.max(100, rect.height),
+                              bw: metric.bw,
+                              bh: metric.bh,
+                              centerClientX: rect.left + (leftPct / 100) * rect.width,
+                              centerClientY: rect.top + (topPct / 100) * rect.height,
+                            };
+                          }}
+                          onPointerMove={(e) => {
+                            const d = dragTextRef.current;
+                            if (!d || d.id !== item.id || d.mode !== 'move') return;
+                            e.stopPropagation();
+                            const zoom = Math.max(0.5, spec.chartZoom ?? 1);
+                            const dxPx = e.clientX - d.startClientX;
+                            const dyPx = e.clientY - d.startClientY;
+                            const svgDx = (dxPx * (overlayMetrics.viewBoxW / d.rectW)) / zoom;
+                            const svgDy = (dyPx * (overlayMetrics.viewBoxH / d.rectH)) / zoom;
+                            const newXPct = Math.round((d.startXPct + (svgDx / d.bw) * 100) * 10) / 10;
+                            const newYPct = Math.round((d.startYPct + (svgDy / d.bh) * 100) * 10) / 10;
+                            setSpec((prev) => ({
+                              ...prev,
+                              customTexts: (prev.customTexts || []).map((t) =>
+                                t.id === d.id ? { ...t, xPct: newXPct, yPct: newYPct } : t
+                              ),
+                            }));
+                          }}
+                          onPointerUp={(e) => {
+                            if (dragTextRef.current?.id === item.id) {
+                              e.stopPropagation();
+                              dragTextRef.current = null;
+                            }
+                          }}
+                          onPointerCancel={() => {
+                            dragTextRef.current = null;
+                          }}
+                          title="Clique e arraste para mover o texto no desenho"
+                          style={{
+                            left: `${leftPct}%`,
+                            top: `${topPct}%`,
+                            width: `${estW}px`,
+                            height: `${estH}px`,
+                            transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                          }}
+                          className={`absolute pointer-events-auto cursor-move rounded transition-colors ${
+                            isSel
+                              ? 'border border-dashed border-blue-600 bg-blue-500/5'
+                              : 'hover:border hover:border-dashed hover:border-blue-400/70'
+                          }`}
+                        >
+                          {isSel && (
+                            <div
+                              data-testid="canvas-rotate-handle"
+                              title="Arraste para rodar o texto (grau de giro)"
+                              onPointerDown={(e) => {
+                                if (e.button !== 0) return;
+                                e.stopPropagation();
+                                const boxEl = previewBoxRef.current;
+                                if (!boxEl) return;
+                                const rect = boxEl.getBoundingClientRect();
+                                e.currentTarget.setPointerCapture?.(e.pointerId);
+                                dragTextRef.current = {
+                                  id: item.id,
+                                  mode: 'rotate',
+                                  startClientX: e.clientX,
+                                  startClientY: e.clientY,
+                                  startXPct: item.xPct,
+                                  startYPct: item.yPct,
+                                  rectW: rect.width,
+                                  rectH: rect.height,
+                                  bw: metric.bw,
+                                  bh: metric.bh,
+                                  centerClientX: rect.left + (leftPct / 100) * rect.width,
+                                  centerClientY: rect.top + (topPct / 100) * rect.height,
+                                };
+                              }}
+                              onPointerMove={(e) => {
+                                const d = dragTextRef.current;
+                                if (!d || d.id !== item.id || d.mode !== 'rotate') return;
+                                e.stopPropagation();
+                                let deg = Math.round(
+                                  (Math.atan2(e.clientY - d.centerClientY, e.clientX - d.centerClientX) *
+                                    180) /
+                                    Math.PI +
+                                    90
+                                );
+                                while (deg > 180) deg -= 360;
+                                while (deg < -180) deg += 360;
+                                setSpec((prev) => ({
+                                  ...prev,
+                                  customTexts: (prev.customTexts || []).map((t) =>
+                                    t.id === d.id ? { ...t, rotation: deg } : t
+                                  ),
+                                }));
+                              }}
+                              onPointerUp={(e) => {
+                                if (dragTextRef.current?.id === item.id) {
+                                  e.stopPropagation();
+                                  dragTextRef.current = null;
+                                }
+                              }}
+                              onPointerCancel={() => {
+                                dragTextRef.current = null;
+                              }}
+                              className="absolute -top-5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white shadow cursor-grab active:cursor-grabbing"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              {((spec.chartZoom ?? 1) !== 1 ||
+                (spec.chartPanX ?? 0) !== 0 ||
+                (spec.chartPanY ?? 0) !== 0) && (
+                <div className="text-[10.5px] text-slate-500 mt-1.5">
+                  Zoom interno ativo dentro da moldura do gráfico (o título, subtítulo e legenda mantêm-se visíveis). Arraste para ajustar.
+                </div>
+              )}
               {spec.sourceNote && (
                 <div className="text-[11px] text-slate-500 mt-2">Fonte: {spec.sourceNote}</div>
               )}

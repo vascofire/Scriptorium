@@ -265,6 +265,7 @@ const rawNodes = {
       src: {},
       alt: { default: '' },
       title: { default: '' },
+      width: { default: null },
     },
     group: 'inline',
     draggable: true,
@@ -273,16 +274,36 @@ const rawNodes = {
         tag: 'img[src]',
         getAttrs(dom: HTMLElement | string) {
           if (typeof dom === 'string') return {};
+          const rawW =
+            dom.getAttribute('data-width') ||
+            dom.getAttribute('width') ||
+            dom.style.width ||
+            '';
+          const parsedW = parseInt(String(rawW).replace(/[^0-9]/g, ''), 10);
           return {
             src: dom.getAttribute('src') || '',
             alt: dom.getAttribute('alt') || '',
             title: dom.getAttribute('title') || '',
+            width: Number.isFinite(parsedW) && parsedW >= 40 ? parsedW : null,
           };
         },
       },
     ],
     toDOM(node: PmNode) {
-      return ['img', { src: node.attrs.src, alt: node.attrs.alt, title: node.attrs.title }] as const;
+      const w =
+        typeof node.attrs.width === 'number' && Number.isFinite(node.attrs.width)
+          ? Math.round(node.attrs.width)
+          : null;
+      const attrs: Record<string, string> = {
+        src: node.attrs.src,
+        alt: node.attrs.alt || '',
+        title: node.attrs.title || '',
+      };
+      if (w && w >= 40) {
+        attrs['data-width'] = String(w);
+        attrs.style = `width: ${w}px; height: auto;`;
+      }
+      return ['img', attrs] as const;
     },
   },
   citation: {
@@ -375,6 +396,7 @@ const rawNodes = {
     attrs: {
       latex: { default: 'x^2' },
       svgDataUrl: { default: '' },
+      fractionSize: { default: '' },
     },
     parseDOM: [
       {
@@ -382,9 +404,11 @@ const rawNodes = {
         getAttrs(dom: HTMLElement | string) {
           if (typeof dom === 'string') return {};
           const img = dom.querySelector('img');
+          const fs = dom.getAttribute('data-fraction-size') || '';
           return {
             latex: dom.getAttribute('data-latex') || '',
             svgDataUrl: dom.getAttribute('data-svg') || img?.getAttribute('src') || '',
+            fractionSize: fs === 'normal' || fs === 'reduced' ? fs : '',
           };
         },
       },
@@ -400,6 +424,7 @@ const rawNodes = {
           'data-display': 'false',
           'data-latex': node.attrs.latex,
           'data-svg': node.attrs.svgDataUrl || '',
+          ...(node.attrs.fractionSize ? { 'data-fraction-size': node.attrs.fractionSize } : {}),
           class: 'pm-equation-inline',
           contenteditable: 'false',
           title: 'Duplo clique para editar equação',
@@ -416,6 +441,7 @@ const rawNodes = {
       latex: { default: 'E = mc^2' },
       label: { default: '(1)' },
       svgDataUrl: { default: '' },
+      fractionSize: { default: '' },
     },
     parseDOM: [
       {
@@ -423,10 +449,12 @@ const rawNodes = {
         getAttrs(dom: HTMLElement | string) {
           if (typeof dom === 'string') return {};
           const img = dom.querySelector('img');
+          const fs = dom.getAttribute('data-fraction-size') || '';
           return {
             latex: dom.getAttribute('data-latex') || '',
             label: dom.getAttribute('data-label') || '',
             svgDataUrl: dom.getAttribute('data-svg') || img?.getAttribute('src') || '',
+            fractionSize: fs === 'normal' || fs === 'reduced' ? fs : '',
           };
         },
       },
@@ -443,6 +471,7 @@ const rawNodes = {
           'data-latex': node.attrs.latex,
           'data-label': node.attrs.label || '',
           'data-svg': node.attrs.svgDataUrl || '',
+          ...(node.attrs.fractionSize ? { 'data-fraction-size': node.attrs.fractionSize } : {}),
           class: 'pm-equation-block',
           contenteditable: 'false',
           title: 'Duplo clique para editar equação',

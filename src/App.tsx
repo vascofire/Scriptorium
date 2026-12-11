@@ -88,7 +88,7 @@ import {
   parseFrontMatter,
 } from './utils/markdown';
 import { mergeOrthographyIssues } from './utils/orthography';
-import { countOccurrencesInRoot, extractOutlineFromRoot, getHeadingLevel } from './utils/outline';
+import { countOccurrencesInRoot, extractCleanRootText, extractOutlineFromRoot, getHeadingLevel } from './utils/outline';
 import {
   addSectionToWorkspace,
   applyAcademicStyleToProfile,
@@ -551,7 +551,7 @@ export default function App() {
       const bodyMd = domToMarkdown(container);
       setMarkdownOutput(buildFullMarkdownDocument(activeMeta, bodyMd));
 
-      const plainText = (rootEl?.innerText || container.textContent || '').trim();
+      const plainText = extractCleanRootText(rootEl || container);
       setStats(parseDocumentStats(plainText));
 
       const hList = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6'))
@@ -2705,7 +2705,12 @@ export default function App() {
               const src = (f1 || '').trim();
               if (src) {
                 const alt = (f2 || '').trim() || 'Imagem do artigo';
-                insertHtmlAtCursor(`<img src="${src}" alt="${alt}" /><p><br></p>`);
+                const parsedW = parseInt((f3 || '').trim(), 10);
+                const wAttrs =
+                  Number.isFinite(parsedW) && parsedW >= 40
+                    ? ` data-width="${parsedW}" style="width: ${parsedW}px; height: auto;"`
+                    : '';
+                insertHtmlAtCursor(`<p><img src="${src}" alt="${alt}"${wAttrs} /></p>`);
               }
             } else if (promptModal.mode === 'footnote') {
               const note = (f1 || '').trim();
@@ -2828,6 +2833,7 @@ export default function App() {
       <EquationModal
         open={equationModalState.open}
         initialSpec={equationModalState.spec}
+        defaultFractionSize={editorSettings.equationFractionSize}
         onClose={() => setEquationModalState({ open: false, spec: null, editPos: null })}
         onInsert={(spec, svgDataUrl) => {
           pmRef.current?.upsertEquation(spec, svgDataUrl, equationModalState.editPos);

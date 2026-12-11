@@ -1,21 +1,29 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Check,
-  Code2,
   Columns,
+  Copy,
+  CornerUpRight,
+  Eye,
   Minus,
   Plus,
   Rows,
   Sigma,
+  SquareDashed,
   X,
 } from 'lucide-react';
-import type { EquationSpec } from '../types/editor';
+import type { EquationFractionSize, EquationSpec } from '../types/editor';
 import {
   cloneAstRow,
   deleteSelectedRange,
+  exitCurrentStructure,
   extractPrecedingCommandHint,
+  findNextEmptySlotCursor,
   findSymbolByCommand,
   getActiveMatrixContext,
+  getCursorBreadcrumb,
   getRowAtPath,
   handleKeyBackspace,
   handleTypedCharacter,
@@ -47,6 +55,7 @@ import { MathAstRenderer } from './equation/MathAstRenderer';
 interface EquationModalProps {
   open: boolean;
   initialSpec: EquationSpec | null;
+  defaultFractionSize?: EquationFractionSize;
   onClose: () => void;
   onInsert: (spec: EquationSpec, svgDataUrl: string) => void;
 }
@@ -64,13 +73,20 @@ const STRUCTURE_AUTOCOMPLETE = [
   { cmd: '\\nroot', label: 'ⁿ√x Raiz de índice n' },
   { cmd: '\\sum', label: '∑ Somatório' },
   { cmd: '\\int', label: '∫ Integral' },
+  { cmd: '\\iint', label: '∬ Integral dupla' },
+  { cmd: '\\iiint', label: '∭ Integral tripla' },
   { cmd: '\\prod', label: '∏ Produtório' },
   { cmd: '\\lim', label: 'lim Limite' },
   { cmd: '\\matrix', label: '[M] Matriz 2×2' },
-  { cmd: '\\cases', label: '{ Sistema por partes' },
+  { cmd: '\\cases', label: '{ Sistema de equações' },
+  { cmd: '\\sistema', label: '{ Sistema (caderno)' },
+  { cmd: '\\aligned', label: 'Alinhamento multi-linha' },
+  { cmd: '\\quad', label: '⇥ Espaço largo (\\quad)' },
+  { cmd: '\\qquad', label: '⇥⇥ Espaço duplo (\\qquad)' },
   { cmd: '\\vec', label: 'v⃗ Vetor' },
   { cmd: '\\hat', label: 'x̂ Chapéu' },
   { cmd: '\\bar', label: 'x̄ Barra / Média' },
+  { cmd: '\\mathbf', label: 'v Negrito (Vetor)' },
   { cmd: '\\binom', label: 'Binómio (n k)' },
   { cmd: '\\text', label: 'Texto normal' },
 ];
@@ -88,6 +104,7 @@ function getInitialCursorForAst(parsed: MathRow): AstCursor {
 export const EquationModal: React.FC<EquationModalProps> = ({
   open,
   initialSpec,
+  defaultFractionSize = 'reduced',
   onClose,
   onInsert,
 }) => {
@@ -105,10 +122,14 @@ export const EquationModal: React.FC<EquationModalProps> = ({
   const [redoStack, setRedoStack] = useState<HistorySnapshot[]>([]);
 
   const [rawLatexOverride, setRawLatexOverride] = useState<string | null>(null);
-  const [showLatexDrawer, setShowLatexDrawer] = useState(false);
+  const [showMathJaxPreview, setShowMathJaxPreview] = useState(false);
+  const [copiedLatex, setCopiedLatex] = useState(false);
 
   const [displayMode, setDisplayMode] = useState(initialSpec?.displayMode ?? true);
   const [label, setLabel] = useState(initialSpec?.label ?? '(1)');
+  const [fractionSize, setFractionSize] = useState<EquationFractionSize>(
+    initialSpec?.fractionSize ?? defaultFractionSize
+  );
 
   const focusCanvas = useCallback(() => {
     setCanvasFocused(true);
@@ -128,14 +149,16 @@ export const EquationModal: React.FC<EquationModalProps> = ({
     setUndoStack([]);
     setRedoStack([]);
     setRawLatexOverride(null);
+    setCopiedLatex(false);
     setDisplayMode(initialSpec?.displayMode ?? true);
     setLabel(initialSpec?.label ?? '(1)');
+    setFractionSize(initialSpec?.fractionSize ?? defaultFractionSize);
     setCanvasFocused(true);
     const t = window.setTimeout(() => {
       inputRef.current?.focus({ preventScroll: true });
     }, 30);
     return () => window.clearTimeout(t);
-  }, [open, initialSpec]);
+  }, [open, initialSpec, defaultFractionSize]);
 
   const commitEdit = useCallback(
     (nextAst: MathRow, nextCursor: AstCursor, nextSel: AstSelection | null = null) => {
@@ -181,8 +204,8 @@ export const EquationModal: React.FC<EquationModalProps> = ({
   const effectiveLatex = rawLatexOverride !== null ? rawLatexOverride : serializedLatex;
 
   const rendered = useMemo(
-    () => renderLatexToSvg(effectiveLatex || 'x', displayMode),
-    [effectiveLatex, displayMode]
+    () => renderLatexToSvg(effectiveLatex || 'x', displayMode, fractionSize),
+    [effectiveLatex, displayMode, fractionSize]
   );
   const ommlStatus = useMemo(
     () => checkLatexOmmlSupport(effectiveLatex),
@@ -191,6 +214,9 @@ export const EquationModal: React.FC<EquationModalProps> = ({
 
   const matrixContext = useMemo(() => getActiveMatrixContext(ast, cursor), [ast, cursor]);
   const commandHint = useMemo(() => extractPrecedingCommandHint(ast, cursor), [ast, cursor]);
+  const breadcrumb = useMemo(() => getCursorBreadcrumb(ast, cursor), [ast, cursor]);
+  const nextEmptyCursor = useMemo(() => findNextEmptySlotCursor(ast, cursor), [ast, cursor]);
+  const hasSelection = !!(selection && selection.start !== selection.end);
 
   const matchingHints = useMemo(() => {
     if (!commandHint) return [];
@@ -231,6 +257,14 @@ export const EquationModal: React.FC<EquationModalProps> = ({
     focusCanvas();
   };
 
+  const handleInsertFragmentLatex = (fragmentLatex: string) => {
+    const parsedNodes = parseLatexToAst(fragmentLatex);
+    if (parsedNodes.length === 0) return;
+    const res = insertNodesAtCursor(ast, cursor, selection, parsedNodes);
+    commitEdit(res.root, res.cursor, res.selection);
+    focusCanvas();
+  };
+
   const handleApplyPresetLatex = (tplLatex: string) => {
     const parsed = parseLatexToAst(tplLatex);
     commitEdit(parsed, { path: [], offset: parsed.length }, null);
@@ -240,6 +274,18 @@ export const EquationModal: React.FC<EquationModalProps> = ({
   const handleClear = () => {
     commitEdit([], { path: [], offset: 0 }, null);
     focusCanvas();
+  };
+
+  const handleCopyLatex = async () => {
+    const text = effectiveLatex || '';
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedLatex(true);
+      window.setTimeout(() => setCopiedLatex(false), 1800);
+    } catch {
+      // ignore clipboard errors in restricted environments
+    }
   };
 
   const applyAutocompleteCmd = (cmd: string) => {
@@ -254,10 +300,8 @@ export const EquationModal: React.FC<EquationModalProps> = ({
       type: 'char' as const,
       value: ch,
     }));
-    const replacedRoot = ast;
-    // Build intermediate AST containing the full \cmd letters then resolve it
     const withCmd = insertNodesAtCursor(
-      replacedRoot,
+      ast,
       { path: cursor.path, offset: startIdx },
       { path: cursor.path, start: startIdx, end: cursor.offset },
       [{ id: nextMathId('c'), type: 'char', value: '\\' }, ...chars]
@@ -282,6 +326,12 @@ export const EquationModal: React.FC<EquationModalProps> = ({
 
   const handleCanvasKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const mod = e.ctrlKey || e.metaKey;
+
+    if (mod && e.key === 'Enter') {
+      e.preventDefault();
+      onInsert({ latex: effectiveLatex || 'x', displayMode, label, fractionSize }, rendered.dataUrl);
+      return;
+    }
 
     if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
       e.preventDefault();
@@ -403,10 +453,19 @@ export const EquationModal: React.FC<EquationModalProps> = ({
           return;
         }
       }
+      if (e.shiftKey && cursor.path.length > 0) {
+        setSelection(null);
+        setCursor(exitCurrentStructure(ast, cursor));
+        return;
+      }
       if (matrixContext) {
         const res = mutateActiveMatrix(ast, cursor, matrixContext, 'add-row');
         commitEdit(res.root, res.cursor, res.selection);
         return;
+      }
+      if (cursor.path.length > 0) {
+        setSelection(null);
+        setCursor(exitCurrentStructure(ast, cursor));
       }
     }
   };
@@ -453,15 +512,30 @@ export const EquationModal: React.FC<EquationModalProps> = ({
     }
   };
 
+  const quickBarStructures: { label: string; title: string; spec: StructureInsertSpec }[] = [
+    { label: 'a/b', title: 'Fração empilhada (/)', spec: { kind: 'frac' } },
+    { label: 'xⁿ', title: 'Expoente (^)', spec: { kind: 'script', mode: 'sup' } },
+    { label: 'xₙ', title: 'Subscrito (_)', spec: { kind: 'script', mode: 'sub' } },
+    { label: '√x', title: 'Raiz quadrada', spec: { kind: 'sqrt', hasIndex: false } },
+    { label: '( )', title: 'Parênteses adaptáveis', spec: { kind: 'delim', pair: 'paren' } },
+    { label: '|x|', title: 'Valor absoluto', spec: { kind: 'delim', pair: 'abs' } },
+    { label: '{ Sis.', title: 'Sistema de 2 equações (caderno)', spec: { kind: 'matrix', env: 'cases', rows: 2, cols: 1 } },
+    { label: '∑', title: 'Somatório com limites', spec: { kind: 'nary', op: 'sum', withLimits: true } },
+    { label: '∫', title: 'Integral definida', spec: { kind: 'nary', op: 'int', withLimits: true } },
+    { label: '[M]', title: 'Matriz 2×2', spec: { kind: 'matrix', env: 'pmatrix', rows: 2, cols: 2 } },
+    { label: 'x̄', title: 'Média / Barra superior', spec: { kind: 'accent', accent: 'bar' } },
+    { label: '␣', title: 'Inserir espaço horizontal (Espaço)', spec: { kind: 'space', spaceKind: 'space' } },
+  ];
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Editor Visual de Equações"
     >
       <div
-        className="w-full max-w-5xl rounded-xl border shadow-2xl overflow-hidden flex flex-col max-h-[94vh]"
+        className="w-full max-w-5xl rounded-xl border shadow-2xl overflow-hidden flex flex-col max-h-[95vh]"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-strong)',
@@ -470,26 +544,40 @@ export const EquationModal: React.FC<EquationModalProps> = ({
       >
         {/* Header */}
         <div
-          className="flex items-center justify-between px-4 sm:px-5 py-3 border-b"
+          className="flex items-center justify-between px-4 sm:px-5 py-2.5 border-b"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Sigma className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
             <h2 className="font-editorial-display text-sm sm:text-base font-semibold truncate">
               Editor Visual de Equações
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar editor de equações"
-            className="p-1 rounded hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <span
+              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium whitespace-nowrap"
+              style={{
+                color: ommlStatus.supported ? 'var(--ok-ink, #047857)' : 'var(--warn-ink, #B45309)',
+              }}
+            >
+              {ommlStatus.supported && <Check className="w-3 h-3" />}
+              {ommlStatus.supported
+                ? 'OMML nativo editável no Word (.DOCX)'
+                : 'Imagem vetorial/PNG no Word (.DOCX)'}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar editor de equações"
+              className="p-1 rounded hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Word-style Ribbon */}
@@ -501,38 +589,129 @@ export const EquationModal: React.FC<EquationModalProps> = ({
           onClear={handleClear}
           onInsertStructure={handleInsertStructure}
           onInsertSymbol={handleInsertSymbol}
+          onInsertFragmentLatex={handleInsertFragmentLatex}
           onInsertPresetLatex={handleApplyPresetLatex}
         />
 
         {/* Scrollable Workspace */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs flex-1">
+        <div className="p-3.5 sm:p-4 overflow-y-auto space-y-3 text-xs flex-1">
           {/* Interactive Visual Equation Sheet (Focal Hero Stage) */}
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-subtle)]">
-              <span>
-                Clique em qualquer parte da fórmula para editar ou use{' '}
-                <code className="font-mono px-1 py-0.5 rounded bg-[var(--bg-elevated)]">/</code>{' '}
-                <code className="font-mono px-1 py-0.5 rounded bg-[var(--bg-elevated)]">^</code>{' '}
-                <code className="font-mono px-1 py-0.5 rounded bg-[var(--bg-elevated)]">_</code>{' '}
-                <code className="font-mono px-1 py-0.5 rounded bg-[var(--bg-elevated)]">\comando + Espaço</code>
-              </span>
-              <span
-                className="inline-flex items-center gap-1 font-medium"
-                style={{
-                  color: ommlStatus.supported ? 'var(--ok-ink, #047857)' : 'var(--warn-ink, #B45309)',
-                }}
-              >
-                {ommlStatus.supported && <Check className="w-3 h-3" />}
-                {ommlStatus.supported
-                  ? 'OMML nativo editável no Word (.DOCX)'
-                  : 'Imagem vetorial/PNG no Word (.DOCX)'}
-              </span>
+            {/* Slot Breadcrumb & Click-Friendly Navigation Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <nav aria-label="Localização na equação" className="flex items-center flex-wrap gap-1 min-w-0">
+                <span className="text-[var(--text-subtle)] mr-0.5">Posição:</span>
+                {breadcrumb.map((item, idx) => {
+                  const isLast = idx === breadcrumb.length - 1;
+                  return (
+                    <React.Fragment key={`${item.label}-${idx}`}>
+                      {idx > 0 && <span className="text-[var(--text-subtle)]">/</span>}
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setSelection(null);
+                          setCursor(item.cursor);
+                          focusCanvas();
+                        }}
+                        className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                          isLast
+                            ? 'font-semibold text-[var(--accent-ink)] bg-[var(--accent-soft)]'
+                            : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+              </nav>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  title="Ir para o espaço anterior (Shift+Tab)"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setSelection(null);
+                    setCursor(moveCursorTab(ast, cursor, true));
+                    focusCanvas();
+                  }}
+                  className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer hover:border-[var(--accent-ink)] whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <ArrowLeft className="w-3 h-3" />
+                  <span>Anterior</span>
+                </button>
+                <button
+                  type="button"
+                  title="Avançar para o próximo espaço (Tab)"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setSelection(null);
+                    setCursor(moveCursorTab(ast, cursor, false));
+                    focusCanvas();
+                  }}
+                  className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer hover:border-[var(--accent-ink)] whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <span>Seguinte</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+                {nextEmptyCursor && (
+                  <button
+                    type="button"
+                    title="Saltar diretamente para o próximo quadrado vazio"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setSelection(null);
+                      setCursor(nextEmptyCursor);
+                      focusCanvas();
+                    }}
+                    className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer font-medium whitespace-nowrap"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      borderColor: 'var(--accent-ink)',
+                      color: 'var(--accent-ink)',
+                    }}
+                  >
+                    <SquareDashed className="w-3 h-3" />
+                    <span>Próx. vazio</span>
+                  </button>
+                )}
+                {cursor.path.length > 0 && (
+                  <button
+                    type="button"
+                    title="Sair da estrutura atual para continuar a fórmula (Enter)"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setSelection(null);
+                      setCursor(exitCurrentStructure(ast, cursor));
+                      focusCanvas();
+                    }}
+                    className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer hover:border-[var(--accent-ink)] whitespace-nowrap"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                    }}
+                  >
+                    <CornerUpRight className="w-3 h-3" />
+                    <span>Sair</span>
+                  </button>
+                )}
+              </div>
             </div>
 
+            {/* Visual Paper Canvas */}
             <div
               data-testid="visual-equation-canvas"
               onMouseDown={(e) => {
-                // Click on empty background of paper places cursor at end of root row
                 if (e.target === e.currentTarget) {
                   e.preventDefault();
                   setSelection(null);
@@ -540,7 +719,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 }
                 focusCanvas();
               }}
-              className={`relative rounded-xl border bg-white px-5 py-8 sm:py-10 min-h-[144px] flex items-center justify-between cursor-text transition-shadow overflow-x-auto ${
+              className={`relative rounded-xl border bg-white px-5 py-7 sm:py-9 min-h-[126px] flex items-center justify-between cursor-text transition-shadow overflow-x-auto ${
                 canvasFocused
                   ? 'border-[#2563EB] ring-2 ring-[#2563EB]/20'
                   : 'border-slate-200 hover:border-slate-300'
@@ -570,6 +749,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   cursor={cursor}
                   selection={selection}
                   focused={canvasFocused}
+                  fractionSize={fractionSize}
                   onSelectCursor={(c) => {
                     setSelection(null);
                     setCursor(c);
@@ -600,6 +780,96 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               )}
             </div>
 
+            {/* 1-Click Quick-Build Strip & Keyboard Hint */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5">
+                <span className="text-[11px] font-medium text-[var(--text-subtle)] shrink-0 mr-1">
+                  Blocos rápidos:
+                </span>
+                {quickBarStructures.map((qb) => (
+                  <button
+                    key={qb.label}
+                    type="button"
+                    title={qb.title}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleInsertStructure(qb.spec)}
+                    className="px-2 py-1 rounded border text-xs font-serif cursor-pointer hover:border-[var(--accent-ink)] hover:bg-[var(--accent-soft)] whitespace-nowrap shrink-0"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  >
+                    {qb.label}
+                  </button>
+                ))}
+              </div>
+
+              <span className="text-[11px] text-[var(--text-subtle)]">
+                Atalhos: <code className="font-mono">/</code> fração ·{' '}
+                <code className="font-mono">^</code> expoente ·{' '}
+                <code className="font-mono">_</code> índice ·{' '}
+                <code className="font-mono">Espaço</code> espaço ·{' '}
+                <code className="font-mono">Enter</code> nova equação ·{' '}
+                <code className="font-mono">Shift+Enter</code> sair
+              </span>
+            </div>
+
+            {/* Contextual Selection Wrap Actions */}
+            {hasSelection && (
+              <div
+                className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px]"
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  borderColor: 'var(--accent-ink)',
+                }}
+              >
+                <span className="font-semibold text-[var(--accent-ink)] mr-1">
+                  Envolver seleção:
+                </span>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertStructure({ kind: 'frac' })}
+                  className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
+                >
+                  Fração (a/b)
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertStructure({ kind: 'delim', pair: 'paren' })}
+                  className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
+                >
+                  Parênteses ( )
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertStructure({ kind: 'sqrt', hasIndex: false })}
+                  className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
+                >
+                  Raiz √
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertStructure({ kind: 'script', mode: 'sup' })}
+                  className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
+                >
+                  Base de expoente
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertStructure({ kind: 'accent', accent: 'mathbf' })}
+                  className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
+                >
+                  Negrito Vetor
+                </button>
+              </div>
+            )}
+
             {/* Live UnicodeMath Command Hint Bar */}
             {matchingHints.length > 0 && (
               <div
@@ -610,7 +880,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 }}
               >
                 <span className="text-[var(--text-subtle)] font-medium mr-1">
-                  Atalho (<kbd className="font-mono">Espaço</kbd> ou <kbd className="font-mono">Tab</kbd>):
+                  Completar comando (<kbd className="font-mono">Espaço</kbd> ou <kbd className="font-mono">Tab</kbd>):
                 </span>
                 {matchingHints.map((h) => (
                   <button
@@ -631,7 +901,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               </div>
             )}
 
-            {/* Contextual Matrix Editing Bar (appears smoothly whenever cursor is inside a matrix/cases) */}
+            {/* Contextual Matrix / System / Aligned Editing Bar */}
             {matrixContext && (
               <div
                 className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border text-[11px]"
@@ -641,7 +911,15 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 }}
               >
                 <span className="font-semibold text-[var(--accent-ink)]">
-                  Matriz ({matrixContext.rowCount}×{matrixContext.colCount}) · L{matrixContext.activeRow + 1}C{matrixContext.activeCol + 1}
+                  {matrixContext.env === 'cases'
+                    ? matrixContext.colCount === 1
+                      ? 'Sistema de Equações'
+                      : 'Sistema por Partes'
+                    : matrixContext.env === 'aligned'
+                    ? 'Alinhamento'
+                    : 'Matriz'}{' '}
+                  ({matrixContext.rowCount}×{matrixContext.colCount}) · L{matrixContext.activeRow + 1}
+                  {matrixContext.colCount > 1 ? `C${matrixContext.activeCol + 1}` : ''}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -656,7 +934,8 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer bg-white text-slate-900 border-slate-200 hover:border-blue-500"
                   >
                     <Rows className="w-3 h-3" />
-                    <Plus className="w-3 h-3" /> Linha
+                    <Plus className="w-3 h-3" />{' '}
+                    {matrixContext.env === 'cases' ? 'Equação' : 'Linha'}
                   </button>
                   <button
                     type="button"
@@ -670,9 +949,34 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     }}
                     className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer bg-white text-slate-900 border-slate-200 disabled:opacity-40"
                   >
-                    <Minus className="w-3 h-3" /> Linha
+                    <Minus className="w-3 h-3" />{' '}
+                    {matrixContext.env === 'cases' ? 'Equação' : 'Linha'}
                   </button>
-                  {matrixContext.env !== 'cases' && (
+                  {matrixContext.env === 'cases' || matrixContext.env === 'aligned' ? (
+                    <button
+                      type="button"
+                      aria-label={
+                        matrixContext.colCount === 1
+                          ? 'Adicionar coluna de condição'
+                          : 'Voltar a 1 coluna (sistema de caderno)'
+                      }
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        const res = mutateActiveMatrix(
+                          ast,
+                          cursor,
+                          matrixContext,
+                          matrixContext.colCount === 1 ? 'add-col' : 'del-col'
+                        );
+                        commitEdit(res.root, res.cursor);
+                        focusCanvas();
+                      }}
+                      className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer bg-white text-slate-900 border-slate-200 hover:border-blue-500"
+                    >
+                      <Columns className="w-3 h-3" />
+                      {matrixContext.colCount === 1 ? '+ Condição (2 col.)' : '1 Coluna (Caderno)'}
+                    </button>
+                  ) : (
                     <>
                       <button
                         type="button"
@@ -716,11 +1020,12 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     }}
                     className="px-2 py-1 rounded border bg-white text-slate-900 border-slate-200"
                   >
+                    <option value="cases">{'{ Sistema'}</option>
+                    <option value="aligned">Alinhamento</option>
                     <option value="pmatrix">( )</option>
                     <option value="bmatrix">[ ]</option>
                     <option value="vmatrix">| |</option>
                     <option value="Bmatrix">{'{ }'}</option>
-                    <option value="cases">{'{ Sistema'}</option>
                     <option value="matrix">Sem borda</option>
                   </select>
                 </div>
@@ -728,11 +1033,97 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             )}
           </div>
 
-          {/* Options Row (Display Mode, Numbering, Collapsible LaTeX toggle) */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
-            <div className="sm:col-span-5">
-              <label className="block font-medium mb-1">Modo de Exibição</label>
+          {/* Always-Visible Live LaTeX Translation Panel Directly Below Canvas */}
+          <div
+            data-testid="latex-translation-panel"
+            className="p-3 rounded-lg border space-y-2"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <label className="font-semibold text-xs" htmlFor="equation-raw-latex">
+                  Tradução LaTeX
+                </label>
+                <span className="text-[11px] text-[var(--text-subtle)]">
+                  (sincronizada em tempo real nos dois sentidos)
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {rendered.error ? (
+                  <span className="text-[11px] text-[var(--danger-ink)]">{rendered.error}</span>
+                ) : (
+                  <span className="text-[11px] font-medium" style={{ color: 'var(--ok-ink, #047857)' }}>
+                    Sintaxe válida
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCopyLatex}
+                  disabled={!effectiveLatex}
+                  className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer disabled:opacity-40 hover:border-[var(--accent-ink)]"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  {copiedLatex ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedLatex ? 'Copiado' : 'Copiar LaTeX'}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={showMathJaxPreview}
+                  onClick={() => setShowMathJaxPreview((v) => !v)}
+                  className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:border-[var(--accent-ink)]"
+                  style={{
+                    backgroundColor: showMathJaxPreview ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                    borderColor: showMathJaxPreview ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                    color: showMathJaxPreview ? 'var(--accent-ink)' : 'var(--text-ink)',
+                  }}
+                >
+                  <Eye className="w-3 h-3" />
+                  <span>{showMathJaxPreview ? 'Ocultar SVG' : 'Pré-visualizar SVG'}</span>
+                </button>
+              </div>
+            </div>
+
+            <textarea
+              id="equation-raw-latex"
+              rows={2}
+              value={effectiveLatex}
+              onChange={(e) => handleRawLatexChange(e.target.value)}
+              placeholder="Escreva ou cole código LaTeX diretamente aqui..."
+              className="w-full p-2 rounded border font-code text-xs leading-relaxed"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--text-ink)',
+              }}
+            />
+
+            {showMathJaxPreview && (
+              <div className="flex items-center gap-3 pt-1">
+                <span className="text-[11px] text-[var(--text-subtle)] shrink-0">Saída tipográfica (MathJax):</span>
+                <div
+                  className="flex-1 px-3 py-2 rounded border bg-white flex justify-center overflow-x-auto"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  <img src={rendered.dataUrl} alt={effectiveLatex} className="max-h-16" />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Options Row (Display Mode, Fraction Size & Numbering) */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div className="sm:col-span-4">
+              <label className="block font-medium mb-1" htmlFor="equation-display-mode">
+                Modo de Exibição
+              </label>
               <select
+                id="equation-display-mode"
                 value={displayMode ? 'block' : 'inline'}
                 onChange={(e) => setDisplayMode(e.target.value === 'block')}
                 className="w-full px-2.5 py-1.5 rounded border text-xs"
@@ -747,11 +1138,65 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               </select>
             </div>
 
+            <div className="sm:col-span-5">
+              <label className="block font-medium mb-1" htmlFor="equation-fraction-size">
+                Tamanho das frações (numerador e denominador)
+              </label>
+              <div
+                id="equation-fraction-size"
+                role="group"
+                aria-label="Tamanho das frações"
+                className="grid grid-cols-2 rounded border p-0.5 gap-0.5"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                <button
+                  type="button"
+                  data-fraction-option="reduced"
+                  aria-pressed={fractionSize === 'reduced'}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setFractionSize('reduced');
+                    focusCanvas();
+                  }}
+                  className="px-2 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                  style={{
+                    backgroundColor: fractionSize === 'reduced' ? 'var(--accent-ink)' : 'transparent',
+                    color: fractionSize === 'reduced' ? '#FFFFFF' : 'var(--text-ink)',
+                  }}
+                >
+                  Tamanho reduzido
+                </button>
+                <button
+                  type="button"
+                  data-fraction-option="normal"
+                  aria-pressed={fractionSize === 'normal'}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setFractionSize('normal');
+                    focusCanvas();
+                  }}
+                  className="px-2 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                  style={{
+                    backgroundColor: fractionSize === 'normal' ? 'var(--accent-ink)' : 'transparent',
+                    color: fractionSize === 'normal' ? '#FFFFFF' : 'var(--text-ink)',
+                  }}
+                >
+                  Igual ao número solto
+                </button>
+              </div>
+            </div>
+
             <div className="sm:col-span-3">
               {displayMode && (
                 <>
-                  <label className="block font-medium mb-1">Numeração (opcional)</label>
+                  <label className="block font-medium mb-1" htmlFor="equation-number-label">
+                    Numeração (opcional)
+                  </label>
                   <input
+                    id="equation-number-label"
                     type="text"
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
@@ -766,90 +1211,43 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 </>
               )}
             </div>
-
-            <div className="sm:col-span-4 flex justify-start sm:justify-end">
-              <button
-                type="button"
-                aria-expanded={showLatexDrawer}
-                onClick={() => setShowLatexDrawer((v) => !v)}
-                className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:border-[var(--accent-ink)] whitespace-nowrap"
-                style={{
-                  backgroundColor: showLatexDrawer ? 'var(--accent-soft)' : 'var(--bg-elevated)',
-                  borderColor: showLatexDrawer ? 'var(--accent-ink)' : 'var(--border-hairline)',
-                  color: showLatexDrawer ? 'var(--accent-ink)' : 'var(--text-ink)',
-                }}
-              >
-                <Code2 className="w-3.5 h-3.5" />
-                <span>{showLatexDrawer ? 'Ocultar Código LaTeX' : 'Ver / Colar Código LaTeX'}</span>
-              </button>
-            </div>
           </div>
-
-          {/* Collapsible Two-Way LaTeX Source + MathJax Parity Drawer */}
-          {showLatexDrawer && (
-            <div
-              className="p-3 rounded-lg border space-y-2.5"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-hairline)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <label className="font-medium text-xs" htmlFor="equation-raw-latex">
-                  Expressão LaTeX (sincronização bidirecional)
-                </label>
-                {rendered.error && (
-                  <span className="text-[11px] text-[var(--danger-ink)]">{rendered.error}</span>
-                )}
-              </div>
-              <textarea
-                id="equation-raw-latex"
-                rows={2}
-                value={effectiveLatex}
-                onChange={(e) => handleRawLatexChange(e.target.value)}
-                className="w-full p-2 rounded border font-code text-xs"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-ink)',
-                }}
-              />
-              <div className="flex items-center gap-3 pt-1">
-                <span className="text-[11px] text-[var(--text-subtle)] shrink-0">Saída MathJax:</span>
-                <div className="flex-1 px-3 py-2 rounded border bg-white flex justify-center overflow-x-auto" style={{ borderColor: 'var(--border-hairline)' }}>
-                  <img src={rendered.dataUrl} alt={effectiveLatex} className="max-h-16" />
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer */}
         <div
-          className="px-4 sm:px-5 py-3 border-t flex justify-end gap-2"
+          className="px-4 sm:px-5 py-2.5 border-t flex items-center justify-between gap-2"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
-            style={{ borderColor: 'var(--border-hairline)' }}
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              onInsert({ latex: effectiveLatex || 'x', displayMode, label }, rendered.dataUrl)
-            }
-            className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
-            style={{ backgroundColor: 'var(--accent-ink)' }}
-          >
-            {initialSpec ? 'Atualizar Equação' : 'Inserir Equação no Texto'}
-          </button>
+          <span className="text-[11px] text-[var(--text-subtle)] hidden sm:inline">
+            Dica: prima <kbd className="font-mono px-1 py-0.5 rounded border border-[var(--border-hairline)]">Ctrl+Enter</kbd> para inserir rapidamente
+          </span>
+          <div className="flex items-center gap-2 ml-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
+              style={{ borderColor: 'var(--border-hairline)' }}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onInsert(
+                  { latex: effectiveLatex || 'x', displayMode, label, fractionSize },
+                  rendered.dataUrl
+                )
+              }
+              className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+              style={{ backgroundColor: 'var(--accent-ink)' }}
+            >
+              {initialSpec ? 'Atualizar Equação' : 'Inserir Equação no Texto'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

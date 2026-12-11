@@ -644,11 +644,11 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
           </>
         )}
 
-        {(mode === 'link' || mode === 'image') && (
+        {mode === 'link' && (
           <>
             <div>
               <label htmlFor="url-field" className="block font-semibold mb-1">
-                {mode === 'link' ? 'URL da ligação' : 'URL ou caminho da imagem'}
+                URL da ligação
               </label>
               <input
                 id="url-field"
@@ -656,7 +656,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
                 required
                 value={f1}
                 onChange={(e) => setF1(e.target.value)}
-                placeholder={mode === 'link' ? 'https://…' : '/uploads/imagem.jpg'}
+                placeholder="https://…"
                 className="w-full px-3 py-1.5 rounded border"
                 style={inputStyle}
                 autoFocus
@@ -664,7 +664,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
             </div>
             <div>
               <label htmlFor="label-field" className="block font-semibold mb-1">
-                {mode === 'link' ? 'Texto da ligação (opcional)' : 'Texto alternativo (alt)'}
+                Texto da ligação (opcional)
               </label>
               <input
                 id="label-field"
@@ -674,6 +674,130 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
                 className="w-full px-3 py-1.5 rounded border"
                 style={inputStyle}
               />
+            </div>
+          </>
+        )}
+
+        {mode === 'image' && (
+          <>
+            <div>
+              <label htmlFor="image-file-input" className="block font-semibold mb-1">
+                Carregar ficheiro de imagem do computador
+              </label>
+              <div
+                className="rounded border border-dashed p-3 flex flex-col gap-2"
+                style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-hover)' }}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label
+                    htmlFor="image-file-input"
+                    className="px-3 py-1.5 rounded border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  >
+                    Escolher ficheiro…
+                  </label>
+                  <input
+                    id="image-file-input"
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') {
+                          setF1(reader.result);
+                          if (!f2.trim()) {
+                            setF2(file.name.replace(/\.[^.]+$/, ''));
+                          }
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                  <span className="text-[11px]" style={{ color: 'var(--text-subtle)' }}>
+                    PNG, JPG, WEBP, SVG ou GIF
+                  </span>
+                </div>
+                {f1.startsWith('data:image/') && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <img
+                      src={f1}
+                      alt={f2 || 'Pré-visualização'}
+                      className="h-14 w-auto max-w-[120px] rounded border object-contain bg-white"
+                      style={{ borderColor: 'var(--border-hairline)' }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[11px] font-semibold truncate">Imagem carregada localmente</div>
+                      <button
+                        type="button"
+                        onClick={() => setF1('')}
+                        className="text-[11px] underline cursor-pointer mt-0.5"
+                        style={{ color: 'var(--text-subtle)' }}
+                      >
+                        Limpar ficheiro
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="url-field" className="block font-semibold mb-1">
+                Ou inserir URL / ligação externa da imagem
+              </label>
+              <input
+                id="url-field"
+                type="text"
+                required={!f1.trim()}
+                value={f1.startsWith('data:image/') ? '' : f1}
+                onChange={(e) => setF1(e.target.value)}
+                placeholder={f1.startsWith('data:image/') ? '(Ficheiro local selecionado acima)' : 'https://… ou /uploads/imagem.jpg'}
+                className="w-full px-3 py-1.5 rounded border"
+                style={inputStyle}
+                autoFocus
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="label-field" className="block font-semibold mb-1">
+                  Texto alternativo / legenda (alt)
+                </label>
+                <input
+                  id="label-field"
+                  type="text"
+                  value={f2}
+                  onChange={(e) => setF2(e.target.value)}
+                  placeholder="Descrição da imagem"
+                  className="w-full px-3 py-1.5 rounded border"
+                  style={inputStyle}
+                />
+              </div>
+              <div>
+                <label htmlFor="image-width-field" className="block font-semibold mb-1">
+                  Largura inicial (px, opcional)
+                </label>
+                <select
+                  id="image-width-field"
+                  value={f3}
+                  onChange={(e) => setF3(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded border"
+                  style={inputStyle}
+                >
+                  <option value="">Automática / Original</option>
+                  <option value="220">Pequena (220 px)</option>
+                  <option value="360">Média (360 px)</option>
+                  <option value="520">Grande (520 px)</option>
+                  <option value="640">Largura da página (640 px)</option>
+                </select>
+              </div>
             </div>
           </>
         )}

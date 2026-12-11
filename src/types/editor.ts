@@ -582,8 +582,58 @@ export interface CitationUsageIssue {
   citeKey?: string;
 }
 
-// Graphical Chart & Number Line Spec (stored in node + re-editable)
-export type ChartKind = 'cartesian' | 'number-line' | 'line' | 'bar' | 'scatter';
+// Graphical Chart, Fraction, Set & Number Line Spec (stored in node + re-editable)
+export type ChartKind =
+  | 'cartesian'
+  | 'number-line'
+  | 'line'
+  | 'bar'
+  | 'scatter'
+  | 'pie'
+  | 'fractions'
+  | 'sets';
+
+export type IntervalNotationStandard = 'pt' | 'br';
+export type FractionShapeKind = 'circle' | 'rectangle' | 'square';
+export type FractionRectLayout = 'grid' | 'vertical' | 'horizontal';
+export type SetOperationKind =
+  | 'none'
+  | 'union'
+  | 'intersection'
+  | 'diff-ab'
+  | 'diff-ba'
+  | 'sym-diff'
+  | 'complement-a'
+  | 'complement-union'
+  | 'complement-inter'
+  | 'disjoint'
+  | 'subset'
+  | 'custom';
+export type SetRegionKey = 'A' | 'B' | 'C' | 'AB' | 'AC' | 'BC' | 'ABC' | 'U';
+
+export type ChartColorPaletteId =
+  | 'editorial'
+  | 'okabe-ito'
+  | 'ocean'
+  | 'earth'
+  | 'grayscale';
+
+export type FractionMode = 'single' | 'compare' | 'add' | 'subtract' | 'multiply';
+export type NumberLineSetOp = 'none' | 'intersection' | 'union' | 'diff-ab' | 'diff-ba' | 'sym-diff';
+
+export interface VennFunctionPair {
+  id?: string;
+  from: string;
+  to: string;
+}
+
+export interface PieSliceSpec {
+  id: string;
+  label: string;
+  value: number;
+  color: string;
+  exploded?: boolean;
+}
 
 export interface ChartDataSeries {
   id: string;
@@ -592,6 +642,7 @@ export interface ChartDataSeries {
   values: number[];
   xyPoints?: { x: number; y: number }[];
   dashed?: boolean;
+  strokeWidth?: number;
 }
 
 export interface CartesianFunctionSpec {
@@ -608,6 +659,9 @@ export interface CartesianPointSpec {
   x: number;
   y: number;
   label: string;
+  showCoords?: boolean;
+  labelDx?: number;
+  labelDy?: number;
   filled: boolean;
   color: string;
 }
@@ -618,6 +672,10 @@ export interface NumberLineMarkerSpec {
   label: string;
   kind: 'closed-dot' | 'open-dot' | 'tick-label';
   color: string;
+  displayMode?: 'text' | 'fraction' | 'decimal';
+  fractionNum?: number;
+  fractionDen?: number;
+  position?: 'below' | 'above';
 }
 
 export interface NumberLineIntervalSpec {
@@ -628,8 +686,23 @@ export interface NumberLineIntervalSpec {
   rightInclusive: boolean;
   leftRay?: boolean;
   rightRay?: boolean;
+  autoLabel?: boolean;
   color: string;
   label: string;
+}
+
+export interface ChartCustomTextItem {
+  id: string;
+  text: string;
+  xPct: number;
+  yPct: number;
+  rotation: number;
+  fontSize?: number;
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  bgColor?: string;
+  showHalo?: boolean;
 }
 
 export interface ChartBuilderSpec {
@@ -640,6 +713,9 @@ export interface ChartBuilderSpec {
   sourceNote: string;
   widthPx: number;
   heightPx: number;
+  chartZoom?: number;
+  chartPanX?: number;
+  chartPanY?: number;
   themeStyle: 'editorial-color' | 'grayscale-print';
   showGrid: boolean;
   showAxisArrows: boolean;
@@ -664,12 +740,130 @@ export interface ChartBuilderSpec {
   numberLineUnitLabel: string;
   numberLineMarkers: NumberLineMarkerSpec[];
   numberLineIntervals: NumberLineIntervalSpec[];
+  // Universal visual customization
+  fontFamily?: 'serif' | 'sans' | 'mono';
+  fontScale?: number;
+  backgroundColor?: string;
+  plotBackgroundColor?: string;
+  titleAlign?: 'center' | 'left';
+  gridStyle?: 'solid' | 'dashed' | 'dotted';
+  gridOpacity?: number;
+  legendPosition?: 'top' | 'bottom' | 'right' | 'none';
+  legendScale?: number;
+  legendOffsetX?: number;
+  legendOffsetY?: number;
+  textColorMode?: 'default' | 'custom';
+  textColor?: string;
+  colorPaletteId?: ChartColorPaletteId;
+  valueSuffix?: string;
+  decimalPlaces?: number;
+  customTexts?: ChartCustomTextItem[];
+  // Pie / Donut customization
+  pieSlices?: PieSliceSpec[];
+  pieDeclaredTotal?: number | null;
+  donutInnerRatio?: number;
+  pieStartAngleDeg?: number;
+  piePadAngleDeg?: number;
+  pieSortMode?: 'none' | 'desc' | 'asc';
+  pieLabelMode?: 'percent' | 'value' | 'label-percent' | 'label-value' | 'all' | 'none';
+  pieLabelPosition?: 'outside' | 'inside';
+  pieStrokeColor?: string;
+  pieStrokeWidth?: number;
+  pieExplodeDistance?: number;
+  donutCenterTitle?: string;
+  donutCenterSubtitle?: string;
+  // Line customization
+  lineSmooth?: boolean;
+  lineAreaFill?: boolean;
+  linePointShape?: 'circle' | 'square' | 'diamond' | 'none';
+  lineStrokeWidth?: number;
+  // Bar customization
+  barOrientation?: 'vertical' | 'horizontal';
+  barStacked?: boolean;
+  barRadius?: number;
+  barWidthRatio?: number;
+  // Scatter customization
+  scatterPointRadius?: number;
+  scatterPointShape?: 'circle' | 'square' | 'diamond' | 'triangle';
+  scatterShowRegressionEq?: boolean;
+  // Cartesian & shared ruler graduation customization
+  cartesianShowFrame?: boolean;
+  cartesianShowOriginZero?: boolean;
+  cartesianShowPointCoords?: boolean;
+  cartesianPointSize?: 'small' | 'medium' | 'large';
+  cartesianFunctionNotation?: 'fx' | 'y';
+  cartesianXTickPosition?: 'below' | 'above' | 'none';
+  cartesianYTickPosition?: 'left' | 'right' | 'none';
+  cartesianTickOffset?: number;
+  cartesianAspectMode?: 'auto' | '1:1' | '2:1' | '1:2' | 'custom';
+  cartesianAspectRatio?: number;
+  axisThickness?: number;
+  tickThickness?: number;
+  rulerShowUnits?: boolean;
+  rulerShowHalves?: boolean;
+  rulerShowTenths?: boolean;
+  // Number line customization
+  intervalNotation?: IntervalNotationStandard;
+  numberLineThickness?: number;
+  numberLineShowSubticks?: boolean;
+  numberLineSubdivisions?: number;
+  numberLineIntervalElevation?: number;
+  numberLineIntervalStrokeWidth?: number;
+  numberLineDropStrokeWidth?: number;
+  numberLineDropStyle?: 'dashed' | 'solid';
+  numberLineSetOp?: NumberLineSetOp;
+  numberLineHatchHeightMode?: 'low' | 'highest-bar';
+  // Fractions representation customization
+  fractionNumerator?: number;
+  fractionDenominator?: number;
+  fractionShape?: FractionShapeKind;
+  fractionRectLayout?: FractionRectLayout;
+  fractionShowMixed?: boolean;
+  fractionShowKindBadge?: boolean;
+  fractionFillColor?: string;
+  fractionEmptyColor?: string;
+  fractionCompareEnabled?: boolean;
+  fractionMode?: FractionMode;
+  fractionNumerator2?: number;
+  fractionDenominator2?: number;
+  fractionFillColor2?: string;
+  fractionResultColor?: string;
+  // Sets & Venn diagrams + Function relations customization
+  setsDiagramMode?: 'venn' | 'function';
+  setsCount?: 2 | 3;
+  setsOperation?: SetOperationKind;
+  setsUniverseLabel?: string;
+  setsLabelA?: string;
+  setsLabelB?: string;
+  setsLabelC?: string;
+  setsElementsA?: string;
+  setsElementsB?: string;
+  setsElementsC?: string;
+  setsElementsU?: string;
+  setsContentMode?: 'elements' | 'abstract' | 'cardinality';
+  setsShowElementDots?: boolean;
+  setsShadingStyle?: 'hatch' | 'fill' | 'both';
+  setsColorA?: string;
+  setsColorB?: string;
+  setsColorC?: string;
+  setsHighlightColor?: string;
+  setsCustomRegions?: SetRegionKey[];
+  setsShowFormulaBar?: boolean;
+  setsCircleSpread?: number;
+  setsOffsetX?: number;
+  setsElementSpacing?: number;
+  setsFunctionLabel?: string;
+  setsFunctionPairs?: VennFunctionPair[];
+  setsFunctionShowCodomain?: boolean;
 }
+
+export type EquationFractionSize = 'reduced' | 'normal';
 
 export interface EquationSpec {
   latex: string;
   displayMode: boolean;
   label: string;
+  fractionSize?: EquationFractionSize;
 }
 
 export interface WorkModeDefinition {
@@ -721,9 +915,6 @@ export type EditorFontFamilyId =
   | 'Plus Jakarta Sans'
   | 'Fraunces'
   | 'Georgia'
-  | 'Times New Roman'
-  | 'Arial'
-  | 'Calibri'
   | 'Garamond'
   | 'Cambria'
   | 'Palatino Linotype'
@@ -735,6 +926,7 @@ export interface EditorSettings {
   editorFontSizePx: number;
   editorLineHeight: number;
   editorMaxWidthPx: number;
+  equationFractionSize: EquationFractionSize;
   spellcheckEnabled: boolean;
   orthographyCheckEnabled: boolean;
   liveAnalysisEnabled: boolean;

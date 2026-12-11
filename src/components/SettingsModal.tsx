@@ -23,6 +23,7 @@ import type {
   CitationStyleId,
   EditorFontFamilyId,
   EditorSettings,
+  EquationFractionSize,
   InstitutionProfile,
   LanguageVariant,
   MethodologyId,
@@ -195,6 +196,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           editorFontSizePx: def.editorFontSizePx,
           editorLineHeight: def.editorLineHeight,
           editorMaxWidthPx: def.editorMaxWidthPx,
+          equationFractionSize: def.equationFractionSize,
           showStatusMetrics: def.showStatusMetrics,
         },
       }));
@@ -723,6 +725,75 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       >
                         A clareza da estrutura sustenta o rigor da argumentação académica.
                       </p>
+                    </div>
+                  </div>
+                </section>
+
+                <section>
+                  <SectionHeading title="Equações e Frações" />
+                  <div className="space-y-2">
+                    <FieldRow
+                      label="Tamanho padrão do numerador e denominador"
+                      htmlFor="opt-fraction-size"
+                      hint="Define se novas equações usam frações compactas ou com o mesmo tamanho dos números soltos."
+                    >
+                      <select
+                        id="opt-fraction-size"
+                        value={draft.editorSettings.equationFractionSize}
+                        onChange={(e) =>
+                          updateEditor({
+                            equationFractionSize: e.target.value as EquationFractionSize,
+                          })
+                        }
+                        className={selectCls}
+                        style={controlStyle}
+                      >
+                        <option value="reduced">Tamanho reduzido (compacto)</option>
+                        <option value="normal">Mesmo tamanho do número solto (1:1)</option>
+                      </select>
+                    </FieldRow>
+
+                    <div
+                      className="p-3 rounded border flex items-center justify-between gap-4"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <span className="text-[11px] text-[var(--text-subtle)]">
+                        Pré-visualização comparativa (<code className="font-mono">2 + 1/3</code>):
+                      </span>
+                      <div
+                        className="font-serif text-lg flex items-center gap-1.5 px-3 py-1 rounded border"
+                        style={{
+                          backgroundColor: 'var(--bg-paper)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--text-ink)',
+                        }}
+                      >
+                        <span>2 +</span>
+                        <span className="inline-flex flex-col items-center leading-tight">
+                          <span
+                            className={
+                              draft.editorSettings.equationFractionSize === 'normal'
+                                ? 'text-[1em] px-1'
+                                : 'text-[0.74em] px-1'
+                            }
+                          >
+                            1
+                          </span>
+                          <span className="w-full h-[1.5px] bg-current my-[1px]" aria-hidden="true" />
+                          <span
+                            className={
+                              draft.editorSettings.equationFractionSize === 'normal'
+                                ? 'text-[1em] px-1'
+                                : 'text-[0.74em] px-1'
+                            }
+                          >
+                            3
+                          </span>
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </section>

@@ -157,3 +157,14 @@ test('markdownToHtml and htmlStringToMarkdown round-trip inline font-family and 
   assert.match(htmlOut, /data-font-family="Arial"/);
 });
 
+test('markdownToHtml and htmlStringToMarkdown round-trip explicit image width attributes', () => {
+  const md = '![Diagrama](https://example.com/fig.png){width=420}';
+  const html = markdownToHtml(md);
+  assert.match(html, /data-width="420"/);
+  assert.match(html, /width="420"/);
+
+  const mdBack = htmlStringToMarkdown(html);
+  assert.equal(mdBack.trim(), md);
+});
+
+

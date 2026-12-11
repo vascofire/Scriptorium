@@ -1,4 +1,9 @@
-import type { EditorFontFamilyId, EditorSettings, WritingStyleId } from '../types/editor';
+import type {
+  EditorFontFamilyId,
+  EditorSettings,
+  EquationFractionSize,
+  WritingStyleId,
+} from '../types/editor';
 
 export const EDITOR_SETTINGS_STORAGE_KEY = 'scriptorium-editor-settings-v1';
 
@@ -61,6 +66,12 @@ export const SETTINGS_CATEGORIES: SettingsCategoryMeta[] = [
       'zen',
       'barra de estado',
       'métricas',
+      'fração',
+      'frações',
+      'numerador',
+      'denominador',
+      'equação',
+      'equações',
     ],
   },
   {
@@ -176,6 +187,7 @@ export function DEFAULT_EDITOR_SETTINGS(): EditorSettings {
     editorFontSizePx: 16.5,
     editorLineHeight: 1.75,
     editorMaxWidthPx: 794,
+    equationFractionSize: 'reduced',
     spellcheckEnabled: true,
     orthographyCheckEnabled: true,
     liveAnalysisEnabled: true,
@@ -208,6 +220,9 @@ export function normalizeEditorSettings(raw: Partial<EditorSettings> | null | un
     ? (raw.defaultStyleId as WritingStyleId)
     : def.defaultStyleId;
 
+  const equationFractionSize: EquationFractionSize =
+    raw.equationFractionSize === 'normal' ? 'normal' : 'reduced';
+
   return {
     editorFontFamily: font,
     editorFontSizePx: clampNum(raw.editorFontSizePx, 13, 22, def.editorFontSizePx, 0.5),
@@ -215,6 +230,7 @@ export function normalizeEditorSettings(raw: Partial<EditorSettings> | null | un
       clampNum(raw.editorLineHeight, 1.3, 2.2, def.editorLineHeight, 0.05).toFixed(2)
     ),
     editorMaxWidthPx: clampNum(raw.editorMaxWidthPx, 620, 960, def.editorMaxWidthPx, 10),
+    equationFractionSize,
     spellcheckEnabled:
       typeof raw.spellcheckEnabled === 'boolean' ? raw.spellcheckEnabled : def.spellcheckEnabled,
     orthographyCheckEnabled:

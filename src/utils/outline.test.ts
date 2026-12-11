@@ -3,12 +3,53 @@ import assert from 'node:assert/strict';
 import {
   computeHierarchicalInsertPlan,
   computeIndentPx,
+  extractCleanText,
   getAllowedInsertKinds,
   getHeadingLevel,
   getSectionRange,
   moveSectionInArray,
   removeBlockOrSectionInArray,
 } from './outline';
+
+test('extractCleanText ignores image resize UI chrome and inline SVG nodes', () => {
+  const mkClassList = (classes: string[]) => ({
+    contains: (cls: string) => classes.includes(cls),
+  });
+  const textNode = (v: string) => ({ nodeType: 3, nodeValue: v, childNodes: [] });
+  const elNode = (
+    tagName: string,
+    children: any[],
+    opts: { classes?: string[]; attrs?: Record<string, string> } = {}
+  ) => ({
+    nodeType: 1,
+    tagName,
+    childNodes: children,
+    classList: mkClassList(opts.classes || []),
+    getAttribute: (name: string) => opts.attrs?.[name] ?? null,
+  });
+
+  const paragraph = elNode('P', [
+    textNode('Texto '),
+    elNode(
+      'SPAN',
+      [
+        elNode('DIV', [textNode('25%50%75%100%')], {
+          classes: ['pm-image-resize-toolbar'],
+          attrs: { 'data-pm-ui-chrome': 'true' },
+        }),
+        elNode('BUTTON', [textNode('Arrastar')], {
+          classes: ['pm-image-resize-handle'],
+        }),
+      ],
+      { classes: ['pm-resizable-image-wrap'] }
+    ),
+    elNode('SVG', [textNode('A(1, 2)')]),
+    textNode('real'),
+  ]);
+
+  assert.equal(extractCleanText(paragraph), 'Texto real');
+});
+
 
 test('computeIndentPx applies 24px per heading level step', () => {
   assert.equal(computeIndentPx(1), 0);

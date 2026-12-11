@@ -314,7 +314,9 @@ export interface OmmlCheckResult {
 }
 
 function normalizeLatexForOmml(raw: string): string {
-  return (raw || '').trim();
+  return (raw || '')
+    .replace(/(^|[^\\])((?:\\\\)*)\\(?:qquad|quad|[,;: ])/g, '$1$2 ')
+    .trim();
 }
 
 export function checkLatexOmmlSupport(latex: string): OmmlCheckResult {

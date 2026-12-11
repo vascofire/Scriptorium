@@ -39,6 +39,57 @@ export function applyIndentation(root: HTMLElement): void {
   });
 }
 
+interface ReadableDomNode {
+  nodeType: number;
+  nodeValue?: string | null;
+  tagName?: string;
+  childNodes: ArrayLike<ReadableDomNode>;
+  getAttribute?: (name: string) => string | null;
+  classList?: { contains: (cls: string) => boolean };
+}
+
+function isIgnoredUiChromeElement(node: ReadableDomNode): boolean {
+  if (node.nodeType !== 1) return false;
+  const tag = (node.tagName || '').toLowerCase();
+  if (tag === 'svg') return true;
+  if (node.getAttribute?.('data-pm-ui-chrome') === 'true') return true;
+  if (
+    node.classList?.contains('pm-image-resize-toolbar') ||
+    node.classList?.contains('pm-image-resize-handle')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function extractCleanText(node: ReadableDomNode | null | undefined): string {
+  if (!node) return '';
+  if (node.nodeType === 3) {
+    return node.nodeValue || '';
+  }
+  if (isIgnoredUiChromeElement(node)) {
+    return '';
+  }
+  let out = '';
+  const children = node.childNodes;
+  for (let i = 0; i < children.length; i++) {
+    out += extractCleanText(children[i]);
+  }
+  return out;
+}
+
+export function extractCleanRootText(root: HTMLElement | null | undefined): string {
+  if (!root) return '';
+  const blocks = Array.from(root.children);
+  if (blocks.length === 0) {
+    return extractCleanText(root as unknown as ReadableDomNode).trim();
+  }
+  return blocks
+    .map((child) => extractCleanText(child as unknown as ReadableDomNode).trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
 export function extractOutlineFromRoot(root: HTMLElement): OutlineNode[] {
   const nodes: OutlineNode[] = [];
   let currentHeadingLevel = 1;
@@ -46,7 +97,7 @@ export function extractOutlineFromRoot(root: HTMLElement): OutlineNode[] {
   Array.from(root.children).forEach((child, idx) => {
     const el = child as HTMLElement;
     const hLevel = getHeadingLevel(el.tagName);
-    const rawText = (el.textContent || '').trim();
+    const rawText = extractCleanText(el as unknown as ReadableDomNode).trim();
 
     if (hLevel !== null) {
       currentHeadingLevel = hLevel;
@@ -59,13 +110,33 @@ export function extractOutlineFromRoot(root: HTMLElement): OutlineNode[] {
         excerpt: rawText,
         indexInParent: idx,
       });
-    } else if (rawText.length > 0 || el.tagName === 'TABLE' || el.tagName === 'PRE') {
+    } else if (
+      rawText.length > 0 ||
+      el.tagName === 'TABLE' ||
+      el.tagName === 'PRE' ||
+      el.tagName === 'FIGURE' ||
+      Boolean(el.querySelector('img'))
+    ) {
+      const imgEl = el.querySelector('img');
+      const imgAlt = imgEl?.getAttribute('alt')?.trim() || '';
+      const figCaption =
+        el.tagName === 'FIGURE'
+          ? el.querySelector('figcaption')?.textContent?.trim() || ''
+          : '';
       const label =
         el.tagName === 'TABLE'
           ? '[Tabela]'
           : el.tagName === 'PRE'
           ? '[Bloco de código]'
-          : rawText.slice(0, 68) + (rawText.length > 68 ? '…' : '');
+          : el.tagName === 'FIGURE'
+          ? figCaption
+            ? figCaption.slice(0, 68) + (figCaption.length > 68 ? '…' : '')
+            : '[Figura]'
+          : rawText.length > 0
+          ? rawText.slice(0, 68) + (rawText.length > 68 ? '…' : '')
+          : imgAlt
+          ? `[Imagem: ${imgAlt.slice(0, 52)}]`
+          : '[Imagem]';
       nodes.push({
         id: `node-${idx}`,
         kind: 'body',
@@ -431,13 +502,13 @@ export function applyFocusModeClasses(
 
 export function countOccurrencesInRoot(root: HTMLElement, query: string): number {
   if (!query) return 0;
-  const text = root.textContent || '';
+  const text = extractCleanRootText(root);
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const matches = text.match(new RegExp(escaped, 'gi'));
   return matches ? matches.length : 0;
 }
 
-// Replaces occurrences only inside Text nodes (never breaking HTML tags)
+// Replaces occurrences only inside Text nodes (never breaking HTML tags or NodeView UI chrome)
 export function replaceAllInTextNodes(
   root: HTMLElement,
   query: string,
@@ -452,7 +523,13 @@ export function replaceAllInTextNodes(
   const textNodes: Text[] = [];
   let current = walker.nextNode();
   while (current) {
-    textNodes.push(current as Text);
+    const parent = current.parentElement;
+    if (
+      !parent ||
+      !parent.closest('[data-pm-ui-chrome="true"], .pm-image-resize-toolbar, .pm-image-resize-handle, svg')
+    ) {
+      textNodes.push(current as Text);
+    }
     current = walker.nextNode();
   }
 

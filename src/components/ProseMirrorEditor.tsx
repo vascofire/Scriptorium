@@ -279,6 +279,18 @@ function buildEditorDecorations(
     if (isH) currentLevel = lvl;
     topBlocks.push({ pos: offset, size: node.nodeSize, isHeading: isH, level: lvl });
 
+    if (
+      node.type.name === 'paragraph' &&
+      node.childCount === 1 &&
+      node.firstChild?.type.name === 'image'
+    ) {
+      decos.push(
+        Decoration.node(offset, offset + node.nodeSize, {
+          class: 'pm-image-only-para',
+        })
+      );
+    }
+
     const indent = computeIndentPx(lvl);
     if (indent > 0) {
       decos.push(
@@ -799,6 +811,11 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               dom.setAttribute('data-latex', n.attrs.latex || '');
               dom.setAttribute('data-label', n.attrs.label || '');
               dom.setAttribute('data-svg', n.attrs.svgDataUrl || '');
+              if (n.attrs.fractionSize) {
+                dom.setAttribute('data-fraction-size', n.attrs.fractionSize);
+              } else {
+                dom.removeAttribute('data-fraction-size');
+              }
               dom.className = 'pm-equation-block';
               dom.contentEditable = 'false';
               dom.title = 'Duplo clique para editar equação';
@@ -826,6 +843,11 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               dom.setAttribute('data-display', 'false');
               dom.setAttribute('data-latex', n.attrs.latex || '');
               dom.setAttribute('data-svg', n.attrs.svgDataUrl || '');
+              if (n.attrs.fractionSize) {
+                dom.setAttribute('data-fraction-size', n.attrs.fractionSize);
+              } else {
+                dom.removeAttribute('data-fraction-size');
+              }
               dom.className = 'pm-equation-inline';
               dom.contentEditable = 'false';
               dom.title = 'Duplo clique para editar equação';
@@ -837,6 +859,280 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               update(updatedNode) {
                 if (updatedNode.type.name !== 'equation_inline') return false;
                 applyNode(updatedNode);
+                return true;
+              },
+            };
+          },
+          image(initialNode, editorView, getPos) {
+            let currentNode = initialNode;
+            const dom = document.createElement('span');
+            dom.className = 'pm-resizable-image-wrap';
+            dom.contentEditable = 'false';
+            dom.draggable = true;
+
+            const img = document.createElement('img');
+            img.className = 'pm-resizable-image';
+            img.draggable = false;
+
+            const badge = document.createElement('span');
+            badge.className = 'pm-image-size-badge';
+
+            const toolbar = document.createElement('div');
+            toolbar.className = 'pm-image-resize-toolbar';
+            toolbar.setAttribute('role', 'toolbar');
+            toolbar.setAttribute('aria-label', 'Mover e redimensionar imagem');
+            toolbar.setAttribute('data-pm-ui-chrome', 'true');
+
+            const handle = document.createElement('button');
+            handle.type = 'button';
+            handle.className = 'pm-image-resize-handle';
+            handle.setAttribute('aria-label', 'Arrastar para redimensionar imagem');
+            handle.setAttribute('data-pm-ui-chrome', 'true');
+            handle.title = 'Arrastar para redimensionar';
+
+            const commitWidth = (nextWidth: number | null) => {
+              const pos = typeof getPos === 'function' ? getPos() : undefined;
+              if (typeof pos !== 'number') return;
+              const clamped =
+                typeof nextWidth === 'number' && Number.isFinite(nextWidth)
+                  ? Math.max(48, Math.min(1200, Math.round(nextWidth)))
+                  : null;
+              editorView.dispatch(
+                editorView.state.tr.setNodeMarkup(pos, undefined, {
+                  ...currentNode.attrs,
+                  width: clamped,
+                })
+              );
+            };
+
+            const moveImageBlock = (direction: 'up' | 'down') => {
+              const pos = typeof getPos === 'function' ? getPos() : undefined;
+              if (typeof pos !== 'number') return;
+              const { state } = editorView;
+              const doc = state.doc;
+              const $pos = doc.resolve(pos);
+              if ($pos.depth < 1) return;
+              const topIndex = $pos.index(0);
+              const parentBlock = $pos.node(1);
+              const parentStart = $pos.start(1) - 1;
+              const parentEnd = parentStart + parentBlock.nodeSize;
+              const isStandalone =
+                parentBlock.type.name === 'paragraph' &&
+                parentBlock.textContent.trim().length === 0 &&
+                parentBlock.childCount === 1;
+
+              const imgNode = doc.nodeAt(pos);
+              if (!imgNode || imgNode.type.name !== 'image') return;
+
+              if (isStandalone) {
+                if (direction === 'up' && topIndex > 0) {
+                  const prevNode = doc.child(topIndex - 1);
+                  const prevStart = parentStart - prevNode.nodeSize;
+                  let tr = state.tr.delete(parentStart, parentEnd);
+                  tr = tr.insert(prevStart, parentBlock);
+                  const newImgPos = prevStart + 1;
+                  tr = tr.setSelection(NodeSelection.create(tr.doc, newImgPos));
+                  editorView.dispatch(tr.scrollIntoView());
+                  editorView.focus();
+                } else if (direction === 'down' && topIndex < doc.childCount - 1) {
+                  const nextNode = doc.child(topIndex + 1);
+                  const insertPosAfter = parentStart + nextNode.nodeSize;
+                  let tr = state.tr.delete(parentStart, parentEnd);
+                  tr = tr.insert(insertPosAfter, parentBlock);
+                  const newImgPos = insertPosAfter + 1;
+                  tr = tr.setSelection(NodeSelection.create(tr.doc, newImgPos));
+                  editorView.dispatch(tr.scrollIntoView());
+                  editorView.focus();
+                }
+              } else {
+                const newPara = scriptoriumSchema.nodes.paragraph.create(null, imgNode);
+                const deletedFrom = pos;
+                const deletedTo = pos + imgNode.nodeSize;
+                if (direction === 'up') {
+                  let tr = state.tr.delete(deletedFrom, deletedTo);
+                  const mappedParentStart = tr.mapping.map(parentStart);
+                  tr = tr.insert(mappedParentStart, newPara);
+                  tr = tr.setSelection(NodeSelection.create(tr.doc, mappedParentStart + 1));
+                  editorView.dispatch(tr.scrollIntoView());
+                  editorView.focus();
+                } else {
+                  let tr = state.tr.delete(deletedFrom, deletedTo);
+                  const mappedParentEnd = tr.mapping.map(parentEnd);
+                  tr = tr.insert(mappedParentEnd, newPara);
+                  tr = tr.setSelection(NodeSelection.create(tr.doc, mappedParentEnd + 1));
+                  editorView.dispatch(tr.scrollIntoView());
+                  editorView.focus();
+                }
+              }
+            };
+
+            const alignImageBlock = (align: 'left' | 'center' | 'right') => {
+              const pos = typeof getPos === 'function' ? getPos() : undefined;
+              if (typeof pos !== 'number') return;
+              const { state } = editorView;
+              const $pos = state.doc.resolve(pos);
+              if ($pos.depth < 1) return;
+              const parentBlock = $pos.node(1);
+              const parentStart = $pos.start(1) - 1;
+              if (parentBlock.type.name === 'paragraph') {
+                const tr = state.tr.setNodeMarkup(parentStart, undefined, {
+                  ...parentBlock.attrs,
+                  textAlign: align,
+                });
+                editorView.dispatch(tr);
+                editorView.focus();
+              }
+            };
+
+            const getContainerMaxWidth = () => {
+              const pageEl = dom.closest('.ProseMirror') as HTMLElement | null;
+              return Math.max(240, (pageEl?.clientWidth || 640) - 8);
+            };
+
+            const applyVisualWidth = (w: number | null) => {
+              if (typeof w === 'number' && Number.isFinite(w) && w >= 40) {
+                img.style.width = `${Math.round(w)}px`;
+                img.style.height = 'auto';
+                img.setAttribute('data-width', String(Math.round(w)));
+                badge.textContent = `${Math.round(w)} px`;
+              } else {
+                img.style.width = '';
+                img.style.height = 'auto';
+                img.removeAttribute('data-width');
+                badge.textContent = 'Original';
+              }
+            };
+
+            const mkBtn = (label: string, title: string, onClick: () => void) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'pm-image-resize-btn';
+              btn.textContent = label;
+              btn.title = title;
+              btn.setAttribute('aria-label', title);
+              btn.addEventListener('mousedown', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+              });
+              btn.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                onClick();
+              });
+              return btn;
+            };
+
+            toolbar.appendChild(mkBtn('↑', 'Mover imagem acima', () => moveImageBlock('up')));
+            toolbar.appendChild(mkBtn('↓', 'Mover imagem abaixo', () => moveImageBlock('down')));
+            toolbar.appendChild(mkBtn('Esq', 'Alinhar imagem à esquerda', () => alignImageBlock('left')));
+            toolbar.appendChild(mkBtn('Centro', 'Centrar imagem', () => alignImageBlock('center')));
+            toolbar.appendChild(mkBtn('Dir', 'Alinhar imagem à direita', () => alignImageBlock('right')));
+
+            [
+              { label: '25%', frac: 0.25 },
+              { label: '50%', frac: 0.5 },
+              { label: '75%', frac: 0.75 },
+              { label: '100%', frac: 1 },
+            ].forEach(({ label, frac }) => {
+              toolbar.appendChild(
+                mkBtn(label, `Redimensionar imagem para ${label}`, () => {
+                  commitWidth(Math.round(getContainerMaxWidth() * frac));
+                })
+              );
+            });
+            toolbar.appendChild(
+              mkBtn('−', 'Diminuir largura em 24 px', () => {
+                const cur = currentNode.attrs.width || img.getBoundingClientRect().width || 320;
+                commitWidth(cur - 24);
+              })
+            );
+            toolbar.appendChild(
+              mkBtn('+', 'Aumentar largura em 24 px', () => {
+                const cur = currentNode.attrs.width || img.getBoundingClientRect().width || 320;
+                commitWidth(cur + 24);
+              })
+            );
+            toolbar.appendChild(
+              mkBtn('Repor', 'Repor tamanho original', () => commitWidth(null))
+            );
+            toolbar.appendChild(badge);
+
+            dom.addEventListener('click', (ev) => {
+              const target = ev.target as HTMLElement | null;
+              if (target && (toolbar.contains(target) || handle.contains(target))) return;
+              const pos = typeof getPos === 'function' ? getPos() : undefined;
+              if (typeof pos === 'number') {
+                const tr = editorView.state.tr.setSelection(
+                  NodeSelection.create(editorView.state.doc, pos)
+                );
+                editorView.dispatch(tr);
+                editorView.focus();
+                ev.stopPropagation();
+              }
+            });
+
+            handle.addEventListener('pointerdown', (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              dom.draggable = false;
+              const startX = ev.clientX;
+              const startWidth =
+                currentNode.attrs.width || img.getBoundingClientRect().width || 320;
+              const maxWidth = getContainerMaxWidth();
+              let latestWidth = Math.round(startWidth);
+              dom.classList.add('is-resizing');
+
+              const onMove = (moveEv: PointerEvent) => {
+                const dx = moveEv.clientX - startX;
+                latestWidth = Math.max(48, Math.min(maxWidth, Math.round(startWidth + dx)));
+                applyVisualWidth(latestWidth);
+              };
+
+              const onUp = () => {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                dom.classList.remove('is-resizing');
+                dom.draggable = true;
+                commitWidth(latestWidth);
+              };
+
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
+            });
+
+            const applyNode = (n: typeof initialNode) => {
+              currentNode = n;
+              img.src = n.attrs.src || '';
+              img.alt = n.attrs.alt || '';
+              img.title = n.attrs.title || '';
+              applyVisualWidth(typeof n.attrs.width === 'number' ? n.attrs.width : null);
+            };
+
+            dom.appendChild(img);
+            dom.appendChild(toolbar);
+            dom.appendChild(handle);
+            applyNode(initialNode);
+
+            return {
+              dom,
+              update(updatedNode) {
+                if (updatedNode.type.name !== 'image') return false;
+                applyNode(updatedNode);
+                return true;
+              },
+              selectNode() {
+                dom.classList.add('is-selected');
+              },
+              deselectNode() {
+                dom.classList.remove('is-selected');
+              },
+              stopEvent(event) {
+                const target = event.target as HTMLElement | null;
+                return Boolean(
+                  target && (toolbar.contains(target) || handle.contains(target))
+                );
+              },
+              ignoreMutation() {
                 return true;
               },
             };
@@ -902,8 +1198,11 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               const latex = eqEl.getAttribute('data-latex') || node?.attrs?.latex || '';
               const displayMode = eqEl.getAttribute('data-display') !== 'false';
               const label = eqEl.getAttribute('data-label') || node?.attrs?.label || '';
+              const rawFracSize = eqEl.getAttribute('data-fraction-size') || node?.attrs?.fractionSize || '';
+              const fractionSize =
+                rawFracSize === 'normal' || rawFracSize === 'reduced' ? rawFracSize : undefined;
               latestCallbacks.current.onEditEquation(
-                { latex, displayMode, label },
+                { latex, displayMode, label, ...(fractionSize ? { fractionSize } : {}) },
                 Math.max(0, exactPos)
               );
               return true;
@@ -1191,11 +1490,24 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         if (!view) return;
         const fragDoc = parseHtmlToPmDoc(html);
         const { state, dispatch } = view;
-        // If single paragraph and inline insertion requested, unwrap inline content
-        if (fragDoc.childCount === 1 && fragDoc.firstChild?.type.name === 'paragraph') {
-          dispatch(state.tr.replaceSelectionWith(fragDoc.firstChild.content as any, false));
+        const firstChild = fragDoc.firstChild;
+        const isOnlyImagePara =
+          fragDoc.childCount === 1 &&
+          firstChild?.type.name === 'paragraph' &&
+          firstChild.childCount === 1 &&
+          firstChild.firstChild?.type.name === 'image';
+        // If single paragraph and inline insertion requested (except standalone image block), unwrap inline content
+        if (!isOnlyImagePara && fragDoc.childCount === 1 && firstChild?.type.name === 'paragraph') {
+          dispatch(state.tr.replaceSelectionWith(firstChild.content as any, false));
         } else {
-          dispatch(state.tr.replaceSelectionWith(fragDoc.content as any, false));
+          let tr = state.tr.replaceSelectionWith(fragDoc.content as any, false);
+          if (isOnlyImagePara && tr.selection.$to.pos >= tr.doc.content.size - 1) {
+            const emptyPara = scriptoriumSchema.nodes.paragraph.create();
+            const insertAt = tr.doc.content.size;
+            tr = tr.insert(insertAt, emptyPara);
+            tr = tr.setSelection(TextSelection.create(tr.doc, insertAt + 1));
+          }
+          dispatch(tr);
         }
         view.focus();
       },
@@ -1237,8 +1549,17 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           : scriptoriumSchema.nodes.equation_inline;
         const node = nodeType.create(
           spec.displayMode
-            ? { latex: spec.latex, label: spec.label, svgDataUrl }
-            : { latex: spec.latex, svgDataUrl }
+            ? {
+                latex: spec.latex,
+                label: spec.label,
+                svgDataUrl,
+                fractionSize: spec.fractionSize || '',
+              }
+            : {
+                latex: spec.latex,
+                svgDataUrl,
+                fractionSize: spec.fractionSize || '',
+              }
         );
         if (typeof editPos === 'number' && editPos >= 0) {
           const existing = view.state.doc.nodeAt(editPos);

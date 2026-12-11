@@ -1,4 +1,5 @@
 import React from 'react';
+import type { EquationFractionSize } from '../../types/editor';
 import {
   NARY_SYMBOLS,
   pathsEqual,
@@ -15,6 +16,8 @@ interface MathAstRendererProps {
   cursor: AstCursor;
   selection: AstSelection | null;
   focused: boolean;
+  interactive?: boolean;
+  fractionSize?: EquationFractionSize;
   onSelectCursor: (cursor: AstCursor) => void;
   onStartDragSelection?: (cursor: AstCursor) => void;
   onExtendDragSelection?: (cursor: AstCursor) => void;
@@ -153,6 +156,44 @@ function StretchyDelimiter({
       </svg>
     );
   }
+  if (delim === 'lfloor' || delim === 'rfloor') {
+    const isLeft = delim === 'lfloor';
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 10 40"
+        preserveAspectRatio="none"
+        className="self-stretch w-[0.42em] min-h-[1.25em] shrink-0 text-[#0F172A]"
+      >
+        <path
+          d={isLeft ? 'M 2.5 1.5 L 2.5 38.5 L 8.5 38.5' : 'M 7.5 1.5 L 7.5 38.5 L 1.5 38.5'}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+  if (delim === 'lceil' || delim === 'rceil') {
+    const isLeft = delim === 'lceil';
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 10 40"
+        preserveAspectRatio="none"
+        className="self-stretch w-[0.42em] min-h-[1.25em] shrink-0 text-[#0F172A]"
+      >
+        <path
+          d={isLeft ? 'M 8.5 1.5 L 2.5 1.5 L 2.5 38.5' : 'M 1.5 1.5 L 7.5 1.5 L 7.5 38.5'}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
   // Default parentheses '(' or ')'
   const isLeft = delim === '(' || (delim !== ')' && side === 'left');
   return (
@@ -192,6 +233,24 @@ function AccentOverlay({ kind }: { kind: AccentKind }) {
           <path d="M 2 5 L 24 5 M 19 1.5 L 25 5 L 19 8.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
+    case 'overrightarrow':
+      return (
+        <svg viewBox="0 0 60 10" preserveAspectRatio="none" className="w-full h-[0.34em] text-[#0F172A] mx-auto overflow-visible">
+          <path d="M 2 5 L 55 5 M 48 1.5 L 57 5 L 48 8.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      );
+    case 'overbrace':
+      return (
+        <svg viewBox="0 0 60 12" preserveAspectRatio="none" className="w-full h-[0.36em] text-[#0F172A] mx-auto overflow-visible">
+          <path d="M 1.5 11 C 1.5 6 7 6 15 6 L 24 6 C 27.5 6 29.5 3.5 30 1 C 30.5 3.5 32.5 6 36 6 L 45 6 C 53 6 58.5 6 58.5 11" fill="none" stroke="currentColor" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+        </svg>
+      );
+    case 'underbrace':
+      return (
+        <svg viewBox="0 0 60 12" preserveAspectRatio="none" className="w-full h-[0.36em] text-[#0F172A] mx-auto overflow-visible">
+          <path d="M 1.5 1 C 1.5 6 7 6 15 6 L 24 6 C 27.5 6 29.5 8.5 30 11 C 30.5 8.5 32.5 6 36 6 L 45 6 C 53 6 58.5 6 58.5 1" fill="none" stroke="currentColor" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+        </svg>
+      );
     case 'tilde':
       return (
         <svg viewBox="0 0 26 8" className="w-[0.95em] h-[0.28em] text-[#0F172A] mx-auto overflow-visible">
@@ -207,6 +266,9 @@ function AccentOverlay({ kind }: { kind: AccentKind }) {
           <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#0F172A]" />
         </span>
       );
+    case 'mathbf':
+    case 'mathcal':
+      return null;
   }
 }
 
@@ -222,6 +284,8 @@ function getMatrixBracketTokens(env: string): { left: string; right: string } {
       return { left: '{', right: '}' };
     case 'cases':
       return { left: '{', right: '' };
+    case 'aligned':
+      return { left: '', right: '' };
     default:
       return { left: '', right: '' };
   }
@@ -231,6 +295,8 @@ interface RowRenderContext {
   cursor: AstCursor;
   selection: AstSelection | null;
   focused: boolean;
+  interactive: boolean;
+  fractionSize: EquationFractionSize;
   onSelectCursor: (cursor: AstCursor) => void;
   onStartDragSelection?: (cursor: AstCursor) => void;
   onExtendDragSelection?: (cursor: AstCursor) => void;
@@ -244,9 +310,9 @@ const MathRowView: React.FC<{
   compact?: boolean;
   plainText?: boolean;
 }> = ({ row, path, ctx, placeholderLabel, compact = false, plainText = false }) => {
-  const isActiveSlot = pathsEqual(ctx.cursor.path, path);
+  const isActiveSlot = ctx.interactive && pathsEqual(ctx.cursor.path, path);
   const activeSel =
-    ctx.selection && pathsEqual(ctx.selection.path, path)
+    ctx.interactive && ctx.selection && pathsEqual(ctx.selection.path, path)
       ? {
           min: Math.min(ctx.selection.start, ctx.selection.end),
           max: Math.max(ctx.selection.start, ctx.selection.end),
@@ -254,6 +320,7 @@ const MathRowView: React.FC<{
       : null;
 
   const handleEmptySlotMouseDown = (e: React.MouseEvent) => {
+    if (!ctx.interactive) return;
     e.stopPropagation();
     e.preventDefault();
     const target: AstCursor = { path, offset: 0 };
@@ -261,24 +328,33 @@ const MathRowView: React.FC<{
     else ctx.onSelectCursor(target);
   };
 
+  const isNested = path.length > 0;
+
   if (row.length === 0) {
+    if (!ctx.interactive) {
+      return (
+        <span className="inline-flex items-center justify-center min-w-[0.9em] px-[2px] text-slate-400 select-none">
+          <span className="text-[0.68em] leading-none opacity-65">⬚</span>
+        </span>
+      );
+    }
     return (
       <span
         data-math-slot={path.map((s) => `${s.nodeId}:${s.slot}`).join('/') || 'root'}
         onMouseDown={handleEmptySlotMouseDown}
         className={`inline-flex items-center justify-center rounded-[4px] border border-dashed transition-colors cursor-text align-middle select-none ${
-          compact ? 'min-w-[0.95em] min-h-[1.05em] px-[3px]' : 'min-w-[1.15em] min-h-[1.3em] px-[4px]'
+          compact ? 'min-w-[1.12em] min-h-[1.15em] px-[4px]' : 'min-w-[1.32em] min-h-[1.36em] px-[5px]'
         } ${
           isActiveSlot
-            ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
-            : 'border-slate-300 bg-slate-50/70 text-slate-400 hover:border-[#60A5FA]'
+            ? 'border-[#2563EB] bg-[#DBEAFE]/70 text-[#2563EB] ring-1 ring-[#2563EB]/30'
+            : 'border-slate-400/75 bg-slate-100/80 text-slate-400 hover:border-[#3B82F6] hover:bg-[#EFF6FF]'
         }`}
         title={placeholderLabel || 'Clique para editar este espaço'}
       >
         {isActiveSlot && ctx.focused ? (
           <Caret visible />
         ) : (
-          <span className="text-[0.65em] leading-none opacity-65">⬚</span>
+          <span className="text-[0.68em] leading-none opacity-75">⬚</span>
         )}
       </span>
     );
@@ -287,8 +363,15 @@ const MathRowView: React.FC<{
   return (
     <span
       data-math-slot={path.map((s) => `${s.nodeId}:${s.slot}`).join('/') || 'root'}
-      className="inline-flex items-center flex-wrap sm:flex-nowrap leading-[1.2] cursor-text"
+      className={`inline-flex items-center leading-[1.2] transition-colors ${
+        ctx.interactive ? 'cursor-text' : 'pointer-events-none'
+      } ${isNested ? 'whitespace-nowrap' : 'flex-wrap sm:flex-nowrap'} ${
+        isActiveSlot && isNested
+          ? 'rounded-[3px] px-[2px] bg-[#DBEAFE]/55 outline outline-1 outline-dashed outline-[#3B82F6]'
+          : ''
+      }`}
       onMouseDown={(e) => {
+        if (!ctx.interactive) return;
         // Click inside slot padding defaults to end of this slot
         e.stopPropagation();
         e.preventDefault();
@@ -301,8 +384,14 @@ const MathRowView: React.FC<{
       {row.map((node, idx) => {
         const isSelected = activeSel !== null && idx >= activeSel.min && idx < activeSel.max;
         const showCaretAfter = isActiveSlot && ctx.cursor.offset === idx + 1;
+        const isActiveParentNode =
+          ctx.interactive &&
+          ctx.cursor.path.length > path.length &&
+          pathsEqual(ctx.cursor.path.slice(0, path.length), path) &&
+          ctx.cursor.path[path.length]?.nodeId === node.id;
 
         const handleNodeMouseDown = (e: React.MouseEvent<HTMLSpanElement>) => {
+          if (!ctx.interactive) return;
           e.stopPropagation();
           e.preventDefault();
           const rect = e.currentTarget.getBoundingClientRect();
@@ -313,19 +402,35 @@ const MathRowView: React.FC<{
         };
 
         const handleNodeMouseEnter = (e: React.MouseEvent<HTMLSpanElement>) => {
-          if (e.buttons !== 1 || !ctx.onExtendDragSelection) return;
+          if (!ctx.interactive || e.buttons !== 1 || !ctx.onExtendDragSelection) return;
           const rect = e.currentTarget.getBoundingClientRect();
           const placeBefore = e.clientX < rect.left + rect.width / 2;
           ctx.onExtendDragSelection({ path, offset: placeBefore ? idx : idx + 1 });
         };
+
+        const prevNode = idx > 0 ? row[idx - 1] : null;
+        const isPrevOpOrStart =
+          !prevNode ||
+          (prevNode.type === 'char' && BINARY_OR_RELATION_CHARS.has(prevNode.value)) ||
+          (prevNode.type === 'symbol' && BINARY_OR_RELATION_LATEX.has(prevNode.latex)) ||
+          prevNode.type === 'space';
+        const isUnarySign =
+          !plainText &&
+          node.type === 'char' &&
+          (node.value === '-' || node.value === '+') &&
+          isPrevOpOrStart;
 
         return (
           <React.Fragment key={node.id}>
             <span
               onMouseDown={handleNodeMouseDown}
               onMouseEnter={handleNodeMouseEnter}
-              className={`inline-flex items-center ${
-                isSelected ? 'bg-[#DBEAFE] text-[#1E3A8A] rounded-[2px]' : ''
+              className={`inline-flex items-center transition-colors ${
+                isSelected
+                  ? 'bg-[#DBEAFE] text-[#1E3A8A] rounded-[2px]'
+                  : isActiveParentNode
+                  ? 'rounded-[4px] outline outline-1 outline-dashed outline-[#93C5FD] bg-[#EFF6FF]/25'
+                  : ''
               }`}
             >
               <MathNodeView
@@ -333,6 +438,7 @@ const MathRowView: React.FC<{
                 path={path}
                 ctx={ctx}
                 plainText={plainText}
+                isUnarySign={isUnarySign}
               />
             </span>
             {showCaretAfter && <Caret visible={ctx.focused} />}
@@ -348,18 +454,45 @@ const MathNodeView: React.FC<{
   path: SlotPathSegment[];
   ctx: RowRenderContext;
   plainText?: boolean;
-}> = ({ node, path, ctx, plainText }) => {
+  isUnarySign?: boolean;
+}> = ({ node, path, ctx, plainText, isUnarySign }) => {
   switch (node.type) {
     case 'char': {
       const ch = node.value === '-' ? '−' : node.value;
       const isAlpha = !plainText && /^[A-Za-z]$/.test(node.value);
-      const isOp = !plainText && BINARY_OR_RELATION_CHARS.has(node.value);
+      const isOp = !plainText && !isUnarySign && BINARY_OR_RELATION_CHARS.has(node.value);
       return (
         <span
-          className={`${isAlpha ? 'italic' : 'not-italic'} ${isOp ? 'mx-[0.2em]' : ''}`}
+          className={`${isAlpha ? 'italic' : 'not-italic'} ${
+            isOp ? 'mx-[0.2em]' : isUnarySign ? 'ml-[0.04em] mr-0' : ''
+          }`}
         >
           {ch}
         </span>
+      );
+    }
+
+    case 'space': {
+      const wClass =
+        node.kind === 'qquad'
+          ? 'w-[1.9em]'
+          : node.kind === 'quad'
+          ? 'w-[1em]'
+          : node.kind === 'med'
+          ? 'w-[0.42em]'
+          : node.kind === 'thin'
+          ? 'w-[0.22em]'
+          : 'w-[0.38em]';
+      return (
+        <span
+          aria-label="Espaço"
+          data-math-space={node.kind}
+          className={`inline-block align-baseline select-none ${wClass} ${
+            ctx.interactive
+              ? 'h-[0.95em] rounded-[2px] border-b border-dotted border-slate-300/90 hover:bg-blue-50/70'
+              : ''
+          }`}
+        />
       );
     }
 
@@ -403,9 +536,10 @@ const MathNodeView: React.FC<{
       );
 
     case 'frac': {
+      const fracTextScale = ctx.fractionSize === 'normal' ? 'text-[1em]' : 'text-[0.76em]';
       const numEl = (
         <span className="inline-flex flex-col items-center align-middle mx-[0.15em]">
-          <span className="px-1 pb-[2px] text-[0.82em]">
+          <span className={`px-1 pb-[2px] ${fracTextScale}`}>
             <MathRowView
               row={node.num}
               path={[...path, { nodeId: node.id, slot: 'num' }]}
@@ -417,7 +551,7 @@ const MathNodeView: React.FC<{
           {!node.binom && (
             <span className="w-full min-w-[1.2em] h-[1.6px] bg-[#0F172A]" aria-hidden="true" />
           )}
-          <span className={`px-1 ${node.binom ? 'pt-[4px]' : 'pt-[3px]'} text-[0.82em]`}>
+          <span className={`px-1 ${node.binom ? 'pt-[4px]' : 'pt-[3px]'} ${fracTextScale}`}>
             <MathRowView
               row={node.den}
               path={[...path, { nodeId: node.id, slot: 'den' }]}
@@ -542,7 +676,12 @@ const MathNodeView: React.FC<{
 
     case 'nary': {
       const glyph = NARY_SYMBOLS[node.op];
-      const isIntegral = node.op === 'int' || node.op === 'iint' || node.op === 'oint';
+      const isIntegral =
+        node.op === 'int' ||
+        node.op === 'iint' ||
+        node.op === 'iiint' ||
+        node.op === 'oint' ||
+        node.op === 'oiint';
       if (isIntegral) {
         return (
           <span className="inline-flex items-center align-middle mx-[0.14em]">
@@ -627,17 +766,46 @@ const MathNodeView: React.FC<{
       );
 
     case 'accent': {
-      const isUnderline = node.kind === 'underline';
+      if (node.kind === 'mathbf' || node.kind === 'mathcal') {
+        const isBold = node.kind === 'mathbf';
+        return (
+          <span
+            className={`inline-flex items-center mx-[0.06em] ${
+              isBold ? 'font-bold not-italic' : 'italic tracking-wide'
+            }`}
+            style={isBold ? undefined : { fontFamily: "'Brush Script MT', 'Segoe Script', cursive, serif" }}
+          >
+            <MathRowView
+              row={node.body}
+              path={[...path, { nodeId: node.id, slot: 'body' }]}
+              ctx={ctx}
+              plainText={isBold}
+              placeholderLabel={isBold ? 'Vetor / Matriz negrito' : 'Símbolo caligráfico'}
+            />
+          </span>
+        );
+      }
+
+      const isBottom = node.kind === 'underline' || node.kind === 'underbrace';
+      const isBrace = node.kind === 'overbrace' || node.kind === 'underbrace';
       return (
         <span
-          className={`relative inline-flex items-center mx-[0.06em] ${
-            isUnderline ? 'pb-[0.16em]' : 'pt-[0.22em]'
+          className={`relative inline-flex items-center mx-[0.08em] ${
+            isBrace
+              ? isBottom
+                ? 'pb-[0.42em]'
+                : 'pt-[0.42em]'
+              : isBottom
+              ? 'pb-[0.18em]'
+              : 'pt-[0.16em]'
           }`}
         >
-          {!isUnderline && (
+          {!isBottom && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 right-0 top-[0.02em] flex justify-center"
+              className={`pointer-events-none absolute left-0 right-0 flex justify-center ${
+                isBrace ? 'top-[0.02em]' : 'top-[0.04em] pl-[0.08em]'
+              }`}
             >
               <AccentOverlay kind={node.kind} />
             </span>
@@ -650,7 +818,7 @@ const MathNodeView: React.FC<{
               placeholderLabel="Símbolo"
             />
           </span>
-          {isUnderline && (
+          {isBottom && (
             <span
               aria-hidden="true"
               className="pointer-events-none absolute left-0 right-0 bottom-0 flex justify-center"
@@ -682,41 +850,74 @@ const MathNodeView: React.FC<{
       const { left, right } = getMatrixBracketTokens(node.env);
       const cols = node.rows[0]?.length || 1;
       const isCases = node.env === 'cases';
+      const isAligned = node.env === 'aligned';
+      const isNotebookSystem = isCases && cols === 1;
       return (
-        <span className="inline-flex items-stretch align-middle mx-[0.16em]">
+        <span className="inline-flex items-stretch align-middle mx-[0.14em]">
           <StretchyDelimiter delim={left} side="left" />
           <span
-            className="grid gap-x-3 gap-y-1.5 px-2 py-1 items-center"
+            className={`grid items-center ${
+              isNotebookSystem
+                ? 'gap-y-1 pl-1.5 pr-1 py-0.5'
+                : isCases || isAligned
+                ? 'gap-x-3 gap-y-1 px-2 py-0.5'
+                : 'gap-x-3 gap-y-1.5 px-2 py-1'
+            }`}
             style={{
-              gridTemplateColumns: `repeat(${cols}, minmax(1.3em, auto))`,
+              gridTemplateColumns: `repeat(${cols}, minmax(${isNotebookSystem ? '1.2em' : '1.3em'}, auto))`,
             }}
           >
             {node.rows.map((rowArr, ri) =>
               rowArr.map((cell, ci) => {
                 const cellPath = [...path, { nodeId: node.id, slot: `cell:${ri}:${ci}` }];
-                const cellActive = pathsEqual(ctx.cursor.path, cellPath);
+                const cellActive = ctx.interactive && pathsEqual(ctx.cursor.path, cellPath);
+                const alignClass = isCases
+                  ? ci === 0
+                    ? 'justify-start'
+                    : 'justify-start text-[0.88em]'
+                  : isAligned
+                  ? ci === 0
+                    ? 'justify-end'
+                    : 'justify-start'
+                  : 'justify-center';
+                const borderStyle = !ctx.interactive
+                  ? 'border-transparent'
+                  : cellActive
+                  ? 'border-[#3B82F6] bg-[#EFF6FF]/75'
+                  : isNotebookSystem || isCases || isAligned
+                  ? 'border-transparent hover:border-slate-300/75'
+                  : 'border-slate-200/75 hover:border-slate-300';
                 return (
                   <span
                     key={`${ri}-${ci}`}
                     onMouseDown={(e) => {
+                      if (!ctx.interactive) return;
                       e.stopPropagation();
                       e.preventDefault();
                       ctx.onSelectCursor({ path: cellPath, offset: cell.length });
                     }}
-                    className={`inline-flex items-center ${
-                      isCases && ci === 0 ? 'justify-start' : isCases ? 'justify-start text-[0.86em]' : 'justify-center'
-                    } min-w-[1.3em] min-h-[1.35em] px-1 py-0.5 rounded border transition-colors ${
-                      cellActive
-                        ? 'border-[#93C5FD] bg-[#EFF6FF]/60'
-                        : 'border-slate-200/70 hover:border-slate-300'
-                    }`}
+                    className={`inline-flex items-center ${alignClass} min-w-[1.2em] ${
+                      isNotebookSystem ? 'min-h-[1.2em] px-1 py-[1px]' : 'min-h-[1.35em] px-1 py-0.5'
+                    } rounded border transition-colors ${borderStyle}`}
                   >
                     <MathRowView
                       row={cell}
                       path={cellPath}
                       ctx={ctx}
                       compact
-                      placeholderLabel={isCases ? (ci === 0 ? 'Caso' : 'Condição') : `L${ri + 1}C${ci + 1}`}
+                      placeholderLabel={
+                        isCases
+                          ? isNotebookSystem
+                            ? `${ri + 1}.ª equação`
+                            : ci === 0
+                            ? 'Expressão'
+                            : 'Condição'
+                          : isAligned
+                          ? ci === 0
+                            ? 'Lado esquerdo'
+                            : '= Lado direito'
+                          : `L${ri + 1}C${ci + 1}`
+                      }
                     />
                   </span>
                 );
@@ -735,6 +936,8 @@ export const MathAstRenderer: React.FC<MathAstRendererProps> = ({
   cursor,
   selection,
   focused,
+  interactive = true,
+  fractionSize = 'reduced',
   onSelectCursor,
   onStartDragSelection,
   onExtendDragSelection,
@@ -743,13 +946,15 @@ export const MathAstRenderer: React.FC<MathAstRendererProps> = ({
     cursor,
     selection,
     focused,
+    interactive,
+    fractionSize,
     onSelectCursor,
     onStartDragSelection,
     onExtendDragSelection,
   };
 
   if (root.length === 0) {
-    const isRootActive = cursor.path.length === 0;
+    const isRootActive = interactive && cursor.path.length === 0;
     return (
       <span
         onMouseDown={(e) => {

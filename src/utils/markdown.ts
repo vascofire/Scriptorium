@@ -235,8 +235,12 @@ function renderInlineMarkdown(text: string): string {
     return `@@CODE_${idx}@@`;
   });
 
-  // Images ![alt](url)
-  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt, url) => {
+  // Images ![alt](url) or ![alt](url){width=420}
+  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)(?:\{width=(\d+)(?:px)?\})?/g, (_m, alt, url, widthStr) => {
+    const wNum = widthStr ? parseInt(widthStr, 10) : NaN;
+    if (Number.isFinite(wNum) && wNum >= 40) {
+      return `<img src="${url}" alt="${alt}" data-width="${wNum}" style="width: ${wNum}px; height: auto;" />`;
+    }
     return `<img src="${url}" alt="${alt}" />`;
   });
 
@@ -773,7 +777,14 @@ function inlineNodeToMd(node: Node): string {
     case 'img': {
       const src = el.getAttribute('src') || '';
       const alt = el.getAttribute('alt') || '';
-      return src ? `![${alt}](${src})` : '';
+      const rawW =
+        el.getAttribute('data-width') ||
+        el.getAttribute('width') ||
+        (el as HTMLElement).style?.width ||
+        '';
+      const wNum = parseInt(String(rawW).replace(/[^0-9]/g, ''), 10);
+      const wSuffix = Number.isFinite(wNum) && wNum >= 40 ? `{width=${wNum}}` : '';
+      return src ? `![${alt}](${src})${wSuffix}` : '';
     }
     case 'sub':
       return `<sub>${inlineChildrenToMd(el)}</sub>`;
@@ -1109,8 +1120,15 @@ function stripInlineTagsToMd(s: string): string {
   out = out.replace(/<u[^>]*>([\s\S]*?)<\/u>/gi, '__$1__');
   out = out.replace(/<(del|s|strike)[^>]*>([\s\S]*?)<\/\1>/gi, '~~$2~~');
   out = out.replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, '`$1`');
-  out = out.replace(/<img[^>]*src="([^"]*)"[^>]*alt="([^"]*)"[^>]*\/?>/gi, '![$2]($1)');
-  out = out.replace(/<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"[^>]*\/?>/gi, '![$1]($2)');
+  out = out.replace(/<img\b([^>]*)\/?>/gi, (full, attrs: string) => {
+    const srcM = /src="([^"]*)"/i.exec(attrs);
+    if (!srcM) return full;
+    const altM = /alt="([^"]*)"/i.exec(attrs);
+    const wM = /(?:data-width|width)="(\d+)"|width:\s*(\d+)px/i.exec(attrs);
+    const wNum = wM ? parseInt(wM[1] || wM[2], 10) : NaN;
+    const wSuffix = Number.isFinite(wNum) && wNum >= 40 ? `{width=${wNum}}` : '';
+    return `![${altM ? altM[1] : ''}](${srcM[1]})${wSuffix}`;
+  });
   out = out.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)');
   out = out.replace(/<[^>]+>/g, '');
   out = out

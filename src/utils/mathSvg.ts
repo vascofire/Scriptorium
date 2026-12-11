@@ -1,3 +1,4 @@
+import type { EquationFractionSize } from '../types/editor';
 import { svgToDataUrl } from './svgUtil';
 import { liteAdaptor } from 'mathjax-full/js/adaptors/liteAdaptor.js';
 import { RegisterHTMLHandler } from 'mathjax-full/js/handlers/html.js';
@@ -22,10 +23,23 @@ export interface RenderedEquationSvg {
   error?: string;
 }
 
-export function renderLatexToSvg(latex: string, displayMode = true): RenderedEquationSvg {
+export function applyFractionSizeToLatex(
+  latex: string,
+  fractionSize: EquationFractionSize = 'reduced'
+): string {
+  const replacement = fractionSize === 'normal' ? '\\dfrac' : '\\tfrac';
+  return latex.replace(/\\(?:d|t)?frac(?![A-Za-z])/g, replacement);
+}
+
+export function renderLatexToSvg(
+  latex: string,
+  displayMode = true,
+  fractionSize: EquationFractionSize = 'reduced'
+): RenderedEquationSvg {
   const cleanLatex = (latex || '').trim() || 'x';
+  const styledLatex = applyFractionSizeToLatex(cleanLatex, fractionSize);
   try {
-    const node = mathDocument.convert(cleanLatex, { display: displayMode });
+    const node = mathDocument.convert(styledLatex, { display: displayMode });
     let svgHtml = adaptor.innerHTML(node);
     // Ensure explicit xmlns so SVG renders reliably inside <img> and DOCX rasterizer
     if (!svgHtml.includes('xmlns=')) {

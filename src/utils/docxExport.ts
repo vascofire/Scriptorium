@@ -1376,6 +1376,55 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         continue;
       }
 
+      const imgsInEl = Array.from(el.querySelectorAll('img[src]'));
+      if (imgsInEl.length > 0 && !(el.textContent || '').trim()) {
+        prevWasHeading = false;
+        for (const imgEl of imgsInEl) {
+          const imgSrc = imgEl.getAttribute('src') || '';
+          const rawW =
+            imgEl.getAttribute('data-width') ||
+            imgEl.getAttribute('width') ||
+            (imgEl as HTMLElement).style?.width ||
+            '';
+          const parsedW = parseInt(String(rawW).replace(/[^0-9]/g, ''), 10);
+          const targetW = Number.isFinite(parsedW) && parsedW >= 40 ? Math.min(540, parsedW) : 460;
+          if (imgSrc.startsWith('data:image/')) {
+            const png = await dataUrlToPngBytes(imgSrc, targetW);
+            if (png) {
+              bodyChildren.push(
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 120, after: 120 },
+                  children: [
+                    new ImageRun({
+                      data: png.bytes,
+                      transformation: { width: png.width, height: png.height },
+                      type: 'png',
+                    }),
+                  ],
+                })
+              );
+              continue;
+            }
+          }
+          const altTxt = imgEl.getAttribute('alt') || 'Imagem';
+          bodyChildren.push(
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [
+                new TextRun({
+                  text: `[Imagem: ${altTxt}]`,
+                  italics: true,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+          );
+        }
+        continue;
+      }
+
       // Default paragraph
       const pAttrs = readElementPrecision(el);
       const effTrackingEm = pAttrs.letterSpacingEm ?? profile.typography.bodyLetterSpacingEm ?? 0;

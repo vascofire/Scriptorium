@@ -1,7 +1,50 @@
-export type NaryOpKind = 'sum' | 'prod' | 'int' | 'iint' | 'oint' | 'bigcup' | 'bigcap';
-export type AccentKind = 'bar' | 'hat' | 'vec' | 'tilde' | 'dot' | 'ddot' | 'overline' | 'underline';
-export type MatrixEnvKind = 'pmatrix' | 'bmatrix' | 'vmatrix' | 'Bmatrix' | 'matrix' | 'cases';
-export type DelimPairKind = 'paren' | 'bracket' | 'brace' | 'abs' | 'norm' | 'angle' | 'eval';
+export type NaryOpKind =
+  | 'sum'
+  | 'prod'
+  | 'coprod'
+  | 'int'
+  | 'iint'
+  | 'iiint'
+  | 'oint'
+  | 'oiint'
+  | 'bigcup'
+  | 'bigcap'
+  | 'bigvee'
+  | 'bigwedge'
+  | 'bigoplus'
+  | 'bigotimes';
+export type AccentKind =
+  | 'bar'
+  | 'hat'
+  | 'vec'
+  | 'overrightarrow'
+  | 'tilde'
+  | 'dot'
+  | 'ddot'
+  | 'overline'
+  | 'underline'
+  | 'overbrace'
+  | 'underbrace'
+  | 'mathbf'
+  | 'mathcal';
+export type MatrixEnvKind =
+  | 'pmatrix'
+  | 'bmatrix'
+  | 'vmatrix'
+  | 'Bmatrix'
+  | 'matrix'
+  | 'cases'
+  | 'aligned';
+export type DelimPairKind =
+  | 'paren'
+  | 'bracket'
+  | 'brace'
+  | 'abs'
+  | 'norm'
+  | 'angle'
+  | 'floor'
+  | 'ceil'
+  | 'eval';
 
 export interface SlotPathSegment {
   nodeId: string;
@@ -19,8 +62,11 @@ export interface AstSelection {
   end: number;
 }
 
+export type MathSpaceKind = 'space' | 'thin' | 'med' | 'quad' | 'qquad';
+
 export type MathNode =
   | { id: string; type: 'char'; value: string }
+  | { id: string; type: 'space'; kind: MathSpaceKind }
   | { id: string; type: 'symbol'; display: string; latex: string }
   | { id: string; type: 'func'; name: string }
   | { id: string; type: 'frac'; num: MathRow; den: MathRow; binom?: boolean }
@@ -47,40 +93,53 @@ export interface SymbolDef {
   latex: string;
   title: string;
   category: 'basic' | 'greek' | 'relations' | 'sets' | 'stats';
+  keywords?: string;
 }
 
 export const MATH_SYMBOLS: SymbolDef[] = [
   // Basic / Operators
-  { display: '+', latex: '+', title: 'Mais', category: 'basic' },
-  { display: '−', latex: '-', title: 'Menos', category: 'basic' },
-  { display: '±', latex: '\\pm', title: 'Mais ou menos', category: 'basic' },
+  { display: '+', latex: '+', title: 'Mais', category: 'basic', keywords: 'soma adicao mais' },
+  { display: '−', latex: '-', title: 'Menos', category: 'basic', keywords: 'subtracao menos' },
+  { display: '±', latex: '\\pm', title: 'Mais ou menos', category: 'basic', keywords: 'erro tolerancia' },
   { display: '∓', latex: '\\mp', title: 'Menos ou mais', category: 'basic' },
-  { display: '×', latex: '\\times', title: 'Multiplicação', category: 'basic' },
-  { display: '÷', latex: '\\div', title: 'Divisão', category: 'basic' },
-  { display: '·', latex: '\\cdot', title: 'Produto escalar', category: 'basic' },
-  { display: '∞', latex: '\\infty', title: 'Infinito', category: 'basic' },
-  { display: '∂', latex: '\\partial', title: 'Derivada parcial', category: 'basic' },
-  { display: '∇', latex: '\\nabla', title: 'Nabla / Gradiente', category: 'basic' },
-  { display: '°', latex: '^{\\circ}', title: 'Graus', category: 'basic' },
-  { display: '⋯', latex: '\\cdots', title: 'Reticências centradas', category: 'basic' },
-  { display: '…', latex: '\\ldots', title: 'Reticências na base', category: 'basic' },
+  { display: '×', latex: '\\times', title: 'Multiplicação', category: 'basic', keywords: 'vezes produto cartesiano' },
+  { display: '÷', latex: '\\div', title: 'Divisão', category: 'basic', keywords: 'dividir' },
+  { display: '·', latex: '\\cdot', title: 'Produto escalar', category: 'basic', keywords: 'ponto multiplicacao' },
+  { display: '∘', latex: '\\circ', title: 'Composição de funções', category: 'basic', keywords: 'composta circulo' },
+  { display: '∗', latex: '\\ast', title: 'Convolução / Asterisco', category: 'basic' },
+  { display: '∞', latex: '\\infty', title: 'Infinito', category: 'basic', keywords: 'limite infinito' },
+  { display: '∂', latex: '\\partial', title: 'Derivada parcial', category: 'basic', keywords: 'parcial derivada' },
+  { display: '∇', latex: '\\nabla', title: 'Nabla / Gradiente', category: 'basic', keywords: 'gradiente divergente rotacional' },
+  { display: '°', latex: '^{\\circ}', title: 'Graus', category: 'basic', keywords: 'angulo temperatura' },
+  { display: '⋯', latex: '\\cdots', title: 'Reticências centradas', category: 'basic', keywords: 'pontos' },
+  { display: '…', latex: '\\ldots', title: 'Reticências na base', category: 'basic', keywords: 'pontos' },
+  { display: '⋮', latex: '\\vdots', title: 'Reticências verticais', category: 'basic', keywords: 'matriz pontos' },
+  { display: '⋱', latex: '\\ddots', title: 'Reticências diagonais', category: 'basic', keywords: 'matriz pontos' },
 
   // Relations & Arrows
-  { display: '=', latex: '=', title: 'Igual', category: 'relations' },
-  { display: '≠', latex: '\\neq', title: 'Diferente', category: 'relations' },
+  { display: '=', latex: '=', title: 'Igual', category: 'relations', keywords: 'igualdade' },
+  { display: '≠', latex: '\\neq', title: 'Diferente', category: 'relations', keywords: 'nao igual diferente' },
   { display: '<', latex: '<', title: 'Menor que', category: 'relations' },
   { display: '>', latex: '>', title: 'Maior que', category: 'relations' },
   { display: '≤', latex: '\\leq', title: 'Menor ou igual', category: 'relations' },
   { display: '≥', latex: '\\geq', title: 'Maior ou igual', category: 'relations' },
-  { display: '≈', latex: '\\approx', title: 'Aproximadamente igual', category: 'relations' },
-  { display: '≡', latex: '\\equiv', title: 'Equivalente / Idêntico', category: 'relations' },
+  { display: '≪', latex: '\\ll', title: 'Muito menor que', category: 'relations' },
+  { display: '≫', latex: '\\gg', title: 'Muito maior que', category: 'relations' },
+  { display: '≈', latex: '\\approx', title: 'Aproximadamente igual', category: 'relations', keywords: 'aproximacao' },
+  { display: '≡', latex: '\\equiv', title: 'Equivalente / Idêntico', category: 'relations', keywords: 'congruente identico' },
+  { display: '≢', latex: '\\not\\equiv', title: 'Não equivalente', category: 'relations' },
+  { display: '∼', latex: '\\sim', title: 'Distribui-se como / Similar', category: 'relations', keywords: 'distribuicao semelhante' },
+  { display: '≃', latex: '\\simeq', title: 'Assintoticamente igual', category: 'relations' },
+  { display: '≅', latex: '\\cong', title: 'Congruente / Isomorfo', category: 'relations' },
   { display: '∝', latex: '\\propto', title: 'Proporcional a', category: 'relations' },
-  { display: '→', latex: '\\to', title: 'Seta / converge para', category: 'relations' },
+  { display: '→', latex: '\\to', title: 'Seta / converge para', category: 'relations', keywords: 'limite tende para seta' },
   { display: '←', latex: '\\leftarrow', title: 'Seta esquerda', category: 'relations' },
   { display: '↔', latex: '\\leftrightarrow', title: 'Equivalência direcional', category: 'relations' },
-  { display: '⇒', latex: '\\Rightarrow', title: 'Implica', category: 'relations' },
-  { display: '⇔', latex: '\\Leftrightarrow', title: 'Se e só se', category: 'relations' },
-  { display: '↦', latex: '\\mapsto', title: 'Mapeia para', category: 'relations' },
+  { display: '⇒', latex: '\\Rightarrow', title: 'Implica', category: 'relations', keywords: 'implicacao se entao' },
+  { display: '⇐', latex: '\\Leftarrow', title: 'Implicado por', category: 'relations' },
+  { display: '⇔', latex: '\\Leftrightarrow', title: 'Se e só se', category: 'relations', keywords: 'biimplicacao equivalencia' },
+  { display: '↦', latex: '\\mapsto', title: 'Mapeia para', category: 'relations', keywords: 'funcao aplica' },
+  { display: '⟶', latex: '\\longrightarrow', title: 'Seta longa direita', category: 'relations' },
 
   // Greek lowercase & uppercase
   { display: 'α', latex: '\\alpha', title: 'Alfa (alpha)', category: 'greek' },
@@ -91,56 +150,78 @@ export const MATH_SYMBOLS: SymbolDef[] = [
   { display: 'ζ', latex: '\\zeta', title: 'Zeta (zeta)', category: 'greek' },
   { display: 'η', latex: '\\eta', title: 'Eta (eta)', category: 'greek' },
   { display: 'θ', latex: '\\theta', title: 'Teta (theta)', category: 'greek' },
+  { display: 'ϑ', latex: '\\vartheta', title: 'Teta variante (vartheta)', category: 'greek' },
+  { display: 'ι', latex: '\\iota', title: 'Iota (iota)', category: 'greek' },
   { display: 'κ', latex: '\\kappa', title: 'Kapa (kappa)', category: 'greek' },
   { display: 'λ', latex: '\\lambda', title: 'Lambda (lambda)', category: 'greek' },
-  { display: 'μ', latex: '\\mu', title: 'Mu (mu)', category: 'greek' },
+  { display: 'μ', latex: '\\mu', title: 'Mu / Média (mu)', category: 'greek', keywords: 'media populacional' },
   { display: 'ν', latex: '\\nu', title: 'Nu (nu)', category: 'greek' },
   { display: 'ξ', latex: '\\xi', title: 'Xi (xi)', category: 'greek' },
   { display: 'π', latex: '\\pi', title: 'Pi (pi)', category: 'greek' },
-  { display: 'ρ', latex: '\\rho', title: 'Ró (rho)', category: 'greek' },
-  { display: 'σ', latex: '\\sigma', title: 'Sigma (sigma)', category: 'greek' },
+  { display: 'ρ', latex: '\\rho', title: 'Ró / Correlação (rho)', category: 'greek', keywords: 'correlacao densidade' },
+  { display: 'σ', latex: '\\sigma', title: 'Sigma / Desvio padrão (sigma)', category: 'greek', keywords: 'desvio padrao' },
   { display: 'τ', latex: '\\tau', title: 'Tau (tau)', category: 'greek' },
+  { display: 'υ', latex: '\\upsilon', title: 'Ípsilon (upsilon)', category: 'greek' },
   { display: 'φ', latex: '\\phi', title: 'Fi (phi)', category: 'greek' },
-  { display: 'χ', latex: '\\chi', title: 'Qui (chi)', category: 'greek' },
+  { display: 'ϕ', latex: '\\varphi', title: 'Fi variante (varphi)', category: 'greek' },
+  { display: 'χ', latex: '\\chi', title: 'Qui (chi)', category: 'greek', keywords: 'qui-quadrado' },
   { display: 'ψ', latex: '\\psi', title: 'Psi (psi)', category: 'greek' },
   { display: 'ω', latex: '\\omega', title: 'Ómega (omega)', category: 'greek' },
   { display: 'Γ', latex: '\\Gamma', title: 'Gama maiúscula (Gamma)', category: 'greek' },
-  { display: 'Δ', latex: '\\Delta', title: 'Delta maiúscula (Delta)', category: 'greek' },
+  { display: 'Δ', latex: '\\Delta', title: 'Delta maiúscula / Variação (Delta)', category: 'greek', keywords: 'variacao diferenca' },
   { display: 'Θ', latex: '\\Theta', title: 'Teta maiúscula (Theta)', category: 'greek' },
   { display: 'Λ', latex: '\\Lambda', title: 'Lambda maiúscula (Lambda)', category: 'greek' },
+  { display: 'Ξ', latex: '\\Xi', title: 'Xi maiúscula (Xi)', category: 'greek' },
+  { display: 'Π', latex: '\\Pi', title: 'Pi maiúscula (Pi)', category: 'greek' },
   { display: 'Σ', latex: '\\Sigma', title: 'Sigma maiúscula (Sigma)', category: 'greek' },
   { display: 'Φ', latex: '\\Phi', title: 'Fi maiúscula (Phi)', category: 'greek' },
   { display: 'Ψ', latex: '\\Psi', title: 'Psi maiúscula (Psi)', category: 'greek' },
   { display: 'Ω', latex: '\\Omega', title: 'Ómega maiúscula (Omega)', category: 'greek' },
 
   // Sets & Logic
-  { display: '∈', latex: '\\in', title: 'Pertence a', category: 'sets' },
+  { display: '∈', latex: '\\in', title: 'Pertence a', category: 'sets', keywords: 'elemento conjunto' },
   { display: '∉', latex: '\\notin', title: 'Não pertence a', category: 'sets' },
   { display: '⊂', latex: '\\subset', title: 'Subconjunto próprio', category: 'sets' },
-  { display: '⊆', latex: '\\subseteq', title: 'Subconjunto', category: 'sets' },
+  { display: '⊆', latex: '\\subseteq', title: 'Subconjunto ou igual', category: 'sets' },
+  { display: '⊃', latex: '\\supset', title: 'Superconjunto próprio', category: 'sets' },
+  { display: '⊇', latex: '\\supseteq', title: 'Superconjunto ou igual', category: 'sets' },
   { display: '∪', latex: '\\cup', title: 'União', category: 'sets' },
   { display: '∩', latex: '\\cap', title: 'Interseção', category: 'sets' },
-  { display: '∅', latex: '\\emptyset', title: 'Conjunto vazio', category: 'sets' },
-  { display: '∀', latex: '\\forall', title: 'Para todo (quantificador universal)', category: 'sets' },
+  { display: '∖', latex: '\\setminus', title: 'Diferença de conjuntos', category: 'sets' },
+  { display: '∅', latex: '\\emptyset', title: 'Conjunto vazio', category: 'sets', keywords: 'nulo vazio' },
+  { display: '∀', latex: '\\forall', title: 'Para todo (quantificador universal)', category: 'sets', keywords: 'qualquer todo' },
   { display: '∃', latex: '\\exists', title: 'Existe (quantificador existencial)', category: 'sets' },
+  { display: '∄', latex: '\\nexists', title: 'Não existe', category: 'sets' },
   { display: '¬', latex: '\\neg', title: 'Negação lógica', category: 'sets' },
-  { display: '∧', latex: '\\land', title: 'Conjunção (E)', category: 'sets' },
-  { display: '∨', latex: '\\lor', title: 'Disjunção (OU)', category: 'sets' },
-  { display: 'ℝ', latex: '\\mathbb{R}', title: 'Números Reais', category: 'sets' },
-  { display: 'ℕ', latex: '\\mathbb{N}', title: 'Números Naturais', category: 'sets' },
-  { display: 'ℤ', latex: '\\mathbb{Z}', title: 'Números Inteiros', category: 'sets' },
-  { display: 'ℚ', latex: '\\mathbb{Q}', title: 'Números Racionais', category: 'sets' },
-  { display: 'ℂ', latex: '\\mathbb{C}', title: 'Números Complexos', category: 'sets' },
+  { display: '∧', latex: '\\land', title: 'Conjunção (E lógico)', category: 'sets' },
+  { display: '∨', latex: '\\lor', title: 'Disjunção (OU lógico)', category: 'sets' },
+  { display: '∴', latex: '\\therefore', title: 'Portanto', category: 'sets', keywords: 'conclusao logo' },
+  { display: '∵', latex: '\\because', title: 'Porque / Uma vez que', category: 'sets' },
+  { display: '⊢', latex: '\\vdash', title: 'Deduz / Prova', category: 'sets' },
+  { display: '⊨', latex: '\\models', title: 'Satisfaz / Implica semanticamente', category: 'sets' },
+  { display: 'ℝ', latex: '\\mathbb{R}', title: 'Números Reais', category: 'sets', keywords: 'conjunto reais' },
+  { display: 'ℕ', latex: '\\mathbb{N}', title: 'Números Naturais', category: 'sets', keywords: 'conjunto naturais' },
+  { display: 'ℤ', latex: '\\mathbb{Z}', title: 'Números Inteiros', category: 'sets', keywords: 'conjunto inteiros' },
+  { display: 'ℚ', latex: '\\mathbb{Q}', title: 'Números Racionais', category: 'sets', keywords: 'conjunto racionais' },
+  { display: 'ℂ', latex: '\\mathbb{C}', title: 'Números Complexos', category: 'sets', keywords: 'conjunto complexos' },
+  { display: 'ℙ', latex: '\\mathbb{P}', title: 'Probabilidade / Primos', category: 'sets', keywords: 'probabilidade' },
+  { display: '𝔼', latex: '\\mathbb{E}', title: 'Valor Esperado / Esperança', category: 'sets', keywords: 'esperanca media' },
 
-  // Physics & Stats extras
+  // Physics, Geometry & Stats extras
   { display: 'ℏ', latex: '\\hbar', title: 'Constante de Planck reduzida', category: 'stats' },
+  { display: 'ℓ', latex: '\\ell', title: 'Ele cursivo', category: 'stats' },
   { display: '′', latex: "'", title: 'Linha / Derivada', category: 'stats' },
-  { display: '⊥', latex: '\\perp', title: 'Perpendicular / Ortogonal', category: 'stats' },
+  { display: '⊥', latex: '\\perp', title: 'Perpendicular / Ortogonal', category: 'stats', keywords: 'independente ortogonal' },
   { display: '∥', latex: '\\parallel', title: 'Paralelo', category: 'stats' },
+  { display: '∠', latex: '\\angle', title: 'Ângulo', category: 'stats' },
+  { display: '△', latex: '\\triangle', title: 'Triângulo / Laplaciano', category: 'stats' },
   { display: '⊗', latex: '\\otimes', title: 'Produto tensorial', category: 'stats' },
   { display: '⊕', latex: '\\oplus', title: 'Soma direta', category: 'stats' },
   { display: '⟨', latex: '\\langle', title: 'Bra esquerdo', category: 'stats' },
   { display: '⟩', latex: '\\rangle', title: 'Ket direito', category: 'stats' },
+  { display: '†', latex: '\\dagger', title: 'Adjunto / Hermitiano', category: 'stats' },
+  { display: 'ℜ', latex: '\\Re', title: 'Parte real', category: 'stats' },
+  { display: 'ℑ', latex: '\\Im', title: 'Parte imaginária', category: 'stats' },
 ];
 
 const LATEX_TO_SYMBOL = new Map<string, SymbolDef>();
@@ -154,25 +235,11 @@ const SYMBOL_ALIASES: Record<string, SymbolDef> = {
   '\\ne': LATEX_TO_SYMBOL.get('\\neq')!,
   '\\rightarrow': LATEX_TO_SYMBOL.get('\\to')!,
   '\\epsilon': { display: 'ϵ', latex: '\\epsilon', title: 'Épsilon', category: 'greek' },
-  '\\varphi': { display: 'φ', latex: '\\varphi', title: 'Fi variante', category: 'greek' },
-  '\\vartheta': { display: 'ϑ', latex: '\\vartheta', title: 'Teta variante', category: 'greek' },
-  '\\varrho': { display: 'ϱ', latex: '\\varrho', title: 'Ró variante', category: 'greek' },
-  '\\iota': { display: 'ι', latex: '\\iota', title: 'Iota', category: 'greek' },
-  '\\upsilon': { display: 'υ', latex: '\\upsilon', title: 'Ípsilon', category: 'greek' },
-  '\\Pi': { display: 'Π', latex: '\\Pi', title: 'Pi maiúscula', category: 'greek' },
-  '\\Xi': { display: 'Ξ', latex: '\\Xi', title: 'Xi maiúscula', category: 'greek' },
   '\\Upsilon': { display: 'Υ', latex: '\\Upsilon', title: 'Ípsilon maiúscula', category: 'greek' },
-  '\\supset': { display: '⊃', latex: '\\supset', title: 'Superconjunto', category: 'sets' },
-  '\\supseteq': { display: '⊇', latex: '\\supseteq', title: 'Superconjunto ou igual', category: 'sets' },
-  '\\sim': { display: '∼', latex: '\\sim', title: 'Distribui-se como / Similar', category: 'relations' },
-  '\\simeq': { display: '≃', latex: '\\simeq', title: 'Assintoticamente igual', category: 'relations' },
-  '\\cong': { display: '≅', latex: '\\cong', title: 'Congruente', category: 'relations' },
-  '\\angle': { display: '∠', latex: '\\angle', title: 'Ângulo', category: 'stats' },
-  '\\triangle': { display: '△', latex: '\\triangle', title: 'Triângulo', category: 'stats' },
-  '\\dagger': { display: '†', latex: '\\dagger', title: 'Adjunto / Cruz', category: 'stats' },
-  '\\ell': { display: 'ℓ', latex: '\\ell', title: 'Ele cursivo', category: 'stats' },
-  '\\Re': { display: 'ℜ', latex: '\\Re', title: 'Parte real', category: 'sets' },
-  '\\Im': { display: 'ℑ', latex: '\\Im', title: 'Parte imaginária', category: 'sets' },
+  '\\star': { display: '⋆', latex: '\\star', title: 'Estrela', category: 'basic' },
+  '\\bullet': { display: '•', latex: '\\bullet', title: 'Ponto cheio', category: 'basic' },
+  '\\aleph': { display: 'ℵ', latex: '\\aleph', title: 'Alef', category: 'sets' },
+  '\\top': { display: '⊤', latex: '\\top', title: 'Transposta / Verdadeiro', category: 'stats' },
 };
 
 export function findSymbolByCommand(cmdWithSlash: string): SymbolDef | null {
@@ -199,6 +266,8 @@ export const KNOWN_FUNCTIONS = new Set([
   'min',
   'sup',
   'inf',
+  'argmax',
+  'argmin',
   'det',
   'dim',
   'arg',
@@ -210,11 +279,18 @@ export const KNOWN_FUNCTIONS = new Set([
 export const NARY_SYMBOLS: Record<NaryOpKind, string> = {
   sum: '∑',
   prod: '∏',
+  coprod: '∐',
   int: '∫',
   iint: '∬',
+  iiint: '∭',
   oint: '∮',
+  oiint: '∯',
   bigcup: '⋃',
   bigcap: '⋂',
+  bigvee: '⋁',
+  bigwedge: '⋀',
+  bigoplus: '⨁',
+  bigotimes: '⨂',
 };
 
 export function makeChars(text: string): MathRow {
@@ -237,6 +313,7 @@ export function cloneAstRow(row: MathRow): MathRow {
 export function cloneAstNode(node: MathNode): MathNode {
   switch (node.type) {
     case 'char':
+    case 'space':
     case 'symbol':
     case 'func':
     case 'raw':
@@ -318,6 +395,17 @@ function isOperatorOrRelation(node: MathNode): boolean {
 }
 
 export function serializeAstToLatex(row: MathRow): string {
+  const isUnarySign = (idx: number): boolean => {
+    const cur = row[idx];
+    if (!cur || cur.type !== 'char' || (cur.value !== '-' && cur.value !== '+')) return false;
+    if (idx === 0) return true;
+    const prevNode = row[idx - 1];
+    return (
+      isOperatorOrRelation(prevNode) ||
+      (prevNode.type === 'char' && ['(', '[', '{'].includes(prevNode.value))
+    );
+  };
+
   const parts: string[] = [];
   for (let i = 0; i < row.length; i++) {
     const node = row[i];
@@ -342,22 +430,45 @@ export function serializeAstToLatex(row: MathRow): string {
       } else if (
         prev &&
         isOperatorOrRelation(prev) &&
+        !isUnarySign(i - 1) &&
         !prevStr.endsWith(' ')
       ) {
         parts.push(' ');
-      } else if (isOperatorOrRelation(node) && !prevStr.endsWith(' ')) {
+      } else if (
+        isOperatorOrRelation(node) &&
+        !prevStr.endsWith(' ') &&
+        prev?.type !== 'space'
+      ) {
         parts.push(' ');
       }
     }
     parts.push(part);
   }
-  return parts.join('').replace(/\s{2,}/g, ' ').trim();
+  const joined = parts.join('').replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+/, '');
+  return joined.replace(/([ \t]+)$/, (_m, _ws, offset: number) => {
+    let bs = 0;
+    for (let k = offset - 1; k >= 0 && joined[k] === '\\'; k--) bs++;
+    return bs % 2 === 1 ? ' ' : '';
+  });
 }
 
 function serializeNodeToLatex(node: MathNode): string {
   switch (node.type) {
     case 'char':
       return node.value;
+    case 'space':
+      switch (node.kind) {
+        case 'thin':
+          return '\\,';
+        case 'med':
+          return '\\;';
+        case 'quad':
+          return '\\quad';
+        case 'qquad':
+          return '\\qquad';
+        default:
+          return '\\ ';
+      }
     case 'symbol':
       return node.latex;
     case 'func':
@@ -410,7 +521,12 @@ function serializeNodeToLatex(node: MathNode): string {
     }
     case 'matrix': {
       const rowStrs = node.rows.map((r) =>
-        r.map((cell) => serializeAstToLatex(cell) || (node.env === 'cases' ? '' : '\\square')).join(' & ')
+        r
+          .map((cell) =>
+            serializeAstToLatex(cell) ||
+            (node.env === 'cases' || node.env === 'aligned' ? '' : '\\square')
+          )
+          .join(' & ')
       );
       return `\\begin{${node.env}} ${rowStrs.join(' \\\\ ')} \\end{${node.env}}`;
     }
@@ -432,6 +548,10 @@ function mapDelimToLatex(delim: string, side: 'left' | 'right'): string {
   if (delim === '||') return '\\|';
   if (delim === 'langle') return '\\langle';
   if (delim === 'rangle') return '\\rangle';
+  if (delim === 'lfloor') return '\\lfloor';
+  if (delim === 'rfloor') return '\\rfloor';
+  if (delim === 'lceil') return '\\lceil';
+  if (delim === 'rceil') return '\\rceil';
   if (delim === '.' || delim === 'none') return '.';
   return delim || (side === 'left' ? '(' : ')');
 }
@@ -579,6 +699,12 @@ function findMatchingRightDelim(src: string, startIdx: number): {
         if (src.startsWith('\\rangle', afterRight)) {
           rightToken = 'rangle';
           nextIdx = afterRight + 7;
+        } else if (src.startsWith('\\rfloor', afterRight)) {
+          rightToken = 'rfloor';
+          nextIdx = afterRight + 7;
+        } else if (src.startsWith('\\rceil', afterRight)) {
+          rightToken = 'rceil';
+          nextIdx = afterRight + 6;
         } else if (src.startsWith('\\}', afterRight)) {
           rightToken = '}';
           nextIdx = afterRight + 2;
@@ -620,7 +746,7 @@ export function parseLatexToAst(latex: string): MathRow {
     let expandGroupInto: MathRow | null = null;
 
     // 1. \begin{env}...\end{env}
-    const beginM = /^\\begin\{(pmatrix|bmatrix|vmatrix|Bmatrix|matrix|cases)\}/.exec(src.slice(i));
+    const beginM = /^\\begin\{(pmatrix|bmatrix|vmatrix|Bmatrix|matrix|cases|aligned)\}/.exec(src.slice(i));
     if (beginM) {
       const env = beginM[1] as MatrixEnvKind;
       const endTag = `\\end{${env}}`;
@@ -628,8 +754,11 @@ export function parseLatexToAst(latex: string): MathRow {
       if (endIdx !== -1) {
         const body = src.slice(i + beginM[0].length, endIdx);
         const rawGrid = splitTopLevelMatrix(body);
+        const maxRowLen = Math.max(1, ...rawGrid.map((r) => r.length));
         const maxCols =
-          env === 'cases' ? 2 : Math.max(1, ...rawGrid.map((r) => r.length));
+          env === 'cases' || env === 'aligned'
+            ? Math.min(2, maxRowLen)
+            : maxRowLen;
         const rows: MathRow[][] = rawGrid.map((r) => {
           const cells = r.map((cell) => cleanPlaceholder(parseLatexToAst(cell)));
           while (cells.length < maxCols) cells.push([]);
@@ -648,6 +777,12 @@ export function parseLatexToAst(latex: string): MathRow {
       if (src.startsWith('\\langle', afterLeft)) {
         leftToken = 'langle';
         innerStart = afterLeft + 7;
+      } else if (src.startsWith('\\lfloor', afterLeft)) {
+        leftToken = 'lfloor';
+        innerStart = afterLeft + 7;
+      } else if (src.startsWith('\\lceil', afterLeft)) {
+        leftToken = 'lceil';
+        innerStart = afterLeft + 6;
       } else if (src.startsWith('\\{', afterLeft)) {
         leftToken = '{';
         innerStart = afterLeft + 2;
@@ -727,9 +862,12 @@ export function parseLatexToAst(latex: string): MathRow {
       i = cursor;
     }
 
-    // 6. N-ary operators (\sum, \prod, \int, \iint, \oint, \bigcup, \bigcap)
+    // 6. N-ary operators (\sum, \prod, \coprod, \int, \iint, \iiint, \oint, \oiint, \bigcup, \bigcap, \bigvee, \bigwedge, \bigoplus, \bigotimes)
     if (!atom) {
-      const naryM = /^\\(sum|prod|iint|oint|int|bigcup|bigcap)(?![A-Za-z])/.exec(src.slice(i));
+      const naryM =
+        /^\\(sum|coprod|prod|iiint|iint|oiint|oint|int|bigcup|bigcap|bigvee|bigwedge|bigoplus|bigotimes)(?![A-Za-z])/.exec(
+          src.slice(i)
+        );
       if (naryM) {
         const op = naryM[1] as NaryOpKind;
         let cursor = i + naryM[0].length;
@@ -762,9 +900,12 @@ export function parseLatexToAst(latex: string): MathRow {
       }
     }
 
-    // 7. Accents (\bar, \hat, \vec, \tilde, \dot, \ddot, \overline, \underline)
+    // 7. Accents & Math Styles (\bar, \hat, \vec, \overrightarrow, \tilde, \dot, \ddot, \overline, \underline, \overbrace, \underbrace, \mathbf, \mathcal)
     if (!atom) {
-      const accM = /^\\(bar|hat|vec|tilde|ddot|dot|overline|underline)(?![A-Za-z])/.exec(src.slice(i));
+      const accM =
+        /^\\(bar|hat|overrightarrow|vec|tilde|ddot|dot|overline|underline|overbrace|underbrace|mathbf|mathcal)(?![A-Za-z])/.exec(
+          src.slice(i)
+        );
       if (accM) {
         const kind = accM[1] as AccentKind;
         const g = readBalancedGroup(src, i + accM[0].length);
@@ -780,7 +921,7 @@ export function parseLatexToAst(latex: string): MathRow {
       }
     }
 
-    // 8. Text (\text, \mathrm, \mathbf)
+    // 8. Text (\text, \mathrm)
     if (!atom) {
       const txtM = /^\\(?:text|mathrm)(?![A-Za-z])/.exec(src.slice(i));
       if (txtM) {
@@ -796,7 +937,7 @@ export function parseLatexToAst(latex: string): MathRow {
       }
     }
 
-    // 9. \mathbb{R|N|Z|Q|C}
+    // 9. \mathbb{R|N|Z|Q|C|P|E}
     if (!atom && /^\\mathbb(?![A-Za-z])/.test(src.slice(i))) {
       const g = readBalancedGroup(src, i + 7);
       if (g) {
@@ -814,7 +955,21 @@ export function parseLatexToAst(latex: string): MathRow {
       const spM = /^\\(qquad|quad|[,;!: ])/.exec(src.slice(i));
       if (spM) {
         i += spM[0].length;
-        continue;
+        const tok = spM[1];
+        if (tok === '!') {
+          continue;
+        }
+        const kind: MathSpaceKind =
+          tok === 'qquad'
+            ? 'qquad'
+            : tok === 'quad'
+            ? 'quad'
+            : tok === ';' || tok === ':'
+            ? 'med'
+            : tok === ','
+            ? 'thin'
+            : 'space';
+        atom = { id: nextMathId('p'), type: 'space', kind };
       }
     }
 
@@ -1321,7 +1476,7 @@ export function resolveBackslashCommand(
     return { root: nextRoot, cursor: { path: cursor.path, offset: startIdx } };
   };
 
-  // Structural keywords (\frac, \sqrt, \sum, \int, \prod, \lim, \vec, \hat, \bar, \tilde, \matrix, \cases, \binom)
+  // Structural keywords (\frac, \sqrt, \sum, \int, \prod, \lim, \vec, \hat, \bar, \tilde, \matrix, \cases, \aligned, \binom)
   if (word === 'frac') {
     const stripped = removeCommandPrefix();
     return insertStructureAtCursor(stripped.root, stripped.cursor, null, { kind: 'frac' });
@@ -1341,11 +1496,18 @@ export function resolveBackslashCommand(
   if (
     word === 'sum' ||
     word === 'prod' ||
+    word === 'coprod' ||
     word === 'int' ||
     word === 'iint' ||
+    word === 'iiint' ||
     word === 'oint' ||
+    word === 'oiint' ||
     word === 'bigcup' ||
-    word === 'bigcap'
+    word === 'bigcap' ||
+    word === 'bigvee' ||
+    word === 'bigwedge' ||
+    word === 'bigoplus' ||
+    word === 'bigotimes'
   ) {
     const stripped = removeCommandPrefix();
     return insertStructureAtCursor(stripped.root, stripped.cursor, null, {
@@ -1358,7 +1520,21 @@ export function resolveBackslashCommand(
     const stripped = removeCommandPrefix();
     return insertStructureAtCursor(stripped.root, stripped.cursor, null, { kind: 'limit' });
   }
-  if (word === 'bar' || word === 'hat' || word === 'vec' || word === 'tilde' || word === 'dot' || word === 'overline') {
+  if (
+    word === 'bar' ||
+    word === 'hat' ||
+    word === 'vec' ||
+    word === 'overrightarrow' ||
+    word === 'tilde' ||
+    word === 'dot' ||
+    word === 'ddot' ||
+    word === 'overline' ||
+    word === 'underline' ||
+    word === 'overbrace' ||
+    word === 'underbrace' ||
+    word === 'mathbf' ||
+    word === 'mathcal'
+  ) {
     const stripped = removeCommandPrefix();
     return insertStructureAtCursor(stripped.root, stripped.cursor, null, {
       kind: 'accent',
@@ -1374,13 +1550,29 @@ export function resolveBackslashCommand(
       cols: 2,
     });
   }
-  if (word === 'cases') {
+  if (word === 'cases' || word === 'sistema' || word === 'system') {
     const stripped = removeCommandPrefix();
     return insertStructureAtCursor(stripped.root, stripped.cursor, null, {
       kind: 'matrix',
       env: 'cases',
       rows: 2,
+      cols: 1,
+    });
+  }
+  if (word === 'aligned') {
+    const stripped = removeCommandPrefix();
+    return insertStructureAtCursor(stripped.root, stripped.cursor, null, {
+      kind: 'matrix',
+      env: 'aligned',
+      rows: 2,
       cols: 2,
+    });
+  }
+  if (word === 'quad' || word === 'qquad' || word === 'space') {
+    const stripped = removeCommandPrefix();
+    return insertStructureAtCursor(stripped.root, stripped.cursor, null, {
+      kind: 'space',
+      spaceKind: word as MathSpaceKind,
     });
   }
   if (word === 'text') {
@@ -1403,13 +1595,15 @@ export function resolveBackslashCommand(
     };
   }
 
-  // Blackboard sets (\R, \N, \Z, \Q, \C)
+  // Blackboard sets (\R, \N, \Z, \Q, \C, \P, \E)
   const bbMap: Record<string, string> = {
     R: '\\mathbb{R}',
     N: '\\mathbb{N}',
     Z: '\\mathbb{Z}',
     Q: '\\mathbb{Q}',
     C: '\\mathbb{C}',
+    P: '\\mathbb{P}',
+    E: '\\mathbb{E}',
   };
   const sym = findSymbolByCommand(bbMap[word] || cmd);
   if (sym) {
@@ -1479,6 +1673,22 @@ export function handleTypedCharacter(
   selection: AstSelection | null,
   key: string
 ): EditResult {
+  // Wrap non-empty selection cleanly when user types an opening delimiter
+  if (selection && selection.start !== selection.end) {
+    const wrapMap: Record<string, DelimPairKind> = {
+      '(': 'paren',
+      '[': 'bracket',
+      '{': 'brace',
+      '|': 'abs',
+    };
+    if (wrapMap[key]) {
+      return insertStructureAtCursor(root, rawCursor, selection, {
+        kind: 'delim',
+        pair: wrapMap[key],
+      });
+    }
+  }
+
   let curRoot = root;
   let cursor = clampCursor(root, rawCursor);
   const del = deleteSelectedRange(curRoot, selection);
@@ -1494,11 +1704,49 @@ export function handleTypedCharacter(
     ]);
   }
 
-  // Space triggers Word UnicodeMath \command auto-conversion if preceded by \word
+  // Space triggers Word UnicodeMath \command auto-conversion if preceded by \word;
+  // otherwise inserts a natural horizontal math space
   if (key === ' ') {
     const resolved = resolveBackslashCommand(curRoot, cursor);
     if (resolved) return resolved;
-    return { root: curRoot, cursor, selection: null };
+    return insertNodesAtCursor(curRoot, cursor, null, [
+      { id: nextMathId('p'), type: 'space', kind: 'space' },
+    ]);
+  }
+
+  // Word-style Math AutoCorrect two-character operator ligatures (!=, <=, >=, +-, ->, =>)
+  if (key === '=' || key === '-' || key === '>') {
+    const row = getRowAtPath(curRoot, cursor.path);
+    if (row && cursor.offset > 0) {
+      const prev = row[cursor.offset - 1];
+      let autoLatex: string | null = null;
+      if (prev.type === 'char') {
+        const pair = `${prev.value}${key}`;
+        if (pair === '!=') autoLatex = '\\neq';
+        else if (pair === '<=') autoLatex = '\\leq';
+        else if (pair === '>=') autoLatex = '\\geq';
+        else if (pair === '+-') autoLatex = '\\pm';
+        else if (pair === '->') autoLatex = '\\to';
+        else if (pair === '=>') autoLatex = '\\Rightarrow';
+      }
+      if (autoLatex) {
+        const sym = findSymbolByCommand(autoLatex);
+        if (sym) {
+          const symNode: MathNode = {
+            id: nextMathId('s'),
+            type: 'symbol',
+            display: sym.display,
+            latex: sym.latex,
+          };
+          const nextRoot = updateRowAtPath(curRoot, cursor.path, (r) => [
+            ...r.slice(0, cursor.offset - 1),
+            symNode,
+            ...r.slice(cursor.offset),
+          ]);
+          return { root: nextRoot, cursor, selection: null };
+        }
+      }
+    }
   }
 
   // Auto-fraction on '/' using preceding factor (letters/digits/delim/sqrt/script/accent)
@@ -1601,7 +1849,7 @@ export function handleTypedCharacter(
       // Check preceding atom is a valid base (not +, -, =, comma)
       const isInvalidBase =
         (prev.type === 'char' && ['+', '-', '=', '<', '>', ',', ';'].includes(prev.value)) ||
-        (prev.type === 'symbol' && ['\\pm', '\\neq', '\\leq', '\\geq', '\\approx', '\\to'].includes(prev.latex));
+        (prev.type === 'symbol' && ['\\pm', '\\neq', '\\leq', '\\geq', '\\approx', '\\to', '\\Rightarrow'].includes(prev.latex));
 
       if (!isInvalidBase) {
         const scriptNode: MathNode = {
@@ -1740,6 +1988,7 @@ export type StructureInsertSpec =
   | { kind: 'delim'; pair: DelimPairKind }
   | { kind: 'matrix'; env: MatrixEnvKind; rows: number; cols: number }
   | { kind: 'func'; name: string }
+  | { kind: 'space'; spaceKind: MathSpaceKind }
   | { kind: 'text' };
 
 function getDelimChars(pair: DelimPairKind): { left: string; right: string } {
@@ -1756,6 +2005,10 @@ function getDelimChars(pair: DelimPairKind): { left: string; right: string } {
       return { left: '||', right: '||' };
     case 'angle':
       return { left: 'langle', right: 'rangle' };
+    case 'floor':
+      return { left: 'lfloor', right: 'rfloor' };
+    case 'ceil':
+      return { left: 'lceil', right: 'rceil' };
     case 'eval':
       return { left: '', right: '|' };
   }
@@ -1879,7 +2132,10 @@ export function insertStructureAtCursor(
     }
     case 'matrix': {
       const safeR = Math.max(1, Math.min(6, spec.rows));
-      const safeC = spec.env === 'cases' ? 2 : Math.max(1, Math.min(6, spec.cols));
+      const safeC =
+        spec.env === 'cases' || spec.env === 'aligned'
+          ? Math.max(1, Math.min(2, spec.cols))
+          : Math.max(1, Math.min(6, spec.cols));
       const rows: MathRow[][] = [];
       for (let r = 0; r < safeR; r++) {
         const rowArr: MathRow[] = [];
@@ -1894,6 +2150,10 @@ export function insertStructureAtCursor(
     }
     case 'func':
       newNode = { id: nextMathId('fn'), type: 'func', name: spec.name };
+      focusSlot = null;
+      break;
+    case 'space':
+      newNode = { id: nextMathId('p'), type: 'space', kind: spec.spaceKind };
       focusSlot = null;
       break;
     case 'text':
@@ -1984,7 +2244,8 @@ export function mutateActiveMatrix(
         const nextRows = curRows.filter((_, idx) => idx !== ctx.activeRow);
         return { ...n, rows: nextRows };
       }
-      if (action === 'add-col' && n.env !== 'cases' && colCount < 6) {
+      const maxAllowedCols = n.env === 'cases' || n.env === 'aligned' ? 2 : 6;
+      if (action === 'add-col' && colCount < maxAllowedCols) {
         const insertAt = Math.min(colCount, ctx.activeCol + 1);
         const nextRows = curRows.map((rowArr) => [
           ...rowArr.slice(0, insertAt),
@@ -1993,15 +2254,17 @@ export function mutateActiveMatrix(
         ]);
         return { ...n, rows: nextRows };
       }
-      if (action === 'del-col' && n.env !== 'cases' && colCount > 1) {
+      if (action === 'del-col' && colCount > 1) {
         const nextRows = curRows.map((rowArr) => rowArr.filter((_, idx) => idx !== ctx.activeCol));
         return { ...n, rows: nextRows };
       }
       if (typeof action === 'object' && 'env' in action) {
         const nextEnv = action.env;
         const nextRows =
-          nextEnv === 'cases'
-            ? curRows.map((rowArr) => [rowArr[0] || [], rowArr[1] || []])
+          nextEnv === 'cases' || nextEnv === 'aligned'
+            ? curRows.map((rowArr) =>
+                colCount === 1 ? [rowArr[0] || []] : [rowArr[0] || [], rowArr[1] || []]
+              )
             : curRows;
         return { ...n, env: nextEnv, rows: nextRows };
       }
@@ -2010,14 +2273,15 @@ export function mutateActiveMatrix(
   );
 
   // Reposition cursor safely
+  const maxAllowedCols = ctx.env === 'cases' || ctx.env === 'aligned' ? 2 : 6;
   let nextRowIdx = ctx.activeRow;
   let nextColIdx = ctx.activeCol;
   if (action === 'add-row' && ctx.rowCount < 6) nextRowIdx = ctx.activeRow + 1;
   else if (action === 'del-row') nextRowIdx = Math.max(0, Math.min(ctx.activeRow, ctx.rowCount - 2));
-  else if (action === 'add-col' && ctx.env !== 'cases' && ctx.colCount < 6) nextColIdx = ctx.activeCol + 1;
-  else if (action === 'del-col' && ctx.env !== 'cases')
+  else if (action === 'add-col' && ctx.colCount < maxAllowedCols) nextColIdx = ctx.activeCol + 1;
+  else if (action === 'del-col')
     nextColIdx = Math.max(0, Math.min(ctx.activeCol, ctx.colCount - 2));
-  else if (typeof action === 'object' && action.env === 'cases')
+  else if (typeof action === 'object' && (action.env === 'cases' || action.env === 'aligned'))
     nextColIdx = Math.min(1, ctx.activeCol);
 
   const updatedCursor: AstCursor = {
@@ -2029,3 +2293,118 @@ export function mutateActiveMatrix(
   };
   return { root: nextRoot, cursor: clampCursor(nextRoot, updatedCursor), selection: null };
 }
+
+/* ============================================================================
+ * 6. BREADCRUMB, EMPTY-SLOT JUMP & STRUCTURE EXIT HELPERS
+ * ========================================================================== */
+
+export interface BreadcrumbItem {
+  label: string;
+  cursor: AstCursor;
+}
+
+function describeNodeSlotPt(node: MathNode, slot: string): { nodeLabel: string; slotLabel: string } {
+  switch (node.type) {
+    case 'frac':
+      return {
+        nodeLabel: node.binom ? 'Binómio' : 'Fração',
+        slotLabel: slot === 'num' ? 'Numerador' : 'Denominador',
+      };
+    case 'sqrt':
+      return {
+        nodeLabel: node.hasIndex ? 'Raiz n' : 'Raiz Quadrada',
+        slotLabel: slot === 'index' ? 'Índice' : 'Radicando',
+      };
+    case 'script':
+      return {
+        nodeLabel: 'Índice',
+        slotLabel: slot === 'base' ? 'Base' : slot === 'sup' ? 'Expoente' : 'Subscrito',
+      };
+    case 'nary':
+      return {
+        nodeLabel: 'Operador',
+        slotLabel: slot === 'lower' ? 'Limite inferior' : 'Limite superior',
+      };
+    case 'limit':
+      return { nodeLabel: 'Limite', slotLabel: 'Tendência' };
+    case 'accent':
+      return { nodeLabel: 'Estilo / Acento', slotLabel: 'Conteúdo' };
+    case 'delim':
+      return { nodeLabel: 'Delimitador', slotLabel: 'Expressão' };
+    case 'matrix': {
+      const m = /^cell:(\d+):(\d+)$/.exec(slot);
+      const cellLabel = m ? `L${Number(m[1]) + 1}·C${Number(m[2]) + 1}` : 'Célula';
+      return {
+        nodeLabel: node.env === 'cases' ? 'Sistema' : node.env === 'aligned' ? 'Alinhamento' : 'Matriz',
+        slotLabel: cellLabel,
+      };
+    }
+    case 'text':
+      return { nodeLabel: 'Texto', slotLabel: 'Texto normal' };
+    default:
+      return { nodeLabel: 'Bloco', slotLabel: slot };
+  }
+}
+
+export function getCursorBreadcrumb(root: MathRow, rawCursor: AstCursor): BreadcrumbItem[] {
+  const cursor = clampCursor(root, rawCursor);
+  const items: BreadcrumbItem[] = [
+    { label: 'Equação', cursor: { path: [], offset: root.length } },
+  ];
+
+  let curRow = root;
+  const accPath: SlotPathSegment[] = [];
+  for (const seg of cursor.path) {
+    const nodeIdx = curRow.findIndex((n) => n.id === seg.nodeId);
+    if (nodeIdx === -1) break;
+    const node = curRow[nodeIdx];
+    const nextPath = [...accPath, seg];
+    const slotRow = getChildSlotsForNode(node).find((s) => s.slot === seg.slot)?.row || [];
+    const desc = describeNodeSlotPt(node, seg.slot);
+    items.push({
+      label: `${desc.nodeLabel} › ${desc.slotLabel}`,
+      cursor: { path: nextPath, offset: slotRow.length },
+    });
+    accPath.push(seg);
+    curRow = slotRow;
+  }
+
+  return items;
+}
+
+export function findNextEmptySlotCursor(root: MathRow, rawCursor: AstCursor): AstCursor | null {
+  const cursor = clampCursor(root, rawCursor);
+  const allPaths = listAllSlotPaths(root);
+  const emptyPaths = allPaths.filter((p) => {
+    if (p.length === 0) return false;
+    const row = getRowAtPath(root, p);
+    return row !== null && row.length === 0;
+  });
+  if (emptyPaths.length === 0) return null;
+
+  const curIdx = allPaths.findIndex((p) => pathsEqual(p, cursor.path));
+  for (let step = 1; step <= allPaths.length; step++) {
+    const candidate = allPaths[(Math.max(0, curIdx) + step) % allPaths.length];
+    if (candidate.length === 0) continue;
+    const row = getRowAtPath(root, candidate);
+    if (row && row.length === 0) {
+      return { path: candidate, offset: 0 };
+    }
+  }
+  return { path: emptyPaths[0], offset: 0 };
+}
+
+export function exitCurrentStructure(root: MathRow, rawCursor: AstCursor): AstCursor {
+  const cursor = clampCursor(root, rawCursor);
+  if (cursor.path.length === 0) {
+    return { path: [], offset: root.length };
+  }
+  const parentPath = cursor.path.slice(0, -1);
+  const lastSeg = cursor.path[cursor.path.length - 1];
+  const parentRow = getRowAtPath(root, parentPath);
+  if (!parentRow) return { path: [], offset: root.length };
+  const idx = parentRow.findIndex((n) => n.id === lastSeg.nodeId);
+  if (idx === -1) return { path: parentPath, offset: parentRow.length };
+  return { path: parentPath, offset: idx + 1 };
+}
+
