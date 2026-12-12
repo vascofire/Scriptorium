@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { CheckCircle2, FileArchive, FileDown, FileText, X } from 'lucide-react';
+import JSZip from 'jszip';
+import { CheckCircle2, FileArchive, FileCode2, FileDown, FileText, Printer, X } from 'lucide-react';
 import type { InstitutionProfile, ProjectConfig, ProjectWorkspace } from '../types/editor';
 import {
   downloadDocxBytes,
   exportDocxHybrid,
   type DocxEngineMode,
 } from '../utils/docxExport';
+import { generateLatexDocument } from '../utils/latexExport';
 import { compileWorkspaceHtml, compileWorkspaceMarkdown } from '../utils/projectStorage';
 
 interface ExportModalProps {
@@ -19,6 +21,7 @@ interface ExportModalProps {
   citations: import('../types/editor').CslReference[];
   activeWorkspace?: ProjectWorkspace | null;
   onExportProjectZip?: () => Promise<void> | void;
+  onPrint?: () => void;
   onClose: () => void;
   onExportSuccess: (msg: string) => void;
 }
@@ -34,6 +37,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   citations,
   activeWorkspace = null,
   onExportProjectZip,
+  onPrint,
   onClose,
   onExportSuccess,
 }) => {
@@ -42,6 +46,39 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [exporting, setExporting] = useState(false);
 
   if (!open) return null;
+
+  const handleExportLatex = async () => {
+    setExporting(true);
+    try {
+      const useCompiled = Boolean(activeWorkspace && compileAllSections);
+      const effectiveTitle = useCompiled && activeWorkspace ? activeWorkspace.name : title;
+      const effectiveHtml =
+        useCompiled && activeWorkspace ? compileWorkspaceHtml(activeWorkspace) : docHtml;
+      const { tex, bibtex, filename } = generateLatexDocument({
+        title: effectiveTitle,
+        author,
+        docHtml: effectiveHtml,
+        profile,
+        meta: config.academicMeta,
+        citationStyle: config.citationStyle,
+        citations,
+      });
+      const zip = new JSZip();
+      zip.file(filename, tex);
+      zip.file('referencias.bib', bibtex);
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename.replace(/\.tex$/i, '-latex.zip');
+      a.click();
+      URL.revokeObjectURL(url);
+      onExportSuccess(`Pacote LaTeX gerado (${filename} + referencias.bib)`);
+      onClose();
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleExportDocx = async () => {
     setExporting(true);
@@ -83,7 +120,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       aria-label="Exportar Documento Formatado (DOCX)"
     >
       <div
-        className="w-full max-w-xl rounded-xl border shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-2xl rounded-xl border shadow-2xl overflow-hidden flex flex-col"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-strong)',
@@ -223,33 +260,64 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           <div className="flex items-center gap-2 text-[11px] text-[var(--text-subtle)]">
             <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0" />
-            <span>Exportação PDF e ODT planeada para a próxima fase. Este DOCX abre fielmente no Word, LibreOffice Writer e Google Docs.</span>
+            <span>
+              Exportação direta para Word (.DOCX), LaTeX (abnTeX2 / article + .bib), Projeto .ZIP e Impressão/PDF.
+            </span>
           </div>
         </div>
 
         <div
-          className="px-5 py-3 border-t flex items-center justify-between"
+          className="px-5 py-3 border-t flex flex-col gap-2.5"
           style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
         >
-          <span className="text-[11px] text-[var(--text-subtle)] flex items-center gap-1">
-            <FileText className="w-3.5 h-3.5" /> {citations.length} referência(s) na biblioteca
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {activeWorkspace && onExportProjectZip && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] text-[var(--text-subtle)] flex items-center gap-1">
+              <FileText className="w-3.5 h-3.5" /> {citations.length} referência(s) na biblioteca
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {onPrint && (
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => {
+                    onClose();
+                    onPrint();
+                  }}
+                  className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
+                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
+                >
+                  <Printer className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                  <span>Imprimir / PDF</span>
+                </button>
+              )}
               <button
                 type="button"
                 disabled={exporting}
-                onClick={async () => {
-                  await onExportProjectZip();
-                  onClose();
-                }}
+                onClick={handleExportLatex}
                 className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
                 style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
               >
-                <FileArchive className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                <span>Projeto .ZIP</span>
+                <FileCode2 className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                <span>Exportar LaTeX (.tex + .bib)</span>
               </button>
-            )}
+              {activeWorkspace && onExportProjectZip && (
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={async () => {
+                    await onExportProjectZip();
+                    onClose();
+                  }}
+                  className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
+                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
+                >
+                  <FileArchive className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                  <span>Projeto .ZIP</span>
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
             <button
               type="button"
               onClick={onClose}

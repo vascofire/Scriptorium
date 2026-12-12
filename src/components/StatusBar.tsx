@@ -11,6 +11,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import type { PreviewKind, ViewMode } from '../types/editor';
 import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, stepZoom, ZOOM_STEP } from '../utils/editorZoom';
 
@@ -55,12 +56,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onZoomChange,
   showStatusMetrics = true,
 }) => {
+  const { pick, t } = useUiLocale();
   const statusLabel =
     saveStatus === 'saved'
-      ? 'Guardado'
+      ? t('saved')
       : saveStatus === 'draft'
-      ? 'Rascunho automático'
-      : 'Não guardado';
+      ? t('saving')
+      : t('unsaved');
 
   return (
     <footer
@@ -76,19 +78,19 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <>
             <span>
               {selectedWords > 0 ? `${selectedWords} sel. / ` : ''}
-              {words} palavras
+              {words} {t('words')}
             </span>
             <span aria-hidden="true">·</span>
-            <span>{chars} caracteres</span>
+            <span>{chars} {t('chars')}</span>
             <span aria-hidden="true">·</span>
-            <span>~{pageCount} pág.</span>
+            <span>~{pageCount} {t('pagesEst')}</span>
             <span aria-hidden="true">·</span>
             <span>{readingMinutes} min</span>
             <span aria-hidden="true" className="hidden lg:inline">
               ·
             </span>
             <span className="hidden lg:inline">
-              Par. {paragraphIndex + 1}/{totalParagraphs}
+              {pick('Par.', 'Para.')} {paragraphIndex + 1}/{totalParagraphs}
             </span>
           </>
         ) : (
@@ -112,7 +114,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             <FileEdit className="w-3.5 h-3.5 text-[var(--warn-ink)]" aria-hidden="true" />
           )}
           <span className="hidden md:inline">
-            {dirty && saveStatus === 'saved' ? 'Alterações pendentes' : statusLabel}
+            {dirty && saveStatus === 'saved' ? t('pendingChanges') : statusLabel}
           </span>
         </span>
 
@@ -125,11 +127,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <button
             type="button"
             onClick={onToggleAssistantWindow}
-            aria-label="Abrir assistente em janela própria independente (Alt+A)"
+            aria-label={pick('Abrir assistente em janela própria independente (Alt+A)', 'Open assistant in independent floating window (Alt+A)')}
             title={
               assistantWindowOpen
-                ? 'Assistente aberto em janela própria independente (Alt+A)'
-                : 'Abrir Assistente em janela própria independente para planear e redigir (Alt+A)'
+                ? pick('Assistente aberto em janela própria independente (Alt+A)', 'Assistant open in floating window (Alt+A)')
+                : pick('Abrir Assistente em janela própria independente para planear e redigir (Alt+A)', 'Open Assistant in floating window for planning and writing (Alt+A)')
             }
             className={`min-h-[22px] px-2 py-0.5 rounded flex items-center gap-1 cursor-pointer transition-colors ${
               assistantWindowOpen
@@ -138,14 +140,14 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             }`}
           >
             <Sparkles className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
-            <span className="hidden lg:inline">Assistente (Janela)</span>
+            <span className="hidden lg:inline">{pick('Assistente (Janela)', 'Assistant (Window)')}</span>
           </button>
         )}
 
         {/* MS Word-style Document View Switcher */}
         <div
           role="group"
-          aria-label="Alternar vista do documento"
+          aria-label={pick('Alternar vista do documento', 'Switch document view')}
           className="flex items-center p-0.5 rounded border"
           style={{
             backgroundColor: 'var(--bg-canvas)',
@@ -156,8 +158,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             type="button"
             data-view="editor"
             aria-pressed={view === 'editor'}
-            aria-label="Folha de Edição"
-            title="Folha de Edição (Escrita contínua)"
+            aria-label={pick('Folha de Edição', 'Editing Sheet')}
+            title={pick('Folha de Edição (Escrita contínua)', 'Editing Sheet (Continuous writing)')}
             onClick={() => onSelectDisplayMode('editor')}
             className={`min-h-[22px] px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer transition-colors ${
               view === 'editor'
@@ -166,14 +168,14 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             }`}
           >
             <PenLine className="w-3 h-3" aria-hidden="true" />
-            <span className="hidden xl:inline">Edição</span>
+            <span className="hidden xl:inline">{t('viewEditor')}</span>
           </button>
           <button
             type="button"
             data-view="split"
             aria-pressed={view === 'split'}
-            aria-label="Vista Dividida"
-            title="Vista Dividida (Folha + Pré-visualização)"
+            aria-label={pick('Vista Dividida', 'Split View')}
+            title={pick('Vista Dividida (Folha + Pré-visualização)', 'Split View (Editor + Preview)')}
             onClick={() => onSelectDisplayMode('split')}
             className={`hidden sm:flex min-h-[22px] px-1.5 py-0.5 rounded items-center gap-1 cursor-pointer transition-colors ${
               view === 'split'
@@ -182,14 +184,14 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             }`}
           >
             <Columns2 className="w-3 h-3" aria-hidden="true" />
-            <span className="hidden xl:inline">Dividida</span>
+            <span className="hidden xl:inline">{t('viewSplit')}</span>
           </button>
           <button
             type="button"
             data-view="paged"
             aria-pressed={view === 'preview' && previewKind === 'paged'}
-            aria-label="Vista Paginada"
-            title="Vista Paginada (Capa, margens e páginas)"
+            aria-label={pick('Vista Paginada', 'Paged Preview')}
+            title={pick('Vista Paginada (Capa, margens e páginas)', 'Paged Preview (Cover, margins & pages)')}
             onClick={() => onSelectDisplayMode('preview', 'paged')}
             className={`min-h-[22px] px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer transition-colors ${
               view === 'preview' && previewKind === 'paged'
@@ -198,14 +200,14 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             }`}
           >
             <BookOpen className="w-3 h-3" aria-hidden="true" />
-            <span className="hidden xl:inline">Paginada</span>
+            <span className="hidden xl:inline">{t('viewPaged')}</span>
           </button>
           <button
             type="button"
             data-view="markdown"
             aria-pressed={view === 'preview' && previewKind === 'markdown'}
-            aria-label="Markdown e YAML"
-            title="Código Markdown & YAML"
+            aria-label={pick('Markdown e YAML', 'Markdown and YAML')}
+            title={pick('Código Markdown & YAML', 'Markdown & YAML Code')}
             onClick={() => onSelectDisplayMode('preview', 'markdown')}
             className={`min-h-[22px] px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer transition-colors ${
               view === 'preview' && previewKind === 'markdown'
@@ -214,20 +216,20 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             }`}
           >
             <FileCode2 className="w-3 h-3" aria-hidden="true" />
-            <span className="hidden xl:inline">Markdown</span>
+            <span className="hidden xl:inline">{t('viewMarkdown')}</span>
           </button>
         </div>
 
         <span aria-hidden="true">·</span>
 
         {/* MS Word-style Zoom Controls */}
-        <div className="flex items-center gap-1.5" aria-label="Controlo de zoom">
+        <div className="flex items-center gap-1.5" aria-label={pick('Controlo de zoom', 'Zoom controls')}>
           <button
             type="button"
             onClick={() => onZoomChange(stepZoom(zoom, -ZOOM_STEP))}
             disabled={zoom <= MIN_ZOOM}
-            aria-label="Reduzir zoom"
-            title="Reduzir zoom (Ctrl+-)"
+            aria-label={pick('Reduzir zoom', 'Zoom out')}
+            title={pick('Reduzir zoom (Ctrl+-)', 'Zoom out (Ctrl+-)')}
             className="p-0.5 rounded hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -239,7 +241,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             step={5}
             value={zoom}
             onChange={(e) => onZoomChange(Number(e.target.value))}
-            aria-label="Slider de zoom"
+            aria-label={pick('Slider de zoom', 'Zoom slider')}
             title={`Zoom: ${zoom}%`}
             className="w-20 sm:w-24 accent-[var(--accent-ink)] cursor-pointer h-1"
           />
@@ -247,8 +249,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             type="button"
             onClick={() => onZoomChange(stepZoom(zoom, ZOOM_STEP))}
             disabled={zoom >= MAX_ZOOM}
-            aria-label="Ampliar zoom"
-            title="Ampliar zoom (Ctrl+=)"
+            aria-label={pick('Ampliar zoom', 'Zoom in')}
+            title={pick('Ampliar zoom (Ctrl+=)', 'Zoom in (Ctrl+=)')}
             className="p-0.5 rounded hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
@@ -256,8 +258,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <button
             type="button"
             onClick={() => onZoomChange(DEFAULT_ZOOM)}
-            aria-label={`Zoom atual ${zoom}%. Clique para repor 100%`}
-            title="Repor zoom para 100% (Ctrl+0)"
+            aria-label={pick(`Zoom atual ${zoom}%. Clique para repor 100%`, `Current zoom ${zoom}%. Click to reset to 100%`)}
+            title={pick('Repor zoom para 100% (Ctrl+0)', 'Reset zoom to 100% (Ctrl+0)')}
             className="font-code px-1.5 py-0.5 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-ink)] font-medium min-w-[42px] text-center cursor-pointer"
           >
             {zoom}%

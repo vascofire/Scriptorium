@@ -10,6 +10,10 @@ import type {
   SetRegionKey,
   VennFunctionPair,
 } from '../types/editor';
+import {
+  renderCustomArrowItemsSvg,
+  renderCustomTextItemsSvg,
+} from './customAnnotations';
 
 export interface DiagramVisualStyle {
   isGray: boolean;
@@ -126,77 +130,10 @@ export function renderCustomDrawingTextsSvg(
   style: DiagramVisualStyle,
   zoomCtx?: DelimitedZoomContextInfo
 ): string {
-  const items = spec.customTexts || [];
-  if (items.length === 0) return '';
-
-  const bw = Math.max(40, drawingBox.w);
-  const bh = Math.max(40, drawingBox.h);
-  const zCx = zoomCtx ? zoomCtx.box.x + zoomCtx.box.w / 2 : 0;
-  const zCy = zoomCtx ? zoomCtx.box.y + zoomCtx.box.h / 2 : 0;
-
-  return items
-    .map((item) => {
-      const rawText = item.text ?? '';
-      if (!rawText.trim()) return '';
-      const xPct = Number.isFinite(item.xPct) ? item.xPct : 50;
-      const yPct = Number.isFinite(item.yPct) ? item.yPct : 50;
-      const rot = Number.isFinite(item.rotation) ? item.rotation : 0;
-
-      const cx = drawingBox.x + (xPct / 100) * bw;
-      const cy = drawingBox.y + (yPct / 100) * bh;
-      const sx = zoomCtx?.active ? zCx + (cx - zCx - zoomCtx.panX) * zoomCtx.zoom : cx;
-      const sy = zoomCtx?.active ? zCy + (cy - zCy - zoomCtx.panY) * zoomCtx.zoom : cy;
-
-      const baseSize =
-        typeof item.fontSize === 'number' && Number.isFinite(item.fontSize)
-          ? Math.max(8, Math.min(48, item.fontSize))
-          : 13;
-      const fSize = style.fs(baseSize);
-      const col = resolveTextColor(style, style.isGray ? style.inkColor : item.color || style.inkColor);
-      const hasBg =
-        !!item.bgColor && item.bgColor !== 'none' && item.bgColor !== 'transparent';
-      const useHalo = !hasBg && item.showHalo !== false;
-
-      const lines = rawText.split(/\r?\n/);
-      const lineH = fSize * 1.22;
-      const totalH = lines.length * lineH;
-      const firstBaseY = -totalH / 2 + fSize * 0.85;
-      const maxLen = Math.max(...lines.map((l) => l.length), 1);
-
-      const out: string[] = [];
-      out.push(
-        `<g data-custom-text-id="${escXml(item.id)}" data-sx="${sx.toFixed(1)}" data-sy="${sy.toFixed(1)}" data-bw="${bw.toFixed(1)}" data-bh="${bh.toFixed(1)}" transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${rot.toFixed(1)})">`
-      );
-
-      if (hasBg) {
-        const rectW = Math.max(22, maxLen * fSize * 0.6 + 14);
-        const rectH = totalH + 8;
-        out.push(
-          `<rect x="${(-rectW / 2).toFixed(1)}" y="${(-rectH / 2).toFixed(1)}" width="${rectW.toFixed(1)}" height="${rectH.toFixed(1)}" rx="4" fill="${escXml(item.bgColor!)}" fill-opacity="0.92" stroke="${col}" stroke-opacity="0.32" stroke-width="1"/>`
-        );
-      }
-
-      const weightAttr = item.bold ? ' font-weight="bold"' : '';
-      const styleAttr = item.italic ? ' font-style="italic"' : '';
-      const haloAttr = useHalo
-        ? ` stroke="${style.bgColor}" stroke-width="3.8" paint-order="stroke" stroke-linejoin="round"`
-        : '';
-
-      const tspans = lines
-        .map((ln, idx) => {
-          const ly = firstBaseY + idx * lineH;
-          return `<tspan x="0" y="${ly.toFixed(1)}">${escXml(ln || ' ')}</tspan>`;
-        })
-        .join('');
-
-      out.push(
-        `<text text-anchor="middle" font-size="${fSize.toFixed(1)}" fill="${col}"${weightAttr}${styleAttr}${haloAttr}>${tspans}</text>`
-      );
-      out.push(`</g>`);
-      return out.join('');
-    })
-    .filter(Boolean)
-    .join('\n');
+  const arrowsOut = renderCustomArrowItemsSvg(spec.customArrows, drawingBox, style, zoomCtx);
+  const textsOut = renderCustomTextItemsSvg(spec.customTexts, drawingBox, style, zoomCtx);
+  if (!arrowsOut && !textsOut) return '';
+  return [arrowsOut, textsOut].filter(Boolean).join('\n');
 }
 
 // ============================================================================

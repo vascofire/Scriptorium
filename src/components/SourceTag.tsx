@@ -1,3 +1,4 @@
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import type { SourceRef } from '../types/editor';
 
 /**
@@ -6,6 +7,7 @@ import type { SourceRef } from '../types/editor';
  * nada entra como verificado sem confirmação na fonte).
  */
 export function SourceTag({ src, prefix = '' }: { src: SourceRef; prefix?: string }) {
+  const { pick } = useUiLocale();
   const pending = src.status !== 'verificado';
   return (
     <>
@@ -15,9 +17,9 @@ export function SourceTag({ src, prefix = '' }: { src: SourceRef; prefix?: strin
         <span
           className="ml-1 rounded px-1 py-[1px] text-[9px] font-semibold uppercase tracking-wide"
           style={{ background: '#FEF3C7', color: '#92400E' }}
-          title="Fonte ainda não confirmada no original"
+          title={pick('Fonte ainda não confirmada no original', 'Source not yet confirmed in primary edition')}
         >
-          a confirmar
+          {pick('a confirmar', 'to verify')}
         </span>
       )}
     </>

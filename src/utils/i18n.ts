@@ -1,5 +1,9 @@
 import type { UiLocale } from '../types/editor';
 
+export function pickLocale<T>(locale: UiLocale, pt: T, en: T): T {
+  return locale === 'en' ? en : pt;
+}
+
 export const UI_STRINGS: Record<
   UiLocale,
   {
@@ -14,6 +18,7 @@ export const UI_STRINGS: Record<
     saving: string;
     unsaved: string;
     saved: string;
+    pendingChanges: string;
     exportDocx: string;
     exportDialogTitle: string;
     profilesAndCover: string;
@@ -41,6 +46,7 @@ export const UI_STRINGS: Record<
     leftFiles: string;
     leftProjects: string;
     words: string;
+    chars: string;
     readingMin: string;
     pagesEst: string;
     viewEditor: string;
@@ -50,6 +56,10 @@ export const UI_STRINGS: Record<
     focusMode: string;
     zenMode: string;
     settings: string;
+    cancel: string;
+    close: string;
+    apply: string;
+    confirm: string;
     pwa: {
       install: string;
       installTitle: string;
@@ -89,9 +99,10 @@ export const UI_STRINGS: Record<
     menuTools: 'Ferramentas',
     menuAssistant: 'Assistente',
     save: 'Guardar',
-    saving: 'Rascunho local',
-    unsaved: 'Por guardar',
+    saving: 'Rascunho automático',
+    unsaved: 'Não guardado',
     saved: 'Guardado',
+    pendingChanges: 'Alterações pendentes',
     exportDocx: 'Exportar DOCX / LaTeX / ZIP',
     exportDialogTitle: 'Exportar Documento e Projeto',
     profilesAndCover: 'Norma, Perfil & Capa',
@@ -119,15 +130,20 @@ export const UI_STRINGS: Record<
     leftFiles: 'Ficheiros',
     leftProjects: 'Projeto',
     words: 'palavras',
+    chars: 'caracteres',
     readingMin: 'min leitura',
-    pagesEst: 'págs.',
-    viewEditor: 'Editor',
+    pagesEst: 'pág.',
+    viewEditor: 'Edição',
     viewSplit: 'Dividida',
     viewPaged: 'Paginada',
     viewMarkdown: 'Markdown',
     focusMode: 'Foco',
     zenMode: 'Zen',
     settings: 'Opções',
+    cancel: 'Cancelar',
+    close: 'Fechar',
+    apply: 'Aplicar',
+    confirm: 'Confirmar',
     pwa: {
       install: 'Instalar App',
       installTitle: 'Instalar Scriptorium no dispositivo para trabalhar offline',
@@ -166,9 +182,10 @@ export const UI_STRINGS: Record<
     menuTools: 'Tools',
     menuAssistant: 'Assistant',
     save: 'Save',
-    saving: 'Local draft',
+    saving: 'Auto-saved draft',
     unsaved: 'Unsaved',
     saved: 'Saved',
+    pendingChanges: 'Unsaved changes',
     exportDocx: 'Export DOCX / LaTeX / ZIP',
     exportDialogTitle: 'Export Document & Project',
     profilesAndCover: 'Standard, Profile & Cover',
@@ -196,8 +213,9 @@ export const UI_STRINGS: Record<
     leftFiles: 'Files',
     leftProjects: 'Project',
     words: 'words',
+    chars: 'characters',
     readingMin: 'min read',
-    pagesEst: 'pages',
+    pagesEst: 'p.',
     viewEditor: 'Editor',
     viewSplit: 'Split',
     viewPaged: 'Paged',
@@ -205,6 +223,10 @@ export const UI_STRINGS: Record<
     focusMode: 'Focus',
     zenMode: 'Zen',
     settings: 'Settings',
+    cancel: 'Cancel',
+    close: 'Close',
+    apply: 'Apply',
+    confirm: 'Confirm',
     pwa: {
       install: 'Install App',
       installTitle: 'Install Scriptorium on your device for full offline use',
@@ -236,13 +258,13 @@ export const UI_STRINGS: Record<
   },
 };
 
-type NestedKey =
+export type UiStringKey =
   | Exclude<keyof (typeof UI_STRINGS)['pt'], 'pwa' | 'session' | 'ai'>
   | `pwa.${keyof (typeof UI_STRINGS)['pt']['pwa']}`
   | `session.${keyof (typeof UI_STRINGS)['pt']['session']}`
   | `ai.${keyof (typeof UI_STRINGS)['pt']['ai']}`;
 
-export function t(locale: UiLocale, key: NestedKey): string {
+export function t(locale: UiLocale, key: UiStringKey): string {
   const dict = UI_STRINGS[locale] || UI_STRINGS.pt;
   if (key.includes('.')) {
     const [group, sub] = key.split('.') as ['pwa' | 'session' | 'ai', string];
@@ -250,5 +272,8 @@ export function t(locale: UiLocale, key: NestedKey): string {
     const fallbackObj = UI_STRINGS.pt[group] as Record<string, string>;
     return groupObj?.[sub] ?? fallbackObj[sub] ?? key;
   }
-  return (dict[key as keyof typeof dict] as string) ?? (UI_STRINGS.pt[key as keyof typeof dict] as string);
+  return (
+    (dict[key as keyof typeof dict] as string) ??
+    (UI_STRINGS.pt[key as keyof typeof dict] as string)
+  );
 }

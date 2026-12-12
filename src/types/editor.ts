@@ -310,6 +310,8 @@ export type CitationStyleId =
   | 'abnt-2023'
   | 'np-iso-690-2024'
   | 'np-405'
+  | 'harvard'
+  | 'mla'
   | 'vancouver'
   | 'ieee'
   | 'chicago';
@@ -493,8 +495,27 @@ export interface AcademicMeta {
 export interface ProjectObjective {
   id: string;
   text: string;
+  bloomLevel?: string;
   linkedSectionTitle?: string;
   linkedConclusionSnippet?: string;
+}
+
+export interface TimelineStageItem {
+  id: string;
+  stage: string;
+  period: string;
+  status: 'planeado' | 'em-curso' | 'concluido';
+  deliverable?: string;
+}
+
+export type JuryRubricStatus = 'pendente' | 'parcial' | 'atendido';
+
+export interface JuryRubricCriterion {
+  id: string;
+  criterion: string;
+  weightLabel?: string;
+  status: JuryRubricStatus;
+  notes: string;
 }
 
 export interface ProjectCompass {
@@ -505,6 +526,8 @@ export interface ProjectCompass {
   specificObjectives: ProjectObjective[];
   methodSummary: string;
   scopeBoundary: string;
+  timeline?: TimelineStageItem[];
+  juryRubrics?: JuryRubricCriterion[];
 }
 
 export interface ProjectConfig {
@@ -523,14 +546,22 @@ export interface ProjectConfig {
 
 // CSL-JSON inspired canonical bibliographic entry
 export type CslItemType =
+  | 'article-journal'
+  | 'article-newspaper'
+  | 'article-magazine'
   | 'book'
   | 'chapter'
-  | 'article-journal'
+  | 'entry-encyclopedia'
   | 'paper-conference'
   | 'thesis'
-  | 'webpage'
   | 'report'
-  | 'legislation';
+  | 'preprint'
+  | 'webpage'
+  | 'legislation'
+  | 'patent'
+  | 'software'
+  | 'motion_picture'
+  | 'interview';
 
 export interface CslAuthor {
   family: string;
@@ -543,7 +574,9 @@ export interface CslReference {
   citeKey: string;
   type: CslItemType;
   title: string;
-  containerTitle?: string; // journal, book title for chapter, site name
+  containerTitle?: string; // journal, newspaper, magazine, book title for chapter, site name
+  editors?: string; // book organizers / editors for chapters
+  section?: string; // newspaper section/caderno or genre subtype
   authors: CslAuthor[];
   issuedYear: string;
   publisher?: string;
@@ -553,11 +586,15 @@ export interface CslReference {
   pages?: string;
   edition?: string;
   doi?: string;
+  pmid?: string;
   url?: string;
   accessedDate?: string;
   isbn?: string;
   abstractNote?: string;
   retractedWarning?: boolean;
+  doiCheckStatus?: 'valid' | 'invalid' | 'retracted' | 'unchecked';
+  doiCheckMessage?: string;
+  doiCheckedAt?: number;
   addedAt: number;
 }
 
@@ -703,6 +740,44 @@ export interface ChartCustomTextItem {
   italic?: boolean;
   bgColor?: string;
   showHalo?: boolean;
+  hidePoint?: boolean;
+}
+
+export type DrawingArrowLineStyle = 'solid' | 'dashed' | 'dotted';
+export type DrawingArrowHeadStyle =
+  | 'triangle'
+  | 'stealth'
+  | 'open'
+  | 'diamond'
+  | 'dot'
+  | 'bar'
+  | 'none';
+export type DrawingArrowTailStyle =
+  | 'none'
+  | 'triangle'
+  | 'stealth'
+  | 'open'
+  | 'dot'
+  | 'bar';
+
+export interface CustomArrowItem {
+  id: string;
+  label?: string;
+  xPct: number;
+  yPct: number;
+  lengthPx: number;
+  rotation: number;
+  curvature: number;
+  lineStyle: DrawingArrowLineStyle;
+  strokeWidth: number;
+  color: string;
+  headStyle: DrawingArrowHeadStyle;
+  tailStyle: DrawingArrowTailStyle;
+  headSize?: number;
+  opacity?: number;
+  hidePoint?: boolean;
+  hideBox?: boolean;
+  boxOpacity?: number;
 }
 
 export interface ChartBuilderSpec {
@@ -758,6 +833,7 @@ export interface ChartBuilderSpec {
   valueSuffix?: string;
   decimalPlaces?: number;
   customTexts?: ChartCustomTextItem[];
+  customArrows?: CustomArrowItem[];
   // Pie / Donut customization
   pieSlices?: PieSliceSpec[];
   pieDeclaredTotal?: number | null;
@@ -864,6 +940,8 @@ export interface EquationSpec {
   displayMode: boolean;
   label: string;
   fractionSize?: EquationFractionSize;
+  customTexts?: ChartCustomTextItem[];
+  customArrows?: CustomArrowItem[];
 }
 
 export interface WorkModeDefinition {

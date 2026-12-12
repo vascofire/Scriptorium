@@ -15,11 +15,11 @@ import {
   Trash2,
   Type,
 } from 'lucide-react';
-import type { ChartBuilderSpec, ChartCustomTextItem } from '../../types/editor';
+import type { ChartCustomTextItem } from '../../types/editor';
 
 interface CustomTextsControlsPanelProps {
-  spec: ChartBuilderSpec;
-  onChangeSpec: React.Dispatch<React.SetStateAction<ChartBuilderSpec>>;
+  texts: ChartCustomTextItem[];
+  onChangeTexts: (updater: (prev: ChartCustomTextItem[]) => ChartCustomTextItem[]) => void;
   selectedId: string | null;
   onSelectId: (id: string | null) => void;
   inputStyle: React.CSSProperties;
@@ -39,14 +39,14 @@ const BG_SWATCHES: { value: string; label: string }[] = [
 ];
 
 export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> = ({
-  spec,
-  onChangeSpec,
+  texts,
+  onChangeTexts,
   selectedId,
   onSelectId,
   inputStyle,
   surfaceInputStyle,
 }) => {
-  const items = spec.customTexts || [];
+  const items = texts || [];
   const activeItem =
     items.find((t) => t.id === selectedId) || (items.length > 0 ? items[0] : null);
 
@@ -57,7 +57,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
       id,
       text: idx === 0 ? 'Anotação' : `Texto ${idx + 1}`,
       xPct: idx === 0 ? 50 : 30 + ((idx * 17) % 45),
-      yPct: idx === 0 ? 48 : 28 + ((idx * 19) % 48),
+      yPct: idx === 0 ? 22 : 24 + ((idx * 19) % 48),
       rotation: 0,
       fontSize: 13,
       color: '#0F172A',
@@ -66,18 +66,12 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
       bgColor: 'none',
       showHalo: true,
     };
-    onChangeSpec((prev) => ({
-      ...prev,
-      customTexts: [...(prev.customTexts || []), newItem],
-    }));
+    onChangeTexts((prev) => [...prev, newItem]);
     onSelectId(id);
   };
 
   const updateItem = (id: string, patch: Partial<ChartCustomTextItem>) => {
-    onChangeSpec((prev) => ({
-      ...prev,
-      customTexts: (prev.customTexts || []).map((t) => (t.id === id ? { ...t, ...patch } : t)),
-    }));
+    onChangeTexts((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   };
 
   const duplicateItem = (item: ChartCustomTextItem) => {
@@ -88,19 +82,13 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
       xPct: Math.round((item.xPct + 6) * 10) / 10,
       yPct: Math.round((item.yPct + 6) * 10) / 10,
     };
-    onChangeSpec((prev) => ({
-      ...prev,
-      customTexts: [...(prev.customTexts || []), copy],
-    }));
+    onChangeTexts((prev) => [...prev, copy]);
     onSelectId(id);
   };
 
   const removeItem = (id: string) => {
     const remaining = items.filter((t) => t.id !== id);
-    onChangeSpec((prev) => ({
-      ...prev,
-      customTexts: (prev.customTexts || []).filter((t) => t.id !== id),
-    }));
+    onChangeTexts((prev) => prev.filter((t) => t.id !== id));
     onSelectId(remaining[0]?.id || null);
   };
 
@@ -553,6 +541,17 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                     <span className="text-[11px]">Contorno de leitura</span>
                   </label>
                 </div>
+
+                <label className="flex items-center gap-1.5 pt-1 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-testid="custom-text-hide-point-checkbox"
+                    checked={!!activeItem.hidePoint}
+                    onChange={(e) => updateItem(activeItem.id, { hidePoint: e.target.checked })}
+                    className="accent-[var(--accent-ink)]"
+                  />
+                  <span className="text-[11px]">Ocultar ponto na pré-visualização</span>
+                </label>
               </div>
             </div>
           )}

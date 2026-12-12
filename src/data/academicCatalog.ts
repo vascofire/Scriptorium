@@ -2,15 +2,18 @@ import type {
   AcademicMeta,
   AcademicStylePreset,
   CitationStyleId,
+  CslItemType,
   CslReference,
   InstitutionProfile,
   JuryQuestion,
+  JuryRubricCriterion,
   MethodologyDefinition,
   PhaseWritingGuide,
   ProjectCompass,
   ProjectConfig,
   ReportingChecklistPreset,
   SourceRef,
+  TimelineStageItem,
   WaltonSchemeGuide,
   WorkModeDefinition,
 } from '../types/editor';
@@ -140,6 +143,33 @@ export const SOURCE_REFS: Record<string, SourceRef> = {
     locator: 'Chapters 13 (Quotations), 14 (Notes and Bibliography), 15 (Author-Date)',
     status: 'verificado',
     verifiedDate: '2026-12-09',
+  },
+  HARVARD_CITE: {
+    id: 'src-harvard',
+    type: 'guia',
+    citation: 'Pears, R., & Shields, G. (2022). Cite Them Right: The Essential Referencing Guide (12th ed.). Bloomsbury Academic.',
+    edition: '12th ed. (2022)',
+    locator: 'Harvard Referencing System (Author-Date & Reference List)',
+    status: 'verificado',
+    verifiedDate: '2026-12-12',
+  },
+  MLA_9: {
+    id: 'src-mla9',
+    type: 'norma',
+    citation: 'Modern Language Association of America. (2021). MLA Handbook (9th ed.). MLA. ISBN 978-1-60329-351-8.',
+    edition: '9th ed. (2021)',
+    locator: 'Chapters 5 (Works Cited) & 6 (In-Text Citations)',
+    status: 'verificado',
+    verifiedDate: '2026-12-12',
+  },
+  BLOOM_TAXONOMY: {
+    id: 'src-bloom-2001',
+    type: 'livro',
+    citation: 'Anderson, L. W., & Krathwohl, D. R. (Eds.). (2001). A Taxonomy for Learning, Teaching, and Assessing: A Revision of Bloom\'s Taxonomy of Educational Objectives. Longman.',
+    edition: 'Revised Taxonomy (2001)',
+    locator: 'Cognitive Process Dimension (Remember, Understand, Apply, Analyze, Evaluate, Create)',
+    status: 'verificado',
+    verifiedDate: '2026-12-12',
   },
   SWALES_CARS: {
     id: 'src-swales',
@@ -1106,6 +1136,26 @@ export const CITATION_STYLES_META: CitationStyleMeta[] = [
     sourceRef: SOURCE_REFS.IEEE_STYLE,
   },
   {
+    id: 'harvard',
+    name: 'Harvard (Cite Them Right — Autor-Data)',
+    shortName: 'Harvard',
+    system: 'autor-data',
+    parentheticalExample: '(Silva and Costa, 2024, p. 45)',
+    narrativeExample: 'Silva e Costa (2024)',
+    keyRuleSummary: 'Autor-data britânico sem & comercial antes do último autor na forma narrativa; anos sem parênteses nas referências finais.',
+    sourceRef: SOURCE_REFS.HARVARD_CITE,
+  },
+  {
+    id: 'mla',
+    name: 'MLA 9.ª Edição (Humanidades)',
+    shortName: 'MLA 9',
+    system: 'autor-data',
+    parentheticalExample: '(Silva and Costa 45)',
+    narrativeExample: 'Silva e Costa (45)',
+    keyRuleSummary: 'Sistema autor-página sem vírgula nem ano no corpo do texto; lista "Works Cited" com prenome por extenso no 1.º autor.',
+    sourceRef: SOURCE_REFS.MLA_9,
+  },
+  {
     id: 'chicago',
     name: 'Chicago (17.ª/18.ª ed. — Autor-Data)',
     shortName: 'Chicago',
@@ -1114,6 +1164,381 @@ export const CITATION_STYLES_META: CitationStyleMeta[] = [
     narrativeExample: 'Silva e Costa (2024, 45)',
     keyRuleSummary: 'Sem vírgula entre autor e ano nos parênteses; página após vírgula sem "p.".',
     sourceRef: SOURCE_REFS.CHICAGO_17,
+  },
+];
+
+export interface CslItemTypeMeta {
+  id: CslItemType;
+  label: string;
+  shortLabel: string;
+  group: 'periodicos' | 'livros' | 'academicas' | 'digitais-midia' | 'normas-tecnicas';
+  authorLabel: string;
+  authorPlaceholder: string;
+  containerLabel?: string;
+  containerPlaceholder?: string;
+  editorsLabel?: string;
+  editorsPlaceholder?: string;
+  publisherLabel?: string;
+  publisherPlaceholder?: string;
+  editionLabel?: string;
+  editionPlaceholder?: string;
+  sectionLabel?: string;
+  sectionPlaceholder?: string;
+  volumeLabel?: string;
+  issueLabel?: string;
+  showIsbn?: boolean;
+  showDoi?: boolean;
+}
+
+export const CSL_ITEM_TYPES_META: CslItemTypeMeta[] = [
+  {
+    id: 'article-journal',
+    label: 'Artigo Científico (Periódico)',
+    shortLabel: 'Periódico',
+    group: 'periodicos',
+    authorLabel: 'Autores (separe múltiplos com ;)',
+    authorPlaceholder: 'Ex: Silva, Maria; Costa, João',
+    containerLabel: 'Revista / Periódico Científico',
+    containerPlaceholder: 'Ex: Revista Brasileira de Educação',
+    volumeLabel: 'Volume',
+    issueLabel: 'Número / Fascículo',
+    showDoi: true,
+  },
+  {
+    id: 'article-newspaper',
+    label: 'Artigo de Jornal / Imprensa',
+    shortLabel: 'Jornal',
+    group: 'periodicos',
+    authorLabel: 'Autor(es) ou Jornalista (opcional para editorial)',
+    authorPlaceholder: 'Ex: Tavares, Ana (ou deixe vazio se editorial)',
+    containerLabel: 'Jornal / Diário',
+    containerPlaceholder: 'Ex: Público, Folha de S.Paulo, The Guardian',
+    sectionLabel: 'Caderno / Secção',
+    sectionPlaceholder: 'Ex: Cultura, Economia, Opinião',
+    editionLabel: 'Data / Edição (ex: 14 mar. 2026)',
+    editionPlaceholder: 'Ex: 14 mar. 2026',
+    issueLabel: 'N.º da Edição',
+    showDoi: false,
+  },
+  {
+    id: 'article-magazine',
+    label: 'Artigo de Revista (Magazine / Divulgação)',
+    shortLabel: 'Revista',
+    group: 'periodicos',
+    authorLabel: 'Autor(es)',
+    authorPlaceholder: 'Ex: Almeida, Bruno',
+    containerLabel: 'Nome da Revista',
+    containerPlaceholder: 'Ex: Visão, Veja, The Atlantic, National Geographic',
+    editionLabel: 'Mês / Edição',
+    editionPlaceholder: 'Ex: abr. 2026',
+    volumeLabel: 'Volume / Ano',
+    issueLabel: 'Número',
+    showDoi: false,
+  },
+  {
+    id: 'book',
+    label: 'Livro / Monografia',
+    shortLabel: 'Livro',
+    group: 'livros',
+    authorLabel: 'Autores ou Organizadores (separe com ;)',
+    authorPlaceholder: 'Ex: Creswell, John W.; Creswell, J. David',
+    publisherLabel: 'Editora',
+    publisherPlaceholder: 'Ex: SAGE Publications, Perspectiva',
+    editionLabel: 'Edição',
+    editionPlaceholder: 'Ex: 2.ª ed.',
+    showIsbn: true,
+    showDoi: true,
+  },
+  {
+    id: 'chapter',
+    label: 'Capítulo de Livro / Coletânea',
+    shortLabel: 'Capítulo',
+    group: 'livros',
+    authorLabel: 'Autor(es) do Capítulo (separe com ;)',
+    authorPlaceholder: 'Ex: Ferreira, Rui',
+    containerLabel: 'Título do Livro / Obra Coletiva',
+    containerPlaceholder: 'Ex: Manual de Metodologia Científica',
+    editorsLabel: 'Organizador(es) / Editor(es) do Livro',
+    editorsPlaceholder: 'Ex: Oliveira, Maria (Org.)',
+    publisherLabel: 'Editora',
+    publisherPlaceholder: 'Ex: Almedina',
+    editionLabel: 'Edição',
+    editionPlaceholder: 'Ex: 3.ª ed.',
+    showIsbn: true,
+    showDoi: true,
+  },
+  {
+    id: 'entry-encyclopedia',
+    label: 'Verbete de Dicionário / Enciclopédia',
+    shortLabel: 'Dicionário / Enciclopédia',
+    group: 'livros',
+    authorLabel: 'Autor do Verbete (ou deixe vazio se anónimo)',
+    authorPlaceholder: 'Ex: Blackburn, Simon',
+    containerLabel: 'Nome do Dicionário / Enciclopédia',
+    containerPlaceholder: 'Ex: Stanford Encyclopedia of Philosophy, Dicionário Priberam',
+    editorsLabel: 'Editor(es) / Organizador(es)',
+    editorsPlaceholder: 'Ex: Zalta, Edward N. (Ed.)',
+    publisherLabel: 'Editora / Instituição',
+    publisherPlaceholder: 'Ex: Stanford University',
+    editionLabel: 'Edição / Versão',
+    editionPlaceholder: 'Ex: Fall 2025 Edition',
+    showDoi: true,
+  },
+  {
+    id: 'paper-conference',
+    label: 'Comunicação em Congresso / Anais / Atas',
+    shortLabel: 'Congresso',
+    group: 'academicas',
+    authorLabel: 'Autores (separe com ;)',
+    authorPlaceholder: 'Ex: Mendes, Carla; Pires, Tiago',
+    containerLabel: 'Nome do Evento / Anais / Atas',
+    containerPlaceholder: 'Ex: Anais do XVII Congresso Nacional de Educação',
+    publisherLabel: 'Instituição / Editora dos Anais',
+    publisherPlaceholder: 'Ex: IEEE, SBC, Universidade do Porto',
+    volumeLabel: 'Volume',
+    issueLabel: 'Número / Sessão',
+    showDoi: true,
+  },
+  {
+    id: 'thesis',
+    label: 'Dissertação / Tese / Trabalho Académico',
+    shortLabel: 'Tese / Dissertação',
+    group: 'academicas',
+    authorLabel: 'Autor(a)',
+    authorPlaceholder: 'Ex: Sousa, Beatriz',
+    editionLabel: 'Grau / Tipo de Trabalho',
+    editionPlaceholder: 'Ex: Dissertação de Mestrado, Tese de Doutoramento',
+    publisherLabel: 'Universidade / Instituição',
+    publisherPlaceholder: 'Ex: Universidade de Coimbra',
+    showDoi: false,
+  },
+  {
+    id: 'report',
+    label: 'Relatório Técnico / Institucional',
+    shortLabel: 'Relatório',
+    group: 'academicas',
+    authorLabel: 'Autores ou Entidade (separe com ;)',
+    authorPlaceholder: 'Ex: Organização Mundial da Saúde (ou Silva, Ana)',
+    publisherLabel: 'Instituição / Órgão Emissor',
+    publisherPlaceholder: 'Ex: OCDE, UNESCO, INE',
+    issueLabel: 'Código / N.º do Relatório',
+    editionLabel: 'Série / Edição',
+    editionPlaceholder: 'Ex: Relatório Técnico n.º 14',
+    showDoi: true,
+  },
+  {
+    id: 'preprint',
+    label: 'Preprint / Working Paper',
+    shortLabel: 'Preprint',
+    group: 'academicas',
+    authorLabel: 'Autores (separe com ;)',
+    authorPlaceholder: 'Ex: Pereira, Lucas; Gomes, Rita',
+    containerLabel: 'Servidor / Repositório de Preprints',
+    containerPlaceholder: 'Ex: arXiv, SciELO Preprints, SSRN, OSF',
+    issueLabel: 'ID / Código do Preprint',
+    showDoi: true,
+  },
+  {
+    id: 'webpage',
+    label: 'Website / Documento Digital / Blog',
+    shortLabel: 'Website',
+    group: 'digitais-midia',
+    authorLabel: 'Autor(es) ou Organização',
+    authorPlaceholder: 'Ex: Direção-Geral da Educação',
+    containerLabel: 'Nome do Site / Portal',
+    containerPlaceholder: 'Ex: Portal da Ciência, Wikipedia',
+    publisherLabel: 'Entidade Responsável (opcional)',
+    publisherPlaceholder: 'Ex: Ministério da Educação',
+    editionLabel: 'Data completa (opcional)',
+    editionPlaceholder: 'Ex: 10 nov. 2025',
+    showDoi: false,
+  },
+  {
+    id: 'motion_picture',
+    label: 'Filme / Documentário / Vídeo / Podcast',
+    shortLabel: 'Audiovisual',
+    group: 'digitais-midia',
+    authorLabel: 'Realizador(a), Criador ou Orador(a)',
+    authorPlaceholder: 'Ex: Coutinho, Eduardo (Realizador)',
+    containerLabel: 'Série / Programa / Canal / Plataforma',
+    containerPlaceholder: 'Ex: YouTube, Spotify, RTP Play',
+    publisherLabel: 'Produtora / Estúdio / Emissora',
+    publisherPlaceholder: 'Ex: Videofilmes, BBC',
+    editionLabel: 'Formato / Duração',
+    editionPlaceholder: 'Ex: Documentário [Vídeo], Episódio de Podcast',
+    showDoi: false,
+  },
+  {
+    id: 'interview',
+    label: 'Entrevista / Comunicação Pessoal',
+    shortLabel: 'Entrevista',
+    group: 'digitais-midia',
+    authorLabel: 'Entrevistado(a)',
+    authorPlaceholder: 'Ex: Santos, Boaventura de Sousa',
+    containerLabel: 'Veículo / Publicação (se publicada)',
+    containerPlaceholder: 'Ex: Jornal de Letras, Rádio Observador',
+    publisherLabel: 'Entrevistador(a) / Instituição',
+    publisherPlaceholder: 'Ex: Entrevista concedida a Sofia Marques',
+    editionLabel: 'Meio / Data',
+    editionPlaceholder: 'Ex: Entrevista presencial, 18 mai. 2025',
+    showDoi: false,
+  },
+  {
+    id: 'legislation',
+    label: 'Legislação / Decreto / Norma Técnica',
+    shortLabel: 'Legislação / Norma',
+    group: 'normas-tecnicas',
+    authorLabel: 'País / Jurisdição / Organismo',
+    authorPlaceholder: 'Ex: Portugal (ou Brasil; ABNT; ISO)',
+    containerLabel: 'Diário Oficial / Coletânea / Norma',
+    containerPlaceholder: 'Ex: Diário da República, Diário Oficial da União',
+    issueLabel: 'Número / Diploma / Código',
+    editionLabel: 'Data de Promulgação / Série',
+    editionPlaceholder: 'Ex: Lei n.º 46/2024, de 12 de março',
+    publisherLabel: 'Órgão Emissor',
+    publisherPlaceholder: 'Ex: Assembleia da República, Presidência',
+    showDoi: false,
+  },
+  {
+    id: 'patent',
+    label: 'Patente / Registo de Propriedade Industrial',
+    shortLabel: 'Patente',
+    group: 'normas-tecnicas',
+    authorLabel: 'Inventores / Titulares (separe com ;)',
+    authorPlaceholder: 'Ex: Lopes, André; Neves, Clara',
+    publisherLabel: 'Instituto / Escritório de Patentes',
+    publisherPlaceholder: 'Ex: INPI, USPTO, EPO',
+    issueLabel: 'Número da Patente',
+    editionLabel: 'Data de Depósito / Concessão',
+    editionPlaceholder: 'Ex: PT118420B',
+    showDoi: false,
+  },
+  {
+    id: 'software',
+    label: 'Software / Aplicação / Base de Dados (Dataset)',
+    shortLabel: 'Software / Dataset',
+    group: 'normas-tecnicas',
+    authorLabel: 'Autores / Equipa / Organização',
+    authorPlaceholder: 'Ex: R Core Team (ou Silva, Duarte)',
+    publisherLabel: 'Repositório / Distribuidor',
+    publisherPlaceholder: 'Ex: GitHub, Zenodo, CRAN, Kaggle',
+    editionLabel: 'Versão / Tipo',
+    editionPlaceholder: 'Ex: Versão 4.3.2 [Software] ou [Conjunto de dados]',
+    showDoi: true,
+  },
+];
+
+export function getCslItemTypeMeta(type: CslItemType): CslItemTypeMeta {
+  return (
+    CSL_ITEM_TYPES_META.find((t) => t.id === type) || CSL_ITEM_TYPES_META[0]
+  );
+}
+
+export interface BloomLevelItem {
+  id: string;
+  level: string;
+  verbs: string[];
+  sourceRef: SourceRef;
+}
+
+export const BLOOM_TAXONOMY_LEVELS: BloomLevelItem[] = [
+  {
+    id: 'bloom-lembrar',
+    level: '1. Recordar',
+    verbs: ['Identificar', 'Listar', 'Descrever', 'Definir', 'Mapear'],
+    sourceRef: SOURCE_REFS.BLOOM_TAXONOMY,
+  },
+  {
+    id: 'bloom-compreender',
+    level: '2. Compreender',
+    verbs: ['Caracterizar', 'Explicar', 'Classificar', 'Interpretar', 'Resumir'],
+    sourceRef: SOURCE_REFS.BLOOM_TAXONOMY,
+  },
+  {
+    id: 'bloom-aplicar',
+    level: '3. Aplicar',
+    verbs: ['Implementar', 'Testar', 'Aplicar', 'Operacionalizar', 'Executar'],
+    sourceRef: SOURCE_REFS.BLOOM_TAXONOMY,
+  },
+  {
+    id: 'bloom-analisar',
+    level: '4. Analisar',
+    verbs: ['Analisar', 'Comparar', 'Correlacionar', 'Contrastar', 'Decompor'],
+    sourceRef: SOURCE_REFS.BLOOM_TAXONOMY,
+  },
+  {
+    id: 'bloom-avaliar',
+    level: '5. Avaliar',
+    verbs: ['Avaliar', 'Validar', 'Criticar', 'Aferir', 'Justificar'],
+    sourceRef: SOURCE_REFS.BLOOM_TAXONOMY,
+  },
+  {
+    id: 'bloom-criar',
+    level: '6. Criar / Propor',
+    verbs: ['Propor', 'Desenvolver', 'Formular', 'Construir', 'Conceber'],
+    sourceRef: SOURCE_REFS.BLOOM_TAXONOMY,
+  },
+];
+
+export const DEFAULT_TIMELINE_STAGES: TimelineStageItem[] = [
+  {
+    id: 'tl-1',
+    stage: 'Revisão de literatura e delimitação do corpus',
+    period: 'Mês 1–2',
+    status: 'em-curso',
+    deliverable: 'Síntese teórica e protocolo',
+  },
+  {
+    id: 'tl-2',
+    stage: 'Recolha de dados / implementação empírica',
+    period: 'Mês 3–4',
+    status: 'planeado',
+    deliverable: 'Base de dados tratada',
+  },
+  {
+    id: 'tl-3',
+    stage: 'Análise, discussão e redação final',
+    period: 'Mês 5–6',
+    status: 'planeado',
+    deliverable: 'Manuscrito submetido',
+  },
+];
+
+export const DEFAULT_JURY_RUBRICS: JuryRubricCriterion[] = [
+  {
+    id: 'rub-relevancia',
+    criterion: 'Originalidade e relevância do problema',
+    weightLabel: '20%',
+    status: 'parcial',
+    notes: '',
+  },
+  {
+    id: 'rub-fundamentacao',
+    criterion: 'Atualidade e rigor do referencial teórico',
+    weightLabel: '20%',
+    status: 'parcial',
+    notes: '',
+  },
+  {
+    id: 'rub-metodo',
+    criterion: 'Adequação e reprodutibilidade metodológica',
+    weightLabel: '25%',
+    status: 'pendente',
+    notes: '',
+  },
+  {
+    id: 'rub-evidencia',
+    criterion: 'Consistência dos resultados e amarração aos objetivos',
+    weightLabel: '20%',
+    status: 'pendente',
+    notes: '',
+  },
+  {
+    id: 'rub-redacao',
+    criterion: 'Clareza expositiva e conformidade normativa',
+    weightLabel: '15%',
+    status: 'pendente',
+    notes: '',
   },
 ];
 
@@ -2107,6 +2532,9 @@ export function verifyAllCatalogSourceRefs(): { valid: boolean; missing: string[
   });
   REPORTING_CHECKLISTS.forEach((c) => {
     if (!c.sourceRef?.citation) missing.push(`reportingChecklist:${c.id}`);
+  });
+  BLOOM_TAXONOMY_LEVELS.forEach((b) => {
+    if (!b.sourceRef?.citation) missing.push(`bloom:${b.id}`);
   });
   return { valid: missing.length === 0, missing };
 }

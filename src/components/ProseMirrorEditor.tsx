@@ -18,8 +18,10 @@ import { tableEditing } from '@tiptap/pm/tables';
 import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
 import type {
   ChartBuilderSpec,
+  ChartCustomTextItem,
   CitationStyleId,
   CslReference,
+  CustomArrowItem,
   DiagnosticIssue,
   EquationSpec,
   InsertItemKind,
@@ -816,12 +818,19 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               } else {
                 dom.removeAttribute('data-fraction-size');
               }
-              dom.className = 'pm-equation-block';
+              if (n.attrs.annotationsJson) {
+                dom.setAttribute('data-annotations', n.attrs.annotationsJson);
+              } else {
+                dom.removeAttribute('data-annotations');
+              }
+              dom.className = n.attrs.annotationsJson
+                ? 'pm-equation-block pm-equation-annotated'
+                : 'pm-equation-block';
               dom.contentEditable = 'false';
               dom.title = 'Duplo clique para editar equação';
               renderEquationMedia(body, n.attrs.svgDataUrl || '', n.attrs.latex || '', 'pm-eq-block-img', true);
               dom.replaceChildren(body);
-              if (n.attrs.label) {
+              if (n.attrs.label && !n.attrs.annotationsJson) {
                 labelSpan.textContent = n.attrs.label;
                 dom.appendChild(labelSpan);
               }
@@ -848,7 +857,14 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               } else {
                 dom.removeAttribute('data-fraction-size');
               }
-              dom.className = 'pm-equation-inline';
+              if (n.attrs.annotationsJson) {
+                dom.setAttribute('data-annotations', n.attrs.annotationsJson);
+              } else {
+                dom.removeAttribute('data-annotations');
+              }
+              dom.className = n.attrs.annotationsJson
+                ? 'pm-equation-inline pm-equation-annotated'
+                : 'pm-equation-inline';
               dom.contentEditable = 'false';
               dom.title = 'Duplo clique para editar equação';
               renderEquationMedia(dom, n.attrs.svgDataUrl || '', n.attrs.latex || '', 'pm-eq-img', false);
@@ -1201,8 +1217,35 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               const rawFracSize = eqEl.getAttribute('data-fraction-size') || node?.attrs?.fractionSize || '';
               const fractionSize =
                 rawFracSize === 'normal' || rawFracSize === 'reduced' ? rawFracSize : undefined;
+              let customTexts: ChartCustomTextItem[] | undefined;
+              let customArrows: CustomArrowItem[] | undefined;
+              const rawAnnotations =
+                eqEl.getAttribute('data-annotations') || node?.attrs?.annotationsJson || '';
+              if (rawAnnotations) {
+                try {
+                  const parsed = JSON.parse(rawAnnotations) as {
+                    customTexts?: ChartCustomTextItem[];
+                    customArrows?: CustomArrowItem[];
+                  };
+                  if (Array.isArray(parsed?.customTexts) && parsed.customTexts.length > 0) {
+                    customTexts = parsed.customTexts;
+                  }
+                  if (Array.isArray(parsed?.customArrows) && parsed.customArrows.length > 0) {
+                    customArrows = parsed.customArrows;
+                  }
+                } catch {
+                  // ignore malformed annotations JSON
+                }
+              }
               latestCallbacks.current.onEditEquation(
-                { latex, displayMode, label, ...(fractionSize ? { fractionSize } : {}) },
+                {
+                  latex,
+                  displayMode,
+                  label,
+                  ...(fractionSize ? { fractionSize } : {}),
+                  ...(customTexts ? { customTexts } : {}),
+                  ...(customArrows ? { customArrows } : {}),
+                },
                 Math.max(0, exactPos)
               );
               return true;
@@ -1547,6 +1590,15 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         const nodeType = spec.displayMode
           ? scriptoriumSchema.nodes.equation_block
           : scriptoriumSchema.nodes.equation_inline;
+        const hasTexts = !!(spec.customTexts && spec.customTexts.length > 0);
+        const hasArrows = !!(spec.customArrows && spec.customArrows.length > 0);
+        const annotationsJson =
+          hasTexts || hasArrows
+            ? JSON.stringify({
+                ...(hasTexts ? { customTexts: spec.customTexts } : {}),
+                ...(hasArrows ? { customArrows: spec.customArrows } : {}),
+              })
+            : '';
         const node = nodeType.create(
           spec.displayMode
             ? {
@@ -1554,11 +1606,13 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 label: spec.label,
                 svgDataUrl,
                 fractionSize: spec.fractionSize || '',
+                annotationsJson,
               }
             : {
                 latex: spec.latex,
                 svgDataUrl,
                 fractionSize: spec.fractionSize || '',
+                annotationsJson,
               }
         );
         if (typeof editPos === 'number' && editPos >= 0) {

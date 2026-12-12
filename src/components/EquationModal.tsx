@@ -3,18 +3,26 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Columns,
   Copy,
   CornerUpRight,
   Eye,
   Minus,
+  MoveUpRight,
   Plus,
   Rows,
   Sigma,
   SquareDashed,
   X,
 } from 'lucide-react';
-import type { EquationFractionSize, EquationSpec } from '../types/editor';
+import type {
+  ChartCustomTextItem,
+  CustomArrowItem,
+  EquationFractionSize,
+  EquationSpec,
+} from '../types/editor';
 import {
   cloneAstRow,
   deleteSelectedRange,
@@ -47,8 +55,16 @@ import {
   type StructureInsertSpec,
   type SymbolDef,
 } from '../utils/mathAst';
+import { extractCustomTextOverlayPositions } from '../utils/chartSvg';
+import {
+  extractCustomArrowOverlayPositions,
+  resolveCustomArrowOverlayAppearance,
+  resolveCustomTextOverlayAppearance,
+} from '../utils/customAnnotations';
 import { checkLatexOmmlSupport } from '../utils/mathOmml';
-import { renderLatexToSvg } from '../utils/mathSvg';
+import { exportSvgToPngDownload, renderAnnotatedEquationSvg } from '../utils/mathSvg';
+import { ExportActionButtons } from './chart/ExportActionButtons';
+import { TextsAndArrowsSection } from './chart/TextsAndArrowsSection';
 import { EquationRibbon } from './equation/EquationRibbon';
 import { MathAstRenderer } from './equation/MathAstRenderer';
 
@@ -130,6 +146,40 @@ export const EquationModal: React.FC<EquationModalProps> = ({
   const [fractionSize, setFractionSize] = useState<EquationFractionSize>(
     initialSpec?.fractionSize ?? defaultFractionSize
   );
+  const [customTexts, setCustomTexts] = useState<ChartCustomTextItem[]>(
+    () => initialSpec?.customTexts ?? []
+  );
+  const [customArrows, setCustomArrows] = useState<CustomArrowItem[]>(
+    () => initialSpec?.customArrows ?? []
+  );
+  const [textsSectionOpen, setTextsSectionOpen] = useState<boolean>(() =>
+    Boolean(
+      (initialSpec?.customTexts?.length || 0) > 0 || (initialSpec?.customArrows?.length || 0) > 0
+    )
+  );
+  const [textsSubMode, setTextsSubMode] = useState<'texts' | 'arrows'>('texts');
+  const [selectedTextId, setSelectedTextId] = useState<string | null>(
+    () => initialSpec?.customTexts?.[0]?.id || null
+  );
+  const [selectedArrowId, setSelectedArrowId] = useState<string | null>(
+    () => initialSpec?.customArrows?.[0]?.id || null
+  );
+  const eqPreviewBoxRef = useRef<HTMLDivElement | null>(null);
+  const eqDragRef = useRef<{
+    kind: 'text' | 'arrow';
+    id: string;
+    mode: 'move' | 'rotate';
+    startClientX: number;
+    startClientY: number;
+    startXPct: number;
+    startYPct: number;
+    rectW: number;
+    rectH: number;
+    bw: number;
+    bh: number;
+    centerClientX: number;
+    centerClientY: number;
+  } | null>(null);
 
   const focusCanvas = useCallback(() => {
     setCanvasFocused(true);
@@ -143,6 +193,8 @@ export const EquationModal: React.FC<EquationModalProps> = ({
     if (!open) return;
     const srcLatex = initialSpec?.latex ?? DEFAULT_EQUATION_LATEX;
     const parsed = parseLatexToAst(srcLatex);
+    const nextTexts = initialSpec?.customTexts ?? [];
+    const nextArrows = initialSpec?.customArrows ?? [];
     setAst(parsed);
     setCursor(getInitialCursorForAst(parsed));
     setSelection(null);
@@ -153,6 +205,12 @@ export const EquationModal: React.FC<EquationModalProps> = ({
     setDisplayMode(initialSpec?.displayMode ?? true);
     setLabel(initialSpec?.label ?? '(1)');
     setFractionSize(initialSpec?.fractionSize ?? defaultFractionSize);
+    setCustomTexts(nextTexts);
+    setCustomArrows(nextArrows);
+    setTextsSectionOpen(nextTexts.length > 0 || nextArrows.length > 0);
+    setTextsSubMode(nextArrows.length > 0 && nextTexts.length === 0 ? 'arrows' : 'texts');
+    setSelectedTextId(nextTexts[0]?.id || null);
+    setSelectedArrowId(nextArrows[0]?.id || null);
     setCanvasFocused(true);
     const t = window.setTimeout(() => {
       inputRef.current?.focus({ preventScroll: true });
@@ -202,11 +260,44 @@ export const EquationModal: React.FC<EquationModalProps> = ({
 
   const serializedLatex = useMemo(() => serializeAstToLatex(ast), [ast]);
   const effectiveLatex = rawLatexOverride !== null ? rawLatexOverride : serializedLatex;
+  const hasAnnotations = customTexts.length > 0 || customArrows.length > 0;
 
   const rendered = useMemo(
-    () => renderLatexToSvg(effectiveLatex || 'x', displayMode, fractionSize),
-    [effectiveLatex, displayMode, fractionSize]
+    () =>
+      renderAnnotatedEquationSvg({
+        latex: effectiveLatex || 'x',
+        displayMode,
+        fractionSize,
+        customTexts,
+        customArrows,
+        label: displayMode ? label : '',
+      }),
+    [effectiveLatex, displayMode, fractionSize, customTexts, customArrows, label]
   );
+
+  const compositePreview = useMemo(
+    () =>
+      renderAnnotatedEquationSvg({
+        latex: effectiveLatex || 'x',
+        displayMode,
+        fractionSize,
+        customTexts,
+        customArrows,
+        label: displayMode ? label : '',
+        forceCompositeCanvas: true,
+      }),
+    [effectiveLatex, displayMode, fractionSize, customTexts, customArrows, label]
+  );
+
+  const textOverlayMetrics = useMemo(
+    () => extractCustomTextOverlayPositions(compositePreview.svg),
+    [compositePreview.svg]
+  );
+  const arrowOverlayMetrics = useMemo(
+    () => extractCustomArrowOverlayPositions(compositePreview.svg),
+    [compositePreview.svg]
+  );
+
   const ommlStatus = useMemo(
     () => checkLatexOmmlSupport(effectiveLatex),
     [effectiveLatex]
@@ -324,12 +415,40 @@ export const EquationModal: React.FC<EquationModalProps> = ({
     focusCanvas();
   };
 
+  const buildCurrentSpec = (): EquationSpec => ({
+    latex: effectiveLatex || 'x',
+    displayMode,
+    label,
+    fractionSize,
+    ...(customTexts.length > 0 ? { customTexts } : {}),
+    ...(customArrows.length > 0 ? { customArrows } : {}),
+  });
+
+  const handleExportEquationPng = async () => {
+    return exportSvgToPngDownload(compositePreview.svg, 'equacao', {
+      backgroundColor: '#FFFFFF',
+      scale: 3,
+    });
+  };
+
+  const handleExportEquationSvg = () => {
+    const blob = new Blob([compositePreview.svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'equacao.svg';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const handleCanvasKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const mod = e.ctrlKey || e.metaKey;
 
     if (mod && e.key === 'Enter') {
       e.preventDefault();
-      onInsert({ latex: effectiveLatex || 'x', displayMode, label, fractionSize }, rendered.dataUrl);
+      onInsert(buildCurrentSpec(), rendered.dataUrl);
       return;
     }
 
@@ -561,11 +680,14 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             <span
               className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium whitespace-nowrap"
               style={{
-                color: ommlStatus.supported ? 'var(--ok-ink, #047857)' : 'var(--warn-ink, #B45309)',
+                color:
+                  ommlStatus.supported && !hasAnnotations
+                    ? 'var(--ok-ink, #047857)'
+                    : 'var(--warn-ink, #B45309)',
               }}
             >
-              {ommlStatus.supported && <Check className="w-3 h-3" />}
-              {ommlStatus.supported
+              {ommlStatus.supported && !hasAnnotations && <Check className="w-3 h-3" />}
+              {ommlStatus.supported && !hasAnnotations
                 ? 'OMML nativo editável no Word (.DOCX)'
                 : 'Imagem vetorial/PNG no Word (.DOCX)'}
             </span>
@@ -1110,7 +1232,443 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   className="flex-1 px-3 py-2 rounded border bg-white flex justify-center overflow-x-auto"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
-                  <img src={rendered.dataUrl} alt={effectiveLatex} className="max-h-16" />
+                  <img src={rendered.dataUrl} alt={effectiveLatex} className="max-h-24" />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Textos e Setas (Indicações visuais, setas personalizáveis e Exportação PNG) */}
+          <div
+            data-testid="equation-texts-and-arrows-card"
+            className="rounded-lg border overflow-hidden"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: textsSectionOpen ? 'var(--accent-ink)' : 'var(--border-hairline)',
+            }}
+          >
+            <button
+              type="button"
+              data-testid="equation-texts-arrows-toggle"
+              aria-expanded={textsSectionOpen}
+              onClick={() => setTextsSectionOpen((v) => !v)}
+              className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[var(--bg-surface)] transition-colors"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <MoveUpRight className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+                <span className="font-semibold text-xs text-[var(--text-ink)] whitespace-nowrap">
+                  Textos e Setas
+                </span>
+                {(customTexts.length > 0 || customArrows.length > 0) && (
+                  <span
+                    className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-ink)',
+                    }}
+                  >
+                    {customTexts.length + customArrows.length}
+                  </span>
+                )}
+                <span className="text-[11px] text-[var(--text-subtle)] truncate hidden sm:inline">
+                  Indicações visuais, textos livres e setas retas/curvas
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent-ink)] font-medium shrink-0">
+                <span>{textsSectionOpen ? 'Recolher' : 'Abrir'}</span>
+                {textsSectionOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </div>
+            </button>
+
+            {textsSectionOpen && (
+              <div
+                className="p-3 border-t grid grid-cols-1 lg:grid-cols-12 gap-3"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                <div className="lg:col-span-5">
+                  <TextsAndArrowsSection
+                    texts={customTexts}
+                    onChangeTexts={setCustomTexts}
+                    selectedTextId={selectedTextId}
+                    onSelectTextId={setSelectedTextId}
+                    arrows={customArrows}
+                    onChangeArrows={setCustomArrows}
+                    selectedArrowId={selectedArrowId}
+                    onSelectArrowId={setSelectedArrowId}
+                    activeSubMode={textsSubMode}
+                    onChangeSubMode={setTextsSubMode}
+                    inputStyle={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                    surfaceInputStyle={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  />
+                </div>
+
+                <div className="lg:col-span-7 flex flex-col justify-center">
+                  <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+                    <div className="flex items-center justify-between gap-2 mb-2 text-[11px] text-slate-600">
+                      <span className="font-semibold text-slate-800">
+                        Pré-visualização anotada da equação
+                      </span>
+                      <span>
+                        Arraste textos e setas diretamente sobre a folha
+                      </span>
+                    </div>
+                    <div
+                      ref={eqPreviewBoxRef}
+                      data-testid="equation-annotated-preview-box"
+                      className="relative rounded border border-slate-100 bg-white overflow-hidden select-none"
+                    >
+                      <img
+                        src={compositePreview.dataUrl}
+                        alt={effectiveLatex || 'Equação anotada'}
+                        data-testid="equation-annotated-preview-img"
+                        draggable={false}
+                        className="w-full h-auto block pointer-events-none"
+                      />
+                      {(textOverlayMetrics.items.length > 0 ||
+                        arrowOverlayMetrics.items.length > 0) && (
+                        <div className="absolute inset-0 pointer-events-none">
+                          {arrowOverlayMetrics.items.map((metric) => {
+                            const item = customArrows.find((a) => a.id === metric.id);
+                            if (!item) return null;
+                            const leftPct = (metric.sx / arrowOverlayMetrics.viewBoxW) * 100;
+                            const topPct = (metric.sy / arrowOverlayMetrics.viewBoxH) * 100;
+                            const isSel =
+                              selectedArrowId === item.id && textsSubMode === 'arrows';
+                            const arrowAppearance = resolveCustomArrowOverlayAppearance(
+                              item,
+                              isSel
+                            );
+                            const estW = Math.max(44, Math.min(260, metric.len));
+                            const estH = Math.max(
+                              26,
+                              Math.min(110, Math.abs(item.curvature) + 28)
+                            );
+
+                            return (
+                              <div
+                                key={item.id}
+                                data-testid={`eq-custom-arrow-handle-${item.id}`}
+                                onPointerDown={(e) => {
+                                  if (e.button !== 0) return;
+                                  e.stopPropagation();
+                                  const boxEl = eqPreviewBoxRef.current;
+                                  if (!boxEl) return;
+                                  const rect = boxEl.getBoundingClientRect();
+                                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                                  setSelectedArrowId(item.id);
+                                  setTextsSubMode('arrows');
+                                  eqDragRef.current = {
+                                    kind: 'arrow',
+                                    id: item.id,
+                                    mode: 'move',
+                                    startClientX: e.clientX,
+                                    startClientY: e.clientY,
+                                    startXPct: item.xPct,
+                                    startYPct: item.yPct,
+                                    rectW: Math.max(100, rect.width),
+                                    rectH: Math.max(80, rect.height),
+                                    bw: metric.bw,
+                                    bh: metric.bh,
+                                    centerClientX: rect.left + (leftPct / 100) * rect.width,
+                                    centerClientY: rect.top + (topPct / 100) * rect.height,
+                                  };
+                                }}
+                                onPointerMove={(e) => {
+                                  const d = eqDragRef.current;
+                                  if (
+                                    !d ||
+                                    d.kind !== 'arrow' ||
+                                    d.id !== item.id ||
+                                    d.mode !== 'move'
+                                  )
+                                    return;
+                                  e.stopPropagation();
+                                  const dxPx = e.clientX - d.startClientX;
+                                  const dyPx = e.clientY - d.startClientY;
+                                  const svgDx = dxPx * (arrowOverlayMetrics.viewBoxW / d.rectW);
+                                  const svgDy = dyPx * (arrowOverlayMetrics.viewBoxH / d.rectH);
+                                  const newXPct =
+                                    Math.round((d.startXPct + (svgDx / d.bw) * 100) * 10) / 10;
+                                  const newYPct =
+                                    Math.round((d.startYPct + (svgDy / d.bh) * 100) * 10) / 10;
+                                  setCustomArrows((prev) =>
+                                    prev.map((a) =>
+                                      a.id === d.id ? { ...a, xPct: newXPct, yPct: newYPct } : a
+                                    )
+                                  );
+                                }}
+                                onPointerUp={(e) => {
+                                  if (eqDragRef.current?.id === item.id) {
+                                    e.stopPropagation();
+                                    eqDragRef.current = null;
+                                  }
+                                }}
+                                onPointerCancel={() => {
+                                  eqDragRef.current = null;
+                                }}
+                                title="Arraste para mover a seta na equação"
+                                style={{
+                                  left: `${leftPct}%`,
+                                  top: `${topPct}%`,
+                                  width: `${estW}px`,
+                                  height: `${estH}px`,
+                                  transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                                  ...arrowAppearance.boxInlineStyle,
+                                }}
+                                className={`absolute pointer-events-auto cursor-move rounded transition-colors ${
+                                  arrowAppearance.allowHoverOutline
+                                    ? 'hover:border hover:border-dashed hover:border-emerald-400/70'
+                                    : ''
+                                }`}
+                              >
+                                {isSel && arrowAppearance.showPoint && (
+                                  <div
+                                    data-testid="eq-canvas-arrow-rotate-handle"
+                                    title="Arraste para rodar a seta"
+                                    onPointerDown={(e) => {
+                                      if (e.button !== 0) return;
+                                      e.stopPropagation();
+                                      const boxEl = eqPreviewBoxRef.current;
+                                      if (!boxEl) return;
+                                      const rect = boxEl.getBoundingClientRect();
+                                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                                      eqDragRef.current = {
+                                        kind: 'arrow',
+                                        id: item.id,
+                                        mode: 'rotate',
+                                        startClientX: e.clientX,
+                                        startClientY: e.clientY,
+                                        startXPct: item.xPct,
+                                        startYPct: item.yPct,
+                                        rectW: rect.width,
+                                        rectH: rect.height,
+                                        bw: metric.bw,
+                                        bh: metric.bh,
+                                        centerClientX: rect.left + (leftPct / 100) * rect.width,
+                                        centerClientY: rect.top + (topPct / 100) * rect.height,
+                                      };
+                                    }}
+                                    onPointerMove={(e) => {
+                                      const d = eqDragRef.current;
+                                      if (
+                                        !d ||
+                                        d.kind !== 'arrow' ||
+                                        d.id !== item.id ||
+                                        d.mode !== 'rotate'
+                                      )
+                                        return;
+                                      e.stopPropagation();
+                                      let deg = Math.round(
+                                        (Math.atan2(
+                                          e.clientY - d.centerClientY,
+                                          e.clientX - d.centerClientX
+                                        ) *
+                                          180) /
+                                          Math.PI +
+                                          90
+                                      );
+                                      while (deg > 180) deg -= 360;
+                                      while (deg < -180) deg += 360;
+                                      setCustomArrows((prev) =>
+                                        prev.map((a) =>
+                                          a.id === d.id ? { ...a, rotation: deg } : a
+                                        )
+                                      );
+                                    }}
+                                    onPointerUp={(e) => {
+                                      if (eqDragRef.current?.id === item.id) {
+                                        e.stopPropagation();
+                                        eqDragRef.current = null;
+                                      }
+                                    }}
+                                    onPointerCancel={() => {
+                                      eqDragRef.current = null;
+                                    }}
+                                    className="absolute -top-5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-emerald-600 border-2 border-white shadow cursor-grab active:cursor-grabbing"
+                                  />
+                                )}
+                              </div>
+                            );
+                          })}
+
+                          {textOverlayMetrics.items.map((metric) => {
+                            const item = customTexts.find((t) => t.id === metric.id);
+                            if (!item) return null;
+                            const leftPct = (metric.sx / textOverlayMetrics.viewBoxW) * 100;
+                            const topPct = (metric.sy / textOverlayMetrics.viewBoxH) * 100;
+                            const isSel =
+                              selectedTextId === item.id && textsSubMode === 'texts';
+                            const textAppearance = resolveCustomTextOverlayAppearance(item);
+                            const lines = item.text.split(/\r?\n/);
+                            const maxChars = Math.max(...lines.map((l) => l.length), 3);
+                            const fSize = Math.max(10, item.fontSize ?? 13);
+                            const estW = Math.max(48, Math.min(240, maxChars * fSize * 0.62 + 16));
+                            const estH = Math.max(24, lines.length * fSize * 1.25 + 10);
+
+                            return (
+                              <div
+                                key={item.id}
+                                data-testid={`eq-custom-text-handle-${item.id}`}
+                                onPointerDown={(e) => {
+                                  if (e.button !== 0) return;
+                                  e.stopPropagation();
+                                  const boxEl = eqPreviewBoxRef.current;
+                                  if (!boxEl) return;
+                                  const rect = boxEl.getBoundingClientRect();
+                                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                                  setSelectedTextId(item.id);
+                                  setTextsSubMode('texts');
+                                  eqDragRef.current = {
+                                    kind: 'text',
+                                    id: item.id,
+                                    mode: 'move',
+                                    startClientX: e.clientX,
+                                    startClientY: e.clientY,
+                                    startXPct: item.xPct,
+                                    startYPct: item.yPct,
+                                    rectW: Math.max(100, rect.width),
+                                    rectH: Math.max(80, rect.height),
+                                    bw: metric.bw,
+                                    bh: metric.bh,
+                                    centerClientX: rect.left + (leftPct / 100) * rect.width,
+                                    centerClientY: rect.top + (topPct / 100) * rect.height,
+                                  };
+                                }}
+                                onPointerMove={(e) => {
+                                  const d = eqDragRef.current;
+                                  if (
+                                    !d ||
+                                    d.kind !== 'text' ||
+                                    d.id !== item.id ||
+                                    d.mode !== 'move'
+                                  )
+                                    return;
+                                  e.stopPropagation();
+                                  const dxPx = e.clientX - d.startClientX;
+                                  const dyPx = e.clientY - d.startClientY;
+                                  const svgDx = dxPx * (textOverlayMetrics.viewBoxW / d.rectW);
+                                  const svgDy = dyPx * (textOverlayMetrics.viewBoxH / d.rectH);
+                                  const newXPct =
+                                    Math.round((d.startXPct + (svgDx / d.bw) * 100) * 10) / 10;
+                                  const newYPct =
+                                    Math.round((d.startYPct + (svgDy / d.bh) * 100) * 10) / 10;
+                                  setCustomTexts((prev) =>
+                                    prev.map((t) =>
+                                      t.id === d.id ? { ...t, xPct: newXPct, yPct: newYPct } : t
+                                    )
+                                  );
+                                }}
+                                onPointerUp={(e) => {
+                                  if (eqDragRef.current?.id === item.id) {
+                                    e.stopPropagation();
+                                    eqDragRef.current = null;
+                                  }
+                                }}
+                                onPointerCancel={() => {
+                                  eqDragRef.current = null;
+                                }}
+                                title="Arraste para mover o texto na equação"
+                                style={{
+                                  left: `${leftPct}%`,
+                                  top: `${topPct}%`,
+                                  width: `${estW}px`,
+                                  height: `${estH}px`,
+                                  transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                                }}
+                                className={`absolute pointer-events-auto cursor-move rounded transition-colors ${
+                                  isSel
+                                    ? 'border border-dashed border-blue-600 bg-blue-500/5'
+                                    : 'hover:border hover:border-dashed hover:border-blue-400/70'
+                                }`}
+                              >
+                                {isSel && textAppearance.showPoint && (
+                                  <div
+                                    data-testid="eq-canvas-rotate-handle"
+                                    title="Arraste para rodar o texto"
+                                    onPointerDown={(e) => {
+                                      if (e.button !== 0) return;
+                                      e.stopPropagation();
+                                      const boxEl = eqPreviewBoxRef.current;
+                                      if (!boxEl) return;
+                                      const rect = boxEl.getBoundingClientRect();
+                                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                                      eqDragRef.current = {
+                                        kind: 'text',
+                                        id: item.id,
+                                        mode: 'rotate',
+                                        startClientX: e.clientX,
+                                        startClientY: e.clientY,
+                                        startXPct: item.xPct,
+                                        startYPct: item.yPct,
+                                        rectW: rect.width,
+                                        rectH: rect.height,
+                                        bw: metric.bw,
+                                        bh: metric.bh,
+                                        centerClientX: rect.left + (leftPct / 100) * rect.width,
+                                        centerClientY: rect.top + (topPct / 100) * rect.height,
+                                      };
+                                    }}
+                                    onPointerMove={(e) => {
+                                      const d = eqDragRef.current;
+                                      if (
+                                        !d ||
+                                        d.kind !== 'text' ||
+                                        d.id !== item.id ||
+                                        d.mode !== 'rotate'
+                                      )
+                                        return;
+                                      e.stopPropagation();
+                                      let deg = Math.round(
+                                        (Math.atan2(
+                                          e.clientY - d.centerClientY,
+                                          e.clientX - d.centerClientX
+                                        ) *
+                                          180) /
+                                          Math.PI +
+                                          90
+                                      );
+                                      while (deg > 180) deg -= 360;
+                                      while (deg < -180) deg += 360;
+                                      setCustomTexts((prev) =>
+                                        prev.map((t) =>
+                                          t.id === d.id ? { ...t, rotation: deg } : t
+                                        )
+                                      );
+                                    }}
+                                    onPointerUp={(e) => {
+                                      if (eqDragRef.current?.id === item.id) {
+                                        e.stopPropagation();
+                                        eqDragRef.current = null;
+                                      }
+                                    }}
+                                    onPointerCancel={() => {
+                                      eqDragRef.current = null;
+                                    }}
+                                    className="absolute -top-5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white shadow cursor-grab active:cursor-grabbing"
+                                  />
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -1216,16 +1774,25 @@ export const EquationModal: React.FC<EquationModalProps> = ({
 
         {/* Footer */}
         <div
-          className="px-4 sm:px-5 py-2.5 border-t flex items-center justify-between gap-2"
+          className="px-4 sm:px-5 py-2.5 border-t flex flex-wrap items-center justify-between gap-2"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <span className="text-[11px] text-[var(--text-subtle)] hidden sm:inline">
+          <span className="text-[11px] text-[var(--text-subtle)] hidden lg:inline">
             Dica: prima <kbd className="font-mono px-1 py-0.5 rounded border border-[var(--border-hairline)]">Ctrl+Enter</kbd> para inserir rapidamente
           </span>
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <ExportActionButtons
+              onExportSvg={handleExportEquationSvg}
+              onExportPng={handleExportEquationPng}
+            />
+            <span
+              aria-hidden="true"
+              className="hidden sm:block w-px h-5 mx-0.5"
+              style={{ backgroundColor: 'var(--border-hairline)' }}
+            />
             <button
               type="button"
               onClick={onClose}
@@ -1236,12 +1803,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() =>
-                onInsert(
-                  { latex: effectiveLatex || 'x', displayMode, label, fractionSize },
-                  rendered.dataUrl
-                )
-              }
+              onClick={() => onInsert(buildCurrentSpec(), rendered.dataUrl)}
               className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: 'var(--accent-ink)' }}
             >

@@ -156,6 +156,10 @@ interface RightAssistantProps {
     mode: 'parenthetical' | 'narrative';
     locator?: string;
   }) => void;
+  onUpdateCitation?: (ref: import('../types/editor').CslReference) => void;
+  onEditCitation?: (ref: import('../types/editor').CslReference) => void;
+  onDeleteCitation?: (id: string) => void;
+  currentWordCount?: number;
   onAddReadingNote: (note: import('../types/editor').ReadingNoteCard) => void;
   onDeleteReadingNote: (id: string) => void;
   onToggleChecklistItem: (id: string) => void;
@@ -208,6 +212,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   onApplyTwentyQTarget,
   onOpenCitationModal,
   onInsertCitation,
+  onUpdateCitation,
+  onEditCitation,
+  onDeleteCitation,
+  currentWordCount = 0,
   onAddReadingNote,
   onDeleteReadingNote,
   onToggleChecklistItem,
@@ -870,6 +878,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   expanded={expanded}
                   onChangeConfig={onChangeProjectConfig}
                   onApplySkeletonHtml={onApplySchemeHtml}
+                  onInsertHtml={onInsertHtml}
                 />
               )}
 
@@ -1846,6 +1855,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
           <LiveCoachAcademicBlock
             config={projectConfig}
+            currentTitle={currentTitle}
+            currentWordCount={currentWordCount}
             headings={headings}
             paragraphs={paragraphs}
             precedingHeading={precedingHeading}
@@ -1887,6 +1898,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             }
             onOpenCitationModal={onOpenCitationModal}
             onInsertCitation={onInsertCitation}
+            onUpdateCitation={onUpdateCitation}
+            onEditCitation={onEditCitation}
+            onDeleteCitation={onDeleteCitation}
             onInsertHtml={onInsertHtml}
             onAddNote={onAddReadingNote}
             onDeleteNote={onDeleteReadingNote}
@@ -1913,6 +1927,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             onJumpToParagraph={onJumpToParagraph}
             onJumpToOutlineIndex={onJumpToOutlineIndex}
             onInsertPrismaDiagram={onInsertPrismaDiagram}
+            onChangeConfig={onChangeProjectConfig}
           />
           <section
             className="p-3 rounded-md border space-y-2"

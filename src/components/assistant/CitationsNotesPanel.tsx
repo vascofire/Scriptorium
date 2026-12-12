@@ -1,6 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, BookMarked, FilePlus2, Plus, StickyNote, Trash2 } from 'lucide-react';
-import { CITATION_STYLES_META } from '../../data/academicCatalog';
+import {
+  AlertCircle,
+  BookMarked,
+  CheckCircle2,
+  FilePlus2,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  StickyNote,
+  Trash2,
+} from 'lucide-react';
+import { CITATION_STYLES_META, getCslItemTypeMeta } from '../../data/academicCatalog';
 import type {
   CitationStyleId,
   CslReference,
@@ -12,6 +22,7 @@ import {
   formatInlineCitation,
   sortBibliography,
   validateCitations,
+  verifyDoiStatusAndRetraction,
 } from '../../utils/citations';
 
 interface CitationsNotesPanelProps {
@@ -26,6 +37,9 @@ interface CitationsNotesPanelProps {
     mode: 'parenthetical' | 'narrative';
     locator?: string;
   }) => void;
+  onUpdateCitation?: (ref: CslReference) => void;
+  onEditCitation?: (ref: CslReference) => void;
+  onDeleteCitation?: (id: string) => void;
   onInsertHtml: (html: string) => void;
   onAddNote: (note: ReadingNoteCard) => void;
   onDeleteNote: (id: string) => void;
@@ -39,27 +53,69 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   onChangeStyle,
   onOpenCitationModal,
   onInsertCitation,
+  onUpdateCitation,
+  onEditCitation,
+  onDeleteCitation,
   onInsertHtml,
   onAddNote,
   onDeleteNote,
 }) => {
   const [sub, setSub] = useState<'bib' | 'fichamento'>('bib');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [noteKey, setNoteKey] = useState(citations[0]?.citeKey || '');
   const [noteKind, setNoteKind] = useState<ReadingNoteKind>('parafrase');
   const [notePage, setNotePage] = useState('');
   const [noteQuote, setNoteQuote] = useState('');
   const [noteComment, setNoteComment] = useState('');
+  const [doiChecking, setDoiChecking] = useState(false);
+  const [doiAuditSummary, setDoiAuditSummary] = useState<string | null>(null);
 
   const styleMeta = CITATION_STYLES_META.find((s) => s.id === citationStyle) || CITATION_STYLES_META[0];
   const auditIssues = useMemo(() => validateCitations(docHtml, citations), [docHtml, citations]);
   const sortedRefs = useMemo(() => sortBibliography(citations, citationStyle, []), [citations, citationStyle]);
 
+  const handleVerifyDois = async () => {
+    const withDoi = citations.filter((r) => Boolean(r.doi && r.doi.trim()));
+    if (withDoi.length === 0) {
+      setDoiAuditSummary('Nenhuma referência nesta biblioteca possui DOI para verificar.');
+      return;
+    }
+    setDoiChecking(true);
+    let validCount = 0;
+    let retractedCount = 0;
+    let invalidCount = 0;
+    try {
+      for (const ref of withDoi) {
+        const res = await verifyDoiStatusAndRetraction(ref.doi!);
+        if (res.status === 'valid') validCount += 1;
+        else if (res.status === 'retracted') retractedCount += 1;
+        else invalidCount += 1;
+        onUpdateCitation?.({
+          ...ref,
+          retractedWarning: res.retracted || ref.retractedWarning,
+          doiCheckStatus: res.status,
+          doiCheckMessage: res.message,
+          doiCheckedAt: Date.now(),
+        });
+      }
+      setDoiAuditSummary(
+        `Verificação Crossref (${withDoi.length} DOI): ${validCount} válido(s), ${invalidCount} não localizado(s), ${retractedCount} alerta(s) de retratação.`
+      );
+    } finally {
+      setDoiChecking(false);
+    }
+  };
+
+  const effectiveNoteKey = citations.some((c) => c.citeKey === noteKey)
+    ? noteKey
+    : citations[0]?.citeKey || '';
+
   const handleSaveNote = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!noteKey || !noteQuote.trim()) return;
+    if (!effectiveNoteKey || !noteQuote.trim()) return;
     onAddNote({
       id: `note-${Date.now()}`,
-      citeKey: noteKey,
+      citeKey: effectiveNoteKey,
       kind: noteKind,
       page: notePage.trim() || undefined,
       quoteText: noteQuote.trim(),
@@ -166,6 +222,28 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
 
       {sub === 'bib' && (
         <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={doiChecking}
+              onClick={handleVerifyDois}
+              className="px-2.5 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-50"
+              style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+              <span>{doiChecking ? 'A verificar DOIs…' : 'Verificar DOIs e Retratações'}</span>
+            </button>
+          </div>
+
+          {doiAuditSummary && (
+            <div
+              className="p-2 rounded border text-[11px]"
+              style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+            >
+              {doiAuditSummary}
+            </div>
+          )}
+
           {auditIssues.length > 0 && (
             <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 space-y-1">
               <div className="font-semibold flex items-center gap-1 text-[11px]">
@@ -180,38 +258,133 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
           )}
 
           <div className="space-y-1.5">
-            {sortedRefs.map((ref, idx) => (
-              <div
-                key={ref.id}
-                className="p-2.5 rounded border space-y-1.5"
-                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-              >
+            {sortedRefs.map((ref, idx) => {
+              const typeMeta = getCslItemTypeMeta(ref.type);
+              const isConfirming = confirmDeleteId === ref.id;
+              return (
                 <div
-                  className="text-[11px] leading-snug"
-                  dangerouslySetInnerHTML={{
-                    __html: formatBibliographyEntryHtml(ref, citationStyle, idx + 1),
+                  key={ref.id}
+                  className="p-2.5 rounded border space-y-1.5"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: ref.retractedWarning ? 'var(--danger-ink)' : 'var(--border-hairline)',
                   }}
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onInsertCitation({ ref, mode: 'parenthetical' })}
-                    className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
-                    style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                  >
-                    + Parentética
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onInsertCitation({ ref, mode: 'narrative' })}
-                    className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
-                    style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                  >
-                    + Narrativa
-                  </button>
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-code text-[10.5px] text-[var(--accent-ink)] font-semibold">
+                      @{ref.citeKey}
+                    </span>
+                    <span
+                      className="px-1.5 py-0.5 rounded text-[10px] border"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      {typeMeta.shortLabel}
+                    </span>
+                  </div>
+                  <div
+                    className="text-[11px] leading-snug"
+                    dangerouslySetInnerHTML={{
+                      __html: formatBibliographyEntryHtml(ref, citationStyle, idx + 1),
+                    }}
+                  />
+                  {ref.doiCheckStatus && ref.doiCheckStatus !== 'unchecked' && (
+                    <div className="flex items-center gap-1 text-[10.5px]">
+                      {ref.doiCheckStatus === 'valid' ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                          <CheckCircle2 className="w-3 h-3" /> {ref.doiCheckMessage}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-amber-700 font-medium">
+                          <AlertCircle className="w-3 h-3" /> {ref.doiCheckMessage}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onInsertCitation({ ref, mode: 'parenthetical' })}
+                        className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
+                        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                      >
+                        + Parentética
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onInsertCitation({ ref, mode: 'narrative' })}
+                        className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
+                        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                      >
+                        + Narrativa
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {onEditCitation && (
+                        <button
+                          type="button"
+                          onClick={() => onEditCitation(ref)}
+                          aria-label={`Editar referência @${ref.citeKey}`}
+                          title="Editar referência"
+                          className="p-1 rounded border cursor-pointer hover:border-[var(--accent-ink)]"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
+                      {onDeleteCitation && !isConfirming && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(ref.id)}
+                          aria-label={`Eliminar referência @${ref.citeKey}`}
+                          title="Eliminar referência"
+                          className="p-1 rounded border cursor-pointer hover:border-[var(--danger-ink)]"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--danger-ink)',
+                          }}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {isConfirming && (
+                    <div className="flex items-center justify-between gap-1.5 px-2 py-1 rounded border bg-red-50 border-red-200 text-red-950 text-[10.5px]">
+                      <span>Eliminar @{ref.citeKey}?</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-1.5 py-0.5 rounded border bg-white border-red-200 text-red-900 cursor-pointer"
+                        >
+                          Não
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteCitation?.(ref.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="px-1.5 py-0.5 rounded font-semibold bg-red-700 text-white cursor-pointer"
+                        >
+                          Sim
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <button
@@ -237,7 +410,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <select
-                value={noteKey}
+                value={effectiveNoteKey}
                 onChange={(e) => setNoteKey(e.target.value)}
                 className="p-1.5 rounded border text-xs"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}

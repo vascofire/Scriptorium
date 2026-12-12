@@ -2,6 +2,7 @@ import type {
   EditorFontFamilyId,
   EditorSettings,
   EquationFractionSize,
+  UiLocale,
   WritingStyleId,
 } from '../types/editor';
 
@@ -148,6 +149,135 @@ export const SETTINGS_CATEGORIES: SettingsCategoryMeta[] = [
   },
 ];
 
+export const SETTINGS_CATEGORIES_EN: SettingsCategoryMeta[] = [
+  {
+    id: 'geral',
+    label: 'General',
+    subtitle: 'Language, theme appearance, default author, and work mode',
+    keywords: [
+      'language',
+      'english',
+      'portuguese',
+      'locale',
+      'theme',
+      'light',
+      'dark',
+      'gray',
+      'contrast',
+      'author',
+      'institution',
+      'orthography',
+      'ao90',
+      'mode',
+    ],
+  },
+  {
+    id: 'visualizacao',
+    label: 'Display',
+    subtitle: 'Editing sheet, zoom, typography, fractions, and side panels',
+    keywords: [
+      'view',
+      'paged',
+      'split',
+      'markdown',
+      'zoom',
+      'font',
+      'size',
+      'line spacing',
+      'width',
+      'numbering',
+      'sections',
+      'panel',
+      'focus',
+      'zen',
+      'status bar',
+      'metrics',
+      'fraction',
+      'fractions',
+      'numerator',
+      'denominator',
+      'equation',
+      'equations',
+    ],
+  },
+  {
+    id: 'revisao',
+    label: 'Proofing',
+    subtitle: 'Spellchecking, Portuguese orthography check, and live analysis',
+    keywords: [
+      'spelling',
+      'spellcheck',
+      'proofing',
+      'orthography',
+      'analysis',
+      'live',
+      'underline',
+      'highlights',
+      'style',
+      'scheme',
+      'cohesion',
+    ],
+  },
+  {
+    id: 'guardar',
+    label: 'Save',
+    subtitle: 'Auto-recovery, version history limit, and local folder',
+    keywords: [
+      'save',
+      'autosave',
+      'draft',
+      'interval',
+      'history',
+      'versions',
+      'jekyll',
+      'markdown',
+      'folder',
+    ],
+  },
+  {
+    id: 'academico',
+    label: 'Academic & Standards',
+    subtitle: 'Institutional profile, citations, APA variant, and methodology',
+    keywords: [
+      'apa',
+      'abnt',
+      'np',
+      'iso',
+      'vancouver',
+      'ieee',
+      'citation',
+      'citations',
+      'profile',
+      'standard',
+      'cover',
+      'methodology',
+      'student',
+      'professional',
+      'paper',
+      'a4',
+      'letter',
+    ],
+  },
+  {
+    id: 'avancado',
+    label: 'Advanced',
+    subtitle: 'Panel widths, local recovery drafts, and factory reset',
+    keywords: [
+      'advanced',
+      'reset',
+      'factory',
+      'panels',
+      'draft',
+      'clear',
+      'defaults',
+    ],
+  },
+];
+
+export function getSettingsCategories(uiLocale: UiLocale = 'pt'): SettingsCategoryMeta[] {
+  return uiLocale === 'en' ? SETTINGS_CATEGORIES_EN : SETTINGS_CATEGORIES;
+}
+
 export const VALID_EDITOR_FONTS: EditorFontFamilyId[] = [
   'Source Serif 4',
   'Plus Jakarta Sans',
@@ -282,15 +412,26 @@ export function saveEditorSettings(settings: EditorSettings): EditorSettings {
   return normalized;
 }
 
-export function filterSettingsCategories(query: string): SettingsCategoryMeta[] {
+export function filterSettingsCategories(
+  query: string,
+  uiLocale: UiLocale = 'pt'
+): SettingsCategoryMeta[] {
+  const activeList = getSettingsCategories(uiLocale);
   const q = query.trim().toLowerCase();
-  if (!q) return SETTINGS_CATEGORIES;
-  return SETTINGS_CATEGORIES.filter(
-    (c) =>
-      c.label.toLowerCase().includes(q) ||
-      c.subtitle.toLowerCase().includes(q) ||
-      c.keywords.some((k) => k.toLowerCase().includes(q))
-  );
+  if (!q) return activeList;
+  const ptById = new Map(SETTINGS_CATEGORIES.map((c) => [c.id, c]));
+  const enById = new Map(SETTINGS_CATEGORIES_EN.map((c) => [c.id, c]));
+  return activeList.filter((c) => {
+    const pt = ptById.get(c.id);
+    const en = enById.get(c.id);
+    const pool = [c, ...(pt ? [pt] : []), ...(en ? [en] : [])];
+    return pool.some(
+      (entry) =>
+        entry.label.toLowerCase().includes(q) ||
+        entry.subtitle.toLowerCase().includes(q) ||
+        entry.keywords.some((k) => k.toLowerCase().includes(q))
+    );
+  });
 }
 
 export function resolveFontFamilyCss(font: EditorFontFamilyId): string {

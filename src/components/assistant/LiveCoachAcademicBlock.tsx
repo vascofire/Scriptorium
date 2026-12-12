@@ -8,7 +8,7 @@ import {
   LifeBuoy,
   Scale,
 } from 'lucide-react';
-import { CARS_MOVES, PHASE_WRITING_FLOWS } from '../../data/academicCatalog';
+import { CARS_MOVES, DEFAULT_WORK_MODES, PHASE_WRITING_FLOWS } from '../../data/academicCatalog';
 import type { AcademicPhaseId, ProjectConfig } from '../../types/editor';
 import {
   buildUnstuckSteps,
@@ -17,9 +17,13 @@ import {
   type UnstuckBlocker,
 } from '../../utils/academicEngine';
 import { SourceTag } from '../SourceTag';
+import { AiSuggestCard } from './AiSuggestCard';
+import { WritingSessionCard } from './WritingSessionCard';
 
 interface LiveCoachAcademicBlockProps {
   config: ProjectConfig;
+  currentTitle?: string;
+  currentWordCount?: number;
   headings: string[];
   paragraphs: string[];
   precedingHeading: string;
@@ -31,6 +35,8 @@ interface LiveCoachAcademicBlockProps {
 
 export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   config,
+  currentTitle = '',
+  currentWordCount = 0,
   headings,
   paragraphs,
   precedingHeading,
@@ -340,6 +346,18 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
           </div>
         )}
       </div>
+
+      <WritingSessionCard currentWordCount={currentWordCount} />
+
+      <AiSuggestCard
+        title={currentTitle}
+        modeLabel={
+          DEFAULT_WORK_MODES.find((m) => m.id === config.mode)?.name || config.mode
+        }
+        objective={config.compass.generalObjective}
+        excerptText={activeParagraphText}
+        fullText={paragraphs.join('\n\n')}
+      />
 
       {/* Dedicated link into the Argumentar tab (Walton, Toulmin & Hedging) */}
       {onOpenArgueTab && (

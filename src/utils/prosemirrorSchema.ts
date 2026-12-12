@@ -397,6 +397,7 @@ const rawNodes = {
       latex: { default: 'x^2' },
       svgDataUrl: { default: '' },
       fractionSize: { default: '' },
+      annotationsJson: { default: '' },
     },
     parseDOM: [
       {
@@ -409,6 +410,7 @@ const rawNodes = {
             latex: dom.getAttribute('data-latex') || '',
             svgDataUrl: dom.getAttribute('data-svg') || img?.getAttribute('src') || '',
             fractionSize: fs === 'normal' || fs === 'reduced' ? fs : '',
+            annotationsJson: dom.getAttribute('data-annotations') || '',
           };
         },
       },
@@ -425,7 +427,12 @@ const rawNodes = {
           'data-latex': node.attrs.latex,
           'data-svg': node.attrs.svgDataUrl || '',
           ...(node.attrs.fractionSize ? { 'data-fraction-size': node.attrs.fractionSize } : {}),
-          class: 'pm-equation-inline',
+          ...(node.attrs.annotationsJson
+            ? { 'data-annotations': node.attrs.annotationsJson }
+            : {}),
+          class: node.attrs.annotationsJson
+            ? 'pm-equation-inline pm-equation-annotated'
+            : 'pm-equation-inline',
           contenteditable: 'false',
           title: 'Duplo clique para editar equação',
         },
@@ -442,6 +449,7 @@ const rawNodes = {
       label: { default: '(1)' },
       svgDataUrl: { default: '' },
       fractionSize: { default: '' },
+      annotationsJson: { default: '' },
     },
     parseDOM: [
       {
@@ -455,6 +463,7 @@ const rawNodes = {
             label: dom.getAttribute('data-label') || '',
             svgDataUrl: dom.getAttribute('data-svg') || img?.getAttribute('src') || '',
             fractionSize: fs === 'normal' || fs === 'reduced' ? fs : '',
+            annotationsJson: dom.getAttribute('data-annotations') || '',
           };
         },
       },
@@ -472,12 +481,19 @@ const rawNodes = {
           'data-label': node.attrs.label || '',
           'data-svg': node.attrs.svgDataUrl || '',
           ...(node.attrs.fractionSize ? { 'data-fraction-size': node.attrs.fractionSize } : {}),
-          class: 'pm-equation-block',
+          ...(node.attrs.annotationsJson
+            ? { 'data-annotations': node.attrs.annotationsJson }
+            : {}),
+          class: node.attrs.annotationsJson
+            ? 'pm-equation-block pm-equation-annotated'
+            : 'pm-equation-block',
           contenteditable: 'false',
           title: 'Duplo clique para editar equação',
         },
         ['div', { class: 'pm-eq-body' }, content],
-        ...(node.attrs.label ? [['span', { class: 'pm-eq-label' }, node.attrs.label]] : []),
+        ...(node.attrs.label && !node.attrs.annotationsJson
+          ? [['span', { class: 'pm-eq-label' }, node.attrs.label]]
+          : []),
       ] as any;
     },
   },

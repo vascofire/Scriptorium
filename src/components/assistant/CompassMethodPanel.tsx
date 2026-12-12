@@ -1,14 +1,22 @@
-import React, { useState } from 'react';
-import { Compass, Lock, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
-import { DEFAULT_METHODOLOGIES, DEFAULT_WORK_MODES } from '../../data/academicCatalog';
+import React, { useRef, useState } from 'react';
+import { CalendarDays, Compass, Lock, Plus, Sparkles, Table2, Trash2, Wand2 } from 'lucide-react';
+import {
+  BLOOM_TAXONOMY_LEVELS,
+  DEFAULT_METHODOLOGIES,
+  DEFAULT_TIMELINE_STAGES,
+  DEFAULT_WORK_MODES,
+} from '../../data/academicCatalog';
 import type {
   InstitutionProfile,
   MethodologyId,
   ProjectConfig,
+  TimelineStageItem,
 } from '../../types/editor';
 import {
   buildAcademicSkeletonHtml,
+  buildResearchTimelineHtml,
   evaluateCompassDrift,
+  prependBloomVerbToObjective,
   recommendMethodologyFromAnswers,
   type MethodTwentyQAnswers,
 } from '../../utils/academicEngine';
@@ -23,6 +31,7 @@ interface CompassMethodPanelProps {
   expanded?: boolean;
   onChangeConfig: (updater: (prev: ProjectConfig) => ProjectConfig) => void;
   onApplySkeletonHtml: (title: string, html: string) => void;
+  onInsertHtml?: (html: string) => void;
 }
 
 export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
@@ -34,8 +43,11 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
   expanded = false,
   onChangeConfig,
   onApplySkeletonHtml,
+  onInsertHtml,
 }) => {
   const [newObjText, setNewObjText] = useState('');
+  const [selectedBloomId, setSelectedBloomId] = useState(BLOOM_TAXONOMY_LEVELS[3].id);
+  const objInputRef = useRef<HTMLInputElement | null>(null);
   const [mAnswers, setMAnswers] = useState<MethodTwentyQAnswers>({});
   const [showMethodRouter, setShowMethodRouter] = useState(false);
 
@@ -44,6 +56,28 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
     DEFAULT_METHODOLOGIES.find((m) => m.id === config.methodology) || DEFAULT_METHODOLOGIES[0];
   const drift = evaluateCompassDrift(config.compass, headings, paragraphs, '', config.mode);
   const rec = recommendMethodologyFromAnswers(mAnswers);
+  const activeBloom =
+    BLOOM_TAXONOMY_LEVELS.find((b) => b.id === selectedBloomId) || BLOOM_TAXONOMY_LEVELS[0];
+  const timelineStages: TimelineStageItem[] =
+    config.compass.timeline && config.compass.timeline.length > 0
+      ? config.compass.timeline
+      : DEFAULT_TIMELINE_STAGES;
+
+  const updateTimelineStages = (updater: (stages: TimelineStageItem[]) => TimelineStageItem[]) => {
+    onChangeConfig((prev) => {
+      const current =
+        prev.compass.timeline && prev.compass.timeline.length > 0
+          ? prev.compass.timeline
+          : DEFAULT_TIMELINE_STAGES;
+      return {
+        ...prev,
+        compass: {
+          ...prev.compass,
+          timeline: updater(current),
+        },
+      };
+    });
+  };
 
   const addObjective = () => {
     const txt = newObjText.trim();
@@ -54,7 +88,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         ...prev.compass,
         specificObjectives: [
           ...prev.compass.specificObjectives,
-          { id: `obj-${Date.now()}`, text: txt },
+          { id: `obj-${Date.now()}`, text: txt, bloomLevel: activeBloom.level },
         ],
       },
     }));
@@ -347,8 +381,61 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
             })}
           </div>
 
+          {/* Bloom Taxonomy helper for measurable objectives */}
+          <div
+            className="p-2 rounded border space-y-1.5 mb-2"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+          >
+            <div className="space-y-0.5 text-[10.5px]">
+              <div className="font-semibold text-[var(--accent-ink)]">
+                Taxonomia de Bloom (verbos mensuráveis)
+              </div>
+              <SourceTag src={activeBloom.sourceRef} />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {BLOOM_TAXONOMY_LEVELS.map((lvl) => (
+                <button
+                  key={lvl.id}
+                  type="button"
+                  onClick={() => setSelectedBloomId(lvl.id)}
+                  className="px-1.5 py-0.5 rounded border text-[10px] cursor-pointer"
+                  style={{
+                    backgroundColor:
+                      lvl.id === selectedBloomId ? 'var(--accent-ink)' : 'var(--bg-elevated)',
+                    borderColor:
+                      lvl.id === selectedBloomId ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                    color: lvl.id === selectedBloomId ? '#FFFFFF' : 'var(--text-ink)',
+                  }}
+                >
+                  {lvl.level}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {activeBloom.verbs.map((verb) => (
+                <button
+                  key={verb}
+                  type="button"
+                  onClick={() => {
+                    setNewObjText((prev) => prependBloomVerbToObjective(verb, prev));
+                    objInputRef.current?.focus();
+                  }}
+                  className="px-2 py-0.5 rounded border text-[10.5px] font-medium cursor-pointer hover:border-[var(--accent-ink)]"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--accent-ink)',
+                  }}
+                >
+                  + {verb}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="flex gap-1.5">
             <input
+              ref={objInputRef}
               type="text"
               value={newObjText}
               onChange={(e) => setNewObjText(e.target.value)}
@@ -368,11 +455,147 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               className="px-2.5 py-1.5 rounded border cursor-pointer"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               title="Adicionar"
+              aria-label="Adicionar objetivo específico"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Cronograma de Pesquisa */}
+      <div
+        className="p-3 rounded-lg border space-y-2.5 lg:col-span-2"
+        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-semibold flex items-center gap-1.5">
+            <CalendarDays className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <span>Cronograma de Pesquisa</span>
+          </div>
+          {onInsertHtml && (
+            <button
+              type="button"
+              onClick={() => onInsertHtml(buildResearchTimelineHtml(timelineStages))}
+              className="px-2.5 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer hover:border-[var(--accent-ink)]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--accent-ink)',
+              }}
+            >
+              <Table2 className="w-3 h-3" />
+              <span>Inserir Cronograma no Documento</span>
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          {timelineStages.map((st, idx) => (
+            <div
+              key={st.id}
+              className="p-2 rounded border space-y-1.5"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  aria-label={`Etapa ${idx + 1} do cronograma`}
+                  value={st.stage}
+                  onChange={(e) =>
+                    updateTimelineStages((arr) =>
+                      arr.map((item) => (item.id === st.id ? { ...item, stage: e.target.value } : item))
+                    )
+                  }
+                  placeholder="Nome da etapa"
+                  className="flex-1 min-w-0 p-1 rounded border text-[11px] font-medium"
+                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                />
+                <button
+                  type="button"
+                  aria-label={`Remover etapa ${idx + 1}`}
+                  onClick={() =>
+                    updateTimelineStages((arr) => arr.filter((item) => item.id !== st.id))
+                  }
+                  className="p-1 text-[var(--danger-ink)] cursor-pointer shrink-0"
+                  title="Remover etapa"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="grid grid-cols-12 gap-1.5">
+                <input
+                  type="text"
+                  aria-label={`Período da etapa ${idx + 1}`}
+                  value={st.period}
+                  onChange={(e) =>
+                    updateTimelineStages((arr) =>
+                      arr.map((item) => (item.id === st.id ? { ...item, period: e.target.value } : item))
+                    )
+                  }
+                  placeholder="Ex: Mês 1–2"
+                  className="col-span-3 p-1 rounded border text-[10.5px]"
+                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                />
+                <select
+                  aria-label={`Estado da etapa ${idx + 1}`}
+                  value={st.status}
+                  onChange={(e) =>
+                    updateTimelineStages((arr) =>
+                      arr.map((item) =>
+                        item.id === st.id
+                          ? { ...item, status: e.target.value as TimelineStageItem['status'] }
+                          : item
+                      )
+                    )
+                  }
+                  className="col-span-4 p-1 rounded border text-[10.5px]"
+                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                >
+                  <option value="planeado">Planeado</option>
+                  <option value="em-curso">Em curso</option>
+                  <option value="concluido">Concluído</option>
+                </select>
+                <input
+                  type="text"
+                  aria-label={`Entregável da etapa ${idx + 1}`}
+                  value={st.deliverable || ''}
+                  onChange={(e) =>
+                    updateTimelineStages((arr) =>
+                      arr.map((item) =>
+                        item.id === st.id ? { ...item, deliverable: e.target.value } : item
+                      )
+                    )
+                  }
+                  placeholder="Entregável"
+                  className="col-span-5 p-1 rounded border text-[10.5px]"
+                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            updateTimelineStages((arr) => [
+              ...arr,
+              {
+                id: `tl-${Date.now()}`,
+                stage: 'Nova etapa de investigação',
+                period: 'Mês —',
+                status: 'planeado',
+                deliverable: '',
+              },
+            ])
+          }
+          className="px-2.5 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
+          style={{ borderColor: 'var(--border-hairline)' }}
+        >
+          <Plus className="w-3 h-3" />
+          <span>Adicionar etapa ao cronograma</span>
+        </button>
       </div>
     </div>
   );

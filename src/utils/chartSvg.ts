@@ -14,8 +14,18 @@ import {
   renderFractionDiagramSvg,
   renderSetsVennSvg,
 } from './mathDiagrams';
+import {
+  extractCustomArrowOverlayPositions,
+  type CustomArrowOverlayMetric,
+} from './customAnnotations';
 
-export { computeNumberLineIntervalOperation, computeSetRegionsAndResult, formatIntervalNotation };
+export {
+  computeNumberLineIntervalOperation,
+  computeSetRegionsAndResult,
+  extractCustomArrowOverlayPositions,
+  formatIntervalNotation,
+  type CustomArrowOverlayMetric,
+};
 
 export interface CustomTextOverlayMetric {
   id: string;
@@ -2742,6 +2752,7 @@ export function createDefaultChartSpec(kind: ChartKind = 'cartesian'): ChartBuil
     gridOpacity: 0.9,
     legendPosition: kind === 'pie' ? 'bottom' : 'top',
     customTexts: [],
+    customArrows: [],
     showGrid: true,
     showAxisArrows: true,
     xMin: -5,

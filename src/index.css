@@ -682,6 +682,10 @@ body,
   border: none;
 }
 
+.pm-equation-inline.pm-equation-annotated .pm-eq-img {
+  max-height: 5.5em;
+}
+
 .pm-equation-block {
   display: flex;
   align-items: center;
@@ -709,6 +713,10 @@ body,
   max-width: 100%;
   margin: 0;
   border: none;
+}
+
+.pm-equation-block.pm-equation-annotated .pm-eq-block-img {
+  max-height: 230px;
 }
 
 .pm-equation-block .pm-eq-label {
@@ -794,11 +802,29 @@ body,
 }
 
 /* Paged Academic Preview typography */
+.prose-paged-document {
+  counter-reset: figc tblc;
+}
+.prose-paged-document.numbered {
+  counter-reset: ph1 figc tblc;
+}
 .prose-paged {
   hyphens: var(--acad-hyphens, auto);
   text-wrap: var(--acad-text-wrap, pretty);
   font-variant-numeric: var(--acad-numeral-variant, normal);
-  counter-reset: figc tblc;
+}
+.prose-paged-document.numbered .prose-paged h1 {
+  counter-increment: ph1;
+  counter-reset: ph2;
+}
+.prose-paged-document.numbered .prose-paged h1::before {
+  content: counter(ph1) ". ";
+}
+.prose-paged-document.numbered .prose-paged h2 {
+  counter-increment: ph2;
+}
+.prose-paged-document.numbered .prose-paged h2::before {
+  content: counter(ph1) "." counter(ph2) " ";
 }
 .prose-paged h1,
 .prose-paged h2,
@@ -834,10 +860,12 @@ body,
   line-height: var(--acad-line-height, 1.5);
   letter-spacing: var(--acad-body-letter-spacing, 0em);
 }
-.prose-paged.acad-first-no-indent :is(h1, h2, h3, h4, h5, h6) + p:not([data-first-indent]) {
+.prose-paged.acad-first-no-indent :is(h1, h2, h3, h4, h5, h6) + p:not([data-first-indent]),
+.prose-paged.acad-first-no-indent > [data-block-tag^="H"] + [data-block-tag="P"] p:not([data-first-indent]) {
   text-indent: 0;
 }
-.prose-paged.acad-dropcap h1 + p::first-letter {
+.prose-paged.acad-dropcap h1 + p::first-letter,
+.prose-paged.acad-dropcap > [data-block-tag="H1"] + [data-block-tag="P"] p::first-letter {
   float: left;
   font-size: 3.1em;
   line-height: 0.85;
@@ -855,7 +883,6 @@ body,
 }
 .prose-paged table { width: 100%; border-collapse: collapse; margin: 1em 0; counter-increment: tblc; }
 .prose-paged th, .prose-paged td { border-top: 1px solid #1e293b; border-bottom: 1px solid #1e293b; padding: 6px 8px; }
-.prose-paged.numbered { counter-reset: ph1 figc tblc; }
 .prose-paged.numbered h1 { counter-increment: ph1; counter-reset: ph2; }
 .prose-paged.numbered h1::before { content: counter(ph1) ". "; }
 .prose-paged.numbered h2 { counter-increment: ph2; }

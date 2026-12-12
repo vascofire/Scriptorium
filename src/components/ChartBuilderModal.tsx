@@ -6,7 +6,6 @@ import {
   ArrowUp,
   BarChart3,
   CircleDot,
-  Download,
   FileSpreadsheet,
   GitCommitHorizontal,
   Grid2x2,
@@ -32,15 +31,22 @@ import type {
 import {
   CHART_COLOR_PALETTES,
   createDefaultChartSpec,
+  extractCustomArrowOverlayPositions,
   extractCustomTextOverlayPositions,
   formatIntervalNotation,
   parseTabularCsvToChartData,
   renderChartSpecToSvg,
 } from '../utils/chartSvg';
+import {
+  resolveCustomArrowOverlayAppearance,
+  resolveCustomTextOverlayAppearance,
+} from '../utils/customAnnotations';
+import { exportSvgToPngDownload } from '../utils/mathSvg';
 import { svgToDataUrl } from '../utils/svgUtil';
-import { CustomTextsControlsPanel } from './chart/CustomTextsControlsPanel';
+import { ExportActionButtons } from './chart/ExportActionButtons';
 import { FractionControlsPanel } from './chart/FractionControlsPanel';
 import { SetsControlsPanel } from './chart/SetsControlsPanel';
+import { TextsAndArrowsSection } from './chart/TextsAndArrowsSection';
 
 interface ChartBuilderModalProps {
   open: boolean;
@@ -107,8 +113,12 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
     initialSpec ? initialSpec : createDefaultChartSpec('cartesian')
   );
   const [activeTab, setActiveTab] = useState<'dados' | 'eixos' | 'textos' | 'legenda'>('dados');
+  const [textsSubMode, setTextsSubMode] = useState<'texts' | 'arrows'>('texts');
   const [selectedCustomTextId, setSelectedCustomTextId] = useState<string | null>(
     () => initialSpec?.customTexts?.[0]?.id || null
+  );
+  const [selectedCustomArrowId, setSelectedCustomArrowId] = useState<string | null>(
+    () => initialSpec?.customArrows?.[0]?.id || null
   );
   const [csvOpen, setCsvOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
@@ -123,6 +133,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
     panY: number;
   } | null>(null);
   const dragTextRef = useRef<{
+    kind: 'text' | 'arrow';
     id: string;
     mode: 'move' | 'rotate';
     startClientX: number;
@@ -142,6 +153,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
       setSpec(initialSpec ? initialSpec : createDefaultChartSpec('cartesian'));
       setActiveTab('dados');
       setSelectedCustomTextId(initialSpec?.customTexts?.[0]?.id || null);
+      setSelectedCustomArrowId(initialSpec?.customArrows?.[0]?.id || null);
       setCsvOpen(false);
       setCsvText('');
       setCsvFeedback(null);
@@ -152,6 +164,10 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
   const svgDataUrl = useMemo(() => svgToDataUrl(rendered.svg), [rendered.svg]);
   const overlayMetrics = useMemo(
     () => extractCustomTextOverlayPositions(rendered.svg),
+    [rendered.svg]
+  );
+  const arrowOverlayMetrics = useMemo(
+    () => extractCustomArrowOverlayPositions(rendered.svg),
     [rendered.svg]
   );
 
@@ -217,6 +233,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
         valueSuffix: prev.valueSuffix,
         decimalPlaces: prev.decimalPlaces,
         customTexts: prev.customTexts || [],
+        customArrows: prev.customArrows || [],
         ...(preserveDataSeries
           ? { categories: prev.categories, dataSeries: prev.dataSeries }
           : {}),
@@ -309,6 +326,14 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
     a.download = `${slug || 'grafico'}.svg`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadPng = async () => {
+    return exportSvgToPngDownload(rendered.svg, spec.title || 'grafico', {
+      targetWidthPx: Math.max(960, (spec.widthPx || 640) * 2),
+      scale: 2,
+      backgroundColor: spec.backgroundColor || '#FFFFFF',
+    });
   };
 
   const dataTabLabel =
@@ -430,9 +455,11 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                   ['eixos', middleTabLabel],
                   [
                     'textos',
-                    (spec.customTexts?.length || 0) > 0
-                      ? `Textos (${spec.customTexts!.length})`
-                      : 'Textos',
+                    (() => {
+                      const totalAnn =
+                        (spec.customTexts?.length || 0) + (spec.customArrows?.length || 0);
+                      return totalAnn > 0 ? `Textos e Setas (${totalAnn})` : 'Textos e Setas';
+                    })(),
                   ],
                   ['legenda', 'Estilo & Legenda'],
                 ] as const
@@ -3266,13 +3293,29 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
               </div>
             )}
 
-            {/* TAB TEXTOS PERSONALIZADOS NO DESENHO */}
+            {/* TAB TEXTOS E SETAS PERSONALIZADAS + EXPORTAR PNG */}
             {activeTab === 'textos' && (
-              <CustomTextsControlsPanel
-                spec={spec}
-                onChangeSpec={setSpec}
-                selectedId={selectedCustomTextId}
-                onSelectId={setSelectedCustomTextId}
+              <TextsAndArrowsSection
+                texts={spec.customTexts || []}
+                onChangeTexts={(updater) =>
+                  setSpec((prev) => ({
+                    ...prev,
+                    customTexts: updater(prev.customTexts || []),
+                  }))
+                }
+                selectedTextId={selectedCustomTextId}
+                onSelectTextId={setSelectedCustomTextId}
+                arrows={spec.customArrows || []}
+                onChangeArrows={(updater) =>
+                  setSpec((prev) => ({
+                    ...prev,
+                    customArrows: updater(prev.customArrows || []),
+                  }))
+                }
+                selectedArrowId={selectedCustomArrowId}
+                onSelectArrowId={setSelectedCustomArrowId}
+                activeSubMode={textsSubMode}
+                onChangeSubMode={setTextsSubMode}
                 inputStyle={inputStyle}
                 surfaceInputStyle={surfaceInputStyle}
               />
@@ -3891,15 +3934,6 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       </button>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleDownloadSvg}
-                    className="flex items-center gap-1 px-2 py-1 rounded border border-slate-200 text-[11px] text-slate-600 hover:bg-slate-50 cursor-pointer shrink-0 whitespace-nowrap"
-                    title="Descarregar gráfico vetorial SVG"
-                  >
-                    <Download className="w-3 h-3" />
-                    SVG
-                  </button>
                 </div>
               </div>
               <div
@@ -3946,14 +3980,176 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                   draggable={false}
                   className="w-full h-auto mx-auto pointer-events-none block"
                 />
-                {overlayMetrics.items.length > 0 && (
+                {(overlayMetrics.items.length > 0 || arrowOverlayMetrics.items.length > 0) && (
                   <div className="absolute inset-0 pointer-events-none">
+                    {arrowOverlayMetrics.items.map((metric) => {
+                      const item = (spec.customArrows || []).find((a) => a.id === metric.id);
+                      if (!item) return null;
+                      const leftPct = (metric.sx / arrowOverlayMetrics.viewBoxW) * 100;
+                      const topPct = (metric.sy / arrowOverlayMetrics.viewBoxH) * 100;
+                      const isSel =
+                        selectedCustomArrowId === item.id &&
+                        activeTab === 'textos' &&
+                        textsSubMode === 'arrows';
+                      const arrowAppearance = resolveCustomArrowOverlayAppearance(item, isSel);
+                      const estW = Math.max(44, Math.min(280, metric.len));
+                      const estH = Math.max(26, Math.min(120, Math.abs(item.curvature) + 28));
+
+                      return (
+                        <div
+                          key={item.id}
+                          data-testid={`custom-arrow-handle-${item.id}`}
+                          onPointerDown={(e) => {
+                            if (e.button !== 0) return;
+                            e.stopPropagation();
+                            const boxEl = previewBoxRef.current;
+                            if (!boxEl) return;
+                            const rect = boxEl.getBoundingClientRect();
+                            e.currentTarget.setPointerCapture?.(e.pointerId);
+                            setSelectedCustomArrowId(item.id);
+                            setTextsSubMode('arrows');
+                            setActiveTab('textos');
+                            dragTextRef.current = {
+                              kind: 'arrow',
+                              id: item.id,
+                              mode: 'move',
+                              startClientX: e.clientX,
+                              startClientY: e.clientY,
+                              startXPct: item.xPct,
+                              startYPct: item.yPct,
+                              rectW: Math.max(100, rect.width),
+                              rectH: Math.max(100, rect.height),
+                              bw: metric.bw,
+                              bh: metric.bh,
+                              centerClientX: rect.left + (leftPct / 100) * rect.width,
+                              centerClientY: rect.top + (topPct / 100) * rect.height,
+                            };
+                          }}
+                          onPointerMove={(e) => {
+                            const d = dragTextRef.current;
+                            if (!d || d.kind !== 'arrow' || d.id !== item.id || d.mode !== 'move')
+                              return;
+                            e.stopPropagation();
+                            const zoom = Math.max(0.5, spec.chartZoom ?? 1);
+                            const dxPx = e.clientX - d.startClientX;
+                            const dyPx = e.clientY - d.startClientY;
+                            const svgDx =
+                              (dxPx * (arrowOverlayMetrics.viewBoxW / d.rectW)) / zoom;
+                            const svgDy =
+                              (dyPx * (arrowOverlayMetrics.viewBoxH / d.rectH)) / zoom;
+                            const newXPct = Math.round((d.startXPct + (svgDx / d.bw) * 100) * 10) / 10;
+                            const newYPct = Math.round((d.startYPct + (svgDy / d.bh) * 100) * 10) / 10;
+                            setSpec((prev) => ({
+                              ...prev,
+                              customArrows: (prev.customArrows || []).map((a) =>
+                                a.id === d.id ? { ...a, xPct: newXPct, yPct: newYPct } : a
+                              ),
+                            }));
+                          }}
+                          onPointerUp={(e) => {
+                            if (dragTextRef.current?.id === item.id) {
+                              e.stopPropagation();
+                              dragTextRef.current = null;
+                            }
+                          }}
+                          onPointerCancel={() => {
+                            dragTextRef.current = null;
+                          }}
+                          title="Clique e arraste para mover a seta no desenho"
+                          style={{
+                            left: `${leftPct}%`,
+                            top: `${topPct}%`,
+                            width: `${estW}px`,
+                            height: `${estH}px`,
+                            transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                            ...arrowAppearance.boxInlineStyle,
+                          }}
+                          className={`absolute pointer-events-auto cursor-move rounded transition-colors ${
+                            arrowAppearance.allowHoverOutline
+                              ? 'hover:border hover:border-dashed hover:border-emerald-400/70'
+                              : ''
+                          }`}
+                        >
+                          {isSel && arrowAppearance.showPoint && (
+                            <div
+                              data-testid="canvas-arrow-rotate-handle"
+                              title="Arraste para rodar a seta (grau de giro)"
+                              onPointerDown={(e) => {
+                                if (e.button !== 0) return;
+                                e.stopPropagation();
+                                const boxEl = previewBoxRef.current;
+                                if (!boxEl) return;
+                                const rect = boxEl.getBoundingClientRect();
+                                e.currentTarget.setPointerCapture?.(e.pointerId);
+                                dragTextRef.current = {
+                                  kind: 'arrow',
+                                  id: item.id,
+                                  mode: 'rotate',
+                                  startClientX: e.clientX,
+                                  startClientY: e.clientY,
+                                  startXPct: item.xPct,
+                                  startYPct: item.yPct,
+                                  rectW: rect.width,
+                                  rectH: rect.height,
+                                  bw: metric.bw,
+                                  bh: metric.bh,
+                                  centerClientX: rect.left + (leftPct / 100) * rect.width,
+                                  centerClientY: rect.top + (topPct / 100) * rect.height,
+                                };
+                              }}
+                              onPointerMove={(e) => {
+                                const d = dragTextRef.current;
+                                if (
+                                  !d ||
+                                  d.kind !== 'arrow' ||
+                                  d.id !== item.id ||
+                                  d.mode !== 'rotate'
+                                )
+                                  return;
+                                e.stopPropagation();
+                                let deg = Math.round(
+                                  (Math.atan2(
+                                    e.clientY - d.centerClientY,
+                                    e.clientX - d.centerClientX
+                                  ) *
+                                    180) /
+                                    Math.PI +
+                                    90
+                                );
+                                while (deg > 180) deg -= 360;
+                                while (deg < -180) deg += 360;
+                                setSpec((prev) => ({
+                                  ...prev,
+                                  customArrows: (prev.customArrows || []).map((a) =>
+                                    a.id === d.id ? { ...a, rotation: deg } : a
+                                  ),
+                                }));
+                              }}
+                              onPointerUp={(e) => {
+                                if (dragTextRef.current?.id === item.id) {
+                                  e.stopPropagation();
+                                  dragTextRef.current = null;
+                                }
+                              }}
+                              onPointerCancel={() => {
+                                dragTextRef.current = null;
+                              }}
+                              className="absolute -top-5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-emerald-600 border-2 border-white shadow cursor-grab active:cursor-grabbing"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
                     {overlayMetrics.items.map((metric) => {
                       const item = (spec.customTexts || []).find((t) => t.id === metric.id);
                       if (!item) return null;
                       const leftPct = (metric.sx / overlayMetrics.viewBoxW) * 100;
                       const topPct = (metric.sy / overlayMetrics.viewBoxH) * 100;
-                      const isSel = selectedCustomTextId === item.id && activeTab === 'textos';
+                      const isSel =
+                        selectedCustomTextId === item.id &&
+                        activeTab === 'textos' &&
+                        textsSubMode === 'texts';
+                      const textAppearance = resolveCustomTextOverlayAppearance(item);
                       const lines = item.text.split(/\r?\n/);
                       const maxChars = Math.max(...lines.map((l) => l.length), 3);
                       const fSize = Math.max(10, item.fontSize ?? 13);
@@ -3972,8 +4168,10 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             const rect = boxEl.getBoundingClientRect();
                             e.currentTarget.setPointerCapture?.(e.pointerId);
                             setSelectedCustomTextId(item.id);
+                            setTextsSubMode('texts');
                             setActiveTab('textos');
                             dragTextRef.current = {
+                              kind: 'text',
                               id: item.id,
                               mode: 'move',
                               startClientX: e.clientX,
@@ -3990,7 +4188,8 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           }}
                           onPointerMove={(e) => {
                             const d = dragTextRef.current;
-                            if (!d || d.id !== item.id || d.mode !== 'move') return;
+                            if (!d || d.kind !== 'text' || d.id !== item.id || d.mode !== 'move')
+                              return;
                             e.stopPropagation();
                             const zoom = Math.max(0.5, spec.chartZoom ?? 1);
                             const dxPx = e.clientX - d.startClientX;
@@ -4029,7 +4228,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               : 'hover:border hover:border-dashed hover:border-blue-400/70'
                           }`}
                         >
-                          {isSel && (
+                          {isSel && textAppearance.showPoint && (
                             <div
                               data-testid="canvas-rotate-handle"
                               title="Arraste para rodar o texto (grau de giro)"
@@ -4041,6 +4240,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 const rect = boxEl.getBoundingClientRect();
                                 e.currentTarget.setPointerCapture?.(e.pointerId);
                                 dragTextRef.current = {
+                                  kind: 'text',
                                   id: item.id,
                                   mode: 'rotate',
                                   startClientX: e.clientX,
@@ -4057,7 +4257,13 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               }}
                               onPointerMove={(e) => {
                                 const d = dragTextRef.current;
-                                if (!d || d.id !== item.id || d.mode !== 'rotate') return;
+                                if (
+                                  !d ||
+                                  d.kind !== 'text' ||
+                                  d.id !== item.id ||
+                                  d.mode !== 'rotate'
+                                )
+                                  return;
                                 e.stopPropagation();
                                 let deg = Math.round(
                                   (Math.atan2(e.clientY - d.centerClientY, e.clientX - d.centerClientX) *
@@ -4114,12 +4320,21 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
         </div>
 
         <div
-          className="px-5 py-3 border-t flex justify-end gap-2"
+          className="px-5 py-3 border-t flex flex-wrap items-center justify-end gap-2"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
           }}
         >
+          <ExportActionButtons
+            onExportSvg={handleDownloadSvg}
+            onExportPng={handleDownloadPng}
+          />
+          <span
+            aria-hidden="true"
+            className="hidden sm:block w-px h-5 mx-1"
+            style={{ backgroundColor: 'var(--border-hairline)' }}
+          />
           <button
             type="button"
             onClick={onClose}

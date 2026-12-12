@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { BookOpen, Check, Copy, FileCode2, Replace, Search, X } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, FileCode2, Replace, Search, X } from 'lucide-react';
 import type {
   AcademicStylePreset,
   ChartBuilderSpec,
@@ -22,6 +22,12 @@ import {
   formatBibliographyEntryHtml,
   sortBibliography,
 } from '../utils/citations';
+import {
+  buildPagedBlocks,
+  buildSheetNumbering,
+  getPaperDimensionsPx,
+  paginateBlocksToPages,
+} from '../utils/pagedPreview';
 import {
   ProseMirrorEditor,
   type ProseMirrorController,
@@ -60,6 +66,7 @@ interface EditorWorkspaceProps {
   onEditorContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
   onEditEquation: (spec: EquationSpec, editPos: number) => void;
   onEditChart: (spec: ChartBuilderSpec, editPos: number) => void;
+  onCalculatedPageCount?: (count: number) => void;
 }
 
 export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
@@ -94,6 +101,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   onEditorContextMenu,
   onEditEquation,
   onEditChart,
+  onCalculatedPageCount,
 }) => {
   const [findQuery, setFindQuery] = useState('');
   const [replaceText, setReplaceText] = useState('');
@@ -101,6 +109,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const [replaceFeedback, setReplaceFeedback] = useState<string>('');
   const [isDragOver, setIsDragOver] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
+  const pagedViewportRef = useRef<HTMLDivElement | null>(null);
+  const measureProbeRef = useRef<HTMLDivElement | null>(null);
+  const sheetRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
+  const [viewportWidthPx, setViewportWidthPx] = useState<number>(820);
+  const [currentSheetIdx, setCurrentSheetIdx] = useState(0);
 
   const isAcademicMode = !!DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode)?.isAcademic;
   const academicCssVars = useMemo<React.CSSProperties>(() => {
@@ -210,8 +224,129 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
 
   const zoomRatio = Math.max(0.5, Math.min(2, zoom / 100));
   const isLetterPaper = activeProfile.page.size === 'Letter';
-  const pagedPaperMaxWidthClass = isLetterPaper ? 'max-w-[762px]' : 'max-w-[740px]';
-  const pagedCoverMinHeightClass = isLetterPaper ? 'min-h-[903px]' : 'min-h-[960px]';
+  const paperDims = useMemo(() => getPaperDimensionsPx(activeProfile), [activeProfile]);
+
+  const bibliographyEntriesHtml = useMemo(
+    () =>
+      sortedRefs.map((ref, idx) =>
+        formatBibliographyEntryHtml(ref, projectConfig.citationStyle, idx + 1)
+      ),
+    [sortedRefs, projectConfig.citationStyle]
+  );
+
+  const pagedBlocks = useMemo(
+    () =>
+      buildPagedBlocks({
+        bodyHtml: syncedPreviewHtml,
+        bibliographyEntriesHtml,
+        referencesHeading: 'Referências',
+        contentWidthPx: paperDims.contentWidthPx,
+        profile: activeProfile,
+      }),
+    [syncedPreviewHtml, bibliographyEntriesHtml, paperDims.contentWidthPx, activeProfile]
+  );
+
+  const showPagedActive = (view === 'preview' || view === 'split') && previewKind === 'paged';
+
+  useEffect(() => {
+    if (!showPagedActive) return;
+    const vp = pagedViewportRef.current;
+    if (!vp) return;
+    const updateWidth = () => {
+      if (vp.clientWidth > 0) setViewportWidthPx(vp.clientWidth);
+    };
+    updateWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(vp);
+    return () => ro.disconnect();
+  }, [showPagedActive, view]);
+
+  useLayoutEffect(() => {
+    if (!showPagedActive) return;
+    const probe = measureProbeRef.current;
+    if (!probe) return;
+    const nextHeights: Record<string, number> = {};
+    const children = probe.querySelectorAll<HTMLElement>('[data-paged-block-id]');
+    children.forEach((el) => {
+      const id = el.getAttribute('data-paged-block-id');
+      if (id) {
+        const h = Math.ceil(el.getBoundingClientRect().height);
+        if (h > 0) nextHeights[id] = h;
+      }
+    });
+    setMeasuredHeights((prev) => {
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(nextHeights);
+      if (
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((k) => Math.abs((prev[k] || 0) - nextHeights[k]) <= 1)
+      ) {
+        return prev;
+      }
+      return nextHeights;
+    });
+  }, [showPagedActive, pagedBlocks, academicCssVars, numberedSections, activeProfile]);
+
+  const bodyPages = useMemo(
+    () => paginateBlocksToPages(pagedBlocks, paperDims.contentHeightPx, measuredHeights),
+    [pagedBlocks, paperDims.contentHeightPx, measuredHeights]
+  );
+
+  const hasCoverSheet = activeProfile.cover.enabled;
+  const hasPreTextualSheet = Boolean(
+    activeProfile.cover.includeAbstract ||
+      activeProfile.cover.includeToc ||
+      (activeProfile.cover.includeListOfFigures && indices.figures.length > 0) ||
+      (activeProfile.cover.includeListOfTables && indices.tables.length > 0)
+  );
+
+  const sheetNumberings = useMemo(
+    () =>
+      buildSheetNumbering({
+        hasCover: hasCoverSheet,
+        hasPreTextual: hasPreTextualSheet,
+        bodyPageCount: bodyPages.length,
+        profile: activeProfile,
+        shortTitle:
+          projectConfig.academicMeta.runningHeadShort ||
+          activeProfile.pagination.runningHeadText ||
+          '',
+        docTitle: meta.title || '',
+      }),
+    [
+      hasCoverSheet,
+      hasPreTextualSheet,
+      bodyPages.length,
+      activeProfile,
+      projectConfig.academicMeta.runningHeadShort,
+      meta.title,
+    ]
+  );
+
+  const totalSheetCount = sheetNumberings.length;
+
+  useEffect(() => {
+    if (showPagedActive) {
+      onCalculatedPageCount?.(totalSheetCount);
+    }
+  }, [showPagedActive, totalSheetCount, onCalculatedPageCount]);
+
+  useEffect(() => {
+    if (currentSheetIdx >= totalSheetCount) {
+      setCurrentSheetIdx(Math.max(0, totalSheetCount - 1));
+    }
+  }, [currentSheetIdx, totalSheetCount]);
+
+  const jumpToSheet = (index: number) => {
+    const clamped = Math.max(0, Math.min(totalSheetCount - 1, index));
+    setCurrentSheetIdx(clamped);
+    sheetRefs.current[clamped]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const fitScale = Math.min(1, Math.max(0.45, (viewportWidthPx - 40) / paperDims.paperWidthPx));
+  const effectivePaperZoom = zoomRatio * fitScale;
+
   const pagedPaperClass =
     theme === 'soft-gray'
       ? 'bg-[#E2E5E9] text-[#16181D] border-[#B8BDC5]'
@@ -522,208 +657,84 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 {markdownOutput}
               </pre>
             ) : (
-              <div className="flex-1 overflow-y-auto p-6">
-                <div className="space-y-6" style={{ zoom: zoomRatio }}>
-                  {/* Page 1: Cover Sheet (when enabled) */}
-                  {activeProfile.cover.enabled && (
-                    <div
-                      className={`${pagedPaperMaxWidthClass} mx-auto border shadow-md flex flex-col justify-between ${pagedCoverMinHeightClass} ${pagedPaperClass}`}
-                    style={{
-                      padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
-                      fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
-                      fontSize: `${activeProfile.typography.fontSizePt}pt`,
-                      lineHeight: activeProfile.typography.lineSpacing,
-                    }}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-4">
-                        <span>
-                          {activeProfile.pagination.runningHeadMode === 'apa6-prefix' && runningHeadLabel
-                            ? `Running head: ${runningHeadLabel}`
-                            : activeProfile.pagination.runningHeadMode === 'apa7-professional'
-                            ? runningHeadLabel
-                            : ''}
-                        </span>
-                        <span>{activeProfile.pagination.coverNumbered ? '1' : ''}</span>
-                      </div>
-
-                      {(activeProfile.cover.countryInsigniaDataUrl ||
-                        activeProfile.cover.institutionInsigniaDataUrl) && (
-                        <div
-                          className={`mb-5 ${
-                            activeProfile.cover.insigniaLayout === 'split-top'
-                              ? 'flex items-center justify-between'
-                              : activeProfile.cover.insigniaLayout === 'left-header'
-                              ? 'flex items-center gap-4 text-left'
-                              : 'flex flex-col items-center gap-3'
-                          }`}
-                        >
-                          {activeProfile.cover.countryInsigniaDataUrl && (
-                            <img
-                              src={activeProfile.cover.countryInsigniaDataUrl}
-                              alt="Insígnia Nacional"
-                              style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
-                              className="w-auto object-contain"
-                            />
-                          )}
-                          {activeProfile.cover.institutionInsigniaDataUrl && (
-                            <img
-                              src={activeProfile.cover.institutionInsigniaDataUrl}
-                              alt="Insígnia Institucional"
-                              style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
-                              className="w-auto object-contain"
-                            />
-                          )}
-                          {activeProfile.cover.insigniaLayout === 'left-header' && (
-                            <div className="font-bold uppercase text-sm">
-                              {projectConfig.academicMeta.institution}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {activeProfile.cover.insigniaLayout !== 'left-header' && (
-                        <div className="text-center font-bold uppercase tracking-wide">
-                          {projectConfig.academicMeta.institution}
-                          {projectConfig.academicMeta.faculty && (
-                            <div className="font-normal normal-case text-sm mt-1">
-                              {projectConfig.academicMeta.faculty}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="text-center my-auto space-y-3">
-                      <h1
-                        className="font-bold"
-                        style={{
-                          fontSize: `${
-                            activeProfile.typography.coverTitleSizePt ??
-                            activeProfile.typography.fontSizePt + 2
-                          }pt`,
-                        }}
-                      >
-                        {meta.title || 'Sem título'}
-                      </h1>
-                      {meta.subtitle && <p className="text-sm text-slate-600">{meta.subtitle}</p>}
-                      <div className="pt-4 font-medium">{meta.author || 'Autor(a)'}</div>
-                      {projectConfig.academicMeta.course && (
-                        <div className="text-sm text-slate-700">{projectConfig.academicMeta.course}</div>
-                      )}
-                      {projectConfig.academicMeta.advisor && (
-                        <div className="text-sm text-slate-700">
-                          Orientação: {projectConfig.academicMeta.advisor}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="text-center text-sm">
-                      {[
-                        projectConfig.academicMeta.city,
-                        projectConfig.academicMeta.country,
-                        projectConfig.academicMeta.year,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </div>
-                  </div>
-                )}
-
-                {/* Page 2: Pre-textual (Abstract & Auto Indices) */}
-                {(activeProfile.cover.includeAbstract ||
-                  activeProfile.cover.includeToc ||
-                  (activeProfile.cover.includeListOfFigures && indices.figures.length > 0) ||
-                  (activeProfile.cover.includeListOfTables && indices.tables.length > 0)) && (
-                  <div
-                    className={`${pagedPaperMaxWidthClass} mx-auto border shadow-md space-y-5 ${pagedPaperClass}`}
-                    style={{
-                      padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
-                      fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
-                      fontSize: `${activeProfile.typography.fontSizePt}pt`,
-                      lineHeight: activeProfile.typography.lineSpacing,
-                    }}
-                  >
-                    <div className="flex items-center justify-between text-[10pt] text-slate-500">
-                      <span>{runningHeadLabel}</span>
-                      <span>
-                        {activeProfile.pagination.preTextualNumbering === 'roman-lower'
-                          ? 'ii'
-                          : activeProfile.pagination.preTextualNumbering === 'arabic-continuous'
-                          ? '2'
-                          : ''}
-                      </span>
-                    </div>
-                    {activeProfile.cover.includeAbstract && projectConfig.academicMeta.abstractPt && (
-                      <div>
-                        <h2 className="font-bold text-center mb-2">Resumo</h2>
-                        <p className="text-justify">{projectConfig.academicMeta.abstractPt}</p>
-                        {projectConfig.academicMeta.keywords.length > 0 && (
-                          <p className="mt-2">
-                            <strong>Palavras-chave:</strong>{' '}
-                            {projectConfig.academicMeta.keywords.join('; ')}.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {activeProfile.cover.includeToc && indices.toc.length > 0 && (
-                      <div>
-                        <h2 className="font-bold text-center mb-2">Sumário Automático</h2>
-                        <ul className="space-y-1 text-sm">
-                          {indices.toc.map((t, i) => (
-                            <li key={i} style={{ paddingLeft: `${(t.level - 1) * 16}px` }}>
-                              <span className="font-semibold mr-2">{t.numberLabel}</span>
-                              <span>{t.title}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {indices.figures.length > 0 && (
-                      <div>
-                        <h3 className="font-bold text-sm mb-1">Lista de Figuras</h3>
-                        <ul className="text-xs space-y-0.5">
-                          {indices.figures.map((f) => (
-                            <li key={f.index}>
-                              Figura {f.index} — {f.caption}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {indices.tables.length > 0 && (
-                      <div>
-                        <h3 className="font-bold text-sm mb-1">Lista de Tabelas</h3>
-                        <ul className="text-xs space-y-0.5">
-                          {indices.tables.map((t) => (
-                            <li key={t.index}>
-                              Tabela {t.index} — {t.caption}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Body Page Preview + Formatted References */}
+              <div className="flex-1 flex flex-col min-h-0">
+                {/* Page Navigator Strip */}
                 <div
-                  className={`${pagedPaperMaxWidthClass} mx-auto border shadow-md paged-body-preview ${pagedPaperClass}`}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 border-b text-[11px] shrink-0"
                   style={{
-                    padding: `min(${activeProfile.page.marginTopCm}cm, 10%) min(${activeProfile.page.marginRightCm}cm, 13%) min(${activeProfile.page.marginBottomCm}cm, 10%) min(${activeProfile.page.marginLeftCm}cm, 13%)`,
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={currentSheetIdx <= 0}
+                      onClick={() => jumpToSheet(currentSheetIdx - 1)}
+                      aria-label="Página anterior"
+                      className="p-1 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--bg-surface)]"
+                      style={{ borderColor: 'var(--border-hairline)' }}
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="font-code font-medium text-[var(--text-ink)]">
+                      Página {Math.min(currentSheetIdx + 1, totalSheetCount)} de {totalSheetCount}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={currentSheetIdx >= totalSheetCount - 1}
+                      onClick={() => jumpToSheet(currentSheetIdx + 1)}
+                      aria-label="Próxima página"
+                      className="p-1 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--bg-surface)]"
+                      style={{ borderColor: 'var(--border-hairline)' }}
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Ir para página"
+                      value={currentSheetIdx}
+                      onChange={(e) => jumpToSheet(Number(e.target.value))}
+                      className="px-2 py-0.5 rounded border text-[11px] cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-ink)',
+                      }}
+                    >
+                      {sheetNumberings.map((sh, i) => (
+                        <option key={sh.sheetIndex} value={i}>
+                          {sh.kind === 'cover'
+                            ? `Pág. ${i + 1} — Capa`
+                            : sh.kind === 'pre-textual'
+                            ? `Pág. ${i + 1} — Pré-textuais`
+                            : `Pág. ${i + 1} — Corpo${sh.pageNumberLabel ? ` (${sh.pageNumberLabel})` : ''}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Off-screen exact-width DOM measurement probe */}
+                <div
+                  ref={measureProbeRef}
+                  aria-hidden="true"
+                  style={{
+                    position: 'fixed',
+                    left: '-99999px',
+                    top: 0,
+                    visibility: 'hidden',
+                    pointerEvents: 'none',
+                    width: `${paperDims.contentWidthPx}px`,
                     fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
                     fontSize: `${activeProfile.typography.fontSizePt}pt`,
                     lineHeight: activeProfile.typography.lineSpacing,
                   }}
                 >
-                  <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-4 border-b border-slate-100 pb-1">
-                    <span>{runningHeadLabel}</span>
-                    <span>
-                      {activeProfile.pagination.bodyStartNumberAtOne ? '1' : '3'}
-                    </span>
-                  </div>
                   <div
-                    lang="pt"
                     className={`prose-paged ${
                       isAcademicMode && activeProfile.typography.firstParaNoIndentAfterHeading
                         ? 'acad-first-no-indent'
@@ -732,31 +743,338 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                       isAcademicMode && activeProfile.typography.dropCapFirstParagraph
                         ? 'acad-dropcap'
                         : ''
-                    } ${numberedSections ? 'numbered' : ''}`}
+                    }`}
                     style={academicCssVars}
-                    dangerouslySetInnerHTML={{ __html: syncedPreviewHtml }}
-                  />
-                  {sortedRefs.length > 0 && (
-                    <div className="mt-8 pt-4 border-t border-slate-300">
-                      <h2 className="font-bold mb-3">Referências</h2>
-                      <div className="space-y-2">
-                        {sortedRefs.map((ref, idx) => (
-                          <p
-                            key={ref.id}
-                            style={{ paddingLeft: '1.27cm', textIndent: '-1.27cm' }}
-                            dangerouslySetInnerHTML={{
-                              __html: formatBibliographyEntryHtml(
-                                ref,
-                                projectConfig.citationStyle,
-                                idx + 1
-                              ),
-                            }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  >
+                    {pagedBlocks
+                      .filter((b) => !b.isPageBreak)
+                      .map((b) => (
+                        <div
+                          key={b.id}
+                          data-paged-block-id={b.id}
+                          data-block-tag={b.tagName}
+                          className="flow-root"
+                          dangerouslySetInnerHTML={{ __html: b.html }}
+                        />
+                      ))}
+                  </div>
                 </div>
+
+                {/* Scrollable Virtual Paper Sheets */}
+                <div
+                  ref={pagedViewportRef}
+                  onScroll={() => {
+                    const vp = pagedViewportRef.current;
+                    if (!vp) return;
+                    const vpTop = vp.getBoundingClientRect().top;
+                    let closestIdx = 0;
+                    let bestDist = Infinity;
+                    sheetRefs.current.forEach((el, idx) => {
+                      if (!el) return;
+                      const dist = Math.abs(el.getBoundingClientRect().top - vpTop - 24);
+                      if (dist < bestDist) {
+                        bestDist = dist;
+                        closestIdx = idx;
+                      }
+                    });
+                    setCurrentSheetIdx(closestIdx);
+                  }}
+                  className="flex-1 overflow-y-auto overflow-x-auto p-5"
+                >
+                  <div
+                    className={`space-y-6 mx-auto prose-paged-document ${
+                      numberedSections ? 'numbered' : ''
+                    }`}
+                    style={{
+                      width: `${paperDims.paperWidthPx}px`,
+                      zoom: effectivePaperZoom,
+                    }}
+                  >
+                    {/* Cover Sheet */}
+                    {hasCoverSheet && (() => {
+                      const sheetMeta = sheetNumberings[0];
+                      return (
+                        <div
+                          ref={(el) => {
+                            sheetRefs.current[0] = el;
+                          }}
+                          data-paged-sheet="cover"
+                          className={`mx-auto border shadow-md flex flex-col justify-between ${pagedPaperClass}`}
+                          style={{
+                            width: `${paperDims.paperWidthPx}px`,
+                            minHeight: `${paperDims.paperHeightPx}px`,
+                            padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
+                            fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
+                            fontSize: `${activeProfile.typography.fontSizePt}pt`,
+                            lineHeight: activeProfile.typography.lineSpacing,
+                          }}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-4 min-h-[18px]">
+                              <span>{sheetMeta?.runningHeadLabel || ''}</span>
+                              <span>
+                                {sheetMeta?.numberPosition === 'top-right'
+                                  ? sheetMeta.pageNumberLabel
+                                  : ''}
+                              </span>
+                            </div>
+
+                            {(activeProfile.cover.countryInsigniaDataUrl ||
+                              activeProfile.cover.institutionInsigniaDataUrl) && (
+                              <div
+                                className={`mb-5 ${
+                                  activeProfile.cover.insigniaLayout === 'split-top'
+                                    ? 'flex items-center justify-between'
+                                    : activeProfile.cover.insigniaLayout === 'left-header'
+                                    ? 'flex items-center gap-4 text-left'
+                                    : 'flex flex-col items-center gap-3'
+                                }`}
+                              >
+                                {activeProfile.cover.countryInsigniaDataUrl && (
+                                  <img
+                                    src={activeProfile.cover.countryInsigniaDataUrl}
+                                    alt="Insígnia Nacional"
+                                    style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
+                                    className="w-auto object-contain"
+                                  />
+                                )}
+                                {activeProfile.cover.institutionInsigniaDataUrl && (
+                                  <img
+                                    src={activeProfile.cover.institutionInsigniaDataUrl}
+                                    alt="Insígnia Institucional"
+                                    style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
+                                    className="w-auto object-contain"
+                                  />
+                                )}
+                                {activeProfile.cover.insigniaLayout === 'left-header' && (
+                                  <div className="font-bold uppercase text-sm">
+                                    {projectConfig.academicMeta.institution}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {activeProfile.cover.insigniaLayout !== 'left-header' && (
+                              <div className="text-center font-bold uppercase tracking-wide">
+                                {projectConfig.academicMeta.institution}
+                                {projectConfig.academicMeta.faculty && (
+                                  <div className="font-normal normal-case text-sm mt-1">
+                                    {projectConfig.academicMeta.faculty}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="text-center my-auto space-y-3">
+                            <h1
+                              className="font-bold"
+                              style={{
+                                fontSize: `${
+                                  activeProfile.typography.coverTitleSizePt ??
+                                  activeProfile.typography.fontSizePt + 2
+                                }pt`,
+                              }}
+                            >
+                              {meta.title || 'Sem título'}
+                            </h1>
+                            {meta.subtitle && <p className="text-sm text-slate-600">{meta.subtitle}</p>}
+                            <div className="pt-4 font-medium">{meta.author || 'Autor(a)'}</div>
+                            {projectConfig.academicMeta.course && (
+                              <div className="text-sm text-slate-700">{projectConfig.academicMeta.course}</div>
+                            )}
+                            {projectConfig.academicMeta.advisor && (
+                              <div className="text-sm text-slate-700">
+                                Orientação: {projectConfig.academicMeta.advisor}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="space-y-2">
+                            <div className="text-center text-sm">
+                              {[
+                                projectConfig.academicMeta.city,
+                                projectConfig.academicMeta.country,
+                                projectConfig.academicMeta.year,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+                            {sheetMeta && sheetMeta.numberPosition !== 'top-right' && sheetMeta.pageNumberLabel && (
+                              <div
+                                className={`text-[10pt] text-slate-500 ${
+                                  sheetMeta.numberPosition === 'bottom-center' ? 'text-center' : 'text-right'
+                                }`}
+                              >
+                                {sheetMeta.pageNumberLabel}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Pre-textual Sheet */}
+                    {hasPreTextualSheet && (() => {
+                      const preSheetIdx = hasCoverSheet ? 1 : 0;
+                      const sheetMeta = sheetNumberings[preSheetIdx];
+                      return (
+                        <div
+                          ref={(el) => {
+                            sheetRefs.current[preSheetIdx] = el;
+                          }}
+                          data-paged-sheet="pre-textual"
+                          className={`mx-auto border shadow-md flex flex-col justify-between ${pagedPaperClass}`}
+                          style={{
+                            width: `${paperDims.paperWidthPx}px`,
+                            minHeight: `${paperDims.paperHeightPx}px`,
+                            padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
+                            fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
+                            fontSize: `${activeProfile.typography.fontSizePt}pt`,
+                            lineHeight: activeProfile.typography.lineSpacing,
+                          }}
+                        >
+                          <div className="space-y-5">
+                            <div className="flex items-center justify-between text-[10pt] text-slate-500 min-h-[18px]">
+                              <span>{sheetMeta?.runningHeadLabel || runningHeadLabel}</span>
+                              <span>
+                                {sheetMeta?.numberPosition === 'top-right'
+                                  ? sheetMeta.pageNumberLabel
+                                  : ''}
+                              </span>
+                            </div>
+                            {activeProfile.cover.includeAbstract && projectConfig.academicMeta.abstractPt && (
+                              <div>
+                                <h2 className="font-bold text-center mb-2">Resumo</h2>
+                                <p className="text-justify">{projectConfig.academicMeta.abstractPt}</p>
+                                {projectConfig.academicMeta.keywords.length > 0 && (
+                                  <p className="mt-2">
+                                    <strong>Palavras-chave:</strong>{' '}
+                                    {projectConfig.academicMeta.keywords.join('; ')}.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                            {activeProfile.cover.includeToc && indices.toc.length > 0 && (
+                              <div>
+                                <h2 className="font-bold text-center mb-2">Sumário Automático</h2>
+                                <ul className="space-y-1 text-sm">
+                                  {indices.toc.map((t, i) => (
+                                    <li key={i} style={{ paddingLeft: `${(t.level - 1) * 16}px` }}>
+                                      <span className="font-semibold mr-2">{t.numberLabel}</span>
+                                      <span>{t.title}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {indices.figures.length > 0 && (
+                              <div>
+                                <h3 className="font-bold text-sm mb-1">Lista de Figuras</h3>
+                                <ul className="text-xs space-y-0.5">
+                                  {indices.figures.map((f) => (
+                                    <li key={f.index}>
+                                      Figura {f.index} — {f.caption}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {indices.tables.length > 0 && (
+                              <div>
+                                <h3 className="font-bold text-sm mb-1">Lista de Tabelas</h3>
+                                <ul className="text-xs space-y-0.5">
+                                  {indices.tables.map((t) => (
+                                    <li key={t.index}>
+                                      Tabela {t.index} — {t.caption}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+
+                          {sheetMeta && sheetMeta.numberPosition !== 'top-right' && sheetMeta.pageNumberLabel && (
+                            <div
+                              className={`text-[10pt] text-slate-500 pt-2 ${
+                                sheetMeta.numberPosition === 'bottom-center' ? 'text-center' : 'text-right'
+                              }`}
+                            >
+                              {sheetMeta.pageNumberLabel}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {/* Paginated Body & References Sheets */}
+                    {bodyPages.map((page) => {
+                      const sheetIdx =
+                        (hasCoverSheet ? 1 : 0) + (hasPreTextualSheet ? 1 : 0) + page.bodyPageIndex;
+                      const sheetMeta = sheetNumberings[sheetIdx];
+                      return (
+                        <div
+                          key={`body-page-${page.bodyPageIndex}`}
+                          ref={(el) => {
+                            sheetRefs.current[sheetIdx] = el;
+                          }}
+                          data-paged-sheet={`body-${page.bodyPageIndex + 1}`}
+                          className={`mx-auto border shadow-md flex flex-col justify-between paged-body-preview ${pagedPaperClass}`}
+                          style={{
+                            width: `${paperDims.paperWidthPx}px`,
+                            minHeight: `${paperDims.paperHeightPx}px`,
+                            padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
+                            fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
+                            fontSize: `${activeProfile.typography.fontSizePt}pt`,
+                            lineHeight: activeProfile.typography.lineSpacing,
+                          }}
+                        >
+                          <div className="flex-1 flex flex-col">
+                            <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-3 border-b border-slate-100 pb-1 min-h-[20px]">
+                              <span>{sheetMeta?.runningHeadLabel || ''}</span>
+                              <span>
+                                {sheetMeta?.numberPosition === 'top-right'
+                                  ? sheetMeta.pageNumberLabel
+                                  : ''}
+                              </span>
+                            </div>
+                            <div
+                              lang="pt"
+                              className={`prose-paged ${
+                                isAcademicMode && activeProfile.typography.firstParaNoIndentAfterHeading
+                                  ? 'acad-first-no-indent'
+                                  : ''
+                              } ${
+                                isAcademicMode && activeProfile.typography.dropCapFirstParagraph
+                                  ? 'acad-dropcap'
+                                  : ''
+                              }`}
+                              style={academicCssVars}
+                            >
+                              {page.blocks.map((blk) => (
+                                <div
+                                  key={blk.id}
+                                  data-block-tag={blk.tagName}
+                                  className="flow-root"
+                                  dangerouslySetInnerHTML={{ __html: blk.html }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          {sheetMeta && sheetMeta.numberPosition !== 'top-right' && sheetMeta.pageNumberLabel && (
+                            <div
+                              className={`text-[10pt] text-slate-500 pt-2 ${
+                                sheetMeta.numberPosition === 'bottom-center' ? 'text-center' : 'text-right'
+                              }`}
+                            >
+                              {sheetMeta.pageNumberLabel}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}

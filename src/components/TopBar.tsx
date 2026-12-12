@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { ARTICLE_TEMPLATES } from '../data/editorialData';
 import type { PreviewKind, ThemeMode, UiLocale, ViewMode } from '../types/editor';
-import { t } from '../utils/i18n';
+import { pickLocale, t } from '../utils/i18n';
 import { OfflineIndicator } from './OfflineIndicator';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -29,6 +29,7 @@ export type MenuAction =
   | `template:${string}`
   | 'open-folder'
   | 'import-md'
+  | 'import-docx'
   | 'save'
   | 'export-docx'
   | 'profile-cover'
@@ -138,141 +139,145 @@ interface MenuEntry {
   isTemplatesGroup?: boolean;
 }
 
-const MENUS: { id: string; label: string; items: MenuEntry[] }[] = [
-  {
-    id: 'arquivo',
-    label: 'Arquivo',
-    items: [
-      { label: 'Novo documento', shortcut: 'Ctrl+N', action: 'new' },
-      { label: 'Modelos de artigo', isTemplatesGroup: true },
-      { label: 'Escolher pasta central…', action: 'open-folder' },
-      { label: 'Importar ficheiro (.md)…', action: 'import-md' },
-      { divider: true, label: '' },
-      { label: 'Guardar', shortcut: 'Ctrl+S', action: 'save' },
-      { label: 'Exportar Word (.DOCX)…', action: 'export-docx' },
-      { label: 'Norma, Perfil & Capa…', action: 'profile-cover' },
-      { label: 'Transferir Markdown (.md)', action: 'download-md' },
-      { label: 'Imprimir / Guardar PDF…', shortcut: 'Ctrl+P', action: 'print' },
-      { divider: true, label: '' },
-      { label: 'Metadados do artigo…', action: 'metadata' },
-      { label: 'Histórico de versões…', action: 'history' },
-      { divider: true, label: '' },
-      { label: 'Opções e Configurações…', shortcut: 'Ctrl+,', action: 'settings' },
-    ],
-  },
-  {
-    id: 'editar',
-    label: 'Editar',
-    items: [
-      { label: 'Desfazer', shortcut: 'Ctrl+Z', action: 'undo' },
-      { label: 'Refazer', shortcut: 'Ctrl+Y', action: 'redo' },
-      { divider: true, label: '' },
-      { label: 'Selecionar tudo', shortcut: 'Ctrl+A', action: 'select-all' },
-      { label: 'Procurar e substituir…', shortcut: 'Ctrl+F', action: 'find' },
-      { label: 'Alternar Maiúsc./Minúsc. (Aa)', shortcut: 'Shift+F3', action: 'transform-case' },
-      { label: 'Limpar formatação', action: 'clear-format' },
-    ],
-  },
-  {
-    id: 'formatar',
-    label: 'Formatar',
-    items: [
-      { label: 'Negrito', shortcut: 'Ctrl+B', action: 'bold' },
-      { label: 'Itálico', shortcut: 'Ctrl+I', action: 'italic' },
-      { label: 'Sublinhado', shortcut: 'Ctrl+U', action: 'underline' },
-      { label: 'Rasurado', action: 'strike' },
-      { label: 'Sobrescrito (x²)', action: 'superscript' },
-      { label: 'Subscrito (x₂)', action: 'subscript' },
-      { label: 'Realçar texto', shortcut: 'Ctrl+Shift+H', action: 'highlight' },
-      { label: 'Código em linha', action: 'inline-code' },
-      { divider: true, label: '' },
-      { label: 'Alinhar à esquerda', shortcut: 'Ctrl+Shift+L', action: 'align-left' },
-      { label: 'Centrar', shortcut: 'Ctrl+Shift+E', action: 'align-center' },
-      { label: 'Alinhar à direita', shortcut: 'Ctrl+Shift+R', action: 'align-right' },
-      { label: 'Justificar', shortcut: 'Ctrl+Shift+J', action: 'align-justify' },
-      { divider: true, label: '' },
-      { label: 'Título (H1)', action: 'h1' },
-      { label: 'Subtítulo (H2)', action: 'h2' },
-      { label: 'Secção (H3)', action: 'h3' },
-      { label: 'Parágrafo normal', action: 'paragraph' },
-      { divider: true, label: '' },
-      { label: 'Lista de marcadores', action: 'ul' },
-      { label: 'Lista numerada', action: 'ol' },
-      { label: 'Lista de tarefas', action: 'task' },
-      { label: 'Aumentar indentação', action: 'indent' },
-      { label: 'Diminuir indentação', action: 'outdent' },
-      { label: 'Citação', action: 'quote' },
-    ],
-  },
-  {
-    id: 'ver',
-    label: 'Ver',
-    items: [
-      { label: 'Folha de Edição', action: 'view-editor' },
-      { label: 'Vista Paginada', action: 'view-preview' },
-      { label: 'Vista Dividida', action: 'view-split' },
-      { label: 'Código Markdown & YAML', action: 'view-markdown' },
-      { divider: true, label: '' },
-      { label: 'Zoom: Ampliar (+10%)', shortcut: 'Ctrl+=', action: 'zoom-in' },
-      { label: 'Zoom: Reduzir (-10%)', shortcut: 'Ctrl+-', action: 'zoom-out' },
-      { label: 'Zoom: Repor 100%', shortcut: 'Ctrl+0', action: 'zoom-reset' },
-      { label: 'Zoom: 75%', action: 'zoom-75' },
-      { label: 'Zoom: 125%', action: 'zoom-125' },
-      { label: 'Zoom: 150%', action: 'zoom-150' },
-      { divider: true, label: '' },
-      { label: 'Alternar painel Estrutura', action: 'toggle-left' },
-      { label: 'Alternar painel Assistente (Lateral)', action: 'toggle-right' },
-      { label: 'Assistente em Janela Própria…', shortcut: 'Alt+A', action: 'toggle-assistant-window' },
-      { divider: true, label: '' },
-      { label: 'Modo Foco (secção ativa)', action: 'toggle-focus' },
-      { label: 'Modo Zen', action: 'toggle-zen' },
-      { divider: true, label: '' },
-      { label: 'Tema: Claro', action: 'theme-light' },
-      { label: 'Tema: Cinza Suave (Anti-reflexo)', action: 'theme-soft-gray' },
-      { label: 'Tema: Escuro', action: 'theme-dark' },
-      { label: 'Tema: Alto Contraste', action: 'theme-high-contrast' },
-      { label: 'Tema: Automático', action: 'theme-auto' },
-    ],
-  },
-  {
-    id: 'ferramentas',
-    label: 'Ferramentas',
-    items: [
-      { label: 'Inserir Citação (@)…', action: 'insert-citation' },
-      { label: 'Inserir Nota de Rodapé…', action: 'insert-footnote' },
-      { label: 'Editor Visual de Equações…', action: 'insert-equation' },
-      { label: 'Gráficos & Eixo Numérico…', action: 'insert-chart' },
-      { label: 'Inserir Referência Cruzada (Fig./Tab.)…', action: 'insert-cross-ref' },
-      { label: 'Quebra de Página', action: 'page-break' },
-      { divider: true, label: '' },
-      { label: 'Inserir tabela…', action: 'table' },
-      { label: 'Legenda da tabela atual…', action: 'table-caption' },
-      { label: 'Inserir bloco de código…', action: 'code' },
-      { label: 'Inserir lista de tarefas', action: 'task' },
-      { label: 'Inserir separador horizontal', action: 'hr' },
-      { label: 'Inserir ligação…', shortcut: 'Ctrl+K', action: 'link' },
-    ],
-  },
-  {
-    id: 'assistente',
-    label: 'Assistente',
-    items: [
-      { label: 'Estúdio de Planificação (janela grande)', action: 'assistant-expanded' },
-      { divider: true, label: '' },
-      { label: 'Fluxos guiados (6 Fases)', action: 'assistant-fases' },
-      { label: 'Bússola de Pesquisa & Metodologia', action: 'assistant-bussola' },
-      { label: 'Análise ao vivo do parágrafo', action: 'assistant-live' },
-      { label: 'Argumentar (Walton, Toulmin & Cautela)', action: 'assistant-argumentar' },
-      { label: 'Citações & Fichamento', action: 'assistant-citacoes' },
-      { label: 'Planejar: Chuva de ideias & Ordem', action: 'assistant-brainstorm' },
-      { label: 'Planejar: Motor 20Q', action: 'assistant-20q' },
-      { label: 'Planejar: Oficina de 14 Esquemas', action: 'assistant-schemes' },
-      { label: 'Revisão, Normas & Simulador de Banca', action: 'assistant-diag' },
-      { label: 'Referência: Partículas de ligação (64)', action: 'assistant-connectors' },
-      { label: 'Referência: Boas práticas e gramática', action: 'assistant-tips' },
-    ],
-  },
-];
+function buildMenus(uiLocale: UiLocale): { id: string; label: string; items: MenuEntry[] }[] {
+  const p = <T,>(pt: T, en: T): T => pickLocale(uiLocale, pt, en);
+  return [
+    {
+      id: 'arquivo',
+      label: t(uiLocale, 'menuFile'),
+      items: [
+        { label: p('Novo documento', 'New document'), shortcut: 'Ctrl+N', action: 'new' },
+        { label: p('Modelos de artigo', 'Document templates'), isTemplatesGroup: true },
+        { label: p('Escolher pasta central…', 'Choose central folder…'), action: 'open-folder' },
+        { label: p('Importar ficheiro (.md)…', 'Import Markdown (.md)…'), action: 'import-md' },
+        { label: p('Importar Word (.DOCX)…', 'Import Word (.DOCX)…'), action: 'import-docx' },
+        { divider: true, label: '' },
+        { label: t(uiLocale, 'save'), shortcut: 'Ctrl+S', action: 'save' },
+        { label: p('Exportar Word (.DOCX)…', 'Export Word / LaTeX / ZIP…'), action: 'export-docx' },
+        { label: p('Norma, Perfil & Capa…', 'Standard, Profile & Cover…'), action: 'profile-cover' },
+        { label: p('Transferir Markdown (.md)', 'Download Markdown (.md)'), action: 'download-md' },
+        { label: p('Imprimir / Guardar PDF…', 'Print / Save as PDF…'), shortcut: 'Ctrl+P', action: 'print' },
+        { divider: true, label: '' },
+        { label: p('Metadados do artigo…', 'Document metadata…'), action: 'metadata' },
+        { label: p('Histórico de versões…', 'Version history…'), action: 'history' },
+        { divider: true, label: '' },
+        { label: p('Opções e Configurações…', 'Options & Settings…'), shortcut: 'Ctrl+,', action: 'settings' },
+      ],
+    },
+    {
+      id: 'editar',
+      label: t(uiLocale, 'menuEdit'),
+      items: [
+        { label: p('Desfazer', 'Undo'), shortcut: 'Ctrl+Z', action: 'undo' },
+        { label: p('Refazer', 'Redo'), shortcut: 'Ctrl+Y', action: 'redo' },
+        { divider: true, label: '' },
+        { label: p('Selecionar tudo', 'Select all'), shortcut: 'Ctrl+A', action: 'select-all' },
+        { label: p('Procurar e substituir…', 'Find and replace…'), shortcut: 'Ctrl+F', action: 'find' },
+        { label: p('Alternar Maiúsc./Minúsc. (Aa)', 'Cycle Case (Aa)'), shortcut: 'Shift+F3', action: 'transform-case' },
+        { label: p('Limpar formatação', 'Clear formatting'), action: 'clear-format' },
+      ],
+    },
+    {
+      id: 'formatar',
+      label: t(uiLocale, 'menuFormat'),
+      items: [
+        { label: p('Negrito', 'Bold'), shortcut: 'Ctrl+B', action: 'bold' },
+        { label: p('Itálico', 'Italic'), shortcut: 'Ctrl+I', action: 'italic' },
+        { label: p('Sublinhado', 'Underline'), shortcut: 'Ctrl+U', action: 'underline' },
+        { label: p('Rasurado', 'Strikethrough'), action: 'strike' },
+        { label: p('Sobrescrito (x²)', 'Superscript (x²)'), action: 'superscript' },
+        { label: p('Subscrito (x₂)', 'Subscript (x₂)'), action: 'subscript' },
+        { label: p('Realçar texto', 'Highlight text'), shortcut: 'Ctrl+Shift+H', action: 'highlight' },
+        { label: p('Código em linha', 'Inline code'), action: 'inline-code' },
+        { divider: true, label: '' },
+        { label: p('Alinhar à esquerda', 'Align left'), shortcut: 'Ctrl+Shift+L', action: 'align-left' },
+        { label: p('Centrar', 'Center'), shortcut: 'Ctrl+Shift+E', action: 'align-center' },
+        { label: p('Alinhar à direita', 'Align right'), shortcut: 'Ctrl+Shift+R', action: 'align-right' },
+        { label: p('Justificar', 'Justify'), shortcut: 'Ctrl+Shift+J', action: 'align-justify' },
+        { divider: true, label: '' },
+        { label: p('Título (H1)', 'Heading 1 (H1)'), action: 'h1' },
+        { label: p('Subtítulo (H2)', 'Heading 2 (H2)'), action: 'h2' },
+        { label: p('Secção (H3)', 'Heading 3 (H3)'), action: 'h3' },
+        { label: p('Parágrafo normal', 'Normal paragraph'), action: 'paragraph' },
+        { divider: true, label: '' },
+        { label: p('Lista de marcadores', 'Bulleted list'), action: 'ul' },
+        { label: p('Lista numerada', 'Numbered list'), action: 'ol' },
+        { label: p('Lista de tarefas', 'Task checklist'), action: 'task' },
+        { label: p('Aumentar indentação', 'Increase indent'), action: 'indent' },
+        { label: p('Diminuir indentação', 'Decrease indent'), action: 'outdent' },
+        { label: p('Citação', 'Blockquote'), action: 'quote' },
+      ],
+    },
+    {
+      id: 'ver',
+      label: t(uiLocale, 'menuView'),
+      items: [
+        { label: p('Folha de Edição', 'Editing Sheet'), action: 'view-editor' },
+        { label: p('Vista Paginada', 'Paged Preview'), action: 'view-preview' },
+        { label: p('Vista Dividida', 'Split View'), action: 'view-split' },
+        { label: p('Código Markdown & YAML', 'Markdown & YAML Code'), action: 'view-markdown' },
+        { divider: true, label: '' },
+        { label: p('Zoom: Ampliar (+10%)', 'Zoom In (+10%)'), shortcut: 'Ctrl+=', action: 'zoom-in' },
+        { label: p('Zoom: Reduzir (-10%)', 'Zoom Out (-10%)'), shortcut: 'Ctrl+-', action: 'zoom-out' },
+        { label: p('Zoom: Repor 100%', 'Zoom: Reset 100%'), shortcut: 'Ctrl+0', action: 'zoom-reset' },
+        { label: 'Zoom: 75%', action: 'zoom-75' },
+        { label: 'Zoom: 125%', action: 'zoom-125' },
+        { label: 'Zoom: 150%', action: 'zoom-150' },
+        { divider: true, label: '' },
+        { label: p('Alternar painel Estrutura', 'Toggle Outline panel'), action: 'toggle-left' },
+        { label: p('Alternar painel Assistente (Lateral)', 'Toggle Assistant panel (Sidebar)'), action: 'toggle-right' },
+        { label: p('Assistente em Janela Própria…', 'Assistant Floating Window…'), shortcut: 'Alt+A', action: 'toggle-assistant-window' },
+        { divider: true, label: '' },
+        { label: p('Modo Foco (secção ativa)', 'Focus Mode (active section)'), action: 'toggle-focus' },
+        { label: p('Modo Zen', 'Zen Mode'), action: 'toggle-zen' },
+        { divider: true, label: '' },
+        { label: p('Tema: Claro', 'Theme: Light'), action: 'theme-light' },
+        { label: p('Tema: Cinza Suave (Anti-reflexo)', 'Theme: Soft Gray (Anti-glare)'), action: 'theme-soft-gray' },
+        { label: p('Tema: Escuro', 'Theme: Dark'), action: 'theme-dark' },
+        { label: p('Tema: Alto Contraste', 'Theme: High Contrast'), action: 'theme-high-contrast' },
+        { label: p('Tema: Automático', 'Theme: Auto (System)'), action: 'theme-auto' },
+      ],
+    },
+    {
+      id: 'ferramentas',
+      label: t(uiLocale, 'menuTools'),
+      items: [
+        { label: p('Inserir Citação (@)…', 'Insert Citation (@)…'), action: 'insert-citation' },
+        { label: p('Inserir Nota de Rodapé…', 'Insert Footnote…'), action: 'insert-footnote' },
+        { label: p('Editor Visual de Equações…', 'Visual Equation Editor…'), action: 'insert-equation' },
+        { label: p('Gráficos & Eixo Numérico…', 'Charts & Number Line…'), action: 'insert-chart' },
+        { label: p('Inserir Referência Cruzada (Fig./Tab.)…', 'Insert Cross-Reference (Fig./Tab.)…'), action: 'insert-cross-ref' },
+        { label: p('Quebra de Página', 'Page Break'), action: 'page-break' },
+        { divider: true, label: '' },
+        { label: p('Inserir tabela…', 'Insert table…'), action: 'table' },
+        { label: p('Legenda da tabela atual…', 'Current table caption…'), action: 'table-caption' },
+        { label: p('Inserir bloco de código…', 'Insert code block…'), action: 'code' },
+        { label: p('Inserir lista de tarefas', 'Insert task checklist'), action: 'task' },
+        { label: p('Inserir separador horizontal', 'Insert horizontal rule'), action: 'hr' },
+        { label: p('Inserir ligação…', 'Insert link…'), shortcut: 'Ctrl+K', action: 'link' },
+      ],
+    },
+    {
+      id: 'assistente',
+      label: t(uiLocale, 'menuAssistant'),
+      items: [
+        { label: p('Estúdio de Planificação (janela grande)', 'Planning Studio (floating window)'), action: 'assistant-expanded' },
+        { divider: true, label: '' },
+        { label: p('Fluxos guiados (6 Fases)', 'Guided flows (6 Phases)'), action: 'assistant-fases' },
+        { label: p('Bússola de Pesquisa & Metodologia', 'Research Compass & Methodology'), action: 'assistant-bussola' },
+        { label: p('Análise ao vivo do parágrafo', 'Live paragraph analysis'), action: 'assistant-live' },
+        { label: p('Argumentar (Walton, Toulmin & Cautela)', 'Argue (Walton, Toulmin & Hedging)'), action: 'assistant-argumentar' },
+        { label: p('Citações & Fichamento', 'Citations & Reading Notes'), action: 'assistant-citacoes' },
+        { label: p('Planejar: Chuva de ideias & Ordem', 'Plan: Brainstorming & Order'), action: 'assistant-brainstorm' },
+        { label: p('Planejar: Motor 20Q', 'Plan: 20Q Engine'), action: 'assistant-20q' },
+        { label: p('Planejar: Oficina de 14 Esquemas', 'Plan: 14 Schemes Workshop'), action: 'assistant-schemes' },
+        { label: p('Revisão, Normas & Simulador de Banca', 'Review, Standards & Defense Jury'), action: 'assistant-diag' },
+        { label: p('Referência: Partículas de ligação (64)', 'Guide: Linking transitions (64)'), action: 'assistant-connectors' },
+        { label: p('Referência: Boas práticas e gramática', 'Guide: Best practices & grammar'), action: 'assistant-tips' },
+      ],
+    },
+  ];
+}
 
 export const TopBar: React.FC<TopBarProps> = ({
   view,
@@ -299,6 +304,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [mobileMenuSection, setMobileMenuSection] = useState<string>('arquivo');
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
+  const menus = buildMenus(uiLocale);
+  const p = <T,>(pt: T, en: T): T => pickLocale(uiLocale, pt, en);
+
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
       if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
@@ -323,11 +331,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   const themeLabels: Record<ThemeMode, string> = {
-    light: 'Claro',
-    'soft-gray': 'Cinza Suave (Anti-reflexo)',
-    dark: 'Escuro',
-    'high-contrast': 'Alto Contraste',
-    auto: 'Automático',
+    light: p('Claro', 'Light'),
+    'soft-gray': p('Cinza Suave (Anti-reflexo)', 'Soft Gray (Anti-glare)'),
+    dark: p('Escuro', 'Dark'),
+    'high-contrast': p('Alto Contraste', 'High Contrast'),
+    auto: p('Automático', 'Auto'),
   };
 
   const isActiveMenuEntry = (action?: MenuAction): boolean => {
@@ -462,7 +470,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="lg:hidden relative shrink-0">
           <button
             type="button"
-            aria-label="Abrir menus"
+            aria-label={p('Abrir menus', 'Open menus')}
             aria-expanded={openMenu === '__mobile__'}
             onClick={() => setOpenMenu((c) => (c === '__mobile__' ? null : '__mobile__'))}
             className="px-2 py-1.5 rounded border text-xs font-medium flex items-center gap-1 cursor-pointer"
@@ -489,7 +497,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className="flex flex-wrap gap-1 px-2 pb-2 mb-1 border-b"
                 style={{ borderColor: 'var(--border-hairline)' }}
               >
-                {MENUS.map((m) => (
+                {menus.map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -505,27 +513,15 @@ export const TopBar: React.FC<TopBarProps> = ({
                 ))}
               </div>
               {renderMenuItems(
-                MENUS.find((m) => m.id === mobileMenuSection)?.items || MENUS[0].items
+                menus.find((m) => m.id === mobileMenuSection)?.items || menus[0].items
               )}
             </div>
           )}
         </div>
 
         {/* Desktop horizontal menu bar (lg+) */}
-        <nav className="hidden lg:flex items-center gap-0.5 shrink-0" aria-label="Menu principal">
-          {MENUS.map((menu) => {
-            const localizedLabel =
-              menu.id === 'arquivo'
-                ? t(uiLocale, 'menuFile')
-                : menu.id === 'editar'
-                ? t(uiLocale, 'menuEdit')
-                : menu.id === 'formatar'
-                ? t(uiLocale, 'menuFormat')
-                : menu.id === 'ver'
-                ? t(uiLocale, 'menuView')
-                : menu.id === 'ferramentas'
-                ? t(uiLocale, 'menuTools')
-                : t(uiLocale, 'menuAssistant');
+        <nav className="hidden lg:flex items-center gap-0.5 shrink-0" aria-label={p('Menu principal', 'Main menu')}>
+          {menus.map((menu) => {
             return (
               <div key={menu.id} className="relative">
                 <button
@@ -541,7 +537,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       : 'text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-elevated)]'
                   }`}
                 >
-                  <span>{localizedLabel}</span>
+                  <span>{menu.label}</span>
                 </button>
 
                 {openMenu === menu.id && (
@@ -568,8 +564,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onToggleLeft}
-            aria-label={leftOpen ? 'Recolher painel esquerdo' : 'Expandir painel esquerdo'}
-            title={leftOpen ? 'Recolher Estrutura' : 'Mostrar Estrutura'}
+            aria-label={leftOpen ? p('Recolher painel esquerdo', 'Collapse left panel') : p('Expandir painel esquerdo', 'Expand left panel')}
+            title={leftOpen ? p('Recolher Estrutura', 'Hide Outline') : p('Mostrar Estrutura', 'Show Outline')}
             className={`p-1.5 rounded border transition-colors cursor-pointer ${
               leftOpen
                 ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] border-[var(--border-strong)]'
@@ -585,8 +581,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onToggleFocus}
           aria-pressed={focusMode}
-          aria-label="Alternar modo foco"
-          title="Modo Foco (destaca apenas a secção do cursor)"
+          aria-label={p('Alternar modo foco', 'Toggle focus mode')}
+          title={p('Modo Foco (destaca apenas a secção do cursor)', 'Focus Mode (highlights only active section)')}
           className={`hidden xl:flex px-2 py-1.5 text-xs font-medium rounded border items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
             focusMode
               ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent-ink)]'
@@ -594,15 +590,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           }`}
         >
           <Focus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Foco</span>
+          <span>{t(uiLocale, 'focusMode')}</span>
         </button>
 
         <button
           type="button"
           onClick={onToggleZen}
           aria-pressed={zenMode}
-          aria-label="Alternar modo Zen"
-          title="Modo Zen (ocultar painéis laterais)"
+          aria-label={p('Alternar modo Zen', 'Toggle Zen mode')}
+          title={p('Modo Zen (ocultar painéis laterais)', 'Zen Mode (hide side panels)')}
           className={`hidden xl:flex p-1.5 rounded border cursor-pointer transition-colors ${
             zenMode
               ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent-ink)]'
@@ -615,8 +611,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={cycleTheme}
-          aria-label={`Tema atual: ${themeLabels[theme]}. Clique para alternar`}
-          title={`Tema: ${themeLabels[theme]}`}
+          aria-label={p(`Tema atual: ${themeLabels[theme]}. Clique para alternar`, `Current theme: ${themeLabels[theme]}. Click to switch`)}
+          title={p(`Tema: ${themeLabels[theme]}`, `Theme: ${themeLabels[theme]}`)}
           className="p-1.5 rounded border flex items-center justify-center cursor-pointer transition-colors"
           style={{
             backgroundColor: 'var(--bg-elevated)',
@@ -644,8 +640,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-pressed={assistantExpanded}
             title={
               assistantExpanded
-                ? 'Voltar ao modo de edição'
-                : 'Abrir janela grande do assistente para planificar'
+                ? p('Voltar ao modo de edição', 'Back to editor mode')
+                : p('Abrir janela grande do assistente para planificar', 'Open floating assistant studio')
             }
             className={`hidden sm:flex px-2 py-1.5 text-xs font-medium rounded border items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
               assistantExpanded
@@ -654,7 +650,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             }`}
           >
             <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
-            <span>{assistantExpanded ? 'Voltar ao Editor' : 'Janela grande'}</span>
+            <span>{assistantExpanded ? p('Voltar ao Editor', 'Back to Editor') : p('Janela grande', 'Floating Studio')}</span>
           </button>
         )}
 
@@ -662,8 +658,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onToggleRight}
-            aria-label={rightOpen ? 'Recolher assistente de redação' : 'Expandir assistente de redação'}
-            title={rightOpen ? 'Recolher Assistente' : 'Mostrar Assistente'}
+            aria-label={rightOpen ? p('Recolher assistente de redação', 'Collapse writing assistant') : p('Expandir assistente de redação', 'Expand writing assistant')}
+            title={rightOpen ? p('Recolher Assistente', 'Hide Assistant') : p('Mostrar Assistente', 'Show Assistant')}
             className={`p-1.5 rounded border transition-colors cursor-pointer ${
               rightOpen
                 ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] border-[var(--border-strong)]'
@@ -680,7 +676,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onMenuAction('export-docx')}
-          title="Exportar documento Word (.DOCX)"
+          title={p('Exportar documento Word (.DOCX)', 'Export Word (.DOCX) / LaTeX / ZIP')}
           className="px-2.5 py-1.5 text-xs font-medium rounded-md border flex items-center gap-1 whitespace-nowrap cursor-pointer hover:bg-[var(--bg-elevated)]"
           style={{
             borderColor: 'var(--border-hairline)',

@@ -1,5 +1,7 @@
+import dns from 'dns/promises';
 import fs from 'fs';
 import http from 'http';
+import net from 'net';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
@@ -95,6 +97,191 @@ function buildAiPrompt(body: AiSuggestBody): { system: string; user: string } {
   return { system, user };
 }
 
+const MAX_BIB_FEED_BYTES = 2 * 1024 * 1024;
+const BIB_FETCH_TIMEOUT_MS = 10_000;
+
+function isBlockedIpv4(ip: string): boolean {
+  const parts = ip.split('.').map((n) => Number(n));
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b, c] = parts;
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8 private
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+  if (a === 127) return true; // 127.0.0.0/8 loopback
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local & metadata
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 private
+  if (a === 192 && b === 0 && c === 0) return true; // 192.0.0.0/24 IETF protocol
+  if (a === 192 && b === 0 && c === 2) return true; // TEST-NET-1
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16 private
+  if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking
+  if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+  if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
+  if (a >= 224) return true; // multicast & reserved
+  return false;
+}
+
+function isBlockedIpAddress(rawIp: string): boolean {
+  const cleaned = rawIp.trim().split('%')[0].toLowerCase();
+  const kind = net.isIP(cleaned);
+  if (kind === 4) {
+    return isBlockedIpv4(cleaned);
+  }
+  if (kind === 6) {
+    if (cleaned === '::' || cleaned === '::1') return true;
+    const mappedDotted = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(cleaned);
+    if (mappedDotted) return isBlockedIpv4(mappedDotted[1]);
+    const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(cleaned);
+    if (mappedHex) {
+      const hi = parseInt(mappedHex[1], 16);
+      const lo = parseInt(mappedHex[2], 16);
+      const v4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+      return isBlockedIpv4(v4);
+    }
+    if (cleaned.startsWith('fc') || cleaned.startsWith('fd')) return true; // ULA fc00::/7
+    if (/^fe[89ab]/.test(cleaned)) return true; // link-local fe80::/10
+    if (cleaned.startsWith('ff')) return true; // multicast ff00::/8
+    if (cleaned.startsWith('100::')) return true; // discard-only
+    return false;
+  }
+  return true;
+}
+
+async function assertSafePublicHttpsUrl(rawUrl: string): Promise<URL> {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed || trimmed.length > 2048) {
+    throw new Error('URL inválido ou demasiado longo.');
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('Formato de URL inválido.');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Apenas ligações HTTPS públicas são permitidas.');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('URLs com credenciais incorporadas não são permitidos.');
+  }
+  if (parsed.port && parsed.port !== '443') {
+    throw new Error('Apenas a porta HTTPS padrão (443) é permitida.');
+  }
+
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (
+    !hostname ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal')
+  ) {
+    throw new Error('Anfitrião local ou interno bloqueado.');
+  }
+
+  if (net.isIP(hostname) !== 0) {
+    if (isBlockedIpAddress(hostname)) {
+      throw new Error('Endereço IP privado ou reservado bloqueado.');
+    }
+    return parsed;
+  }
+
+  let records: Array<{ address: string; family: number }>;
+  try {
+    records = await dns.lookup(hostname, { all: true, verbatim: true });
+  } catch {
+    throw new Error('Não foi possível resolver o domínio remoto.');
+  }
+  if (!records || records.length === 0) {
+    throw new Error('Domínio remoto sem registo DNS válido.');
+  }
+  for (const rec of records) {
+    if (isBlockedIpAddress(rec.address)) {
+      throw new Error('Domínio aponta para rede privada ou reservada.');
+    }
+  }
+  return parsed;
+}
+
+async function fetchSafeExternalText(
+  initialUrl: string,
+  extraHeaders: Record<string, string> = {}
+): Promise<{ text: string; contentType: string; finalUrl: string }> {
+  let currentUrl = (await assertSafePublicHttpsUrl(initialUrl)).toString();
+  let res: globalThis.Response | null = null;
+
+  for (let hop = 0; hop < 3; hop += 1) {
+    res = await fetch(currentUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(BIB_FETCH_TIMEOUT_MS),
+      headers: {
+        Accept: 'application/json, application/x-bibtex, application/x-research-info-systems, text/plain, */*',
+        'User-Agent': 'Scriptorium-Academic-Reader/1.0',
+        ...extraHeaders,
+      },
+    });
+
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      if (!location) {
+        throw new Error('Redirecionamento externo sem destino.');
+      }
+      const nextUrl = new URL(location, currentUrl).toString();
+      currentUrl = (await assertSafePublicHttpsUrl(nextUrl)).toString();
+      continue;
+    }
+    break;
+  }
+
+  if (!res || !res.ok) {
+    throw new Error(`Serviço remoto respondeu com HTTP ${res?.status ?? 502}.`);
+  }
+
+  const declaredLen = Number(res.headers.get('content-length') || '0');
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_BIB_FEED_BYTES) {
+    throw new Error('Ficheiro remoto excede o limite de 2 MB.');
+  }
+
+  const reader = res.body?.getReader();
+  let bytesRead = 0;
+  const chunks: Uint8Array[] = [];
+  if (reader) {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        bytesRead += value.byteLength;
+        if (bytesRead > MAX_BIB_FEED_BYTES) {
+          await reader.cancel();
+          throw new Error('Resposta remota excede o limite máximo de 2 MB.');
+        }
+        chunks.push(value);
+      }
+    }
+  } else {
+    const ab = await res.arrayBuffer();
+    if (ab.byteLength > MAX_BIB_FEED_BYTES) {
+      throw new Error('Resposta remota excede o limite máximo de 2 MB.');
+    }
+    chunks.push(new Uint8Array(ab));
+  }
+
+  const merged = new Uint8Array(chunks.reduce((sum, c) => sum + c.byteLength, 0));
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+
+  return {
+    text: new TextDecoder('utf-8').decode(merged),
+    contentType: res.headers.get('content-type') || 'text/plain',
+    finalUrl: currentUrl,
+  };
+}
+
 async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
@@ -152,6 +339,134 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : 'Erro ao contactar o serviço de IA.';
       res.status(502).json({
         error: 'ai-error',
+        message: msg,
+      });
+    }
+  });
+
+  // Read-only Zotero Web API v3 connector (public libraries or optional server ZOTERO_API_KEY)
+  app.get('/api/bib/zotero', async (req: Request, res: Response) => {
+    const scope = req.query.scope === 'groups' ? 'groups' : req.query.scope === 'users' ? 'users' : '';
+    const id = typeof req.query.id === 'string' ? req.query.id.trim() : '';
+    const collection = typeof req.query.collection === 'string' ? req.query.collection.trim() : '';
+    const rawLimit = Number(req.query.limit || 40);
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.round(rawLimit))) : 40;
+
+    if (!scope || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
+      res.status(400).json({
+        error: 'invalid-zotero-params',
+        message: 'Indique um identificador Zotero válido (ex.: users/123456 ou groups/789012).',
+      });
+      return;
+    }
+    if (collection && !/^[a-zA-Z0-9]{1,32}$/.test(collection)) {
+      res.status(400).json({
+        error: 'invalid-zotero-collection',
+        message: 'Chave de coleção Zotero inválida.',
+      });
+      return;
+    }
+
+    const pathPrefix = collection
+      ? `${scope}/${encodeURIComponent(id)}/collections/${encodeURIComponent(collection)}/items/top`
+      : `${scope}/${encodeURIComponent(id)}/items/top`;
+    const zoteroUrl = `https://api.zotero.org/${pathPrefix}?format=csljson&limit=${limit}`;
+
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'Zotero-API-Version': '3',
+      'User-Agent': 'Scriptorium-Academic-Reader/1.0',
+    };
+    const apiKey = process.env.ZOTERO_API_KEY?.trim();
+    if (apiKey) {
+      headers['Zotero-API-Key'] = apiKey;
+    }
+
+    try {
+      const upstream = await fetch(zoteroUrl, {
+        method: 'GET',
+        signal: AbortSignal.timeout(BIB_FETCH_TIMEOUT_MS),
+        headers,
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status === 404 || upstream.status === 403 ? upstream.status : 502).json({
+          error: 'zotero-upstream-error',
+          message:
+            upstream.status === 403
+              ? 'Biblioteca Zotero privada (configure ZOTERO_API_KEY no servidor ou torne a biblioteca pública).'
+              : upstream.status === 404
+              ? 'Biblioteca ou coleção Zotero não encontrada.'
+              : `Zotero respondeu com HTTP ${upstream.status}.`,
+        });
+        return;
+      }
+      const payload = (await upstream.json()) as { items?: unknown[] } | unknown[];
+      const items = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.items)
+        ? payload.items
+        : [];
+      res.json({ source: 'zotero', items });
+    } catch {
+      res.status(502).json({
+        error: 'zotero-network-error',
+        message: 'Não foi possível contactar api.zotero.org.',
+      });
+    }
+  });
+
+  // Read-only ORCID Public API v3 works connector
+  app.get('/api/bib/orcid', async (req: Request, res: Response) => {
+    const rawOrcid = typeof req.query.orcid === 'string' ? req.query.orcid.trim().toUpperCase() : '';
+    if (!/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(rawOrcid)) {
+      res.status(400).json({
+        error: 'invalid-orcid',
+        message: 'ORCID inválido. Utilize o formato 0000-0002-1825-0097.',
+      });
+      return;
+    }
+
+    const orcidUrl = `https://pub.orcid.org/v3.0/${encodeURIComponent(rawOrcid)}/works`;
+    try {
+      const upstream = await fetch(orcidUrl, {
+        method: 'GET',
+        signal: AbortSignal.timeout(BIB_FETCH_TIMEOUT_MS),
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'Scriptorium-Academic-Reader/1.0',
+        },
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status === 404 ? 404 : 502).json({
+          error: 'orcid-upstream-error',
+          message:
+            upstream.status === 404
+              ? 'Perfil ORCID não encontrado.'
+              : `ORCID respondeu com HTTP ${upstream.status}.`,
+        });
+        return;
+      }
+      const data = await upstream.json();
+      res.json({ source: 'orcid', orcid: rawOrcid, data });
+    } catch {
+      res.status(502).json({
+        error: 'orcid-network-error',
+        message: 'Não foi possível contactar pub.orcid.org.',
+      });
+    }
+  });
+
+  // Read-only HTTPS feed fetcher for CSL-JSON / BibTeX / RIS feeds
+  app.post('/api/bib/fetch', async (req: Request, res: Response) => {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url : '';
+    try {
+      const result = await fetchSafeExternalText(rawUrl);
+      res.json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Falha ao obter feed bibliográfico.';
+      const isValidation = /URL|HTTPS|Anfitrião|Endereço|Domínio|credenciais|porta|Formato/i.test(msg);
+      res.status(isValidation ? 400 : 502).json({
+        error: isValidation ? 'invalid-bib-url' : 'bib-fetch-error',
         message: msg,
       });
     }

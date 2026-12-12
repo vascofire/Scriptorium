@@ -15,6 +15,7 @@ import type {
   CslReference,
   InstitutionProfile,
   JuryQuestion,
+  JuryRubricCriterion,
   MethodologyId,
   OutlineNode,
   ProjectCompass,
@@ -22,6 +23,7 @@ import type {
   ReportingChecklistEvaluation,
   ReportingChecklistPreset,
   SourceRef,
+  TimelineStageItem,
   WorkModeId,
   WritingAnalysisReport,
 } from '../types/editor';
@@ -1418,5 +1420,64 @@ export function formatChecklistSubmissionCsv(
 
   // UTF-8 BOM helps Excel open Portuguese accents cleanly
   return `\uFEFF${rows.join('\n')}`;
+}
+
+export function prependBloomVerbToObjective(verb: string, currentText: string): string {
+  const cleanVerb = verb.trim();
+  const cleanCurrent = currentText.trim();
+  if (!cleanVerb) return cleanCurrent;
+  if (!cleanCurrent) return `${cleanVerb} `;
+  const words = cleanCurrent.split(/\s+/);
+  const firstLower = words[0].toLowerCase();
+  if (firstLower === cleanVerb.toLowerCase()) return cleanCurrent;
+  // Replace leading infinitive verb if it ends in -ar/-er/-ir/-or, else prepend
+  if (/^(?:[a-záéíóúâêôãõç]+(?:ar|er|ir|or))$/i.test(words[0]) && words.length > 1) {
+    return `${cleanVerb} ${words.slice(1).join(' ')}`;
+  }
+  return `${cleanVerb} ${cleanCurrent.charAt(0).toLowerCase()}${cleanCurrent.slice(1)}`;
+}
+
+const TIMELINE_STATUS_LABEL: Record<TimelineStageItem['status'], string> = {
+  planeado: 'Planeado',
+  'em-curso': 'Em curso',
+  concluido: 'Concluído',
+};
+
+export function buildResearchTimelineHtml(stages: TimelineStageItem[]): string {
+  const escHtml = (s: string) =>
+    (s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  const rows = stages
+    .map(
+      (st, idx) =>
+        `<tr><td><p>${idx + 1}. ${escHtml(st.stage || 'Etapa')}</p></td><td><p>${escHtml(st.period || '—')}</p></td><td><p>${TIMELINE_STATUS_LABEL[st.status] || 'Planeado'}</p></td><td><p>${escHtml(st.deliverable || '—')}</p></td></tr>`
+    )
+    .join('');
+  return `<table data-table-id="tbl-timeline-${Date.now().toString(36)}" data-caption="Cronograma de execução da investigação"><thead><tr><th><p>Etapa</p></th><th><p>Período</p></th><th><p>Estado</p></th><th><p>Entregável</p></th></tr></thead><tbody>${rows}</tbody></table><p><br></p>`;
+}
+
+export function summarizeJuryRubrics(rubrics: JuryRubricCriterion[]): {
+  total: number;
+  atendido: number;
+  parcial: number;
+  pendente: number;
+  readinessPct: number;
+} {
+  const total = rubrics.length;
+  if (total === 0) {
+    return { total: 0, atendido: 0, parcial: 0, pendente: 0, readinessPct: 0 };
+  }
+  let atendido = 0;
+  let parcial = 0;
+  let pendente = 0;
+  rubrics.forEach((r) => {
+    if (r.status === 'atendido') atendido += 1;
+    else if (r.status === 'parcial') parcial += 1;
+    else pendente += 1;
+  });
+  const readinessPct = Math.round(((atendido + parcial * 0.5) / total) * 100);
+  return { total, atendido, parcial, pendente, readinessPct };
 }
 

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
   CheckSquare,
+  ClipboardCheck,
   Copy,
   Download,
   ExternalLink,
@@ -9,15 +11,25 @@ import {
   GraduationCap,
   Link2,
   ListChecks,
+  Plus,
+  RotateCcw,
   ShieldAlert,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
-import { DEFAULT_METHODOLOGIES, REPORTING_CHECKLISTS } from '../../data/academicCatalog';
+import {
+  DEFAULT_JURY_RUBRICS,
+  DEFAULT_METHODOLOGIES,
+  DEFAULT_WORK_MODES,
+  REPORTING_CHECKLISTS,
+} from '../../data/academicCatalog';
 import type {
   ChecklistLinkStatus,
   ChecklistSectionLinkMap,
   CslReference,
   InstitutionProfile,
+  JuryRubricCriterion,
+  JuryRubricStatus,
   OutlineNode,
   ProjectConfig,
   WritingAnalysisReport,
@@ -33,9 +45,11 @@ import {
   formatChecklistSubmissionMarkdown,
   generateReverseOutline,
   resolveDefaultChecklistForMethodology,
+  summarizeJuryRubrics,
 } from '../../utils/academicEngine';
 import { svgToDataUrl } from '../../utils/svgUtil';
 import { SourceTag } from '../SourceTag';
+import { AiSuggestCard } from './AiSuggestCard';
 
 interface ReviewJuryPanelProps {
   config: ProjectConfig;
@@ -53,7 +67,10 @@ interface ReviewJuryPanelProps {
   onJumpToParagraph: (paragraphIndex: number) => void;
   onJumpToOutlineIndex: (indexInParent: number) => void;
   onInsertPrismaDiagram: (caption: string, svgDataUrl: string) => void;
+  onChangeConfig?: (updater: (prev: ProjectConfig) => ProjectConfig) => void;
 }
+
+const REVERSE_CONFIRM_KEY = 'scriptorium-reverse-outline-confirmed-v1';
 
 const STATUS_BADGE: Record<
   ChecklistLinkStatus,
@@ -97,6 +114,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   onJumpToParagraph,
   onJumpToOutlineIndex,
   onInsertPrismaDiagram,
+  onChangeConfig,
 }) => {
   const [sub, setSub] = useState<'normas' | 'equator' | 'amarracao' | 'banca'>('normas');
   const recommendedPreset = useMemo(
@@ -105,6 +123,24 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   );
   const [selectedChecklistId, setSelectedChecklistId] = useState<string>(recommendedPreset.id);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
+  const [onlyAlertsReverse, setOnlyAlertsReverse] = useState(false);
+  const [newRubricName, setNewRubricName] = useState('');
+  const [confirmedParagraphs, setConfirmedParagraphs] = useState<Record<number, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem(REVERSE_CONFIRM_KEY);
+      return raw ? (JSON.parse(raw) as Record<number, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(REVERSE_CONFIRM_KEY, JSON.stringify(confirmedParagraphs));
+    } catch {
+      // ignore
+    }
+  }, [confirmedParagraphs]);
 
   useEffect(() => {
     setSelectedChecklistId(recommendedPreset.id);
@@ -166,6 +202,42 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   );
 
   const reverseOutline = useMemo(() => generateReverseOutline(docHtml), [docHtml]);
+  const reverseConfirmedCount = useMemo(
+    () => reverseOutline.filter((r) => Boolean(confirmedParagraphs[r.paragraphIndex])).length,
+    [reverseOutline, confirmedParagraphs]
+  );
+  const visibleReverseRows = useMemo(
+    () =>
+      onlyAlertsReverse ? reverseOutline.filter((r) => Boolean(r.balanceNote)) : reverseOutline,
+    [reverseOutline, onlyAlertsReverse]
+  );
+
+  const [localRubrics, setLocalRubrics] = useState<JuryRubricCriterion[]>(DEFAULT_JURY_RUBRICS);
+  const juryRubrics: JuryRubricCriterion[] =
+    config.compass.juryRubrics && config.compass.juryRubrics.length > 0
+      ? config.compass.juryRubrics
+      : localRubrics;
+  const rubricSummary = useMemo(() => summarizeJuryRubrics(juryRubrics), [juryRubrics]);
+
+  const updateRubrics = (updater: (list: JuryRubricCriterion[]) => JuryRubricCriterion[]) => {
+    if (onChangeConfig) {
+      onChangeConfig((prev) => {
+        const cur =
+          prev.compass.juryRubrics && prev.compass.juryRubrics.length > 0
+            ? prev.compass.juryRubrics
+            : DEFAULT_JURY_RUBRICS;
+        return {
+          ...prev,
+          compass: {
+            ...prev.compass,
+            juryRubrics: updater(cur),
+          },
+        };
+      });
+    } else {
+      setLocalRubrics((prev) => updater(prev));
+    }
+  };
 
   const juryQuestions = useMemo(
     () =>
@@ -657,48 +729,264 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
           </div>
 
           <div
-            className="p-2.5 rounded-lg border space-y-1.5"
+            className="p-2.5 rounded-lg border space-y-2"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="font-semibold">Esboço Reverso (Mapa Parágrafo a Parágrafo)</div>
-            <div className="space-y-1 max-h-56 overflow-y-auto">
-              {reverseOutline.map((row) => (
-                <button
-                  key={row.paragraphIndex}
-                  type="button"
-                  onClick={() => onJumpToParagraph(row.paragraphIndex - 1)}
-                  className="w-full text-left p-2 rounded border hover:border-[var(--accent-ink)] cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-hairline)',
-                  }}
-                >
-                  <div className="flex items-center justify-between text-[10.5px] font-semibold text-[var(--accent-ink)]">
-                    <span>
-                      ¶{row.paragraphIndex} · {row.sectionTitle}
-                    </span>
-                    <span>
-                      {row.roleGuess} · {row.wordCount}p
-                    </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-semibold">Esboço Reverso Interativo</div>
+                <div className="text-[10.5px] text-[var(--text-subtle)]">
+                  {reverseConfirmedCount}/{reverseOutline.length} blocos validados na revisão
+                </div>
+              </div>
+              <label className="inline-flex items-center gap-1 text-[10.5px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={onlyAlertsReverse}
+                  onChange={(e) => setOnlyAlertsReverse(e.target.checked)}
+                />
+                <span>Apenas alertas</span>
+              </label>
+            </div>
+            <div className="space-y-1.5 max-h-64 overflow-y-auto">
+              {visibleReverseRows.map((row) => {
+                const isConfirmed = Boolean(confirmedParagraphs[row.paragraphIndex]);
+                return (
+                  <div
+                    key={row.paragraphIndex}
+                    className="p-2 rounded border flex items-start gap-2"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: isConfirmed ? 'var(--ok-ink)' : 'var(--border-hairline)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onJumpToParagraph(row.paragraphIndex - 1)}
+                      className="flex-1 min-w-0 text-left hover:opacity-80 cursor-pointer"
+                      title={`Saltar para o parágrafo ${row.paragraphIndex}`}
+                    >
+                      <div className="flex items-center justify-between text-[10.5px] font-semibold text-[var(--accent-ink)]">
+                        <span className="truncate">
+                          ¶{row.paragraphIndex} · {row.sectionTitle}
+                        </span>
+                        <span className="shrink-0 ml-1">
+                          {row.roleGuess} · {row.wordCount}p
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                        {row.summarySentence}
+                      </div>
+                      {row.balanceNote && (
+                        <div className="text-[10px] text-amber-700 mt-0.5">{row.balanceNote}</div>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isConfirmed}
+                      aria-label={`Confirmar parágrafo ${row.paragraphIndex}`}
+                      onClick={() =>
+                        setConfirmedParagraphs((prev) => ({
+                          ...prev,
+                          [row.paragraphIndex]: !prev[row.paragraphIndex],
+                        }))
+                      }
+                      className="px-2 py-1 rounded border text-[10px] font-semibold shrink-0 cursor-pointer inline-flex items-center gap-1"
+                      style={{
+                        backgroundColor: isConfirmed ? '#D1FAE5' : 'var(--bg-elevated)',
+                        borderColor: isConfirmed ? '#065F46' : 'var(--border-hairline)',
+                        color: isConfirmed ? '#065F46' : 'var(--text-muted)',
+                      }}
+                    >
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>{isConfirmed ? 'OK' : 'Validar'}</span>
+                    </button>
                   </div>
-                  <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-                    {row.summarySentence}
-                  </div>
-                  {row.balanceNote && (
-                    <div className="text-[10px] text-amber-700 mt-0.5">{row.balanceNote}</div>
-                  )}
-                </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
       )}
 
       {sub === 'banca' && (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          {/* Configurable Jury Rubrics */}
+          <div
+            className="p-2.5 rounded-lg border space-y-2"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-semibold flex items-center gap-1.5">
+                <ClipboardCheck className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                <span>Rubricas da Banca ({rubricSummary.readinessPct}%)</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => updateRubrics(() => DEFAULT_JURY_RUBRICS)}
+                title="Repor rubricas padrão"
+                className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Repor</span>
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              {juryRubrics.map((rub, idx) => (
+                <div
+                  key={rub.id}
+                  className="p-2 rounded border space-y-1.5"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor:
+                      rub.status === 'atendido' ? 'var(--ok-ink)' : 'var(--border-hairline)',
+                  }}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      aria-label={`Critério ${idx + 1} da rubrica`}
+                      value={rub.criterion}
+                      onChange={(e) =>
+                        updateRubrics((list) =>
+                          list.map((r) => (r.id === rub.id ? { ...r, criterion: e.target.value } : r))
+                        )
+                      }
+                      className="flex-1 min-w-0 px-1.5 py-0.5 rounded border text-[11px] font-medium"
+                      style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remover critério ${idx + 1}`}
+                      onClick={() => updateRubrics((list) => list.filter((r) => r.id !== rub.id))}
+                      className="p-0.5 text-[var(--danger-ink)] cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      aria-label={`Peso do critério ${idx + 1}`}
+                      value={rub.weightLabel || ''}
+                      onChange={(e) =>
+                        updateRubrics((list) =>
+                          list.map((r) =>
+                            r.id === rub.id ? { ...r, weightLabel: e.target.value } : r
+                          )
+                        )
+                      }
+                      placeholder="Peso (ex: 20%)"
+                      className="w-20 px-1.5 py-0.5 rounded border text-center text-[10.5px] font-code"
+                      style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                    />
+                    <select
+                      aria-label={`Estado do critério ${idx + 1}`}
+                      value={rub.status}
+                      onChange={(e) =>
+                        updateRubrics((list) =>
+                          list.map((r) =>
+                            r.id === rub.id
+                              ? { ...r, status: e.target.value as JuryRubricStatus }
+                              : r
+                          )
+                        )
+                      }
+                      className="flex-1 px-1.5 py-0.5 rounded border text-[10.5px]"
+                      style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                    >
+                      <option value="pendente">Pendente</option>
+                      <option value="parcial">Parcial</option>
+                      <option value="atendido">Atendido</option>
+                    </select>
+                  </div>
+                  <input
+                    type="text"
+                    aria-label={`Evidência ou nota do critério ${idx + 1}`}
+                    value={rub.notes}
+                    onChange={(e) =>
+                      updateRubrics((list) =>
+                        list.map((r) => (r.id === rub.id ? { ...r, notes: e.target.value } : r))
+                      )
+                    }
+                    placeholder="Onde está demonstrado / nota de defesa…"
+                    className="w-full px-1.5 py-0.5 rounded border text-[10.5px]"
+                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={newRubricName}
+                onChange={(e) => setNewRubricName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newRubricName.trim()) {
+                    e.preventDefault();
+                    updateRubrics((list) => [
+                      ...list,
+                      {
+                        id: `rub-${Date.now()}`,
+                        criterion: newRubricName.trim(),
+                        weightLabel: '10%',
+                        status: 'pendente',
+                        notes: '',
+                      },
+                    ]);
+                    setNewRubricName('');
+                  }
+                }}
+                placeholder="Novo critério da instituição…"
+                className="flex-1 px-2 py-1 rounded border text-[11px]"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+              />
+              <button
+                type="button"
+                aria-label="Adicionar critério à rubrica"
+                onClick={() => {
+                  if (!newRubricName.trim()) return;
+                  updateRubrics((list) => [
+                    ...list,
+                    {
+                      id: `rub-${Date.now()}`,
+                      criterion: newRubricName.trim(),
+                      weightLabel: '10%',
+                      status: 'pendente',
+                      notes: '',
+                    },
+                  ]);
+                  setNewRubricName('');
+                }}
+                className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+              >
+                <Plus className="w-3 h-3" />
+                <span>Critério</span>
+              </button>
+            </div>
+          </div>
+
+          <AiSuggestCard
+            title={currentTitle}
+            modeLabel={
+              DEFAULT_WORK_MODES.find((m) => m.id === config.mode)?.name || config.mode
+            }
+            objective={config.compass.generalObjective}
+            excerptText={docHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}
+            fullText={docHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}
+            compactActionOnly="jury-questions"
+            headingLabel="Arguição IA (Opcional)"
+          />
+
           <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
             <GraduationCap className="w-4 h-4 text-[var(--accent-ink)]" />
             <span>Simulador de Banca de Arguição (baseado no seu desenho e manuscrito)</span>

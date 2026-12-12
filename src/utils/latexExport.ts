@@ -5,6 +5,7 @@ import type {
   CslReference,
   InstitutionProfile,
 } from '../types/editor';
+import { exportBibTeX } from './citations';
 
 export interface LatexExportParams {
   title: string;
@@ -129,46 +130,7 @@ function tableElementToTex(tableEl: Element, tblIdx: number): string {
 
 export function generateBibtexFromLibrary(refs: CslReference[]): string {
   if (!refs || refs.length === 0) return '% Sem referências bibliográficas';
-  return refs
-    .map((r) => {
-      const entryType =
-        r.type === 'article-journal'
-          ? 'article'
-          : r.type === 'paper-conference'
-          ? 'inproceedings'
-          : r.type === 'chapter'
-          ? 'incollection'
-          : r.type === 'thesis'
-          ? 'mastersthesis'
-          : r.type === 'webpage'
-          ? 'misc'
-          : 'book';
-      const authorStr =
-        r.authors
-          .map((a) => (a.literal ? `{${a.literal}}` : `${a.family}, ${a.given}`))
-          .join(' and ') || 'Autor Desconhecido';
-      const fields: [string, string | undefined][] = [
-        ['author', authorStr],
-        ['title', `{${r.title}}`],
-        ['year', r.issuedYear],
-        ['journal', r.type === 'article-journal' ? r.containerTitle : undefined],
-        ['booktitle', r.type === 'chapter' || r.type === 'paper-conference' ? r.containerTitle : undefined],
-        ['publisher', r.publisher],
-        ['address', r.publisherPlace],
-        ['volume', r.volume],
-        ['number', r.issue],
-        ['pages', r.pages],
-        ['edition', r.edition],
-        ['doi', r.doi],
-        ['url', r.url],
-      ];
-      const body = fields
-        .filter(([, val]) => Boolean(val && val.trim()))
-        .map(([k, v]) => `  ${k} = {${v}}`)
-        .join(',\n');
-      return `@${entryType}{${r.citeKey},\n${body}\n}`;
-    })
-    .join('\n\n');
+  return exportBibTeX(refs);
 }
 
 export function generateLatexDocument(params: LatexExportParams): {

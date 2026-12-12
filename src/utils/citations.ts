@@ -43,13 +43,18 @@ function formatAuthorsInline(
   const upper =
     mode === 'parenthetical' &&
     (style === 'np-iso-690-2024' || style === 'np-405' || style === 'abnt-2023');
-  const amp = mode === 'parenthetical' && (style === 'apa-7' || style === 'apa-6' || style === 'np-405')
-    ? '&'
-    : style === 'abnt-2023' || style === 'np-iso-690-2024'
-    ? mode === 'parenthetical'
-      ? ';'
-      : 'e'
-    : 'e';
+  const amp =
+    mode === 'parenthetical' && (style === 'apa-7' || style === 'apa-6' || style === 'np-405')
+      ? '&'
+      : style === 'abnt-2023' || style === 'np-iso-690-2024'
+      ? mode === 'parenthetical'
+        ? ';'
+        : 'e'
+      : style === 'harvard' || style === 'mla'
+      ? mode === 'parenthetical'
+        ? 'and'
+        : 'e'
+      : 'e';
 
   if (authors.length === 1) {
     return getSurname(authors[0], upper);
@@ -62,7 +67,7 @@ function formatAuthorsInline(
   }
 
   // 3 or more authors
-  if (style === 'apa-7') {
+  if (style === 'apa-7' || style === 'harvard' || style === 'mla') {
     return `${getSurname(authors[0], false)} et al.`;
   }
 
@@ -120,6 +125,15 @@ export function formatInlineCitation(
   const authorText = formatAuthorsInline(ref.authors, style, mode, firstMention);
   const apudPart = apudAuthor ? ` apud ${apudAuthor}` : '';
 
+  if (style === 'mla') {
+    const cleanLoc = loc.replace(/^p\.\s*/i, '');
+    if (mode === 'narrative') {
+      return cleanLoc ? `${authorText} (${cleanLoc})` : `${authorText}`;
+    }
+    if (suppressAuthor) return cleanLoc ? `(${cleanLoc})` : `(${year})`;
+    return cleanLoc ? `(${authorText}${apudPart} ${cleanLoc})` : `(${authorText}${apudPart})`;
+  }
+
   if (style === 'chicago') {
     const cleanLoc = loc.replace(/^p\.\s*/i, '');
     if (mode === 'narrative') {
@@ -138,7 +152,7 @@ export function formatInlineCitation(
     return cleanLoc ? `(${authorText}${apudPart}, ${year}: ${cleanLoc})` : `(${authorText}${apudPart}, ${year})`;
   }
 
-  // APA 7, APA 6, ABNT 2023, NP ISO 690:2024
+  // APA 7, APA 6, ABNT 2023, NP ISO 690:2024, Harvard
   const formattedLoc = loc
     ? /^p\.|^pp\.|^cap\.|^sec\./i.test(loc)
       ? loc
@@ -163,7 +177,7 @@ function formatAuthorsForReferenceList(authors: CslAuthor[], style: CitationStyl
     if (a.literal) return a.literal;
     const fam = a.family || 'Autor';
     const giv = (a.given || '').trim();
-    if (style === 'apa-7' || style === 'apa-6') {
+    if (style === 'apa-7' || style === 'apa-6' || style === 'harvard') {
       return giv ? `${fam}, ${initialsFromGiven(giv, true)}` : fam;
     }
     if (style === 'abnt-2023' || style === 'np-iso-690-2024' || style === 'np-405') {
@@ -186,6 +200,35 @@ function formatAuthorsForReferenceList(authors: CslAuthor[], style: CitationStyl
     }
     const first19 = authors.slice(0, 19).map(formatSingle).join(', ');
     return `${first19}, ... ${formatSingle(authors[authors.length - 1])}`;
+  }
+
+  if (style === 'harvard') {
+    if (authors.length === 1) return formatSingle(authors[0]);
+    if (authors.length <= 3) {
+      const head = authors.slice(0, -1).map(formatSingle).join(', ');
+      return `${head} and ${formatSingle(authors[authors.length - 1])}`;
+    }
+    return `${formatSingle(authors[0])} et al.`;
+  }
+
+  if (style === 'mla') {
+    const first = authors[0];
+    const firstStr = first.literal
+      ? first.literal
+      : first.given
+      ? `${first.family}, ${first.given}`
+      : first.family;
+    if (authors.length === 1) return firstStr;
+    if (authors.length === 2) {
+      const second = authors[1];
+      const secondStr = second.literal
+        ? second.literal
+        : second.given
+        ? `${second.given} ${second.family}`
+        : second.family;
+      return `${firstStr}, and ${secondStr}`;
+    }
+    return `${firstStr}, et al.`;
   }
 
   if (style === 'apa-6') {
@@ -240,101 +283,333 @@ export function formatBibliographyEntryHtml(
 ): string {
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const stripTrailingDot = (s: string) => s.replace(/\.+$/, '').trim();
+  const cleanDoiId = ref.doi ? esc(ref.doi.replace(/^https?:\/\/doi\.org\//i, '')) : '';
+
   const authorsStr = esc(formatAuthorsForReferenceList(ref.authors, style));
   const year = esc(ref.issuedYear || 's.d.');
-  const title = esc(ref.title || 'Sem título');
+  const title = esc(stripTrailingDot(ref.title || 'Sem título'));
   const container = ref.containerTitle ? esc(ref.containerTitle) : '';
+  const editors = ref.editors ? esc(ref.editors) : '';
+  const section = ref.section ? esc(ref.section) : '';
   const place = ref.publisherPlace ? esc(ref.publisherPlace) : '';
   const pub = ref.publisher ? esc(ref.publisher) : '';
   const vol = ref.volume ? esc(ref.volume) : '';
   const issue = ref.issue ? esc(ref.issue) : '';
   const pages = ref.pages ? esc(ref.pages) : '';
-  const doiLink = ref.doi
-    ? `https://doi.org/${esc(ref.doi.replace(/^https?:\/\/doi\.org\//i, ''))}`
-    : '';
+  const edClean = ref.edition ? esc(stripTrailingDot(ref.edition)) : '';
+  const doiLink = cleanDoiId ? `https://doi.org/${cleanDoiId}` : '';
   const url = ref.url ? esc(ref.url) : '';
+  const accessed = ref.accessedDate ? esc(ref.accessedDate) : '';
+  const type = ref.type || 'book';
+
+  const isPeriodical =
+    type === 'article-journal' || type === 'article-newspaper' || type === 'article-magazine';
+  const isPartOfBook = type === 'chapter' || type === 'entry-encyclopedia';
+
+  // Helper labels per work type for rich scholarly metadata
+  const containerFallback =
+    type === 'article-newspaper'
+      ? 'Jornal'
+      : type === 'article-magazine'
+      ? 'Revista'
+      : type === 'entry-encyclopedia'
+      ? 'Enciclopédia'
+      : type === 'paper-conference'
+      ? 'Anais do Congresso'
+      : type === 'preprint'
+      ? 'Repositório de Preprints'
+      : type === 'legislation'
+      ? 'Diário Oficial'
+      : 'Periódico';
+
+  const normalizeHtmlDots = (html: string) =>
+    html
+      .replace(/<\/i>\.\.(?!\.)/g, '</i>.')
+      .replace(/<\/b>\.\.(?!\.)/g, '</b>.')
+      .replace(/(^|[^.])\.\.(?!\.)/g, '$1.')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
 
   if (style === 'apa-7' || style === 'apa-6') {
     const isApa6 = style === 'apa-6';
-    if (ref.type === 'article-journal') {
+    const linkPart = doiLink
+      ? isApa6
+        ? ` doi:${cleanDoiId}`
+        : ` ${doiLink}`
+      : url
+      ? isApa6
+        ? ` Disponível em ${url}`
+        : ` ${url}`
+      : '';
+
+    if (isPeriodical) {
       const volPart = vol ? `<i>${vol}</i>` : '';
       const issuePart = issue ? `(${issue})` : '';
       const pagesPart = pages ? `, ${pages}` : '';
-      const journalBlock = container ? `<i>${container}</i>${volPart ? `, ${volPart}${issuePart}` : ''}${pagesPart}.` : '';
-      const linkPart = doiLink
-        ? isApa6
-          ? ` doi:${esc(ref.doi!.replace(/^https?:\/\/doi\.org\//i, ''))}`
-          : ` ${doiLink}`
-        : url
-        ? isApa6
-          ? ` Disponível em ${url}`
-          : ` ${url}`
+      const dateExtra =
+        (type === 'article-newspaper' || type === 'article-magazine') && edClean
+          ? `${year}, ${edClean}`
+          : year;
+      const journalName = container || (type === 'article-journal' ? '' : containerFallback);
+      const secPart = section ? ` (${section})` : '';
+      const journalBlock = journalName
+        ? `<i>${journalName}</i>${secPart}${volPart ? `, ${volPart}${issuePart}` : issue ? `, ${issue}` : ''}${pagesPart}.`
         : '';
-      return `${authorsStr} (${year}). ${title}. ${journalBlock}${linkPart}`.trim();
+      return normalizeHtmlDots(
+        `${authorsStr} (${dateExtra}). ${title}. ${journalBlock}${linkPart}`
+      );
     }
-    // Book / Thesis / Report / Webpage (APA 7 omits publisherPlace; APA 6 keeps City: Publisher)
-    const editionPart = ref.edition ? ` (${esc(ref.edition)})` : '';
+
+    if (isPartOfBook || type === 'paper-conference') {
+      const edBook = editors ? `${editors}, ` : '';
+      const containerName = container || containerFallback;
+      const detailParts = [edClean, pages ? `pp. ${pages}` : ''].filter(Boolean).join(', ');
+      const detailParens = detailParts ? ` (${detailParts})` : '';
+      const pubBlock = isApa6 && place && pub ? `${place}: ${pub}.` : pub ? `${pub}.` : '';
+      return normalizeHtmlDots(
+        `${authorsStr} (${year}). ${title}. Em ${edBook}<i>${containerName}</i>${detailParens}. ${pubBlock}${linkPart}`
+      );
+    }
+
+    const typeBracket =
+      type === 'thesis'
+        ? ` [${edClean || 'Dissertação ou Tese'}${pub ? `, ${pub}` : ''}]`
+        : type === 'software'
+        ? ` [${edClean || 'Software'}]`
+        : type === 'motion_picture'
+        ? ` [${edClean || 'Audiovisual'}]`
+        : type === 'preprint'
+        ? ` [Preprint${container ? ` · ${container}` : ''}]`
+        : type === 'report' && issue
+        ? ` (Relatório n.º ${issue})`
+        : type === 'patent' && issue
+        ? ` (Patente n.º ${issue})`
+        : type === 'legislation' && issue
+        ? ` (${issue})`
+        : type === 'interview'
+        ? ` [${edClean || 'Entrevista'}]`
+        : '';
+
+    const editionPart =
+      edClean && !['thesis', 'software', 'motion_picture', 'interview'].includes(type)
+        ? ` (${edClean})`
+        : '';
+    const extraContainer =
+      (type === 'webpage' || type === 'legislation' || type === 'motion_picture' || type === 'interview') &&
+      container
+        ? ` ${container}.`
+        : '';
     const pubBlock = isApa6 && place && pub ? `${place}: ${pub}.` : pub ? `${pub}.` : '';
-    const linkPart = doiLink ? ` ${doiLink}` : url ? (isApa6 ? ` Disponível em ${url}` : ` ${url}`) : '';
-    return `${authorsStr} (${year}). <i>${title}</i>${editionPart}. ${pubBlock}${linkPart}`.trim();
+    return normalizeHtmlDots(
+      `${authorsStr} (${year}). <i>${title}</i>${editionPart}${typeBracket}.${extraContainer} ${pubBlock}${linkPart}`
+    );
   }
 
   if (style === 'abnt-2023') {
-    if (ref.type === 'article-journal') {
-      const volPart = vol ? `, v. ${vol}` : '';
-      const issuePart = issue ? `, n. ${issue}` : '';
-      const pagesPart = pages ? `, p. ${pages}` : '';
-      const doiPart = doiLink ? ` DOI: ${doiLink}.` : url ? ` Disponível em: ${url}.` : '';
-      const accessPart = ref.accessedDate ? ` Acesso em: ${esc(ref.accessedDate)}.` : '';
-      return `${endWithDot(authorsStr)} ${title}. <b>${container || 'Periódico'}</b>${volPart}${issuePart}${pagesPart}, ${year}.${doiPart}${accessPart}`.trim();
+    const volPart = vol ? `, v. ${vol}` : '';
+    const issuePart = issue ? `, n. ${issue}` : '';
+    const pagesPart = pages ? `, p. ${pages}` : '';
+    const doiPart = doiLink ? ` DOI: ${doiLink}.` : '';
+    const urlPart = !doiLink && url ? ` Disponível em: ${url}.` : doiLink && url ? ` Disponível em: ${url}.` : '';
+    const accessPart = accessed ? ` Acesso em: ${accessed}.` : '';
+
+    if (isPeriodical) {
+      const containerTitle = container || containerFallback;
+      const secPart = section ? `, ${section}` : '';
+      const placePart = type !== 'article-journal' && place ? `, ${place}` : '';
+      const dateStr =
+        type !== 'article-journal' && edClean ? `${edClean}, ${year}` : year;
+      return normalizeHtmlDots(
+        `${endWithDot(authorsStr)} ${title}. <b>${containerTitle}</b>${placePart}${secPart}${volPart}${issuePart}${pagesPart}, ${dateStr}.${doiPart}${urlPart}${accessPart}`
+      );
     }
-    const edPart = ref.edition ? ` ${esc(ref.edition)}.` : '';
+
+    if (isPartOfBook || type === 'paper-conference') {
+      const containerTitle = container || containerFallback;
+      const orgPart = editors ? `${editors}. ` : '';
+      const edPart = edClean ? ` ${edClean}.` : '';
+      const localPub = `${place || '[S.l.]'}: ${pub || '[s.n.]'}, ${year}.`;
+      return normalizeHtmlDots(
+        `${endWithDot(authorsStr)} ${title}. Em: ${orgPart}<b>${containerTitle}</b>.${edPart} ${localPub}${pagesPart ? ` ${pagesPart.replace(/^,\s*/, '')}.` : ''}${doiPart}${urlPart}${accessPart}`
+      );
+    }
+
+    if (type === 'thesis') {
+      const degreeStr = edClean || 'Dissertação / Tese';
+      return normalizeHtmlDots(
+        `${endWithDot(authorsStr)} <b>${title}</b>. ${year}. ${degreeStr} – ${pub || 'Instituição'}, ${place || '[S.l.]'}, ${year}.${urlPart}${accessPart}`
+      );
+    }
+
+    if (type === 'webpage' || type === 'legislation' || type === 'software' || type === 'motion_picture' || type === 'interview' || type === 'preprint' || type === 'patent' || type === 'report') {
+      const kindTag =
+        type === 'software'
+          ? ` ${edClean || '[Software]'}.`
+          : type === 'patent' && issue
+          ? ` Patente n.º ${issue}.`
+          : type === 'report' && issue
+          ? ` Relatório ${issue}.`
+          : type === 'preprint' && issue
+          ? ` Preprint ${issue}.`
+          : type === 'legislation' && issue
+          ? ` ${issue}.`
+          : edClean
+          ? ` ${edClean}.`
+          : '';
+      const contStr = container ? ` <b>${container}</b>,` : '';
+      const localPub = place || pub ? ` ${place ? `${place}: ` : ''}${pub || ''},` : '';
+      return normalizeHtmlDots(
+        `${endWithDot(authorsStr)} <b>${title}</b>.${kindTag}${contStr}${localPub} ${year}.${doiPart}${urlPart}${accessPart}`
+      );
+    }
+
+    const edPart = edClean ? ` ${edClean}.` : '';
     const localPub = `${place || '[S.l.]'}: ${pub || '[s.n.]'}, ${year}.`;
-    const linkPart = url ? ` Disponível em: ${url}.` : '';
-    return `${endWithDot(authorsStr)} <b>${title}</b>.${edPart} ${localPub}${linkPart}`.trim();
+    const linkPart = doiPart || (url ? ` Disponível em: ${url}.` : '');
+    return normalizeHtmlDots(
+      `${endWithDot(authorsStr)} <b>${title}</b>.${edPart} ${localPub}${linkPart}${accessPart}`
+    );
   }
 
   if (style === 'np-iso-690-2024' || style === 'np-405') {
-    if (ref.type === 'article-journal') {
-      const volIssue = vol ? `, ${vol}${issue ? `(${issue})` : ''}` : '';
+    const accessPart = accessed ? ` [Consult. ${accessed}].` : '';
+    const linkPart = doiLink ? ` DOI ${doiLink}.` : url ? ` Disponível em: ${url}.` : '';
+    if (isPeriodical) {
+      const volIssue = vol ? `, ${vol}${issue ? `(${issue})` : ''}` : issue ? `, (${issue})` : '';
       const pagesPart = pages ? `, ${pages}` : '';
-      const accessPart = ref.accessedDate ? ` [Consult. ${esc(ref.accessedDate)}].` : '';
-      const linkPart = doiLink ? ` DOI ${doiLink}.` : url ? ` Disponível em: ${url}.` : '';
-      return `${authorsStr} – ${title}. <i>${container || 'Revista'}</i>. ${year}${volIssue}${pagesPart}.${accessPart}${linkPart}`.trim();
+      const secPart = section ? ` (${section})` : '';
+      return normalizeHtmlDots(
+        `${authorsStr} – ${title}. <i>${container || containerFallback}</i>${secPart}. ${edClean || year}${volIssue}${pagesPart}.${accessPart}${linkPart}`
+      );
     }
-    const localPub = `${place ? `${place}: ` : ''}${pub || 's.n.'}, ${year}.`;
-    const linkPart = url ? ` Disponível em: ${url}.` : '';
-    return `${authorsStr} – <i>${title}</i>. ${localPub}${linkPart}`.trim();
+    if (isPartOfBook || type === 'paper-conference') {
+      const orgPart = editors ? `${editors} – ` : '';
+      const pagesPart = pages ? `, p. ${pages}` : '';
+      const localPub = `${place ? `${place}: ` : ''}${pub || 's.n.'}, ${year}`;
+      return normalizeHtmlDots(
+        `${authorsStr} – ${title}. Em: ${orgPart}<i>${container || containerFallback}</i>. ${localPub}${pagesPart}.${accessPart}${linkPart}`
+      );
+    }
+    const extraMeta = edClean ? ` (${edClean})` : issue ? ` (${issue})` : '';
+    const localPub = `${place ? `${place}: ` : ''}${pub || container || 's.n.'}, ${year}.`;
+    return normalizeHtmlDots(
+      `${authorsStr} – <i>${title}</i>${extraMeta}. ${localPub}${accessPart}${linkPart}`
+    );
   }
 
   if (style === 'vancouver') {
-    if (ref.type === 'article-journal') {
+    const doiPart = cleanDoiId ? ` doi:${cleanDoiId}` : url ? ` Available from: ${url}` : '';
+    if (isPeriodical) {
       const volIssue = vol ? `;${vol}${issue ? `(${issue})` : ''}` : '';
       const pagesPart = pages ? `:${pages}` : '';
-      const doiPart = doiLink ? ` doi:${esc(ref.doi!.replace(/^https?:\/\/doi\.org\//i, ''))}` : '';
-      return `${numericIndex}. ${endWithDot(authorsStr)} ${title}. ${container || 'Journal'}. ${year}${volIssue}${pagesPart}.${doiPart}`.trim();
+      return normalizeHtmlDots(
+        `${numericIndex}. ${endWithDot(authorsStr)} ${title}. ${container || containerFallback}. ${year}${volIssue}${pagesPart}.${doiPart}`
+      );
     }
-    return `${numericIndex}. ${endWithDot(authorsStr)} ${title}. ${place ? `${place}: ` : ''}${pub || 'Publisher'}; ${year}.`.trim();
+    if (isPartOfBook || type === 'paper-conference') {
+      return normalizeHtmlDots(
+        `${numericIndex}. ${endWithDot(authorsStr)} ${title}. In: ${editors ? `${editors}, ` : ''}${container || containerFallback}. ${place ? `${place}: ` : ''}${pub || 'Publisher'}; ${year}${pages ? `. p. ${pages}` : ''}.${doiPart}`
+      );
+    }
+    return normalizeHtmlDots(
+      `${numericIndex}. ${endWithDot(authorsStr)} ${title}${edClean ? ` [${edClean}]` : ''}. ${place ? `${place}: ` : ''}${pub || container || 'Publisher'}; ${year}.${doiPart}`
+    );
   }
 
   if (style === 'ieee') {
-    if (ref.type === 'article-journal') {
+    const doiPart = cleanDoiId ? `, doi: ${cleanDoiId}` : url ? `, [Online]. Available: ${url}` : '';
+    if (isPeriodical) {
       const volPart = vol ? `, vol. ${vol}` : '';
       const issuePart = issue ? `, no. ${issue}` : '';
       const pagesPart = pages ? `, pp. ${pages}` : '';
-      const doiPart = doiLink ? `, doi: ${esc(ref.doi!.replace(/^https?:\/\/doi\.org\//i, ''))}` : '';
-      return `[${numericIndex}] ${authorsStr}, "${title}," <i>${container || 'Journal'}</i>${volPart}${issuePart}${pagesPart}, ${year}${doiPart}.`.trim();
+      return normalizeHtmlDots(
+        `[${numericIndex}] ${authorsStr}, "${title}," <i>${container || containerFallback}</i>${volPart}${issuePart}${pagesPart}, ${edClean || year}${doiPart}.`
+      );
     }
-    return `[${numericIndex}] ${authorsStr}, <i>${title}</i>. ${place ? `${place}: ` : ''}${pub || 'Publisher'}, ${year}.`.trim();
+    if (isPartOfBook || type === 'paper-conference') {
+      const pagesPart = pages ? `, pp. ${pages}` : '';
+      return normalizeHtmlDots(
+        `[${numericIndex}] ${authorsStr}, "${title}," in <i>${container || containerFallback}</i>${place ? `, ${place}` : ''}${pub ? `: ${pub}` : ''}, ${year}${pagesPart}${doiPart}.`
+      );
+    }
+    return normalizeHtmlDots(
+      `[${numericIndex}] ${authorsStr}, <i>${title}</i>${edClean ? `, ${edClean}` : ''}. ${place ? `${place}: ` : ''}${pub || container || 'Publisher'}, ${year}${doiPart}.`
+    );
+  }
+
+  if (style === 'harvard') {
+    const linkPart = doiLink
+      ? ` Available at: ${doiLink}`
+      : url
+      ? ` Available at: ${url}${accessed ? ` (Accessed: ${accessed})` : ''}`
+      : '';
+    if (isPeriodical) {
+      const volIssue = vol ? `, ${vol}${issue ? `(${issue})` : ''}` : issue ? `, (${issue})` : '';
+      const pagesPart = pages ? `, pp. ${pages}` : '';
+      const dateOrIssue = type !== 'article-journal' && edClean ? `, ${edClean}` : '';
+      return normalizeHtmlDots(
+        `${authorsStr} (${year}) '${title}', <i>${container || containerFallback}</i>${dateOrIssue}${volIssue}${pagesPart}.${linkPart}`
+      );
+    }
+    if (isPartOfBook || type === 'paper-conference') {
+      const orgPart = editors ? `${editors} ` : '';
+      const pagesPart = pages ? `, pp. ${pages}` : '';
+      const pubPart = `${place ? `${place}: ` : ''}${pub || 'Publisher'}`;
+      return normalizeHtmlDots(
+        `${authorsStr} (${year}) '${title}', in ${orgPart}<i>${container || containerFallback}</i>. ${pubPart}${pagesPart}.${linkPart}`
+      );
+    }
+    const editionPart = edClean ? ` ${edClean}.` : '';
+    const pubPart = `${place ? `${place}: ` : ''}${pub || container || 'Publisher'}.`;
+    return normalizeHtmlDots(
+      `${authorsStr} (${year}) <i>${title}</i>.${editionPart} ${pubPart}${linkPart}`
+    );
+  }
+
+  if (style === 'mla') {
+    const linkPart = doiLink ? `, ${doiLink}` : url ? `, ${url}` : '';
+    const accessPart = accessed ? ` Accessed ${accessed}.` : '';
+    if (isPeriodical) {
+      const volPart = vol ? `, vol. ${vol}` : '';
+      const issuePart = issue ? `, no. ${issue}` : '';
+      const pagesPart = pages ? `, pp. ${pages}` : '';
+      return normalizeHtmlDots(
+        `${endWithDot(authorsStr)} "${title}." <i>${container || containerFallback}</i>${volPart}${issuePart}, ${edClean || year}${pagesPart}${linkPart}.${accessPart}`
+      );
+    }
+    if (isPartOfBook || type === 'paper-conference') {
+      const orgPart = editors ? `, edited by ${editors}` : '';
+      const pubPart = pub ? `, ${pub}` : '';
+      const pagesPart = pages ? `, pp. ${pages}` : '';
+      return normalizeHtmlDots(
+        `${endWithDot(authorsStr)} "${title}." <i>${container || containerFallback}</i>${orgPart}${pubPart}, ${year}${pagesPart}${linkPart}.${accessPart}`
+      );
+    }
+    const contPart = container ? `<i>${container}</i>, ` : '';
+    const pubPart = pub ? `${pub}, ` : '';
+    return normalizeHtmlDots(
+      `${endWithDot(authorsStr)} <i>${title}</i>. ${contPart}${pubPart}${year}${linkPart}.${accessPart}`
+    );
   }
 
   // Chicago
-  if (ref.type === 'article-journal') {
+  if (isPeriodical) {
     const volIssue = vol ? ` ${vol}${issue ? `, n.º ${issue}` : ''}` : '';
     const pagesPart = pages ? `: ${pages}` : '';
-    return `${authorsStr}. ${year}. "${title}." <i>${container || 'Journal'}</i>${volIssue}${pagesPart}. ${doiLink}`.trim();
+    const linkPart = doiLink ? ` ${doiLink}` : url ? ` ${url}` : '';
+    return normalizeHtmlDots(
+      `${endWithDot(authorsStr)} ${year}. "${title}." <i>${container || containerFallback}</i>${edClean ? `, ${edClean}` : ''}${volIssue}${pagesPart}.${linkPart}`
+    );
   }
-  return `${endWithDot(authorsStr)} ${year}. <i>${title}</i>. ${place ? `${place}: ` : ''}${pub || ''}.`.trim();
+  if (isPartOfBook || type === 'paper-conference') {
+    return normalizeHtmlDots(
+      `${endWithDot(authorsStr)} ${year}. "${title}." Em <i>${container || containerFallback}</i>${editors ? `, org. ${editors}` : ''}${pages ? `, ${pages}` : ''}. ${place ? `${place}: ` : ''}${pub || ''}.${doiLink ? ` ${doiLink}` : url ? ` ${url}` : ''}`
+    );
+  }
+  return normalizeHtmlDots(
+    `${endWithDot(authorsStr)} ${year}. <i>${title}</i>. ${place ? `${place}: ` : ''}${pub || container || ''}.${doiLink ? ` ${doiLink}` : url ? ` ${url}` : ''}`
+  );
 }
 
 export function formatBibliographyEntryText(
@@ -386,6 +661,26 @@ export function makeCiteKey(authors: CslAuthor[], year: string, title: string): 
   return `${rawFam || 'ref'}${cleanYear}`;
 }
 
+export function ensureUniqueCiteKey(
+  rawKey: string,
+  existingRefs: CslReference[],
+  ignoreRefId?: string
+): string {
+  const clean = (rawKey || 'ref').trim().replace(/[^a-zA-Z0-9_:-]/g, '') || 'ref';
+  const taken = new Set(
+    existingRefs.filter((r) => r.id !== ignoreRefId).map((r) => r.citeKey)
+  );
+  if (!taken.has(clean)) return clean;
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  for (const ch of letters) {
+    const candidate = `${clean}${ch}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  let idx = 2;
+  while (taken.has(`${clean}${idx}`)) idx += 1;
+  return `${clean}${idx}`;
+}
+
 export function extractCitedKeysFromHtml(html: string): string[] {
   const keys: string[] = [];
   const dataKeyRx = /data-cite-key=["']([^"']+)["']/gi;
@@ -433,7 +728,12 @@ export function validateCitations(
         detail: `"${ref.title}" está na biblioteca, mas não possui citação no corpo do trabalho.`,
       });
     }
-    if (!ref.issuedYear || ref.authors.length === 0 || !ref.title.trim()) {
+    const allowsNoPersonalAuthor =
+      ref.type === 'article-newspaper' ||
+      ref.type === 'entry-encyclopedia' ||
+      ref.type === 'legislation' ||
+      ref.type === 'webpage';
+    if (!ref.issuedYear || (!allowsNoPersonalAuthor && ref.authors.length === 0) || !ref.title.trim()) {
       issues.push({
         id: `cite-incomplete-${ref.citeKey}`,
         severity: 'warning',
@@ -486,8 +786,6 @@ function splitPersonName(name: string): CslAuthor {
 
 export function parseBibTeX(raw: string): CslReference[] {
   const entries: CslReference[] = [];
-  const entryRx = /@([a-zA-Z]+)\s*\{\s*([^,\s]+)\s*,([\s\S]*?)\n\}/g;
-  // Support compact single-line or braced closing without \n
   const blocks = raw.split(/@(?=[a-zA-Z]+\s*\{)/).filter((b) => b.trim());
   if (blocks.length === 0) return entries;
 
@@ -507,13 +805,24 @@ export function parseBibTeX(raw: string): CslReference[] {
 
     const typeMap: Record<string, CslItemType> = {
       article: 'article-journal',
+      newspaper: 'article-newspaper',
+      magazine: 'article-magazine',
+      periodical: 'article-magazine',
       book: 'book',
       incollection: 'chapter',
+      inbook: 'chapter',
+      inreference: 'entry-encyclopedia',
       inproceedings: 'paper-conference',
       conference: 'paper-conference',
       phdthesis: 'thesis',
       mastersthesis: 'thesis',
       techreport: 'report',
+      report: 'report',
+      unpublished: 'preprint',
+      patent: 'patent',
+      software: 'software',
+      dataset: 'software',
+      legislation: 'legislation',
       misc: 'webpage',
       online: 'webpage',
     };
@@ -528,36 +837,45 @@ export function parseBibTeX(raw: string): CslReference[] {
       citeKey: citeKey || makeCiteKey(authors, fields.year || 'sd', fields.title || 'ref'),
       type: typeMap[rawType] || 'book',
       title: fields.title || 'Sem título',
-      containerTitle: fields.journal || fields.booktitle,
+      containerTitle: fields.journal || fields.booktitle || fields.journaltitle,
+      editors: fields.editor || undefined,
       authors,
       issuedYear: fields.year || 's.d.',
-      publisher: fields.publisher,
-      publisherPlace: fields.address,
+      publisher: fields.publisher || fields.institution || fields.school,
+      publisherPlace: fields.address || fields.location,
       volume: fields.volume,
       issue: fields.number,
       pages: fields.pages,
-      edition: fields.edition,
+      edition: fields.edition || fields.version,
       doi: fields.doi,
       url: fields.url,
+      accessedDate: fields.urldate,
       isbn: fields.isbn,
       addedAt: Date.now(),
     });
   }
 
-  void entryRx;
   return entries;
 }
 
 export function exportBibTeX(refs: CslReference[]): string {
   const bibTypeMap: Record<CslItemType, string> = {
     'article-journal': 'article',
+    'article-newspaper': 'article',
+    'article-magazine': 'article',
     book: 'book',
     chapter: 'incollection',
+    'entry-encyclopedia': 'inreference',
     'paper-conference': 'inproceedings',
     thesis: 'phdthesis',
-    webpage: 'misc',
     report: 'techreport',
+    preprint: 'unpublished',
+    webpage: 'misc',
     legislation: 'misc',
+    patent: 'patent',
+    software: 'software',
+    motion_picture: 'misc',
+    interview: 'misc',
   };
   return refs
     .map((r) => {
@@ -565,21 +883,29 @@ export function exportBibTeX(refs: CslReference[]): string {
       const authorLine = r.authors
         .map((a) => (a.literal ? `{${a.literal}}` : `${a.family}, ${a.given}`.trim()))
         .join(' and ');
+      const isJournalField =
+        r.type === 'article-journal' ||
+        r.type === 'article-newspaper' ||
+        r.type === 'article-magazine';
       const lines = [
         `@${bType}{${r.citeKey},`,
         `  title = {${r.title}},`,
         authorLine ? `  author = {${authorLine}},` : '',
         r.issuedYear ? `  year = {${r.issuedYear}},` : '',
         r.containerTitle
-          ? `  ${r.type === 'article-journal' ? 'journal' : 'booktitle'} = {${r.containerTitle}},`
+          ? `  ${isJournalField ? 'journal' : 'booktitle'} = {${r.containerTitle}},`
           : '',
+        r.editors ? `  editor = {${r.editors}},` : '',
         r.volume ? `  volume = {${r.volume}},` : '',
         r.issue ? `  number = {${r.issue}},` : '',
         r.pages ? `  pages = {${r.pages}},` : '',
+        r.edition ? `  edition = {${r.edition}},` : '',
         r.publisher ? `  publisher = {${r.publisher}},` : '',
         r.publisherPlace ? `  address = {${r.publisherPlace}},` : '',
+        r.isbn ? `  isbn = {${r.isbn}},` : '',
         r.doi ? `  doi = {${r.doi}},` : '',
         r.url ? `  url = {${r.url}},` : '',
+        r.accessedDate ? `  urldate = {${r.accessedDate}},` : '',
         `}`,
       ].filter(Boolean);
       return lines.join('\n');
@@ -603,6 +929,9 @@ export function parseRIS(raw: string): CslReference[] {
     let ep = '';
     let doi = '';
     let url = '';
+    let edition = '';
+    let isbn = '';
+    let accessedDate = '';
     const authors: CslAuthor[] = [];
 
     for (const line of lines) {
@@ -620,22 +949,40 @@ export function parseRIS(raw: string): CslReference[] {
       else if (tag === 'IS') issue = val.trim();
       else if (tag === 'SP') sp = val.trim();
       else if (tag === 'EP') ep = val.trim();
+      else if (tag === 'ET') edition = val.trim();
+      else if (tag === 'SN') isbn = val.trim();
+      else if (tag === 'Y2') accessedDate = val.trim();
       else if (tag === 'DO') doi = val.trim();
       else if (tag === 'UR') url = val.trim();
     }
 
-    const type: CslItemType =
-      ty === 'JOUR'
-        ? 'article-journal'
-        : ty === 'BOOK'
-        ? 'book'
-        : ty === 'CHAP'
-        ? 'chapter'
-        : ty === 'CONF'
-        ? 'paper-conference'
-        : ty === 'THES'
-        ? 'thesis'
-        : 'webpage';
+    const risToType: Record<string, CslItemType> = {
+      JOUR: 'article-journal',
+      NEWS: 'article-newspaper',
+      MGZN: 'article-magazine',
+      BOOK: 'book',
+      CHAP: 'chapter',
+      ENCYC: 'entry-encyclopedia',
+      CONF: 'paper-conference',
+      CPAPER: 'paper-conference',
+      THES: 'thesis',
+      RPRT: 'report',
+      UNPB: 'preprint',
+      ELEC: 'webpage',
+      WEB: 'webpage',
+      STAT: 'legislation',
+      BILL: 'legislation',
+      LEGAL: 'legislation',
+      PAT: 'patent',
+      COMP: 'software',
+      DATA: 'software',
+      MPCT: 'motion_picture',
+      VIDEO: 'motion_picture',
+      SOUND: 'motion_picture',
+      PCOMM: 'interview',
+    };
+
+    const type: CslItemType = risToType[ty] || 'webpage';
 
     return {
       id: `ref-ris-${Date.now()}-${idx}`,
@@ -650,6 +997,9 @@ export function parseRIS(raw: string): CslReference[] {
       volume: volume || undefined,
       issue: issue || undefined,
       pages: sp && ep ? `${sp}–${ep}` : sp || undefined,
+      edition: edition || undefined,
+      isbn: isbn || undefined,
+      accessedDate: accessedDate || undefined,
       doi: doi || undefined,
       url: url || undefined,
       addedAt: Date.now(),
@@ -660,13 +1010,21 @@ export function parseRIS(raw: string): CslReference[] {
 export function exportRIS(refs: CslReference[]): string {
   const risMap: Record<CslItemType, string> = {
     'article-journal': 'JOUR',
+    'article-newspaper': 'NEWS',
+    'article-magazine': 'MGZN',
     book: 'BOOK',
     chapter: 'CHAP',
+    'entry-encyclopedia': 'ENCYC',
     'paper-conference': 'CONF',
     thesis: 'THES',
-    webpage: 'ELEC',
     report: 'RPRT',
+    preprint: 'UNPB',
+    webpage: 'ELEC',
     legislation: 'STAT',
+    patent: 'PAT',
+    software: 'COMP',
+    motion_picture: 'MPCT',
+    interview: 'PCOMM',
   };
   return refs
     .map((r) => {
@@ -678,15 +1036,32 @@ export function exportRIS(refs: CslReference[]): string {
         r.containerTitle ? `JO  - ${r.containerTitle}` : '',
         r.volume ? `VL  - ${r.volume}` : '',
         r.issue ? `IS  - ${r.issue}` : '',
+        r.edition ? `ET  - ${r.edition}` : '',
         r.publisher ? `PB  - ${r.publisher}` : '',
         r.publisherPlace ? `CY  - ${r.publisherPlace}` : '',
+        r.isbn ? `SN  - ${r.isbn}` : '',
         r.doi ? `DO  - ${r.doi}` : '',
         r.url ? `UR  - ${r.url}` : '',
+        r.accessedDate ? `Y2  - ${r.accessedDate}` : '',
         `ER  -`,
       ].filter(Boolean);
       return lines.join('\n');
     })
     .join('\n\n');
+}
+
+function mapExternalWorkType(rawType?: string): CslItemType {
+  const t = String(rawType || '').toLowerCase();
+  if (t === 'book' || t === 'monograph' || t === 'edited-book') return 'book';
+  if (t === 'book-chapter' || t === 'book-section') return 'chapter';
+  if (t === 'proceedings-article' || t === 'conference-paper') return 'paper-conference';
+  if (t === 'posted-content' || t === 'preprint') return 'preprint';
+  if (t === 'dissertation' || t === 'thesis') return 'thesis';
+  if (t === 'report' || t === 'report-series') return 'report';
+  if (t === 'reference-entry') return 'entry-encyclopedia';
+  if (t === 'dataset' || t === 'software') return 'software';
+  if (t === 'patent') return 'patent';
+  return 'article-journal';
 }
 
 export async function fetchCrossrefByDoi(rawDoi: string): Promise<CslReference | null> {
@@ -718,7 +1093,7 @@ export async function fetchCrossrefByDoi(rawDoi: string): Promise<CslReference |
     return {
       id: `ref-doi-${Date.now()}`,
       citeKey: makeCiteKey(authors, year, title),
-      type: w.type === 'book' || w.type === 'monograph' ? 'book' : 'article-journal',
+      type: mapExternalWorkType(w.type),
       title,
       containerTitle: containerTitle || undefined,
       authors,
@@ -773,3 +1148,596 @@ export async function fetchOpenLibraryByIsbn(rawIsbn: string): Promise<CslRefere
     return null;
   }
 }
+
+export function mapPubMedSummaryToCsl(pmid: string, doc: Record<string, any>): CslReference | null {
+  if (!doc || !doc.title) return null;
+  const rawAuthors: Array<{ name?: string }> = Array.isArray(doc.authors) ? doc.authors : [];
+  const authors: CslAuthor[] = rawAuthors
+    .map((a) => {
+      const name = String(a?.name || '').trim();
+      if (!name) return null;
+      const parts = name.split(/\s+/);
+      if (parts.length >= 2) {
+        const last = parts[parts.length - 1];
+        // PubMed esummary format is usually "Smith JA"
+        if (/^[A-Z]{1,4}$/.test(last)) {
+          return {
+            family: parts.slice(0, -1).join(' '),
+            given: last.split('').join('. ') + '.',
+          };
+        }
+      }
+      return splitPersonName(name);
+    })
+    .filter((x): x is CslAuthor => Boolean(x));
+
+  const yearMatch = /\b(\d{4})\b/.exec(String(doc.pubdate || doc.epubdate || ''));
+  const year = yearMatch ? yearMatch[1] : 's.d.';
+  const articleIds: Array<{ idtype?: string; value?: string }> = Array.isArray(doc.articleids)
+    ? doc.articleids
+    : [];
+  const doiObj = articleIds.find((x) => x.idtype === 'doi');
+  const title = String(doc.title || 'Sem título').replace(/\.$/, '').trim();
+
+  return {
+    id: `ref-pmid-${pmid}-${Date.now()}`,
+    citeKey: makeCiteKey(authors, year, title),
+    type: 'article-journal',
+    title,
+    containerTitle: doc.fulljournalname || doc.source || undefined,
+    authors,
+    issuedYear: year,
+    volume: doc.volume || undefined,
+    issue: doc.issue || undefined,
+    pages: doc.pages || undefined,
+    doi: doiObj?.value || undefined,
+    pmid,
+    url: `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`,
+    addedAt: Date.now(),
+  };
+}
+
+export async function fetchPubMedByPmid(rawPmid: string): Promise<CslReference | null> {
+  const cleanPmid = rawPmid.replace(/^(pmid:|https?:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/)/i, '').replace(/\D+/g, '');
+  if (!cleanPmid) return null;
+  try {
+    const res = await fetch(
+      `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=${encodeURIComponent(cleanPmid)}&retmode=json`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const doc = data?.result?.[cleanPmid];
+    return mapPubMedSummaryToCsl(cleanPmid, doc);
+  } catch {
+    return null;
+  }
+}
+
+export function mapOpenAlexWorkToCsl(work: Record<string, any>): CslReference | null {
+  if (!work || (!work.title && !work.display_name)) return null;
+  const title = String(work.title || work.display_name || 'Sem título').trim();
+  const year = work.publication_year ? String(work.publication_year) : 's.d.';
+  const authorships: Array<{ author?: { display_name?: string } }> = Array.isArray(work.authorships)
+    ? work.authorships
+    : [];
+  const authors: CslAuthor[] = authorships
+    .map((a) => (a.author?.display_name ? splitPersonName(a.author.display_name) : null))
+    .filter((x): x is CslAuthor => Boolean(x));
+  const rawDoi = typeof work.doi === 'string' ? work.doi.replace(/^https?:\/\/doi\.org\//i, '') : undefined;
+  const sourceName = work.primary_location?.source?.display_name || undefined;
+  const bib = work.biblio || {};
+  const pages =
+    bib.first_page && bib.last_page
+      ? `${bib.first_page}–${bib.last_page}`
+      : bib.first_page || undefined;
+
+  return {
+    id: `ref-openalex-${Date.now()}`,
+    citeKey: makeCiteKey(authors, year, title),
+    type: mapExternalWorkType(work.type),
+    title,
+    containerTitle: sourceName,
+    authors,
+    issuedYear: year,
+    volume: bib.volume || undefined,
+    issue: bib.issue || undefined,
+    pages,
+    doi: rawDoi,
+    url: work.id || (rawDoi ? `https://doi.org/${rawDoi}` : undefined),
+    retractedWarning: Boolean(work.is_retracted),
+    addedAt: Date.now(),
+  };
+}
+
+export async function fetchOpenAlexWork(rawIdOrUrl: string): Promise<CslReference | null> {
+  const clean = rawIdOrUrl.trim().replace(/^https?:\/\/(api\.)?openalex\.org\/(works\/)?/i, '');
+  if (!clean) return null;
+  const apiId = /^W\d+$/i.test(clean)
+    ? clean.toUpperCase()
+    : clean.startsWith('10.')
+    ? `https://doi.org/${clean}`
+    : clean;
+  try {
+    const res = await fetch(`https://api.openalex.org/works/${encodeURIComponent(apiId)}`);
+    if (!res.ok) return null;
+    const work = await res.json();
+    return mapOpenAlexWorkToCsl(work);
+  } catch {
+    return null;
+  }
+}
+
+export interface DoiAuditResult {
+  status: 'valid' | 'invalid' | 'retracted';
+  retracted: boolean;
+  message: string;
+}
+
+export function evaluateCrossrefDoiResponse(
+  ok: boolean,
+  message?: Record<string, any> | null
+): DoiAuditResult {
+  if (!ok || !message) {
+    return {
+      status: 'invalid',
+      retracted: false,
+      message: 'DOI não localizado ou inválido no registo Crossref.',
+    };
+  }
+  const updates = Array.isArray(message['update-to']) ? message['update-to'] : [];
+  const relation = message.relation || {};
+  const hasRetractionUpdate = updates.some(
+    (u: { type?: string; label?: string }) =>
+      /retract/i.test(String(u?.type || '')) || /retract/i.test(String(u?.label || ''))
+  );
+  const hasRetractionRelation =
+    Array.isArray(relation['is-retracted-by']) && relation['is-retracted-by'].length > 0;
+
+  if (hasRetractionUpdate || hasRetractionRelation) {
+    return {
+      status: 'retracted',
+      retracted: true,
+      message: 'Alerta Crossref: esta obra possui aviso de retratação científica.',
+    };
+  }
+  return {
+    status: 'valid',
+    retracted: false,
+    message: 'DOI ativo e sem registo de retratação no Crossref.',
+  };
+}
+
+export async function verifyDoiStatusAndRetraction(rawDoi: string): Promise<DoiAuditResult> {
+  const cleanDoi = rawDoi.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+  if (!cleanDoi) {
+    return { status: 'invalid', retracted: false, message: 'DOI vazio.' };
+  }
+  try {
+    const res = await fetch(`https://api.crossref.org/works/${encodeURIComponent(cleanDoi)}`);
+    if (!res.ok) {
+      return evaluateCrossrefDoiResponse(false, null);
+    }
+    const json = await res.json();
+    return evaluateCrossrefDoiResponse(true, json?.message || null);
+  } catch {
+    return {
+      status: 'invalid',
+      retracted: false,
+      message: 'Não foi possível contactar o Crossref (modo offline ou erro de rede).',
+    };
+  }
+}
+
+// ============================================================================
+// Read-Only Cloud Bibliographic Connectors (CSL-JSON, Zotero, ORCID, HTTPS Feeds)
+// ============================================================================
+
+const DIRECT_CSL_TYPES = new Set<CslItemType>([
+  'article-journal',
+  'article-newspaper',
+  'article-magazine',
+  'book',
+  'chapter',
+  'entry-encyclopedia',
+  'paper-conference',
+  'thesis',
+  'report',
+  'preprint',
+  'webpage',
+  'legislation',
+  'patent',
+  'software',
+  'motion_picture',
+  'interview',
+]);
+
+export function mapCslTypeToItemType(rawType?: string): CslItemType {
+  const t = String(rawType || '').trim().toLowerCase().replace(/_/g, '-');
+  if (rawType && DIRECT_CSL_TYPES.has(rawType as CslItemType)) {
+    return rawType as CslItemType;
+  }
+  if (t === 'journal-article' || t === 'article-journal' || t === 'article') return 'article-journal';
+  if (t === 'newspaper-article' || t === 'article-newspaper') return 'article-newspaper';
+  if (t === 'magazine-article' || t === 'article-magazine') return 'article-magazine';
+  if (t === 'book' || t === 'monograph' || t === 'edited-book' || t === 'edited-volume') return 'book';
+  if (t === 'chapter' || t === 'book-chapter' || t === 'book-section') return 'chapter';
+  if (t === 'entry-encyclopedia' || t === 'entry-dictionary' || t === 'encyclopedia-entry' || t === 'dictionary-entry' || t === 'reference-entry') {
+    return 'entry-encyclopedia';
+  }
+  if (t === 'paper-conference' || t === 'conference-paper' || t === 'proceedings-article' || t === 'conference-abstract' || t === 'speech') {
+    return 'paper-conference';
+  }
+  if (t === 'thesis' || t === 'dissertation' || t === 'dissertation-thesis' || t === 'supervised-student-publication') {
+    return 'thesis';
+  }
+  if (t === 'report' || t === 'report-series' || t === 'working-paper' || t === 'standards-and-policy' || t === 'technical-standard') {
+    return 'report';
+  }
+  if (t === 'preprint' || t === 'posted-content' || t === 'manuscript' || t === 'research-tool') {
+    return 'preprint';
+  }
+  if (t === 'webpage' || t === 'post-weblog' || t === 'post' || t === 'website' || t === 'online-resource') {
+    return 'webpage';
+  }
+  if (t === 'legislation' || t === 'bill' || t === 'statute' || t === 'legal-case' || t === 'treaty' || t === 'regulation') {
+    return 'legislation';
+  }
+  if (t === 'patent' || t === 'invention') return 'patent';
+  if (t === 'software' || t === 'dataset' || t === 'data-set') return 'software';
+  if (t === 'motion-picture' || t === 'broadcast' || t === 'musical-score' || t === 'song' || t === 'artistic-performance') {
+    return 'motion_picture';
+  }
+  if (t === 'interview' || t === 'personal-communication') return 'interview';
+  return 'book';
+}
+
+function extractCslYear(dateObj: unknown): string {
+  if (!dateObj) return '';
+  if (typeof dateObj === 'string') {
+    const m = /\d{4}/.exec(dateObj);
+    return m ? m[0] : '';
+  }
+  if (typeof dateObj === 'number' && Number.isFinite(dateObj)) {
+    return String(dateObj);
+  }
+  if (typeof dateObj === 'object') {
+    const d = dateObj as Record<string, any>;
+    const dp = Array.isArray(d['date-parts']) ? d['date-parts'][0] : null;
+    if (Array.isArray(dp) && dp[0] !== undefined && dp[0] !== null) {
+      return String(dp[0]);
+    }
+    const raw = String(d.raw || d.literal || '');
+    const m = /\d{4}/.exec(raw);
+    if (m) return m[0];
+  }
+  return '';
+}
+
+function formatCslDateText(dateObj: unknown): string {
+  if (!dateObj || typeof dateObj !== 'object') return '';
+  const d = dateObj as Record<string, any>;
+  if (typeof d.raw === 'string' && d.raw.trim()) return d.raw.trim();
+  if (typeof d.literal === 'string' && d.literal.trim()) return d.literal.trim();
+  const dp = Array.isArray(d['date-parts']) ? d['date-parts'][0] : null;
+  if (Array.isArray(dp) && dp.length > 0) {
+    return dp.filter((p) => p !== null && p !== undefined).join('-');
+  }
+  return '';
+}
+
+function mapCslAuthorsList(rawAuthors: unknown): CslAuthor[] {
+  if (!Array.isArray(rawAuthors)) return [];
+  return rawAuthors
+    .map((a: any): CslAuthor | null => {
+      if (!a) return null;
+      if (typeof a === 'string') return splitPersonName(a);
+      if (typeof a === 'object') {
+        if (a.literal) return { family: String(a.literal).trim(), given: '', literal: String(a.literal).trim() };
+        if (a.family || a.given) {
+          return {
+            family: String(a.family || '').trim() || String(a.given || '').trim(),
+            given: String(a.given || '').trim(),
+          };
+        }
+        if (a.name) return splitPersonName(String(a.name));
+      }
+      return null;
+    })
+    .filter((x): x is CslAuthor => Boolean(x && (x.family || x.literal)));
+}
+
+export function parseCslJson(rawOrObj: string | unknown): CslReference[] {
+  let data: unknown = rawOrObj;
+  if (typeof rawOrObj === 'string') {
+    const trimmed = rawOrObj.trim();
+    if (!trimmed) return [];
+    try {
+      data = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+
+  let items: unknown[] = [];
+  if (Array.isArray(data)) {
+    items = data;
+  } else if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    if (Array.isArray(obj.items)) {
+      items = obj.items;
+    } else if (typeof obj.title === 'string' || typeof obj.id === 'string') {
+      items = [obj];
+    }
+  }
+
+  const now = Date.now();
+  return items
+    .map((raw, idx): CslReference | null => {
+      if (!raw || typeof raw !== 'object') return null;
+      const item = raw as Record<string, any>;
+      const title = String(item.title || item['title-short'] || '').trim();
+      if (!title) return null;
+
+      const authors = mapCslAuthorsList(item.author);
+      const editorsArr = mapCslAuthorsList(item.editor);
+      const editors =
+        editorsArr.length > 0
+          ? editorsArr.map((e) => (e.literal ? e.literal : e.given ? `${e.given} ${e.family}` : e.family)).join('; ')
+          : undefined;
+      const issuedYear = extractCslYear(item.issued || item['event-date']) || 's.d.';
+      const rawKey = typeof item['citation-key'] === 'string'
+        ? item['citation-key']
+        : typeof item.id === 'string' && /^[a-zA-Z0-9_:-]{2,32}$/.test(item.id)
+        ? item.id
+        : makeCiteKey(authors, issuedYear, title);
+
+      const containerTitle = Array.isArray(item['container-title'])
+        ? String(item['container-title'][0] || '').trim()
+        : String(item['container-title'] || item['collection-title'] || '').trim();
+
+      return {
+        id: `ref-csl-${now}-${idx}`,
+        citeKey: rawKey,
+        type: mapCslTypeToItemType(item.type),
+        title,
+        containerTitle: containerTitle || undefined,
+        editors,
+        authors,
+        issuedYear,
+        publisher: item.publisher ? String(item.publisher).trim() : undefined,
+        publisherPlace: item['publisher-place'] ? String(item['publisher-place']).trim() : undefined,
+        volume: item.volume !== undefined ? String(item.volume).trim() : undefined,
+        issue: item.issue !== undefined ? String(item.issue).trim() : item.number !== undefined ? String(item.number).trim() : undefined,
+        pages: item.page ? String(item.page).trim() : undefined,
+        edition: item.edition ? String(item.edition).trim() : item.version ? String(item.version).trim() : undefined,
+        section: item.section ? String(item.section).trim() : undefined,
+        doi: item.DOI ? String(item.DOI).trim().replace(/^https?:\/\/doi\.org\//i, '') : item.doi ? String(item.doi).trim() : undefined,
+        isbn: item.ISBN ? String(item.ISBN).trim() : item.isbn ? String(item.isbn).trim() : undefined,
+        url: item.URL ? String(item.URL).trim() : item.url ? String(item.url).trim() : undefined,
+        accessedDate: formatCslDateText(item.accessed) || undefined,
+        addedAt: now + idx,
+      };
+    })
+    .filter((x): x is CslReference => Boolean(x));
+}
+
+export function detectAndParseBibContent(rawText: string): {
+  format: 'csljson' | 'ris' | 'bibtex' | 'unknown';
+  refs: CslReference[];
+} {
+  const trimmed = (rawText || '').trim();
+  if (!trimmed) return { format: 'unknown', refs: [] };
+
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    const cslRefs = parseCslJson(trimmed);
+    if (cslRefs.length > 0) {
+      return { format: 'csljson', refs: cslRefs };
+    }
+  }
+
+  if (/^TY\s*-/m.test(trimmed) || trimmed.includes('TY  -')) {
+    const risRefs = parseRIS(trimmed);
+    if (risRefs.length > 0) {
+      return { format: 'ris', refs: risRefs };
+    }
+  }
+
+  if (/@[a-zA-Z]+\s*\{/.test(trimmed)) {
+    const bibRefs = parseBibTeX(trimmed);
+    if (bibRefs.length > 0) {
+      return { format: 'bibtex', refs: bibRefs };
+    }
+  }
+
+  return { format: 'unknown', refs: [] };
+}
+
+export interface ZoteroSpecifier {
+  scope: 'users' | 'groups';
+  id: string;
+  collection?: string;
+}
+
+export function parseZoteroSpecifier(input: string): ZoteroSpecifier | null {
+  const trimmed = (input || '').trim();
+  if (!trimmed) return null;
+
+  // Accept Zotero API or Web URLs: https://api.zotero.org/users/12345/collections/ABC/items
+  const urlOrPathMatch =
+    /(?:^|\/)(users|groups)\/([a-zA-Z0-9_-]{1,64})(?:\/collections\/([a-zA-Z0-9]{1,32}))?(?:\/|$|\?)/i.exec(
+      trimmed
+    );
+  if (urlOrPathMatch) {
+    return {
+      scope: urlOrPathMatch[1].toLowerCase() === 'groups' ? 'groups' : 'users',
+      id: urlOrPathMatch[2],
+      collection: urlOrPathMatch[3] || undefined,
+    };
+  }
+
+  // Accept shorthand: users:12345, group:67890, or plain numeric user ID
+  const colonMatch = /^(user|users|group|groups)\s*[:/]\s*([a-zA-Z0-9_-]{1,64})(?:\s*[:/]\s*([a-zA-Z0-9]{1,32}))?$/i.exec(
+    trimmed
+  );
+  if (colonMatch) {
+    return {
+      scope: colonMatch[1].toLowerCase().startsWith('group') ? 'groups' : 'users',
+      id: colonMatch[2],
+      collection: colonMatch[3] || undefined,
+    };
+  }
+
+  if (/^\d{2,16}$/.test(trimmed)) {
+    return { scope: 'users', id: trimmed };
+  }
+
+  return null;
+}
+
+export function normalizeOrcidId(input: string): string | null {
+  const clean = (input || '')
+    .trim()
+    .replace(/^https?:\/\/(sandbox\.)?orcid\.org\//i, '')
+    .replace(/[^0-9Xx]/g, '')
+    .toUpperCase();
+  if (!/^\d{15}[\dX]$/.test(clean)) return null;
+  return `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8, 12)}-${clean.slice(12, 16)}`;
+}
+
+export function mapOrcidWorksToCsl(
+  orcidPayload: Record<string, any>,
+  authorFallback?: CslAuthor
+): CslReference[] {
+  const groups: any[] = Array.isArray(orcidPayload?.group) ? orcidPayload.group : [];
+  const now = Date.now();
+  const refs: CslReference[] = [];
+
+  for (let idx = 0; idx < groups.length; idx += 1) {
+    const summaries: any[] = Array.isArray(groups[idx]?.['work-summary'])
+      ? groups[idx]['work-summary']
+      : [];
+    const summary = summaries[0];
+    if (!summary) continue;
+
+    const title = String(summary?.title?.title?.value || '').trim();
+    if (!title) continue;
+
+    const year = String(summary?.['publication-date']?.year?.value || '').trim() || 's.d.';
+    const journalTitle = String(summary?.['journal-title']?.value || '').trim() || undefined;
+    const extIds: any[] = Array.isArray(summary?.['external-ids']?.['external-id'])
+      ? summary['external-ids']['external-id']
+      : [];
+
+    const doiEntry = extIds.find((e) => String(e?.['external-id-type'] || '').toLowerCase() === 'doi');
+    const isbnEntry = extIds.find((e) => String(e?.['external-id-type'] || '').toLowerCase() === 'isbn');
+    const rawDoi = doiEntry?.['external-id-value']
+      ? String(doiEntry['external-id-value']).replace(/^https?:\/\/doi\.org\//i, '').trim()
+      : undefined;
+    const url =
+      summary?.url?.value ||
+      doiEntry?.['external-id-url']?.value ||
+      (rawDoi ? `https://doi.org/${rawDoi}` : undefined);
+
+    const authors: CslAuthor[] = authorFallback ? [authorFallback] : [];
+
+    refs.push({
+      id: `ref-orcid-${summary['put-code'] || idx}-${now}`,
+      citeKey: makeCiteKey(authors, year, title),
+      type: mapCslTypeToItemType(summary.type),
+      title,
+      containerTitle: journalTitle,
+      authors,
+      issuedYear: year,
+      doi: rawDoi,
+      isbn: isbnEntry?.['external-id-value'] ? String(isbnEntry['external-id-value']).trim() : undefined,
+      url: url ? String(url).trim() : undefined,
+      addedAt: now + idx,
+    });
+  }
+
+  return refs;
+}
+
+export async function fetchZoteroLibrary(
+  specifierInput: string,
+  limit = 40
+): Promise<{ refs: CslReference[]; error?: string }> {
+  const spec = parseZoteroSpecifier(specifierInput);
+  if (!spec) {
+    return {
+      refs: [],
+      error: 'Identificador Zotero inválido (use ex.: users/123456, groups/789012 ou URL da coleção).',
+    };
+  }
+  try {
+    const params = new URLSearchParams({
+      scope: spec.scope,
+      id: spec.id,
+      limit: String(limit),
+    });
+    if (spec.collection) params.set('collection', spec.collection);
+    const res = await fetch(`/api/bib/zotero?${params.toString()}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { refs: [], error: data?.message || `HTTP ${res.status}` };
+    }
+    const refs = parseCslJson(data?.items || []);
+    return { refs };
+  } catch {
+    return { refs: [], error: 'Erro de rede ao consultar o conector Zotero.' };
+  }
+}
+
+export async function fetchOrcidWorks(
+  orcidInput: string
+): Promise<{ refs: CslReference[]; orcid?: string; error?: string }> {
+  const normalized = normalizeOrcidId(orcidInput);
+  if (!normalized) {
+    return {
+      refs: [],
+      error: 'ORCID inválido. Introduza um identificador no formato 0000-0002-1825-0097.',
+    };
+  }
+  try {
+    const res = await fetch(`/api/bib/orcid?orcid=${encodeURIComponent(normalized)}`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { refs: [], error: json?.message || `HTTP ${res.status}` };
+    }
+    const refs = mapOrcidWorksToCsl(json?.data || {});
+    return { refs, orcid: normalized };
+  } catch {
+    return { refs: [], error: 'Erro de rede ao consultar o conector ORCID.' };
+  }
+}
+
+export async function fetchBibUrlFeed(
+  urlInput: string
+): Promise<{ refs: CslReference[]; format?: string; error?: string }> {
+  const trimmed = (urlInput || '').trim();
+  if (!trimmed) {
+    return { refs: [], error: 'Indique um endereço HTTPS público para o feed bibliográfico.' };
+  }
+  try {
+    const res = await fetch('/api/bib/fetch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: trimmed }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { refs: [], error: data?.message || `HTTP ${res.status}` };
+    }
+    const parsed = detectAndParseBibContent(String(data?.content || ''));
+    if (parsed.refs.length === 0) {
+      return {
+        refs: [],
+        error: 'O feed remoto não continha entradas reconhecidas (CSL-JSON, BibTeX ou RIS).',
+      };
+    }
+    return { refs: parsed.refs, format: parsed.format };
+  } catch {
+    return { refs: [], error: 'Erro de rede ao obter o feed bibliográfico remoto.' };
+  }
+}
+

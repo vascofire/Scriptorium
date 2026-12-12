@@ -32,6 +32,7 @@ import {
   type NewDocumentCreationRequest,
 } from './components/NewDocumentModal';
 import { loadEditorSettings, saveEditorSettings, resolveFontFamilyCss } from './utils/appSettings';
+import { UiLocaleProvider } from './contexts/UiLocaleContext';
 import { DEFAULT_WORK_MODES } from './data/academicCatalog';
 import { buildAcademicSkeletonHtml } from './utils/academicEngine';
 import {
@@ -72,6 +73,7 @@ import type {
 } from './types/editor';
 import { extractCitedKeysFromHtml } from './utils/citations';
 import { createDefaultChartSpec } from './utils/chartSvg';
+import { importDocxArrayBufferToHtml } from './utils/docxImport';
 import {
   clampZoom,
   DEFAULT_ZOOM,
@@ -167,6 +169,7 @@ export default function App() {
   const initialPrefs = useMemo(() => loadPreferences(), []);
   const pmRef = useRef<ProseMirrorController | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const importDocxInputRef = useRef<HTMLInputElement | null>(null);
   const autosaveTimerRef = useRef<number | null>(null);
   const suppressNextDirtyRef = useRef(false);
 
@@ -208,6 +211,11 @@ export default function App() {
     const ws = wsId ? loadProjectWorkspaces().find((w) => w.id === wsId) : null;
     return ws ? ws.projectConfig : loadProjectConfig();
   });
+  const pickUi = useCallback(
+    <T,>(pt: T, en: T): T => (projectConfig.uiLocale === 'en' ? en : pt),
+    [projectConfig.uiLocale]
+  );
+  const dateLocale = projectConfig.uiLocale === 'en' ? 'en-US' : 'pt-PT';
   const [customProfiles, setCustomProfiles] = useState<InstitutionProfile[]>(() =>
     loadCustomProfiles()
   );
@@ -269,6 +277,7 @@ export default function App() {
 
   const [view, setView] = useState<ViewMode>('editor');
   const [previewKind, setPreviewKind] = useState<PreviewKind>('paged');
+  const [pagedSheetCount, setPagedSheetCount] = useState<number | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
   const [zoom, setZoom] = useState<number>(initialPrefs.zoom);
   const [focusMode, setFocusMode] = useState(false);
@@ -359,6 +368,7 @@ export default function App() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [academicStyleModalOpen, setAcademicStyleModalOpen] = useState(false);
   const [citationModalOpen, setCitationModalOpen] = useState(false);
+  const [editingCitationId, setEditingCitationId] = useState<string | null>(null);
   const [crossRefModalOpen, setCrossRefModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [equationModalState, setEquationModalState] = useState<{
@@ -520,6 +530,17 @@ export default function App() {
     return () => document.body.classList.remove('zen');
   }, [zenMode]);
 
+  // Sync <html lang> and reset paged sheet count outside paged preview
+  useEffect(() => {
+    document.documentElement.lang = projectConfig.uiLocale;
+  }, [projectConfig.uiLocale]);
+
+  useEffect(() => {
+    if (view === 'editor' || previewKind !== 'paged') {
+      setPagedSheetCount(null);
+    }
+  }, [view, previewKind]);
+
   // Auto-collapse side drawers when viewport narrows below lg breakpoint
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -673,7 +694,7 @@ export default function App() {
         setCustomAcademicStyles((prev) =>
           prev.map((s) => (s.id === nextStyle.id ? nextStyle : s))
         );
-        showToast(`Fonte do estilo atualizada para ${clean}`);
+        showToast(pickUi(`Fonte do estilo atualizada para ${clean}`, `Style font updated to ${clean}`));
         return;
       }
 
@@ -691,9 +712,9 @@ export default function App() {
         return exists ? prev.map((s) => (s.id === derivedId ? nextStyle : s)) : [...prev, nextStyle];
       });
       setProjectConfig((p) => ({ ...p, academicStyleId: derivedId }));
-      showToast(`Fonte alterada para ${clean}`);
+      showToast(pickUi(`Fonte alterada para ${clean}`, `Font changed to ${clean}`));
     },
-    [activeAcademicStyle, showToast]
+    [activeAcademicStyle, pickUi, showToast]
   );
 
   const handleCaptureParagraphToStyle = useCallback(
@@ -703,7 +724,7 @@ export default function App() {
         ...(activeAcademicStyle.isBuiltIn
           ? {
               id: `acad-custom-${Date.now()}`,
-              name: `${activeAcademicStyle.name} (Ajustado)`,
+              name: `${activeAcademicStyle.name} (${pickUi('Ajustado', 'Tuned')})`,
               isBuiltIn: false,
             }
           : {}),
@@ -743,9 +764,14 @@ export default function App() {
       });
       setProjectConfig((p) => ({ ...p, academicStyleId: updatedStyle.id }));
       pmRef.current?.applyParagraphProps('reset');
-      showToast(`Ajustes gravados no estilo "${updatedStyle.name}"`);
+      showToast(
+        pickUi(
+          `Ajustes gravados no estilo "${updatedStyle.name}"`,
+          `Adjustments saved to style "${updatedStyle.name}"`
+        )
+      );
     },
-    [activeAcademicStyle, activeBlockTag, showToast]
+    [activeAcademicStyle, activeBlockTag, pickUi, showToast]
   );
 
   // Initialize library, FS handle, initial sample, and check autosave draft
@@ -856,7 +882,7 @@ export default function App() {
         queueMicrotask(() => {
           workspaceHydratingRef.current = false;
         });
-        showToast('Modo de documento avulso ativado');
+        showToast(pickUi('Modo de documento avulso ativado', 'Standalone document mode enabled'));
         return;
       }
 
@@ -890,9 +916,9 @@ export default function App() {
       queueMicrotask(() => {
         workspaceHydratingRef.current = false;
       });
-      showToast(`Projeto ativo: ${target.name}`);
+      showToast(pickUi(`Projeto ativo: ${target.name}`, `Active project: ${target.name}`));
     },
-    [flushActiveWorkspaceSection, loadIntoEditor, showToast]
+    [flushActiveWorkspaceSection, loadIntoEditor, pickUi, showToast]
   );
 
   const handleCreateWorkspace = useCallback(
@@ -902,7 +928,7 @@ export default function App() {
         templateMode === 'current'
           ? [
               {
-                title: meta.title || 'Capítulo 1',
+                title: meta.title || pickUi('Capítulo 1', 'Chapter 1'),
                 content: getCurrentEditorMarkdown(),
               },
             ]
@@ -936,7 +962,12 @@ export default function App() {
       queueMicrotask(() => {
         workspaceHydratingRef.current = false;
       });
-      showToast(`Projeto multi-ficheiro "${created.name}" criado (${created.sections.length} secções)`);
+      showToast(
+        pickUi(
+          `Projeto multi-ficheiro "${created.name}" criado (${created.sections.length} secções)`,
+          `Multi-file project "${created.name}" created (${created.sections.length} sections)`
+        )
+      );
     },
     [
       checkedChecklistIds,
@@ -946,6 +977,7 @@ export default function App() {
       getCurrentEditorMarkdown,
       loadIntoEditor,
       meta.title,
+      pickUi,
       projectConfig,
       readingNotes,
       showToast,
@@ -972,9 +1004,9 @@ export default function App() {
           workspaceHydratingRef.current = false;
         });
       }
-      if (target) showToast(`Projeto removido: ${target.name}`);
+      if (target) showToast(pickUi(`Projeto removido: ${target.name}`, `Project removed: ${target.name}`));
     },
-    [activeWorkspaceId, loadIntoEditor, showToast, workspaces]
+    [activeWorkspaceId, loadIntoEditor, pickUi, showToast, workspaces]
   );
 
   const handleSelectWorkspaceSection = useCallback(
@@ -1019,9 +1051,9 @@ export default function App() {
       };
       setMeta(nextMeta);
       loadIntoEditor(markdownToHtml(newSection.content), nextMeta, false);
-      showToast(`Secção adicionada: ${newSection.filename}`);
+      showToast(pickUi(`Secção adicionada: ${newSection.filename}`, `Section added: ${newSection.filename}`));
     },
-    [activeWorkspace, flushActiveWorkspaceSection, loadIntoEditor, meta, showToast]
+    [activeWorkspace, flushActiveWorkspaceSection, loadIntoEditor, meta, pickUi, showToast]
   );
 
   const handleRenameWorkspaceSection = useCallback(
@@ -1035,9 +1067,9 @@ export default function App() {
       if (activeSection?.id === sectionId) {
         setMeta((m) => ({ ...m, title: newTitle.trim() || m.title }));
       }
-      showToast('Secção renomeada');
+      showToast(pickUi('Secção renomeada', 'Section renamed'));
     },
-    [activeSection?.id, activeWorkspace, showToast]
+    [activeSection?.id, activeWorkspace, pickUi, showToast]
   );
 
   const handleMoveWorkspaceSection = useCallback(
@@ -1064,9 +1096,9 @@ export default function App() {
         setMeta(nextMeta);
         loadIntoEditor(markdownToHtml(nextSec.content), nextMeta, false);
       }
-      showToast('Secção removida do projeto');
+      showToast(pickUi('Secção removida do projeto', 'Section removed from project'));
     },
-    [activeSection?.id, activeWorkspace, loadIntoEditor, meta, showToast]
+    [activeSection?.id, activeWorkspace, loadIntoEditor, meta, pickUi, showToast]
   );
 
   const handleExportProjectZip = useCallback(async () => {
@@ -1084,8 +1116,8 @@ export default function App() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast(`Pacote do projeto exportado: ${filename}`);
-  }, [activeWorkspace, flushActiveWorkspaceSection, showToast]);
+    showToast(pickUi(`Pacote do projeto exportado: ${filename}`, `Project bundle exported: ${filename}`));
+  }, [activeWorkspace, flushActiveWorkspaceSection, pickUi, showToast]);
 
   const execEditorCmd = useCallback((cmd: string, value?: string) => {
     pmRef.current?.execCommand(cmd, value);
@@ -1097,18 +1129,23 @@ export default function App() {
 
   const insertTaskList = useCallback(() => {
     pmRef.current?.insertHtml(
-      '<ul class="task-list"><li data-checked="false"><input type="checkbox" /><div class="task-content"><p>Tarefa pendente</p></div></li><li data-checked="false"><input type="checkbox" /><div class="task-content"><p>Segunda tarefa</p></div></li></ul><p><br></p>'
+      `<ul class="task-list"><li data-checked="false"><input type="checkbox" /><div class="task-content"><p>${pickUi('Tarefa pendente', 'Pending task')}</p></div></li><li data-checked="false"><input type="checkbox" /><div class="task-content"><p>${pickUi('Segunda tarefa', 'Second task')}</p></div></li></ul><p><br></p>`
     );
-  }, []);
+  }, [pickUi]);
 
   const handleOpenTableCaption = useCallback(() => {
     const cur = pmRef.current?.getCurrentTableCaption();
     if (cur === null || cur === undefined) {
-      showToast('Coloque o cursor dentro de uma tabela para definir a legenda.');
+      showToast(
+        pickUi(
+          'Coloque o cursor dentro de uma tabela para definir a legenda.',
+          'Place the cursor inside a table to set its caption.'
+        )
+      );
       return;
     }
     setPromptModal({ mode: 'table-caption', initialValue: cur });
-  }, [showToast]);
+  }, [pickUi, showToast]);
 
   const handleToggleInlineCode = useCallback(() => {
     pmRef.current?.execCommand('inlineCode');
@@ -1143,9 +1180,9 @@ export default function App() {
         locator,
         numericIndex,
       });
-      showToast(`Citação @${cslRef.citeKey} inserida`);
+      showToast(pickUi(`Citação @${cslRef.citeKey} inserida`, `Citation @${cslRef.citeKey} inserted`));
     },
-    [docHtml, projectConfig.citationStyle, showToast]
+    [docHtml, pickUi, projectConfig.citationStyle, showToast]
   );
 
   const handleAddReferences = useCallback(
@@ -1160,18 +1197,67 @@ export default function App() {
     []
   );
 
+  const handleUpdateCitation = useCallback(
+    (updatedRef: CslReference) => {
+      let previousKey: string | null = null;
+      setCitations((prev) =>
+        prev.map((c) => {
+          if (c.id === updatedRef.id) {
+            previousKey = c.citeKey;
+            return updatedRef;
+          }
+          return c;
+        })
+      );
+      if (previousKey && previousKey !== updatedRef.citeKey) {
+        const oldKey = previousKey;
+        setReadingNotes((notes) =>
+          notes.map((n) => (n.citeKey === oldKey ? { ...n, citeKey: updatedRef.citeKey } : n))
+        );
+      }
+      showToast(
+        pickUi(
+          `Referência @${updatedRef.citeKey} atualizada`,
+          `Reference @${updatedRef.citeKey} updated`
+        )
+      );
+    },
+    [pickUi, showToast]
+  );
+
+  const handleDeleteCitation = useCallback(
+    (id: string) => {
+      setCitations((prev) => prev.filter((c) => c.id !== id));
+      showToast(pickUi('Referência bibliográfica eliminada', 'Reference deleted'));
+    },
+    [pickUi, showToast]
+  );
+
+  const handleEditCitationFromPanel = useCallback((ref: CslReference) => {
+    setEditingCitationId(ref.id);
+    setCitationModalOpen(true);
+  }, []);
+
   const handleInsertPrismaDiagram = useCallback(
     (caption: string, svgDataUrl: string) => {
       const spec: ChartBuilderSpec = {
         ...createDefaultChartSpec('cartesian'),
         title: caption,
         caption,
-        sourceNote: 'Diagrama PRISMA 2020 (Page et al., 2021)',
+        sourceNote: pickUi(
+          'Diagrama PRISMA 2020 (Page et al., 2021)',
+          'PRISMA 2020 flow diagram (Page et al., 2021)'
+        ),
       };
       pmRef.current?.upsertChartFigure(spec, svgDataUrl, null);
-      showToast('Diagrama PRISMA 2020 inserido no editor');
+      showToast(
+        pickUi(
+          'Diagrama PRISMA 2020 inserido no editor',
+          'PRISMA 2020 flow diagram inserted into editor'
+        )
+      );
     },
-    [showToast]
+    [pickUi, showToast]
   );
 
   const refreshFileList = useCallback(
@@ -1226,7 +1312,9 @@ export default function App() {
       let initialHtml = '';
       if (req.kind === 'template' && req.templateId) {
         const tpl = ARTICLE_TEMPLATES.find((t) => t.id === req.templateId);
-        initialHtml = tpl?.html || '<h1>Novo artigo</h1><p>Comece aqui a sua redação…</p>';
+        initialHtml =
+          tpl?.html ||
+          `<h1>${pickUi('Novo artigo', 'New article')}</h1><p>${pickUi('Comece aqui a sua redação…', 'Start writing here…')}</p>`;
         if (req.title) {
           initialHtml = initialHtml.replace(
             /<h1>[\s\S]*?<\/h1>/i,
@@ -1241,8 +1329,10 @@ export default function App() {
           compass: freshCompass,
         });
       } else {
-        const h1Title = req.title || (req.modeId === 'livre' ? 'Novo texto' : modeDef.name);
-        initialHtml = `<h1>${escapeHeadingHtml(h1Title)}</h1><p>Comece aqui a sua redação…</p>`;
+        const h1Title =
+          req.title ||
+          (req.modeId === 'livre' ? pickUi('Novo texto', 'New document') : modeDef.name);
+        initialHtml = `<h1>${escapeHeadingHtml(h1Title)}</h1><p>${pickUi('Comece aqui a sua redação…', 'Start writing here…')}</p>`;
       }
 
       setProjectConfig((prev) => ({
@@ -1271,18 +1361,29 @@ export default function App() {
         setAssistantExpanded(true);
         setZenMode(false);
         setView('editor');
-        showToast(`Novo documento (${modeDef.shortName}) aberto no estúdio de planificação`);
+        showToast(
+          pickUi(
+            `Novo documento (${modeDef.shortName}) aberto no estúdio de planificação`,
+            `New document (${modeDef.shortName}) opened in planning studio`
+          )
+        );
       } else {
         setAssistantExpanded(false);
         setZenMode(false);
         setView('editor');
-        showToast(`Novo documento criado (${modeDef.shortName})`);
+        showToast(
+          pickUi(
+            `Novo documento criado (${modeDef.shortName})`,
+            `New document created (${modeDef.shortName})`
+          )
+        );
       }
     },
     [
       customProfiles,
       editorSettings.defaultOutputFormat,
       loadIntoEditor,
+      pickUi,
       projectConfig.methodology,
       showToast,
     ]
@@ -1319,7 +1420,12 @@ export default function App() {
         setDirty(false);
         setSaveStatus('saved');
         setMarkdownOutput(fullMd);
-        showToast(`Guardado no projeto: ${activeSection.filename}`);
+        showToast(
+          pickUi(
+            `Guardado no projeto: ${activeSection.filename}`,
+            `Saved in project: ${activeSection.filename}`
+          )
+        );
         return true;
       }
 
@@ -1368,7 +1474,7 @@ export default function App() {
       setDirty(false);
       setSaveStatus('saved');
       setMarkdownOutput(fullMd);
-      showToast(`Guardado: ${filename}`);
+      showToast(pickUi(`Guardado: ${filename}`, `Saved: ${filename}`));
       return true;
     },
     [
@@ -1377,6 +1483,7 @@ export default function App() {
       currentFile,
       docHtml,
       flushActiveWorkspaceSection,
+      pickUi,
       refreshFileList,
       rootHandle,
       showToast,
@@ -1398,12 +1505,17 @@ export default function App() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast(`Transferido: ${filename}`);
-  }, [docHtml, meta, showToast]);
+    showToast(pickUi(`Transferido: ${filename}`, `Downloaded: ${filename}`));
+  }, [docHtml, meta, pickUi, showToast]);
 
   const handlePickCentralFolder = useCallback(async () => {
     if (!fsSupported) {
-      showToast('Este navegador utiliza a biblioteca local integrada (IndexedDB).');
+      showToast(
+        pickUi(
+          'Este navegador utiliza a biblioteca local integrada (IndexedDB).',
+          'This browser uses the built-in local library (IndexedDB).'
+        )
+      );
       return;
     }
     try {
@@ -1414,11 +1526,11 @@ export default function App() {
       await saveRootHandle(handle);
       setRootHandle(handle);
       await refreshFileList(handle);
-      showToast(`Pasta central ligada: ${handle.name}`);
+      showToast(pickUi(`Pasta central ligada: ${handle.name}`, `Central folder connected: ${handle.name}`));
     } catch {
       // user cancelled or blocked in iframe
     }
-  }, [fsSupported, refreshFileList, showToast]);
+  }, [fsSupported, pickUi, refreshFileList, showToast]);
 
   const loadMarkdownDocument = useCallback(
     (rawContent: string, fileEntry: StoredFileEntry | null) => {
@@ -1466,10 +1578,34 @@ export default function App() {
       await refreshFileList();
       if (lastImported) {
         loadMarkdownDocument(lastImported.content, lastImported);
-        showToast(`Importado: ${lastImported.name}`);
+        showToast(pickUi(`Importado: ${lastImported.name}`, `Imported: ${lastImported.name}`));
       }
     },
-    [loadMarkdownDocument, refreshFileList, showToast]
+    [loadMarkdownDocument, pickUi, refreshFileList, showToast]
+  );
+
+  const handleImportDocxFile = useCallback(
+    async (file: File) => {
+      try {
+        const buf = await file.arrayBuffer();
+        const { html, title } = await importDocxArrayBufferToHtml(buf);
+        const baseMeta: DocumentMeta = {
+          ...DEFAULT_META(),
+          title: title || file.name.replace(/\.docx$/i, ''),
+          mode: projectConfig.mode,
+        };
+        setCurrentFile(null);
+        loadIntoEditor(html, baseMeta, true);
+        showToast(pickUi(`Word importado: ${file.name}`, `Word imported: ${file.name}`));
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : pickUi('Não foi possível ler o ficheiro .docx.', 'Could not read the .docx file.');
+        showToast(msg);
+      }
+    },
+    [loadIntoEditor, pickUi, projectConfig.mode, showToast]
   );
 
   const handleDuplicateFile = async (file: StoredFileEntry) => {
@@ -1480,7 +1616,7 @@ export default function App() {
       id: `local-${now}`,
       name: copyName,
       path: copyName,
-      title: `${file.title} (Cópia)`,
+      title: `${file.title} (${pickUi('Cópia', 'Copy')})`,
       createdAt: now,
       updatedAt: now,
       source: rootHandle ? 'fs' : 'local',
@@ -1491,7 +1627,7 @@ export default function App() {
       await saveLocalFile(copyEntry);
     }
     await refreshFileList();
-    showToast(`Duplicado: ${copyName}`);
+    showToast(pickUi(`Duplicado: ${copyName}`, `Duplicated: ${copyName}`));
   };
 
   const handleDeleteFile = async (file: StoredFileEntry) => {
@@ -1504,7 +1640,7 @@ export default function App() {
       setCurrentFile(null);
     }
     await refreshFileList();
-    showToast(`Apagado: ${file.name}`);
+    showToast(pickUi(`Apagado: ${file.name}`, `Deleted: ${file.name}`));
   };
 
   const handleRenameSubmit = async (file: StoredFileEntry, rawNewName: string) => {
@@ -1526,7 +1662,7 @@ export default function App() {
       });
     }
     await refreshFileList();
-    showToast(`Renomeado para ${cleanName}`);
+    showToast(pickUi(`Renomeado para ${cleanName}`, `Renamed to ${cleanName}`));
   };
 
   // Outline operations routed through ProseMirrorController
@@ -1551,7 +1687,7 @@ export default function App() {
     const ok = pmRef.current?.insertOutlineItem(selectedNodeIndex, kind, text);
     setInsertItemOpen(false);
     if (ok) {
-      showToast('Item inserido na estrutura');
+      showToast(pickUi('Item inserido na estrutura', 'Item inserted into outline'));
     }
   };
 
@@ -1565,8 +1701,11 @@ export default function App() {
       setSelectedNodeIndex(null);
       showToast(
         includeSectionChildren
-          ? `Secção "${deleteConfirmNode.text}" eliminada`
-          : 'Elemento eliminado da estrutura'
+          ? pickUi(
+              `Secção "${deleteConfirmNode.text}" eliminada`,
+              `Section "${deleteConfirmNode.text}" deleted`
+            )
+          : pickUi('Elemento eliminado da estrutura', 'Item removed from outline')
       );
     }
     setDeleteConfirmNode(null);
@@ -1596,7 +1735,7 @@ export default function App() {
   const handleApplyQuickFix = (find: string, replace: string) => {
     const n = pmRef.current?.replaceText(find, replace, false) ?? 0;
     if (n > 0) {
-      showToast(`Corrigido: "${find}" → "${replace}"`);
+      showToast(pickUi(`Corrigido: "${find}" → "${replace}"`, `Fixed: "${find}" → "${replace}"`));
     }
   };
 
@@ -1612,7 +1751,7 @@ export default function App() {
     setMeta(updatedMeta);
     loadIntoEditor(html, updatedMeta, true);
     setView('editor');
-    showToast('Estrutura inserida no editor');
+    showToast(pickUi('Estrutura inserida no editor', 'Structure inserted into editor'));
   };
 
   const handleApplyTemplate = (templateId: string) => {
@@ -1632,7 +1771,7 @@ export default function App() {
       handleApplySchemeHtml(title, html);
     } else {
       setAssistantTab('live');
-      showToast('Estilo orientador ativado no guia ao vivo');
+      showToast(pickUi('Estilo orientador ativado no guia ao vivo', 'Guiding style enabled in Live Coach'));
     }
   };
 
@@ -1680,7 +1819,7 @@ export default function App() {
     const rep = matchCase(originalWord, synonym);
     const n = pmRef.current?.replaceText(originalWord, rep, false) ?? 0;
     if (n > 0) {
-      showToast(`Substituído "${originalWord}" por "${rep}"`);
+      showToast(pickUi(`Substituído "${originalWord}" por "${rep}"`, `Replaced "${originalWord}" with "${rep}"`));
     }
   };
 
@@ -1700,6 +1839,9 @@ export default function App() {
         break;
       case 'import-md':
         importInputRef.current?.click();
+        break;
+      case 'import-docx':
+        importDocxInputRef.current?.click();
         break;
       case 'save':
         performSave(meta);
@@ -1843,7 +1985,7 @@ export default function App() {
         break;
       case 'page-break':
         pmRef.current?.insertPageBreak();
-        showToast('Quebra de página inserida');
+        showToast(pickUi('Quebra de página inserida', 'Page break inserted'));
         break;
       case 'view-editor':
         handleSelectDisplayMode('editor');
@@ -2052,17 +2194,17 @@ export default function App() {
     selectedLabel: string;
   }>(() => {
     if (selectedNodeIndex === null) {
-      return { targetKind: 'root', selectedLevel: null, selectedLabel: 'Documento' };
+      return { targetKind: 'root', selectedLevel: null, selectedLabel: pickUi('Documento', 'Document') };
     }
     const node = outline.find((n) => n.indexInParent === selectedNodeIndex);
     if (!node) {
-      return { targetKind: 'root', selectedLevel: null, selectedLabel: 'Documento' };
+      return { targetKind: 'root', selectedLevel: null, selectedLabel: pickUi('Documento', 'Document') };
     }
     if (node.kind === 'heading') {
       return { targetKind: 'heading', selectedLevel: node.level, selectedLabel: node.text };
     }
     return { targetKind: 'body', selectedLevel: null, selectedLabel: node.text };
-  }, [selectedNodeIndex, outline]);
+  }, [selectedNodeIndex, outline, pickUi]);
 
   const paragraphCoach = useMemo(
     () =>
@@ -2081,6 +2223,7 @@ export default function App() {
   }, [stats.words, docHtml]);
 
   return (
+    <UiLocaleProvider uiLocale={projectConfig.uiLocale}>
     <div className="h-screen w-screen flex flex-col overflow-hidden">
       {/* Hidden file input for menu import */}
       <input
@@ -2096,6 +2239,19 @@ export default function App() {
           }
         }}
       />
+      <input
+        ref={importDocxInputRef}
+        type="file"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            handleImportDocxFile(file);
+            e.target.value = '';
+          }
+        }}
+      />
 
       <TopBar
         view={view}
@@ -2103,6 +2259,7 @@ export default function App() {
         theme={theme}
         onThemeChange={setTheme}
         zoom={zoom}
+        uiLocale={projectConfig.uiLocale}
         focusMode={focusMode}
         onToggleFocus={() => setFocusMode((v) => !v)}
         zenMode={zenMode}
@@ -2145,7 +2302,7 @@ export default function App() {
           const picked = allAcademicStyles.find((s) => s.id === styleId);
           setProjectConfig((p) => ({ ...p, academicStyleId: styleId }));
           if (picked) {
-            showToast(`Estilo académico: ${picked.name}`);
+            showToast(pickUi(`Estilo académico: ${picked.name}`, `Academic style: ${picked.name}`));
           }
         }}
         onSelectAcademicFontFamily={handleSelectAcademicFontFamily}
@@ -2159,8 +2316,8 @@ export default function App() {
           setProjectConfig((p) => ({ ...p, orthography: nextOrt }));
           showToast(
             nextOrt === 'ao90'
-              ? 'Variante pt-PT · Acordo Ortográfico 1990 (ação)'
-              : 'Variante pt-PT · Norma Pré-AO90 (acção)'
+              ? pickUi('Variante pt-PT · Acordo Ortográfico 1990 (ação)', 'pt-PT · 1990 Orthographic Agreement (ação)')
+              : pickUi('Variante pt-PT · Norma Pré-AO90 (acção)', 'pt-PT · Pre-1990 Orthography (acção)')
           );
         }}
         onExecCmd={execEditorCmd}
@@ -2181,7 +2338,7 @@ export default function App() {
         onOpenCrossRef={() => setCrossRefModalOpen(true)}
         onInsertPageBreak={() => {
           pmRef.current?.insertPageBreak();
-          showToast('Quebra de página inserida');
+          showToast(pickUi('Quebra de página inserida', 'Page break inserted'));
         }}
         onOpenSearch={() => setSrOpen((v) => !v)}
       />
@@ -2196,8 +2353,8 @@ export default function App() {
           }}
         >
           <span className="text-[var(--text-ink)]">
-            Foi encontrado um rascunho automático guardado em{' '}
-            {new Date(pendingDraft.updatedAt).toLocaleString('pt-PT')} ({pendingDraft.filename}).
+            {pickUi('Foi encontrado um rascunho automático guardado em', 'Found an auto-saved draft from')}{' '}
+            {new Date(pendingDraft.updatedAt).toLocaleString(dateLocale)} ({pendingDraft.filename}).
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -2211,12 +2368,12 @@ export default function App() {
                 loadIntoEditor(pendingDraft.html, pendingDraft.meta, true);
                 setPendingDraft(null);
                 setAssistantExpanded(false);
-                showToast('Rascunho recuperado');
+                showToast(pickUi('Rascunho recuperado', 'Draft recovered'));
               }}
               className="px-2.5 py-1 rounded font-semibold cursor-pointer"
               style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
             >
-              Recuperar rascunho
+              {pickUi('Recuperar rascunho', 'Recover draft')}
             </button>
             <button
               type="button"
@@ -2230,7 +2387,7 @@ export default function App() {
                 color: 'var(--text-ink)',
               }}
             >
-              Descartar
+              {pickUi('Descartar', 'Discard')}
             </button>
           </div>
         </div>
@@ -2292,7 +2449,7 @@ export default function App() {
             <div
               role="separator"
               aria-orientation="vertical"
-              aria-label="Redimensionar painel esquerdo"
+              aria-label={pickUi('Redimensionar painel esquerdo', 'Resize left panel')}
               onMouseDown={(e) => startResize('left', e.clientX)}
               className="resizer zen-hide hidden lg:block w-1.5 cursor-col-resize hover:bg-[var(--accent-ink)]/30 transition-colors shrink-0"
             />
@@ -2340,6 +2497,7 @@ export default function App() {
               setEquationModalState({ open: true, spec, editPos })
             }
             onEditChart={(spec, editPos) => setChartModalState({ open: true, spec, editPos })}
+            onCalculatedPageCount={setPagedSheetCount}
           />
         </div>
 
@@ -2348,7 +2506,7 @@ export default function App() {
             <div
               role="separator"
               aria-orientation="vertical"
-              aria-label="Redimensionar painel direito"
+              aria-label={pickUi('Redimensionar painel direito', 'Resize right panel')}
               onMouseDown={(e) => startResize('right', e.clientX)}
               className="resizer zen-hide hidden lg:block w-1.5 cursor-col-resize hover:bg-[var(--accent-ink)]/30 transition-colors shrink-0"
             />
@@ -2388,11 +2546,18 @@ export default function App() {
                 onInsertHtml={insertHtmlAtCursor}
                 onApplySchemeHtml={handleApplySchemeHtml}
                 onApplyTwentyQTarget={handleApplyTwentyQTarget}
-                onOpenCitationModal={() => setCitationModalOpen(true)}
+                onOpenCitationModal={() => {
+                  setEditingCitationId(null);
+                  setCitationModalOpen(true);
+                }}
                 onInsertCitation={handleInsertCitation}
+                onUpdateCitation={handleUpdateCitation}
+                onEditCitation={handleEditCitationFromPanel}
+                onDeleteCitation={handleDeleteCitation}
+                currentWordCount={stats.words}
                 onAddReadingNote={(note) => {
                   setReadingNotes((prev) => [note, ...prev]);
-                  showToast('Ficha de leitura guardada');
+                  showToast(pickUi('Ficha de leitura guardada', 'Reading note saved'));
                 }}
                 onDeleteReadingNote={(id) =>
                   setReadingNotes((prev) => prev.filter((n) => n.id !== id))
@@ -2410,7 +2575,12 @@ export default function App() {
                 }
                 onBulkSetChecklistLinks={(nextMap) => {
                   setChecklistSectionLinks(nextMap);
-                  showToast('Secções vinculadas automaticamente à checklist');
+                  showToast(
+                    pickUi(
+                      'Secções vinculadas automaticamente à checklist',
+                      'Sections automatically linked to checklist'
+                    )
+                  );
                 }}
                 onInsertPrismaDiagram={handleInsertPrismaDiagram}
               />
@@ -2458,11 +2628,18 @@ export default function App() {
             onInsertHtml={insertHtmlAtCursor}
             onApplySchemeHtml={handleApplySchemeHtml}
             onApplyTwentyQTarget={handleApplyTwentyQTarget}
-            onOpenCitationModal={() => setCitationModalOpen(true)}
+            onOpenCitationModal={() => {
+              setEditingCitationId(null);
+              setCitationModalOpen(true);
+            }}
             onInsertCitation={handleInsertCitation}
+            onUpdateCitation={handleUpdateCitation}
+            onEditCitation={handleEditCitationFromPanel}
+            onDeleteCitation={handleDeleteCitation}
+            currentWordCount={stats.words}
             onAddReadingNote={(note) => {
               setReadingNotes((prev) => [note, ...prev]);
-              showToast('Ficha de leitura guardada');
+              showToast(pickUi('Ficha de leitura guardada', 'Reading note saved'));
             }}
             onDeleteReadingNote={(id) =>
               setReadingNotes((prev) => prev.filter((n) => n.id !== id))
@@ -2480,7 +2657,12 @@ export default function App() {
             }
             onBulkSetChecklistLinks={(nextMap) => {
               setChecklistSectionLinks(nextMap);
-              showToast('Secções vinculadas automaticamente à checklist');
+              showToast(
+                pickUi(
+                  'Secções vinculadas automaticamente à checklist',
+                  'Sections automatically linked to checklist'
+                )
+              );
             }}
             onInsertPrismaDiagram={handleInsertPrismaDiagram}
           />
@@ -2492,7 +2674,7 @@ export default function App() {
         selectedWords={selectedWords}
         chars={stats.chars}
         readingMinutes={stats.readingMinutes}
-        pageCount={estimatedPages}
+        pageCount={pagedSheetCount ?? estimatedPages}
         paragraphIndex={paragraphCtx.paragraphIndex}
         totalParagraphs={paragraphCtx.totalParagraphs}
         saveStatus={saveStatus}
@@ -2554,7 +2736,7 @@ export default function App() {
               performSave(nextMeta);
             } else {
               setDirty(true);
-              showToast('Metadados atualizados');
+              showToast(pickUi('Metadados atualizados', 'Metadata updated'));
             }
           }}
         />
@@ -2578,7 +2760,12 @@ export default function App() {
             setDirty(true);
             setSaveStatus('draft');
             setHistoryOpen(false);
-            showToast(`Versão restaurada (${new Date(v.timestamp).toLocaleTimeString('pt-PT')})`);
+            showToast(
+              pickUi(
+                `Versão restaurada (${new Date(v.timestamp).toLocaleTimeString(dateLocale)})`,
+                `Version restored (${new Date(v.timestamp).toLocaleTimeString(dateLocale)})`
+              )
+            );
           }}
           onClose={() => setHistoryOpen(false)}
         />
@@ -2625,13 +2812,19 @@ export default function App() {
         <ConfirmModal
           title={
             deleteConfirmNode.kind === 'heading'
-              ? 'Eliminar elemento da estrutura'
-              : 'Eliminar bloco de texto'
+              ? pickUi('Eliminar elemento da estrutura', 'Delete outline item')
+              : pickUi('Eliminar bloco de texto', 'Delete text block')
           }
           message={
             deleteConfirmNode.kind === 'heading' && deleteConfirmNode.hasChildren
-              ? 'Este título possui conteúdo subordinado. Deseja eliminar apenas o título ou toda a secção?'
-              : 'Tem a certeza de que pretende eliminar este elemento do documento?'
+              ? pickUi(
+                  'Este título possui conteúdo subordinado. Deseja eliminar apenas o título ou toda a secção?',
+                  'This heading has subordinate content. Delete only the heading or the entire section?'
+                )
+              : pickUi(
+                  'Tem a certeza de que pretende eliminar este elemento do documento?',
+                  'Are you sure you want to remove this element from the document?'
+                )
           }
           excerpt={deleteConfirmNode.text}
           isHeadingWithChildren={
@@ -2655,7 +2848,7 @@ export default function App() {
               const rows = Math.max(2, Math.min(20, Number(f1) || 3));
               const cols = Math.max(1, Math.min(10, Number(f2) || 3));
               const rawCaption = (f3 || '')
-                .replace(/^tabela\s+\d+\s*[—–:-]\s*/i, '')
+                .replace(/^(?:tabela|table)\s+\d+\s*[—–:-]\s*/i, '')
                 .trim();
               const escAttr = (s: string) =>
                 s
@@ -2665,10 +2858,12 @@ export default function App() {
                   .replace(/>/g, '&gt;');
               const tableId = `tbl-${Date.now().toString(36)}`;
               const captionAttr = rawCaption ? ` data-caption="${escAttr(rawCaption)}"` : '';
-              const head = `<thead><tr>${Array.from({ length: cols }, (_, i) => `<th><p>Coluna ${i + 1}</p></th>`).join('')}</tr></thead>`;
+              const colWord = pickUi('Coluna', 'Column');
+              const cellWord = pickUi('Célula', 'Cell');
+              const head = `<thead><tr>${Array.from({ length: cols }, (_, i) => `<th><p>${colWord} ${i + 1}</p></th>`).join('')}</tr></thead>`;
               const bodyRows = Array.from(
                 { length: rows - 1 },
-                () => `<tr>${Array.from({ length: cols }, () => '<td><p>Célula</p></td>').join('')}</tr>`
+                () => `<tr>${Array.from({ length: cols }, () => `<td><p>${cellWord}</p></td>`).join('')}</tr>`
               ).join('');
               insertHtmlAtCursor(
                 `<table data-table-id="${tableId}"${captionAttr}>${head}<tbody>${bodyRows}</tbody></table><p><br></p>`
@@ -2678,15 +2873,20 @@ export default function App() {
               if (ok) {
                 showToast(
                   (f1 || '').trim()
-                    ? 'Legenda da tabela atualizada'
-                    : 'Legenda da tabela removida'
+                    ? pickUi('Legenda da tabela atualizada', 'Table caption updated')
+                    : pickUi('Legenda da tabela removida', 'Table caption removed')
                 );
               } else {
-                showToast('Coloque o cursor dentro de uma tabela para definir a legenda.');
+                showToast(
+                  pickUi(
+                    'Coloque o cursor dentro de uma tabela para definir a legenda.',
+                    'Place the cursor inside a table to set its caption.'
+                  )
+                );
               }
             } else if (promptModal.mode === 'code') {
               const lang = (f1 || '').trim();
-              const esc = (f2 || '// código aqui')
+              const esc = (f2 || pickUi('// código aqui', '// code here'))
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;');
@@ -2704,7 +2904,7 @@ export default function App() {
             } else if (promptModal.mode === 'image') {
               const src = (f1 || '').trim();
               if (src) {
-                const alt = (f2 || '').trim() || 'Imagem do artigo';
+                const alt = (f2 || '').trim() || pickUi('Imagem do artigo', 'Document image');
                 const parsedW = parseInt((f3 || '').trim(), 10);
                 const wAttrs =
                   Number.isFinite(parsedW) && parsedW >= 40
@@ -2716,7 +2916,7 @@ export default function App() {
               const note = (f1 || '').trim();
               if (note) {
                 pmRef.current?.insertFootnote(note);
-                showToast('Nota de rodapé inserida');
+                showToast(pickUi('Nota de rodapé inserida', 'Footnote inserted'));
               }
             } else if (promptModal.mode === 'rename' && promptModal.fileTarget) {
               handleRenameSubmit(promptModal.fileTarget, f1);
@@ -2743,7 +2943,7 @@ export default function App() {
             profileId,
             citationStyle: prof.defaultCitationStyle,
           }));
-          showToast(`Perfil ativo: ${prof.shortName}`);
+          showToast(pickUi(`Perfil ativo: ${prof.shortName}`, `Active profile: ${prof.shortName}`));
         }}
         onChangeApaPaperSize={(size) => {
           setProjectConfig((p) => ({ ...p, apaPaperSizeOverride: size }));
@@ -2764,7 +2964,12 @@ export default function App() {
         }}
         onSaveAcademicMeta={(nextAcademicMeta: AcademicMeta) => {
           setProjectConfig((p) => ({ ...p, academicMeta: nextAcademicMeta }));
-          showToast('Dados institucionais e capa atualizados');
+          showToast(
+            pickUi(
+              'Dados institucionais e capa atualizados',
+              'Institutional details & cover updated'
+            )
+          );
         }}
       />
 
@@ -2777,7 +2982,7 @@ export default function App() {
           const picked = allAcademicStyles.find((s) => s.id === styleId);
           setProjectConfig((p) => ({ ...p, academicStyleId: styleId }));
           if (picked) {
-            showToast(`Estilo aplicado: ${picked.name}`);
+            showToast(pickUi(`Estilo aplicado: ${picked.name}`, `Style applied: ${picked.name}`));
           }
         }}
         onSaveStyle={(style) => {
@@ -2794,7 +2999,7 @@ export default function App() {
               academicStyleId: resolveDefaultStyleIdForProfile(p.profileId),
             }));
           }
-          showToast('Estilo personalizado eliminado');
+          showToast(pickUi('Estilo personalizado eliminado', 'Custom style deleted'));
         }}
       />
 
@@ -2802,9 +3007,16 @@ export default function App() {
         open={citationModalOpen}
         citations={citations}
         activeStyle={projectConfig.citationStyle}
-        onClose={() => setCitationModalOpen(false)}
+        initialEditRefId={editingCitationId}
+        onClearInitialEditRef={() => setEditingCitationId(null)}
+        onClose={() => {
+          setEditingCitationId(null);
+          setCitationModalOpen(false);
+        }}
         onInsertCitation={handleInsertCitation}
         onAddReferences={handleAddReferences}
+        onUpdateReference={handleUpdateCitation}
+        onDeleteReference={handleDeleteCitation}
         onChangeStyle={(style: CitationStyleId) =>
           setProjectConfig((p) => ({ ...p, citationStyle: style }))
         }
@@ -2816,14 +3028,19 @@ export default function App() {
         onClose={() => setCrossRefModalOpen(false)}
         onInsertCrossRef={(payload) => {
           pmRef.current?.insertCrossRef(payload);
-          showToast(`Referência cruzada inserida (${payload.displayText})`);
+          showToast(
+            pickUi(
+              `Referência cruzada inserida (${payload.displayText})`,
+              `Cross-reference inserted (${payload.displayText})`
+            )
+          );
         }}
         onSyncAllCrossRefs={() => {
           const n = pmRef.current?.syncCrossRefs() ?? 0;
           showToast(
             n > 0
-              ? `${n} referência(s) cruzada(s) atualizada(s)`
-              : 'Todas as referências cruzadas já estão atualizadas'
+              ? pickUi(`${n} referência(s) cruzada(s) atualizada(s)`, `${n} cross-reference(s) updated`)
+              : pickUi('Todas as referências cruzadas já estão atualizadas', 'All cross-references are up to date')
           );
         }}
       />
@@ -2840,8 +3057,8 @@ export default function App() {
           setEquationModalState({ open: false, spec: null, editPos: null });
           showToast(
             equationModalState.editPos !== null
-              ? 'Equação atualizada'
-              : 'Equação inserida no documento'
+              ? pickUi('Equação atualizada', 'Equation updated')
+              : pickUi('Equação inserida no documento', 'Equation inserted into document')
           );
         }}
       />
@@ -2857,8 +3074,8 @@ export default function App() {
           setChartModalState({ open: false, spec: null, editPos: null });
           showToast(
             chartModalState.editPos !== null
-              ? 'Gráfico atualizado'
-              : 'Figura gráfica inserida no documento'
+              ? pickUi('Gráfico atualizado', 'Chart updated')
+              : pickUi('Figura gráfica inserida no documento', 'Chart figure inserted into document')
           );
         }}
       />
@@ -2867,8 +3084,8 @@ export default function App() {
       {exportModalOpen && (
       <ExportModal
         open={exportModalOpen}
-        title={meta.title || headings[0] || 'Documento Scriptorium'}
-        author={meta.author || 'Autor(a)'}
+        title={meta.title || headings[0] || pickUi('Documento Scriptorium', 'Scriptorium Document')}
+        author={meta.author || pickUi('Autor(a)', 'Author')}
         docHtml={docHtml}
         markdownDocument={markdownOutput}
         profile={activeProfile}
@@ -2876,6 +3093,7 @@ export default function App() {
         citations={citations}
         activeWorkspace={activeWorkspace}
         onExportProjectZip={handleExportProjectZip}
+        onPrint={() => window.print()}
         onClose={() => setExportModalOpen(false)}
         onExportSuccess={(msg) => showToast(msg)}
       />
@@ -2896,9 +3114,9 @@ export default function App() {
           leftOpen,
           rightOpen,
           activeStyleId,
-          uiLocale: 'pt',
-          language: 'pt-PT',
-          orthography: 'ao90',
+          uiLocale: projectConfig.uiLocale,
+          language: projectConfig.language,
+          orthography: projectConfig.orthography,
           workMode: projectConfig.mode,
           profileId: projectConfig.profileId,
           citationStyle: projectConfig.citationStyle,
@@ -2926,6 +3144,10 @@ export default function App() {
           setActiveStyleId(next.activeStyleId);
           setProjectConfig((p) => ({
             ...p,
+            uiLocale: next.uiLocale,
+            language: next.language,
+            orthography: next.orthography,
+            mode: next.workMode,
             profileId: next.profileId,
             citationStyle: next.citationStyle,
             methodology: next.methodology,
@@ -2938,22 +3160,29 @@ export default function App() {
           }));
           setMeta((m) => ({ ...m, author: next.defaultAuthor }));
           if (closeAfter) setSettingsModalOpen(false);
-          showToast('Configurações aplicadas com sucesso');
+          showToast(
+            next.uiLocale === 'en'
+              ? 'Settings applied successfully'
+              : 'Configurações aplicadas com sucesso'
+          );
         }}
         onOpenFolder={handlePickCentralFolder}
         onOpenProfileModal={() => setProfileModalOpen(true)}
-        onResetPanelWidths={() => showToast('Larguras de painel repostas')}
+        onResetPanelWidths={() =>
+          showToast(pickUi('Larguras de painel repostas', 'Panel widths reset'))
+        }
         onClearAutosaveDraft={() => {
           localStorage.removeItem('scriptorium-autosave-draft-v1');
-          showToast('Rascunho local limpo');
+          showToast(pickUi('Rascunho local limpo', 'Local draft cleared'));
         }}
         onFactoryReset={() => {
           localStorage.clear();
           setEditorSettings(loadEditorSettings());
-          showToast('Reposição de fábrica concluída');
+          showToast(pickUi('Reposição de fábrica concluída', 'Factory reset completed'));
           setSettingsModalOpen(false);
         }}
       />
     </div>
+    </UiLocaleProvider>
   );
 }

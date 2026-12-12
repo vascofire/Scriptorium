@@ -1121,7 +1121,23 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         const svgDataUrl = el.getAttribute('data-svg') || el.querySelector('img')?.getAttribute('src') || '';
         const eqLabel = el.getAttribute('data-label') || '';
         const latex = el.getAttribute('data-latex') || '';
-        const ommlMath = buildDocxMathFromLatex(latex);
+        let hasAnnotations = false;
+        const rawAnn = el.getAttribute('data-annotations');
+        if (rawAnn) {
+          try {
+            const parsedAnn = JSON.parse(rawAnn) as {
+              customTexts?: unknown[];
+              customArrows?: unknown[];
+            };
+            hasAnnotations = Boolean(
+              (Array.isArray(parsedAnn?.customTexts) && parsedAnn.customTexts.length > 0) ||
+                (Array.isArray(parsedAnn?.customArrows) && parsedAnn.customArrows.length > 0)
+            );
+          } catch {
+            hasAnnotations = false;
+          }
+        }
+        const ommlMath = hasAnnotations ? null : buildDocxMathFromLatex(latex);
         if (ommlMath) {
           bodyChildren.push(
             new Paragraph({
@@ -1143,7 +1159,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           );
           continue;
         }
-        const png = await dataUrlToPngBytes(svgDataUrl, 340);
+        const png = await dataUrlToPngBytes(svgDataUrl, hasAnnotations ? 460 : 340);
         if (png) {
           bodyChildren.push(
             new Paragraph({
@@ -1155,7 +1171,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
                   transformation: { width: png.width, height: png.height },
                   type: 'png',
                 }),
-                ...(eqLabel
+                ...(eqLabel && !hasAnnotations
                   ? [
                       new TextRun({
                         text: `    ${eqLabel}`,
