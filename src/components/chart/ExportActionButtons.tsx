@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Check, Download } from 'lucide-react';
+import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface ExportActionButtonsProps {
   onExportPng: () => Promise<boolean> | boolean;
@@ -10,6 +11,7 @@ export const ExportActionButtons: React.FC<ExportActionButtonsProps> = ({
   onExportPng,
   onExportSvg,
 }) => {
+  const { pick } = useUiLocale();
   const [exportStatus, setExportStatus] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
 
   const handlePngClick = async () => {
@@ -31,7 +33,7 @@ export const ExportActionButtons: React.FC<ExportActionButtonsProps> = ({
         type="button"
         data-testid="export-svg-btn"
         onClick={onExportSvg}
-        title="Exportar desenho vetorial em formato SVG"
+        title={pick('Exportar desenho vetorial em formato SVG', 'Export vector drawing as SVG')}
         className="px-3 py-1.5 rounded border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--accent-ink)] whitespace-nowrap shrink-0 transition-colors"
         style={{
           backgroundColor: 'var(--bg-surface)',
@@ -40,14 +42,17 @@ export const ExportActionButtons: React.FC<ExportActionButtonsProps> = ({
         }}
       >
         <Download className="w-3.5 h-3.5" />
-        <span>Exportar SVG</span>
+        <span>{pick('Exportar SVG', 'Export SVG')}</span>
       </button>
       <button
         type="button"
         data-testid="export-png-btn"
         onClick={handlePngClick}
         disabled={exportStatus === 'busy'}
-        title="Exportar desenho atual (com textos e setas) como imagem PNG de alta resolução"
+        title={pick(
+          'Exportar desenho atual (com textos e setas) como imagem PNG de alta resolução',
+          'Export current drawing (with texts and arrows) as high-resolution PNG'
+        )}
         className="px-3 py-1.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors disabled:opacity-60"
         style={{
           backgroundColor:
@@ -71,14 +76,18 @@ export const ExportActionButtons: React.FC<ExportActionButtonsProps> = ({
         {exportStatus === 'done' ? (
           <>
             <Check className="w-3.5 h-3.5" />
-            <span>PNG exportado</span>
+            <span>{pick('PNG exportado', 'PNG exported')}</span>
           </>
         ) : exportStatus === 'error' ? (
-          <span>Erro ao exportar</span>
+          <span>{pick('Erro ao exportar', 'Export error')}</span>
         ) : (
           <>
             <Download className="w-3.5 h-3.5" />
-            <span>{exportStatus === 'busy' ? 'A gerar PNG…' : 'Exportar PNG'}</span>
+            <span>
+              {exportStatus === 'busy'
+                ? pick('A gerar PNG…', 'Generating PNG…')
+                : pick('Exportar PNG', 'Export PNG')}
+            </span>
           </>
         )}
       </button>

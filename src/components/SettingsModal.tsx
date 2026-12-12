@@ -44,6 +44,8 @@ import {
   VALID_EDITOR_FONTS,
 } from '../utils/appSettings';
 import { clampZoom, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM } from '../utils/editorZoom';
+import { useUiLocale } from '../contexts/UiLocaleContext';
+import { getLocalizedMethodology, getLocalizedWorkMode, pickLocale } from '../utils/i18n';
 
 export interface UnifiedSettingsSnapshot {
   editorSettings: EditorSettings;
@@ -108,12 +110,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClearAutosaveDraft,
   onFactoryReset,
 }) => {
+  const { uiLocale } = useUiLocale();
   const [activeCategory, setActiveCategory] = useState<SettingsCategoryId>('geral');
   const [searchQuery, setSearchQuery] = useState('');
   const [draft, setDraft] = useState<UnifiedSettingsSnapshot>(initialSnapshot);
   const [dirtyLocal, setDirtyLocal] = useState(false);
   const [inlineMsg, setInlineMsg] = useState<string | null>(null);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+
+  const effectiveLocale = open ? draft.uiLocale : uiLocale;
+  const pick = <T,>(pt: T, en: T): T => pickLocale(effectiveLocale, pt, en);
 
   useEffect(() => {
     if (open) {
@@ -125,8 +131,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }, [open, initialSnapshot]);
 
   const filteredCategories = useMemo(
-    () => filterSettingsCategories(searchQuery),
-    [searchQuery]
+    () => filterSettingsCategories(searchQuery, effectiveLocale),
+    [searchQuery, effectiveLocale]
   );
 
   useEffect(() => {
@@ -230,7 +236,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         methodology: 'qualitativa',
       }));
     }
-    setInlineMsg('Predefinições da secção repostas no rascunho. Clique em OK para guardar.');
+    setInlineMsg(
+      pick(
+        'Predefinições da secção repostas no rascunho. Clique em OK para guardar.',
+        'Section defaults restored in draft. Click OK to save.'
+      )
+    );
   };
 
   const activeCategoryMeta =
@@ -309,7 +320,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/50"
       role="dialog"
       aria-modal="true"
-      aria-label="Opções do Scriptorium"
+      aria-label={pick('Opções do Scriptorium', 'Scriptorium Settings')}
     >
       <div
         className="w-full max-w-4xl h-[86vh] max-h-[760px] rounded-lg border shadow-2xl overflow-hidden flex flex-col"
@@ -330,13 +341,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <SlidersHorizontal className="w-4 h-4 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
             <h2 className="font-editorial-display text-base font-semibold truncate">
-              Opções do Scriptorium
+              {pick('Opções do Scriptorium', 'Scriptorium Settings')}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar Opções do Scriptorium"
+            aria-label={pick('Fechar Opções do Scriptorium', 'Close Scriptorium Settings')}
             className="p-1.5 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -347,7 +358,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
           {/* Left Word-style Category Sidebar */}
           <aside
-            aria-label="Categorias de configurações"
+            aria-label={pick('Categorias de configurações', 'Settings categories')}
             className="w-full md:w-60 shrink-0 border-b md:border-b-0 md:border-r p-3 flex flex-col gap-2.5"
             style={{
               backgroundColor: 'var(--bg-surface)',
@@ -360,14 +371,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 aria-hidden="true"
               />
               <label htmlFor="settingsSearchInput" className="sr-only">
-                Procurar nas configurações
+                {pick('Procurar nas configurações', 'Search settings')}
               </label>
               <input
                 id="settingsSearchInput"
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Procurar opção…"
+                placeholder={pick('Procurar opção…', 'Search setting…')}
                 className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
                 style={controlStyle}
               />
@@ -375,13 +386,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <nav
               role="tablist"
-              aria-label="Secções de opções"
+              aria-label={pick('Secções de opções', 'Settings sections')}
               aria-orientation="vertical"
               className="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto"
             >
               {filteredCategories.length === 0 ? (
                 <div className="px-2.5 py-3 text-xs text-[var(--text-subtle)]">
-                  Nenhuma categoria corresponde a “{searchQuery}”.
+                  {pick(
+                    `Nenhuma categoria corresponde a “${searchQuery}”.`,
+                    `No category matches “${searchQuery}”.`
+                  )}
                 </div>
               ) : (
                 filteredCategories.map((cat) => {
@@ -434,12 +448,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeCategory === 'geral' && (
               <div className="space-y-6">
                 <section>
-                  <SectionHeading title="Interface e Aparência" />
+                  <SectionHeading title={pick('Interface e Aparência', 'Interface & Appearance')} />
                   <div className="space-y-2">
                     <FieldRow
-                      label="Idioma da interface"
+                      label={pick('Idioma da interface', 'Interface Language')}
                       htmlFor="opt-ui-locale"
-                      hint="Altera os menus principais e botões de ação."
+                      hint={pick('Altera os menus principais e botões de ação.', 'Switches menus, toolbars, panels, and dialog labels.')}
                     >
                       <select
                         id="opt-ui-locale"
@@ -450,15 +464,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value="pt">Português (pt-PT)</option>
+                        <option value="pt">{pick('Português (pt-PT)', 'Portuguese (pt-PT)')}</option>
                         <option value="en">English (en)</option>
                       </select>
                     </FieldRow>
 
                     <FieldRow
-                      label="Esquema de cores (Tema)"
+                      label={pick('Esquema de cores (Tema)', 'Color Theme')}
                       htmlFor="opt-theme"
-                      hint="Cinza Suave reduz o brilho em sessões prolongadas."
+                      hint={pick('Cinza Suave reduz o brilho em sessões prolongadas.', 'Soft Gray reduces glare during long writing sessions.')}
                     >
                       <select
                         id="opt-theme"
@@ -469,20 +483,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value="light">Claro (Papel clássico)</option>
-                        <option value="soft-gray">Cinza Suave (Anti-reflexo)</option>
-                        <option value="dark">Escuro (Noturno)</option>
-                        <option value="high-contrast">Alto Contraste (Acessibilidade AAA)</option>
-                        <option value="auto">Automático (Seguir sistema)</option>
+                        <option value="light">{pick('Claro (Papel clássico)', 'Light (Classic Paper)')}</option>
+                        <option value="soft-gray">{pick('Cinza Suave (Anti-reflexo)', 'Soft Gray (Anti-glare)')}</option>
+                        <option value="dark">{pick('Escuro (Noturno)', 'Dark (Night)')}</option>
+                        <option value="high-contrast">{pick('Alto Contraste (Acessibilidade AAA)', 'High Contrast (AAA Accessibility)')}</option>
+                        <option value="auto">{pick('Automático (Seguir sistema)', 'Auto (Follow system)')}</option>
                       </select>
                     </FieldRow>
                   </div>
                 </section>
 
                 <section>
-                  <SectionHeading title="Escrita, Língua e Modo de Trabalho" />
+                  <SectionHeading title={pick('Escrita, Língua e Modo de Trabalho', 'Writing, Language & Work Mode')} />
                   <div className="space-y-2">
-                    <FieldRow label="Variante linguística" htmlFor="opt-lang">
+                    <FieldRow label={pick('Variante linguística', 'Manuscript Language Variant')} htmlFor="opt-lang">
                       <select
                         id="opt-lang"
                         value={draft.language}
@@ -495,16 +509,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value="pt-PT">Português Europeu (pt-PT)</option>
-                        <option value="pt-BR">Português do Brasil (pt-BR)</option>
-                        <option value="en">Inglês Académico (en)</option>
+                        <option value="pt-PT">{pick('Português Europeu (pt-PT)', 'European Portuguese (pt-PT)')}</option>
+                        <option value="pt-BR">{pick('Português do Brasil (pt-BR)', 'Brazilian Portuguese (pt-BR)')}</option>
+                        <option value="en">{pick('Inglês Académico (en)', 'Academic English (en)')}</option>
                       </select>
                     </FieldRow>
 
                     <FieldRow
-                      label="Acordo Ortográfico (pt-PT)"
+                      label={pick('Acordo Ortográfico (pt-PT)', 'Portuguese Orthography (pt-PT)')}
                       htmlFor="opt-orthography"
-                      hint="Orientação do corretor e verificação de consistência."
+                      hint={pick('Orientação do corretor e verificação de consistência.', 'Guides spelling and consistency checks for Portuguese drafts.')}
                     >
                       <select
                         id="opt-orthography"
@@ -518,14 +532,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value="ao90">AO90 (ex.: ação, ótimo, projeto)</option>
-                        <option value="pre-ao90">Pré-AO90 (ex.: acção, óptimo, projecto)</option>
+                        <option value="ao90">{pick('AO90 (ex.: ação, ótimo, projeto)', 'AO90 (e.g., ação, ótimo, projeto)')}</option>
+                        <option value="pre-ao90">{pick('Pré-AO90 (ex.: acção, óptimo, projecto)', 'Pre-AO90 (e.g., acção, óptimo, projecto)')}</option>
                       </select>
                     </FieldRow>
 
                     <FieldRow
-                      label="Modo do documento"
-                      hint="Escolhido ao criar o ficheiro; fixo durante a edição."
+                      label={pick('Modo do documento', 'Document Work Mode')}
+                      hint={pick('Escolhido ao criar o ficheiro; fixo durante a edição.', 'Selected on file creation; fixed during editing.')}
                     >
                       <div
                         id="opt-workmode"
@@ -534,7 +548,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       >
                         <Lock className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
                         <span className="truncate font-medium text-[var(--text-ink)]">
-                          {DEFAULT_WORK_MODES.find((m) => m.id === draft.workMode)?.name || draft.workMode}
+                          {(() => {
+                            const wm = DEFAULT_WORK_MODES.find((m) => m.id === draft.workMode);
+                            return wm
+                              ? getLocalizedWorkMode(effectiveLocale, wm.id, wm).name
+                              : draft.workMode;
+                          })()}
                         </span>
                       </div>
                     </FieldRow>
@@ -542,9 +561,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </section>
 
                 <section>
-                  <SectionHeading title="Identidade de Autoria (Personalizar cópia)" />
+                  <SectionHeading title={pick('Identidade de Autoria (Personalizar cópia)', 'Author Identity (Defaults)')} />
                   <div className="space-y-2">
-                    <FieldRow label="Nome do(a) autor(a)" htmlFor="opt-author">
+                    <FieldRow label={pick('Nome do(a) autor(a)', 'Default Author Name')} htmlFor="opt-author">
                       <input
                         id="opt-author"
                         type="text"
@@ -552,12 +571,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onChange={(e) =>
                           updateDraft((p) => ({ ...p, defaultAuthor: e.target.value }))
                         }
-                        placeholder="Ex.: Maria Silva"
+                        placeholder={pick('Ex.: Maria Silva', 'E.g., Maria Silva')}
                         className={inputCls}
                         style={controlStyle}
                       />
                     </FieldRow>
-                    <FieldRow label="Instituição padrão" htmlFor="opt-inst">
+                    <FieldRow label={pick('Instituição padrão', 'Default Institution')} htmlFor="opt-inst">
                       <input
                         id="opt-inst"
                         type="text"
@@ -565,7 +584,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onChange={(e) =>
                           updateDraft((p) => ({ ...p, defaultInstitution: e.target.value }))
                         }
-                        placeholder="Ex.: Universidade de Lisboa"
+                        placeholder={pick('Ex.: Universidade de Lisboa', 'E.g., University of Lisbon')}
                         className={inputCls}
                         style={controlStyle}
                       />
@@ -579,9 +598,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeCategory === 'visualizacao' && (
               <div className="space-y-6">
                 <section>
-                  <SectionHeading title="Vista do Documento e Zoom" />
+                  <SectionHeading title={pick('Vista do Documento e Zoom', 'Document View & Zoom')} />
                   <div className="space-y-2">
-                    <FieldRow label="Vista de exibição" htmlFor="opt-view">
+                    <FieldRow label={pick('Vista de exibição', 'Display View')} htmlFor="opt-view">
                       <select
                         id="opt-view"
                         value={currentDisplayKey}
@@ -589,17 +608,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value="editor">Folha de Edição (Escrita contínua)</option>
-                        <option value="split">Vista Dividida (Folha + Pré-visualização)</option>
-                        <option value="paged">Vista Paginada (Capa, margens e páginas)</option>
-                        <option value="markdown">Código Markdown & YAML</option>
+                        <option value="editor">{pick('Folha de Edição (Escrita contínua)', 'Editor Sheet (Continuous writing)')}</option>
+                        <option value="split">{pick('Vista Dividida (Folha + Pré-visualização)', 'Split View (Editor + Preview)')}</option>
+                        <option value="paged">{pick('Vista Paginada (Capa, margens e páginas)', 'Paged Preview (Cover, margins & pages)')}</option>
+                        <option value="markdown">{pick('Código Markdown & YAML', 'Markdown & YAML Source')}</option>
                       </select>
                     </FieldRow>
 
                     <FieldRow
-                      label="Nível de zoom da folha"
+                      label={pick('Nível de zoom da folha', 'Page Zoom Level')}
                       htmlFor="opt-zoom"
-                      hint="Também ajustável na barra de estado ou Ctrl+/Ctrl-."
+                      hint={pick('Também ajustável na barra de estado ou Ctrl+/Ctrl-.', 'Also adjustable from the status bar or Ctrl+/Ctrl-.')}
                     >
                       <div className="flex items-center gap-2.5 w-full sm:w-72">
                         <input
@@ -626,9 +645,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </section>
 
                 <section>
-                  <SectionHeading title="Tipografia e Dimensão da Folha de Edição" />
+                  <SectionHeading title={pick('Tipografia e Dimensão da Folha de Edição', 'Editor Sheet Typography & Dimensions')} />
                   <div className="space-y-2">
-                    <FieldRow label="Tipo de letra na edição" htmlFor="opt-font">
+                    <FieldRow label={pick('Tipo de letra na edição', 'Editor Font Family')} htmlFor="opt-font">
                       <select
                         id="opt-font"
                         value={draft.editorSettings.editorFontFamily}
@@ -646,7 +665,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </select>
                     </FieldRow>
 
-                    <FieldRow label="Tamanho da letra (px)" htmlFor="opt-fontsize">
+                    <FieldRow label={pick('Tamanho da letra (px)', 'Font Size (px)')} htmlFor="opt-fontsize">
                       <div className="flex items-center gap-2.5 w-full sm:w-72">
                         <input
                           id="opt-fontsize"
@@ -666,7 +685,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     </FieldRow>
 
-                    <FieldRow label="Espaçamento entre linhas" htmlFor="opt-lineheight">
+                    <FieldRow label={pick('Espaçamento entre linhas', 'Line Height')} htmlFor="opt-lineheight">
                       <div className="flex items-center gap-2.5 w-full sm:w-72">
                         <input
                           id="opt-lineheight"
@@ -686,7 +705,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     </FieldRow>
 
-                    <FieldRow label="Largura máxima da folha (px)" htmlFor="opt-maxwidth">
+                    <FieldRow label={pick('Largura máxima da folha (px)', 'Max Sheet Width (px)')} htmlFor="opt-maxwidth">
                       <div className="flex items-center gap-2.5 w-full sm:w-72">
                         <input
                           id="opt-maxwidth"
@@ -714,7 +733,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }}
                     >
                       <div className="text-[10.5px] text-[var(--text-subtle)] mb-1">
-                        Amostra tipográfica da folha contínua
+                        {pick('Amostra tipográfica da folha contínua', 'Continuous sheet typography preview')}
                       </div>
                       <p
                         style={{
@@ -723,19 +742,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           lineHeight: draft.editorSettings.editorLineHeight,
                         }}
                       >
-                        A clareza da estrutura sustenta o rigor da argumentação académica.
+                        {pick(
+                          'A clareza da estrutura sustenta o rigor da argumentação académica.',
+                          'Structural clarity underpins the rigor of scholarly argumentation.'
+                        )}
                       </p>
                     </div>
                   </div>
                 </section>
 
                 <section>
-                  <SectionHeading title="Equações e Frações" />
+                  <SectionHeading title={pick('Equações e Frações', 'Equations & Fractions')} />
                   <div className="space-y-2">
                     <FieldRow
-                      label="Tamanho padrão do numerador e denominador"
+                      label={pick('Tamanho padrão do numerador e denominador', 'Default Numerator & Denominator Size')}
                       htmlFor="opt-fraction-size"
-                      hint="Define se novas equações usam frações compactas ou com o mesmo tamanho dos números soltos."
+                      hint={pick(
+                        'Define se novas equações usam frações compactas ou com o mesmo tamanho dos números soltos.',
+                        'Controls whether new equations render compact fractions or match inline digit size (1:1).'
+                      )}
                     >
                       <select
                         id="opt-fraction-size"
@@ -748,8 +773,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value="reduced">Tamanho reduzido (compacto)</option>
-                        <option value="normal">Mesmo tamanho do número solto (1:1)</option>
+                        <option value="reduced">{pick('Tamanho reduzido (compacto)', 'Reduced size (compact)')}</option>
+                        <option value="normal">{pick('Mesmo tamanho do número solto (1:1)', 'Full digit size (1:1)')}</option>
                       </select>
                     </FieldRow>
 
@@ -761,7 +786,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }}
                     >
                       <span className="text-[11px] text-[var(--text-subtle)]">
-                        Pré-visualização comparativa (<code className="font-mono">2 + 1/3</code>):
+                        {pick('Pré-visualização comparativa', 'Comparative preview')} (<code className="font-mono">2 + 1/3</code>):
                       </span>
                       <div
                         className="font-serif text-lg flex items-center gap-1.5 px-3 py-1 rounded border"
@@ -799,42 +824,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </section>
 
                 <section>
-                  <SectionHeading title="Elementos Visíveis da Área de Trabalho" />
+                  <SectionHeading title={pick('Elementos Visíveis da Área de Trabalho', 'Visible Workspace Elements')} />
                   <div className="space-y-1.5">
                     <CheckRow
                       id="opt-numbered"
-                      label="Numerar automaticamente secções e subtítulos"
-                      hint="Exibe numeração hierárquica (1., 1.1.) na folha e na estrutura."
+                      label={pick('Numerar automaticamente secções e subtítulos', 'Auto-number sections and subheadings')}
+                      hint={pick('Exibe numeração hierárquica (1., 1.1.) na folha e na estrutura.', 'Displays hierarchical numbering (1., 1.1.) in the sheet and outline.')}
                       checked={draft.numberedSections}
                       onChange={(v) => updateDraft((p) => ({ ...p, numberedSections: v }))}
                     />
                     <CheckRow
                       id="opt-left-panel"
-                      label="Mostrar painel esquerdo (Estrutura e Ficheiros)"
+                      label={pick('Mostrar painel esquerdo (Estrutura e Ficheiros)', 'Show left panel (Outline & Files)')}
                       checked={draft.leftOpen}
                       onChange={(v) => updateDraft((p) => ({ ...p, leftOpen: v }))}
                     />
                     <CheckRow
                       id="opt-right-panel"
-                      label="Mostrar painel direito (Assistente Inteligente de Redação)"
+                      label={pick('Mostrar painel direito (Assistente Inteligente de Redação)', 'Show right panel (Writing Assistant)')}
                       checked={draft.rightOpen}
                       onChange={(v) => updateDraft((p) => ({ ...p, rightOpen: v }))}
                     />
                     <CheckRow
                       id="opt-focus"
-                      label="Ativar Modo Foco (destacar apenas a secção em edição)"
+                      label={pick('Ativar Modo Foco (destacar apenas a secção em edição)', 'Enable Focus Mode (highlight only active section)')}
                       checked={draft.focusMode}
                       onChange={(v) => updateDraft((p) => ({ ...p, focusMode: v }))}
                     />
                     <CheckRow
                       id="opt-zen"
-                      label="Ativar Modo Zen (ocultar barras e painéis laterais)"
+                      label={pick('Ativar Modo Zen (ocultar barras e painéis laterais)', 'Enable Zen Mode (hide toolbars and side panels)')}
                       checked={draft.zenMode}
                       onChange={(v) => updateDraft((p) => ({ ...p, zenMode: v }))}
                     />
                     <CheckRow
                       id="opt-status-metrics"
-                      label="Mostrar contagem de palavras, caracteres e tempo de leitura na barra de estado"
+                      label={pick(
+                        'Mostrar contagem de palavras, caracteres e tempo de leitura na barra de estado',
+                        'Show word count, characters, and reading time in the status bar'
+                      )}
                       checked={draft.editorSettings.showStatusMetrics}
                       onChange={(v) => updateEditor({ showStatusMetrics: v })}
                     />
@@ -847,19 +875,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeCategory === 'revisao' && (
               <div className="space-y-6">
                 <section>
-                  <SectionHeading title="Correção Ortográfica e Acordo" />
+                  <SectionHeading title={pick('Correção Ortográfica e Acordo', 'Spellchecking & Orthography')} />
                   <div className="space-y-1.5">
                     <CheckRow
                       id="opt-spellcheck"
-                      label="Verificar ortografia durante a digitação (corretor do navegador)"
-                      hint="Ativa ou desativa os sublinhados nativos do navegador na folha de edição."
+                      label={pick('Verificar ortografia durante a digitação (corretor do navegador)', 'Check spelling while typing (browser spellchecker)')}
+                      hint={pick('Ativa ou desativa os sublinhados nativos do navegador na folha de edição.', 'Toggles native browser spelling underlines in the editing sheet.')}
                       checked={draft.editorSettings.spellcheckEnabled}
                       onChange={(v) => updateEditor({ spellcheckEnabled: v })}
                     />
                     <CheckRow
                       id="opt-ortho-check"
-                      label="Auditar consistência do Acordo Ortográfico selecionado (AO90 / Pré-AO90)"
-                      hint="Deteta misturas de grafia (ex.: ação vs acção) no painel de revisão."
+                      label={pick(
+                        'Auditar consistência do Acordo Ortográfico selecionado (AO90 / Pré-AO90)',
+                        'Audit Portuguese orthography consistency (AO90 / Pre-AO90)'
+                      )}
+                      hint={pick('Deteta misturas de grafia (ex.: ação vs acção) no painel de revisão.', 'Detects mixed spelling conventions (e.g., ação vs acção) in diagnostics.')}
                       checked={draft.editorSettings.orthographyCheckEnabled}
                       onChange={(v) => updateEditor({ orthographyCheckEnabled: v })}
                     />
@@ -867,27 +898,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </section>
 
                 <section>
-                  <SectionHeading title="Assistente Inteligente e Estilo" />
+                  <SectionHeading title={pick('Assistente Inteligente e Estilo', 'Writing Assistant & Style')} />
                   <div className="space-y-2">
                     <CheckRow
                       id="opt-live-analysis"
-                      label="Analisar estrutura, coesão e normas redacionais em tempo real"
-                      hint="Executa a verificação de Cap. VII, Cap. XIV, pessoa do discurso e repetições."
+                      label={pick('Analisar estrutura, coesão e normas redacionais em tempo real', 'Analyze structure, cohesion, and style guidelines in real time')}
+                      hint={pick('Executa a verificação de Cap. VII, Cap. XIV, pessoa do discurso e repetições.', 'Runs structural, discourse register, and repetition checks continuously.')}
                       checked={draft.editorSettings.liveAnalysisEnabled}
                       onChange={(v) => updateEditor({ liveAnalysisEnabled: v })}
                     />
                     <CheckRow
                       id="opt-inline-highlights"
-                      label="Assinalar trechos com alertas diretamente no texto do editor"
-                      hint="Mostra sublinhados subtis sobre termos repetidos ou desvios detetados."
+                      label={pick('Assinalar trechos com alertas diretamente no texto do editor', 'Highlight flagged passages inline in the editor')}
+                      hint={pick('Mostra sublinhados subtis sobre termos repetidos ou desvios detetados.', 'Displays subtle underlines over repeated words or detected style issues.')}
                       checked={draft.editorSettings.inlineIssueHighlights}
                       onChange={(v) => updateEditor({ inlineIssueHighlights: v })}
                     />
 
                     <FieldRow
-                      label="Esquema retórico orientador ao vivo"
+                      label={pick('Esquema retórico orientador ao vivo', 'Live Rhetorical Scheme')}
                       htmlFor="opt-style"
-                      hint="Define o modelo argumentativo que guia o painel Ao Vivo."
+                      hint={pick('Define o modelo argumentativo que guia o painel Ao Vivo.', 'Sets the argumentative framework guiding the Live Coach panel.')}
                     >
                       <select
                         id="opt-style"
@@ -908,7 +939,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             {s.number} · {s.title}
                           </option>
                         ))}
-                        <option value="informativo">Artigo Informativo / Editorial</option>
+                        <option value="informativo">{pick('Artigo Informativo / Editorial', 'Informative / Editorial Article')}</option>
                       </select>
                     </FieldRow>
                   </div>
@@ -920,18 +951,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeCategory === 'guardar' && (
               <div className="space-y-6">
                 <section>
-                  <SectionHeading title="Gravação Automática de Rascunhos e Versões" />
+                  <SectionHeading title={pick('Gravação Automática de Rascunhos e Versões', 'Auto-Save Drafts & Version History')} />
                   <div className="space-y-2">
                     <CheckRow
                       id="opt-autosave"
-                      label="Guardar informações de recuperação automática localmente"
-                      hint="Mantém um rascunho de segurança no navegador enquanto escreve."
+                      label={pick('Guardar informações de recuperação automática localmente', 'Save automatic recovery drafts locally')}
+                      hint={pick('Mantém um rascunho de segurança no navegador enquanto escreve.', 'Keeps a safety draft in your browser storage as you write.')}
                       checked={draft.editorSettings.autosaveEnabled}
                       onChange={(v) => updateEditor({ autosaveEnabled: v })}
                     />
 
                     <FieldRow
-                      label="Intervalo de gravação automática (segundos)"
+                      label={pick('Intervalo de gravação automática (segundos)', 'Auto-save Interval (seconds)')}
                       htmlFor="opt-autosave-sec"
                     >
                       <select
@@ -944,16 +975,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={`${selectCls} disabled:opacity-45`}
                         style={controlStyle}
                       >
-                        <option value={1}>1 segundo (Imediato)</option>
-                        <option value={2}>2 segundos (Padrão)</option>
-                        <option value={5}>5 segundos</option>
-                        <option value={10}>10 segundos</option>
-                        <option value={30}>30 segundos</option>
+                        <option value={1}>{pick('1 segundo (Imediato)', '1 second (Immediate)')}</option>
+                        <option value={2}>{pick('2 segundos (Padrão)', '2 seconds (Default)')}</option>
+                        <option value={5}>{pick('5 segundos', '5 seconds')}</option>
+                        <option value={10}>{pick('10 segundos', '10 seconds')}</option>
+                        <option value={30}>{pick('30 segundos', '30 seconds')}</option>
                       </select>
                     </FieldRow>
 
                     <FieldRow
-                      label="Limite de versões no Histórico"
+                      label={pick('Limite de versões no Histórico', 'Version History Limit')}
                       htmlFor="opt-history-limit"
                     >
                       <select
@@ -965,15 +996,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value={10}>Últimas 10 versões</option>
-                        <option value={20}>Últimas 20 versões</option>
-                        <option value={30}>Últimas 30 versões</option>
-                        <option value={50}>Últimas 50 versões</option>
+                        <option value={10}>{pick('Últimas 10 versões', 'Last 10 versions')}</option>
+                        <option value={20}>{pick('Últimas 20 versões', 'Last 20 versions')}</option>
+                        <option value={30}>{pick('Últimas 30 versões', 'Last 30 versions')}</option>
+                        <option value={50}>{pick('Últimas 50 versões', 'Last 50 versions')}</option>
                       </select>
                     </FieldRow>
 
                     <FieldRow
-                      label="Formato padrão de exportação Markdown"
+                      label={pick('Formato padrão de exportação Markdown', 'Default Markdown Export Format')}
                       htmlFor="opt-output-format"
                     >
                       <select
@@ -985,26 +1016,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value="free">Artigo Livre (.md limpo)</option>
-                        <option value="jekyll">Jekyll Front Matter (YYYY-MM-DD-slug.md)</option>
+                        <option value="free">{pick('Artigo Livre (.md limpo)', 'Clean Article (.md)')}</option>
+                        <option value="jekyll">{pick('Jekyll Front Matter (YYYY-MM-DD-slug.md)', 'Jekyll Front Matter (YYYY-MM-DD-slug.md)')}</option>
                       </select>
                     </FieldRow>
                   </div>
                 </section>
 
                 <section>
-                  <SectionHeading title="Pasta Central de Documentos" />
+                  <SectionHeading title={pick('Pasta Central de Documentos', 'Central Documents Folder')} />
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
                     <div>
                       <div className="text-xs font-medium text-[var(--text-ink)]">
                         {hasCentralFolder
-                          ? 'Pasta local conectada via File System Access'
-                          : 'Armazenamento local do navegador (IndexedDB)'}
+                          ? pick('Pasta local conectada via File System Access', 'Local folder connected via File System Access')
+                          : pick('Armazenamento local do navegador (IndexedDB)', 'Local browser storage (IndexedDB)')}
                       </div>
                       <div className="text-[11px] text-[var(--text-subtle)] mt-0.5">
                         {fsSupported
-                          ? 'Pode vincular uma pasta do seu computador para guardar diretamente os ficheiros .md.'
-                          : 'O seu navegador atual utiliza armazenamento local seguro em IndexedDB.'}
+                          ? pick(
+                              'Pode vincular uma pasta do seu computador para guardar diretamente os ficheiros .md.',
+                              'You can link a folder on your computer to save .md files directly.'
+                            )
+                          : pick(
+                              'O seu navegador atual utiliza armazenamento local seguro em IndexedDB.',
+                              'Your current browser uses local IndexedDB storage.'
+                            )}
                       </div>
                     </div>
                     {fsSupported && (
@@ -1015,7 +1052,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         style={controlStyle}
                       >
                         <FolderOpen className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                        <span>Escolher pasta central…</span>
+                        <span>{pick('Escolher pasta central…', 'Choose central folder…')}</span>
                       </button>
                     )}
                   </div>
@@ -1027,10 +1064,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeCategory === 'academico' && (
               <div className="space-y-6">
                 <section>
-                  <SectionHeading title="Norma Institucional, Citações e Metodologia" />
+                  <SectionHeading title={pick('Norma Institucional, Citações e Metodologia', 'Institutional Standard, Citations & Methodology')} />
                   <div className="space-y-2">
                     <FieldRow
-                      label="Perfil institucional e formatação de página"
+                      label={pick('Perfil institucional e formatação de página', 'Institutional Profile & Page Layout')}
                       htmlFor="opt-profile"
                     >
                       <select
@@ -1056,7 +1093,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </select>
                     </FieldRow>
 
-                    <FieldRow label="Norma de citação e referências" htmlFor="opt-citation">
+                    <FieldRow label={pick('Norma de citação e referências', 'Citation & Reference Standard')} htmlFor="opt-citation">
                       <select
                         id="opt-citation"
                         value={draft.citationStyle}
@@ -1077,7 +1114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </select>
                     </FieldRow>
 
-                    <FieldRow label="Variante APA (Capa e Cabeçalho)" htmlFor="opt-apa-variant">
+                    <FieldRow label={pick('Variante APA (Capa e Cabeçalho)', 'APA Variant (Cover & Header)')} htmlFor="opt-apa-variant">
                       <select
                         id="opt-apa-variant"
                         value={draft.apaPaperVariant}
@@ -1090,15 +1127,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value="student">Estudante (Sem running head obrigatório)</option>
-                        <option value="professional">Profissional (Com running head e nota)</option>
+                        <option value="student">{pick('Estudante (Sem running head obrigatório)', 'Student (No required running head)')}</option>
+                        <option value="professional">{pick('Profissional (Com running head e nota)', 'Professional (With running head & author note)')}</option>
                       </select>
                     </FieldRow>
 
                     <FieldRow
-                      label="Tamanho de papel nos perfis APA (A4 vs Letter)"
+                      label={pick('Tamanho de papel nos perfis APA (A4 vs Letter)', 'APA Profile Paper Size (A4 vs Letter)')}
                       htmlFor="opt-apa-paper"
-                      hint="O manual APA (EUA) usa US Letter; em Portugal e Brasil recomenda-se A4 para impressão e depósito."
+                      hint={pick(
+                        'O manual APA (EUA) usa US Letter; em Portugal e Brasil recomenda-se A4 para impressão e depósito.',
+                        'US APA uses US Letter; European and Brazilian universities usually require A4.'
+                      )}
                     >
                       <select
                         id="opt-apa-paper"
@@ -1112,12 +1152,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        <option value="A4">A4 (21,0 × 29,7 cm — Europa / Brasil)</option>
-                        <option value="Letter">US Letter (21,59 × 27,94 cm — Padrão EUA APA)</option>
+                        <option value="A4">{pick('A4 (21,0 × 29,7 cm — Europa / Brasil)', 'A4 (21.0 × 29.7 cm — Europe / Brazil)')}</option>
+                        <option value="Letter">{pick('US Letter (21,59 × 27,94 cm — Padrão EUA APA)', 'US Letter (21.59 × 27.94 cm — US APA)')}</option>
                       </select>
                     </FieldRow>
 
-                    <FieldRow label="Desenho metodológico padrão" htmlFor="opt-methodology">
+                    <FieldRow label={pick('Desenho metodológico padrão', 'Default Research Methodology')} htmlFor="opt-methodology">
                       <select
                         id="opt-methodology"
                         value={draft.methodology}
@@ -1130,21 +1170,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        {DEFAULT_METHODOLOGIES.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name} ({m.reportingGuidelineName})
-                          </option>
-                        ))}
+                        {DEFAULT_METHODOLOGIES.map((m) => {
+                          const loc = getLocalizedMethodology(effectiveLocale, m.id, m);
+                          return (
+                            <option key={m.id} value={m.id}>
+                              {loc.name} ({m.reportingGuidelineName})
+                            </option>
+                          );
+                        })}
                       </select>
                     </FieldRow>
                   </div>
                 </section>
 
                 <section>
-                  <SectionHeading title="Personalização Avançada de Capa e Margens" />
+                  <SectionHeading title={pick('Personalização Avançada de Capa e Margens', 'Advanced Cover & Margin Customization')} />
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
                     <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                      Para configurar margens em cm, insígnias da capa, paginação romana/árabe ou criar perfis personalizados do zero, abra o gestor completo de Capa & Perfil.
+                      {pick(
+                        'Para configurar margens em cm, insígnias da capa, paginação romana/árabe ou criar perfis personalizados do zero, abra o gestor completo de Capa & Perfil.',
+                        'To configure margins in cm, cover insignia, Roman/Arabic front-matter numbering, or create custom profiles, open the Cover & Profile manager.'
+                      )}
                     </p>
                     <button
                       type="button"
@@ -1155,7 +1201,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
                       style={controlStyle}
                     >
-                      Abrir Capa & Perfil…
+                      {pick('Abrir Capa & Perfil…', 'Open Cover & Profile…')}
                     </button>
                   </div>
                 </section>
@@ -1166,63 +1212,82 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeCategory === 'avancado' && (
               <div className="space-y-6">
                 <section>
-                  <SectionHeading title="Área de Trabalho e Manutenção" />
+                  <SectionHeading title={pick('Área de Trabalho e Manutenção', 'Workspace & Maintenance')} />
                   <div className="space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1">
                       <div>
                         <div className="text-xs font-medium text-[var(--text-ink)]">
-                          Repor largura dos painéis laterais
+                          {pick('Repor largura dos painéis laterais', 'Reset side panel widths')}
                         </div>
                         <div className="text-[11px] text-[var(--text-subtle)]">
-                          Restaura os painéis Estrutura (276px) e Assistente (360px) após redimensionamentos manuais.
+                          {pick(
+                            'Restaura os painéis Estrutura (276px) e Assistente (360px) após redimensionamentos manuais.',
+                            'Restores the Outline (276px) and Assistant (360px) panels after manual resizing.'
+                          )}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => {
                           onResetPanelWidths();
-                          setInlineMsg('Largura dos painéis reposta para 276px / 360px.');
+                          setInlineMsg(
+                            pick(
+                              'Largura dos painéis reposta para 276px / 360px.',
+                              'Side panel widths reset to 276px / 360px.'
+                            )
+                          );
                         }}
                         className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
                         style={controlStyle}
                       >
-                        Repor painéis
+                        {pick('Repor painéis', 'Reset panels')}
                       </button>
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1">
                       <div>
                         <div className="text-xs font-medium text-[var(--text-ink)]">
-                          Limpar rascunho de recuperação automática
+                          {pick('Limpar rascunho de recuperação automática', 'Clear auto-recovery draft')}
                         </div>
                         <div className="text-[11px] text-[var(--text-subtle)]">
-                          Remove a cópia temporária de recuperação guardada no armazenamento local.
+                          {pick(
+                            'Remove a cópia temporária de recuperação guardada no armazenamento local.',
+                            'Removes the temporary recovery snapshot saved in local storage.'
+                          )}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => {
                           onClearAutosaveDraft();
-                          setInlineMsg('Rascunho automático temporário removido.');
+                          setInlineMsg(
+                            pick(
+                              'Rascunho automático temporário removido.',
+                              'Temporary auto-recovery draft cleared.'
+                            )
+                          );
                         }}
                         className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
                         style={controlStyle}
                       >
-                        Limpar rascunho
+                        {pick('Limpar rascunho', 'Clear draft')}
                       </button>
                     </div>
                   </div>
                 </section>
 
                 <section>
-                  <SectionHeading title="Reposição Global de Configurações" />
+                  <SectionHeading title={pick('Reposição Global de Configurações', 'Global Settings Reset')} />
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
                     <div>
                       <div className="text-xs font-medium text-[var(--text-ink)]">
-                        Restaurar todas as opções de fábrica do Scriptorium
+                        {pick('Restaurar todas as opções de fábrica do Scriptorium', 'Restore all Scriptorium factory defaults')}
                       </div>
                       <div className="text-[11px] text-[var(--text-subtle)]">
-                        Repõe tema, zoom, tipografia, revisão e preferências de gravação sem apagar os seus documentos.
+                        {pick(
+                          'Repõe tema, zoom, tipografia, revisão e preferências de gravação sem apagar os seus documentos.',
+                          'Resets theme, zoom, typography, proofing, and save preferences without deleting your documents.'
+                        )}
                       </div>
                     </div>
 
@@ -1236,7 +1301,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           color: 'var(--danger-ink)',
                         }}
                       >
-                        Repor tudo…
+                        {pick('Repor tudo…', 'Reset all…')}
                       </button>
                     ) : (
                       <div className="flex items-center gap-2 shrink-0">
@@ -1246,14 +1311,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           className="px-2.5 py-1.5 rounded border text-xs cursor-pointer"
                           style={controlStyle}
                         >
-                          Cancelar
+                          {pick('Cancelar', 'Cancel')}
                         </button>
                         <button
                           type="button"
                           onClick={() => {
                             onFactoryReset();
                             setConfirmResetAll(false);
-                            setInlineMsg('Todas as configurações foram restauradas para os valores de fábrica.');
+                            setInlineMsg(
+                              pick(
+                                'Todas as configurações foram restauradas para os valores de fábrica.',
+                                'All settings restored to factory defaults.'
+                              )
+                            );
                           }}
                           className="px-3 py-1.5 rounded text-xs font-semibold cursor-pointer"
                           style={{
@@ -1261,7 +1331,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             color: '#FFFFFF',
                           }}
                         >
-                          Confirmar reposição
+                          {pick('Confirmar reposição', 'Confirm reset')}
                         </button>
                       </div>
                     )}
@@ -1304,7 +1374,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 style={controlStyle}
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Repor secção</span>
+                <span>{pick('Repor secção', 'Reset section')}</span>
               </button>
             )}
           </div>
@@ -1315,13 +1385,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               onClick={() => {
                 onApply(draft, false);
                 setDirtyLocal(false);
-                setInlineMsg('Configurações aplicadas.');
+                setInlineMsg(pick('Configurações aplicadas.', 'Settings applied.'));
               }}
               disabled={!dirtyLocal}
               className="px-3.5 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-45"
               style={controlStyle}
             >
-              Aplicar
+              {pick('Aplicar', 'Apply')}
             </button>
             <button
               type="button"
@@ -1329,7 +1399,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="px-3.5 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
               style={controlStyle}
             >
-              Cancelar
+              {pick('Cancelar', 'Cancel')}
             </button>
             <button
               type="button"

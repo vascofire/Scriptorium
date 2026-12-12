@@ -90,26 +90,31 @@ const FUNCTIONS = new Set([
 
 export const CHART_COLOR_PALETTES: Record<
   ChartColorPaletteId,
-  { label: string; colors: string[] }
+  { label: string; labelEn: string; colors: string[] }
 > = {
   editorial: {
     label: 'Editorial Clássico',
+    labelEn: 'Classic Editorial',
     colors: ['#1D4ED8', '#B45309', '#0F766E', '#7C3AED', '#BE123C', '#0369A1', '#4D7C0F'],
   },
   'okabe-ito': {
     label: 'Okabe-Ito (Daltonismo)',
+    labelEn: 'Okabe-Ito (Colorblind-safe)',
     colors: ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#D55E00', '#56B4E9', '#F0E442'],
   },
   ocean: {
     label: 'Oceano Académico',
+    labelEn: 'Academic Ocean',
     colors: ['#0F4C81', '#1D70B8', '#3B9AB2', '#78B7C5', '#0D9488', '#1E3A8A', '#60A5FA'],
   },
   earth: {
     label: 'Terracota & Sálvia',
+    labelEn: 'Terracotta & Sage',
     colors: ['#9A3412', '#C2410C', '#D97706', '#3F6212', '#115E59', '#78350F', '#84CC16'],
   },
   grayscale: {
     label: 'Escala de Cinzentos (P&B)',
+    labelEn: 'Grayscale (B&W)',
     colors: ['#0F172A', '#334155', '#475569', '#64748B', '#94A3B8', '#CBD5E1', '#1E293B'],
   },
 };
@@ -2688,39 +2693,75 @@ export function parseTabularCsvToChartData(
   return { categories, dataSeries };
 }
 
-export function createDefaultChartSpec(kind: ChartKind = 'cartesian'): ChartBuilderSpec {
+export function createDefaultChartSpec(
+  kind: ChartKind = 'cartesian',
+  locale: 'pt' | 'en' = 'pt'
+): ChartBuilderSpec {
+  const en = locale === 'en';
   const defaultTitle =
     kind === 'cartesian'
-      ? 'Gráfico da Função Quadrática e Linear'
+      ? en
+        ? 'Quadratic and Linear Function Plot'
+        : 'Gráfico da Função Quadrática e Linear'
       : kind === 'number-line'
-      ? 'Intervalo na Reta Real'
+      ? en
+        ? 'Interval on the Real Line'
+        : 'Intervalo na Reta Real'
       : kind === 'line'
-      ? 'Evolução Longitudinal dos Indicadores'
+      ? en
+        ? 'Longitudinal Indicator Trend'
+        : 'Evolução Longitudinal dos Indicadores'
       : kind === 'bar'
-      ? 'Comparação por Categoria / Grupo'
+      ? en
+        ? 'Comparison by Category / Group'
+        : 'Comparação por Categoria / Grupo'
       : kind === 'pie'
-      ? 'Distribuição Percentual por Categoria'
+      ? en
+        ? 'Percentage Breakdown by Category'
+        : 'Distribuição Percentual por Categoria'
       : kind === 'fractions'
-      ? 'Representação Gráfica de Fração'
+      ? en
+        ? 'Graphical Fraction Representation'
+        : 'Representação Gráfica de Fração'
       : kind === 'sets'
-      ? 'Diagrama de Venn e Operações de Conjuntos'
+      ? en
+        ? 'Venn Diagram & Set Operations'
+        : 'Diagrama de Venn e Operações de Conjuntos'
+      : en
+      ? 'Scatter Plot (X vs. Y)'
       : 'Dispersão entre Variáveis X e Y';
 
   const defaultCaption =
     kind === 'cartesian'
-      ? 'Representação cartesiana de f(x) e g(x)'
+      ? en
+        ? 'Cartesian representation of f(x) and g(x)'
+        : 'Representação cartesiana de f(x) e g(x)'
       : kind === 'number-line'
-      ? 'Representação geométrica de intervalos em ℝ'
+      ? en
+        ? 'Geometric representation of intervals in ℝ'
+        : 'Representação geométrica de intervalos em ℝ'
       : kind === 'line'
-      ? 'Série temporal de indicadores observados'
+      ? en
+        ? 'Time series of observed indicators'
+        : 'Série temporal de indicadores observados'
       : kind === 'bar'
-      ? 'Distribuição comparativa entre grupos analisados'
+      ? en
+        ? 'Comparative distribution across analyzed groups'
+        : 'Distribuição comparativa entre grupos analisados'
       : kind === 'pie'
-      ? 'Composição proporcional da amostra analisada'
+      ? en
+        ? 'Proportional composition of the analyzed sample'
+        : 'Composição proporcional da amostra analisada'
       : kind === 'fractions'
-      ? 'Modelo visual de fração própria ou imprópria'
+      ? en
+        ? 'Visual model of proper or improper fraction'
+        : 'Modelo visual de fração própria ou imprópria'
       : kind === 'sets'
-      ? 'Representação de conjuntos e operações em diagrama de Venn'
+      ? en
+        ? 'Representation of sets and operations in a Venn diagram'
+        : 'Representação de conjuntos e operações em diagrama de Venn'
+      : en
+      ? 'Scatter diagram with linear trendline'
       : 'Diagrama de dispersão com tendência linear';
 
   const pal = CHART_COLOR_PALETTES.editorial.colors;
@@ -2730,7 +2771,7 @@ export function createDefaultChartSpec(kind: ChartKind = 'cartesian'): ChartBuil
     figureId: `fig-${Date.now().toString(36)}`,
     title: defaultTitle,
     caption: defaultCaption,
-    sourceNote: 'Elaboração própria',
+    sourceNote: en ? 'Own elaboration' : 'Elaboração própria',
     widthPx: 640,
     heightPx: kind === 'number-line' ? 210 : kind === 'fractions' ? 300 : 390,
     chartZoom: 1,
@@ -2761,8 +2802,30 @@ export function createDefaultChartSpec(kind: ChartKind = 'cartesian'): ChartBuil
     yMax: 8,
     xStep: 1,
     yStep: 1,
-    xLabel: kind === 'line' ? 'Período' : kind === 'bar' ? 'Categorias' : kind === 'scatter' ? 'Variável X' : 'x',
-    yLabel: kind === 'scatter' ? 'Variável Y' : kind === 'cartesian' ? 'f(x)' : 'Valor',
+    xLabel:
+      kind === 'line'
+        ? en
+          ? 'Period'
+          : 'Período'
+        : kind === 'bar'
+        ? en
+          ? 'Categories'
+          : 'Categorias'
+        : kind === 'scatter'
+        ? en
+          ? 'Variable X'
+          : 'Variável X'
+        : 'x',
+    yLabel:
+      kind === 'scatter'
+        ? en
+          ? 'Variable Y'
+          : 'Variável Y'
+        : kind === 'cartesian'
+        ? 'f(x)'
+        : en
+        ? 'Value'
+        : 'Valor',
     functions: [
       { id: 'fn-1', expression: '0.5*x^2 - 1', label: 'f(x) = 0.5x² - 1', color: pal[0], strokeWidth: 2.3 },
       { id: 'fn-2', expression: 'x + 1', label: 'g(x) = x + 1', color: pal[1], strokeWidth: 2, dashed: true },
@@ -2777,7 +2840,7 @@ export function createDefaultChartSpec(kind: ChartKind = 'cartesian'): ChartBuil
         ? [
             {
               id: 'ser-1',
-              label: 'Amostra observada',
+              label: en ? 'Observed sample' : 'Amostra observada',
               color: pal[0],
               values: [],
               xyPoints: [
@@ -2793,14 +2856,14 @@ export function createDefaultChartSpec(kind: ChartKind = 'cartesian'): ChartBuil
         : [
             {
               id: 'ser-1',
-              label: 'Grupo Experimental',
+              label: en ? 'Experimental Group' : 'Grupo Experimental',
               color: pal[0],
               values: [42, 51, 63, 74, 82],
               strokeWidth: 2.5,
             },
             {
               id: 'ser-2',
-              label: 'Grupo Controlo',
+              label: en ? 'Control Group' : 'Grupo Controlo',
               color: pal[1],
               values: [40, 44, 48, 52, 55],
               dashed: true,
@@ -2808,10 +2871,10 @@ export function createDefaultChartSpec(kind: ChartKind = 'cartesian'): ChartBuil
             },
           ],
     pieSlices: [
-      { id: 'sl-1', label: 'Ensino Superior', value: 42, color: pal[0] },
-      { id: 'sl-2', label: 'Investigação Aplicada', value: 28, color: pal[1] },
-      { id: 'sl-3', label: 'Formação Contínua', value: 18, color: pal[2] },
-      { id: 'sl-4', label: 'Extensão Comunitária', value: 12, color: pal[3] },
+      { id: 'sl-1', label: en ? 'Higher Education' : 'Ensino Superior', value: 42, color: pal[0] },
+      { id: 'sl-2', label: en ? 'Applied Research' : 'Investigação Aplicada', value: 28, color: pal[1] },
+      { id: 'sl-3', label: en ? 'Continuing Education' : 'Formação Contínua', value: 18, color: pal[2] },
+      { id: 'sl-4', label: en ? 'Community Outreach' : 'Extensão Comunitária', value: 12, color: pal[3] },
     ],
     pieDeclaredTotal: 100,
     donutInnerRatio: 0,
@@ -2824,7 +2887,7 @@ export function createDefaultChartSpec(kind: ChartKind = 'cartesian'): ChartBuil
     pieStrokeWidth: 2,
     pieExplodeDistance: 14,
     donutCenterTitle: '100%',
-    donutCenterSubtitle: 'Amostra',
+    donutCenterSubtitle: en ? 'Sample' : 'Amostra',
     lineSmooth: false,
     lineAreaFill: false,
     linePointShape: 'circle',

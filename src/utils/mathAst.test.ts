@@ -220,6 +220,10 @@ test('Breadcrumb, findNextEmptySlotCursor, and exitCurrentStructure aid click-ba
   assert.equal(crumbs[0].label, 'Equação');
   assert.equal(crumbs[1].label, 'Fração › Denominador');
 
+  const crumbsEn = getCursorBreadcrumb(ast, firstEmpty, 'en');
+  assert.equal(crumbsEn[0].label, 'Equation');
+  assert.equal(crumbsEn[1].label, 'Fraction › Denominator');
+
   const secondEmpty = findNextEmptySlotCursor(ast, firstEmpty);
   assert.ok(secondEmpty);
   assert.equal(secondEmpty.path[0].slot, 'body');

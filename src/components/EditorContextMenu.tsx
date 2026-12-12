@@ -19,6 +19,7 @@ import {
   Table,
   Underline,
 } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 
 export interface ContextMenuState {
   x: number;
@@ -68,6 +69,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
   onOpenInsertLink,
   onAnalyzeParagraph,
 }) => {
+  const { pick } = useUiLocale();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -111,7 +113,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       ref={ref}
       id="editorContextMenu"
       role="menu"
-      aria-label="Menu contextual do editor"
+      aria-label={pick('Menu contextual do editor', 'Editor context menu')}
       className="fixed z-50 rounded-md border py-1.5 shadow-xl select-none"
       style={{
         left: `${left}px`,
@@ -125,21 +127,21 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       <button type="button" role="menuitem" onClick={() => runAndClose(onCut)} className={itemBtn}>
         <span className="flex items-center gap-2">
           <Scissors className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-          <span>Cortar</span>
+          <span>{pick('Cortar', 'Cut')}</span>
         </span>
         <span className="font-code text-[10px] text-[var(--text-subtle)]">Ctrl+X</span>
       </button>
       <button type="button" role="menuitem" onClick={() => runAndClose(onCopy)} className={itemBtn}>
         <span className="flex items-center gap-2">
           <Copy className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-          <span>Copiar</span>
+          <span>{pick('Copiar', 'Copy')}</span>
         </span>
         <span className="font-code text-[10px] text-[var(--text-subtle)]">Ctrl+C</span>
       </button>
       <button type="button" role="menuitem" onClick={() => runAndClose(onPaste)} className={itemBtn}>
         <span className="flex items-center gap-2">
           <Clipboard className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-          <span>Colar</span>
+          <span>{pick('Colar', 'Paste')}</span>
         </span>
         <span className="font-code text-[10px] text-[var(--text-subtle)]">Ctrl+V</span>
       </button>
@@ -150,7 +152,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
           <div className="my-1 border-t" style={{ borderColor: 'var(--border-hairline)' }} />
           <div className="px-3 py-1">
             <div className="text-[10.5px] font-semibold text-[var(--text-subtle)] mb-1">
-              Sinónimos para “{menu.wordAtCursor}”
+              {pick(`Sinónimos para “${menu.wordAtCursor}”`, `Synonyms for “${menu.wordAtCursor}”`)}
             </div>
             <div className="flex flex-wrap gap-1">
               {menu.synonyms.slice(0, 5).map((syn) => (
@@ -180,8 +182,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       <div className="px-2.5 py-1 flex items-center justify-between gap-1">
         <button
           type="button"
-          title="Negrito"
-          aria-label="Negrito"
+          title={pick('Negrito', 'Bold')}
+          aria-label={pick('Negrito', 'Bold')}
           onClick={() => runAndClose(() => onExecCmd('bold'))}
           className="p-1.5 rounded hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer"
         >
@@ -189,8 +191,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         </button>
         <button
           type="button"
-          title="Itálico"
-          aria-label="Itálico"
+          title={pick('Itálico', 'Italic')}
+          aria-label={pick('Itálico', 'Italic')}
           onClick={() => runAndClose(() => onExecCmd('italic'))}
           className="p-1.5 rounded hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer"
         >
@@ -198,8 +200,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         </button>
         <button
           type="button"
-          title="Sublinhado"
-          aria-label="Sublinhado"
+          title={pick('Sublinhado', 'Underline')}
+          aria-label={pick('Sublinhado', 'Underline')}
           onClick={() => runAndClose(() => onExecCmd('underline'))}
           className="p-1.5 rounded hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer"
         >
@@ -207,8 +209,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         </button>
         <button
           type="button"
-          title="Código em linha"
-          aria-label="Código em linha"
+          title={pick('Código em linha', 'Inline code')}
+          aria-label={pick('Código em linha', 'Inline code')}
           onClick={() => runAndClose(onToggleInlineCode)}
           className="p-1.5 rounded hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer"
         >
@@ -216,8 +218,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         </button>
         <button
           type="button"
-          title="Citação"
-          aria-label="Citação"
+          title={pick('Citação', 'Blockquote')}
+          aria-label={pick('Citação', 'Blockquote')}
           onClick={() => runAndClose(() => onExecCmd('formatBlock', 'BLOCKQUOTE'))}
           className="p-1.5 rounded hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer"
         >
@@ -225,8 +227,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         </button>
         <button
           type="button"
-          title="Limpar formatação"
-          aria-label="Limpar formatação"
+          title={pick('Limpar formatação', 'Clear formatting')}
+          aria-label={pick('Limpar formatação', 'Clear formatting')}
           onClick={() => runAndClose(() => onExecCmd('removeFormat'))}
           className="p-1.5 rounded hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer"
         >
@@ -247,7 +249,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                 : 'border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
             }`}
           >
-            {tag === 'P' ? 'Texto' : tag}
+            {tag === 'P' ? pick('Texto', 'Text') : tag}
           </button>
         ))}
       </div>
@@ -258,13 +260,13 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       <button type="button" role="menuitem" onClick={() => runAndClose(onIndent)} className={itemBtn}>
         <span className="flex items-center gap-2">
           <IndentIncrease className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-          <span>Aumentar indentação</span>
+          <span>{pick('Aumentar indentação', 'Increase indent')}</span>
         </span>
       </button>
       <button type="button" role="menuitem" onClick={() => runAndClose(onOutdent)} className={itemBtn}>
         <span className="flex items-center gap-2">
           <IndentDecrease className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-          <span>Diminuir indentação</span>
+          <span>{pick('Diminuir indentação', 'Decrease indent')}</span>
         </span>
       </button>
 
@@ -279,7 +281,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       >
         <span className="flex items-center gap-2">
           <LinkIcon className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-          <span>Inserir ligação…</span>
+          <span>{pick('Inserir ligação…', 'Insert link…')}</span>
         </span>
         <span className="font-code text-[10px] text-[var(--text-subtle)]">Ctrl+K</span>
       </button>
@@ -291,7 +293,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       >
         <span className="flex items-center gap-2">
           <CheckSquare className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-          <span>Inserir lista de tarefas</span>
+          <span>{pick('Inserir lista de tarefas', 'Insert task checklist')}</span>
         </span>
       </button>
       <button
@@ -302,7 +304,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       >
         <span className="flex items-center gap-2">
           <Table className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-          <span>Inserir tabela…</span>
+          <span>{pick('Inserir tabela…', 'Insert table…')}</span>
         </span>
       </button>
       {onOpenTableCaption && (
@@ -314,7 +316,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         >
           <span className="flex items-center gap-2">
             <Captions className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-            <span>Legenda da tabela atual…</span>
+            <span>{pick('Legenda da tabela atual…', 'Current table caption…')}</span>
           </span>
         </button>
       )}
@@ -327,7 +329,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         >
           <span className="flex items-center gap-2">
             <Link2 className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-            <span>Inserir referência cruzada…</span>
+            <span>{pick('Inserir referência cruzada…', 'Insert cross-reference…')}</span>
           </span>
         </button>
       )}
@@ -339,7 +341,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       >
         <span className="flex items-center gap-2">
           <Code className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
-          <span>Inserir bloco de código…</span>
+          <span>{pick('Inserir bloco de código…', 'Insert code block…')}</span>
         </span>
       </button>
 
@@ -354,7 +356,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       >
         <span className="flex items-center gap-2 text-[var(--accent-ink)]">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Analisar parágrafo ao vivo</span>
+          <span>{pick('Analisar parágrafo ao vivo', 'Analyze paragraph live')}</span>
         </span>
       </button>
     </div>

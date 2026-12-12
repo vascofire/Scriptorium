@@ -11,6 +11,7 @@ import type {
 } from '../types/editor';
 import { parseImportedProfileJson } from '../utils/projectStorage';
 import { SourceTag } from './SourceTag';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 
 interface ProfileCoverModalProps {
   open: boolean;
@@ -43,6 +44,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
   onDeleteCustomProfile,
   onSaveAcademicMeta,
 }) => {
+  const { pick } = useUiLocale();
   const [tab, setTab] = useState<'perfil' | 'insignias' | 'paginacao' | 'metadados'>('perfil');
   const [draftProfile, setDraftProfile] = useState<InstitutionProfile>(activeProfile);
   const [draftMeta, setDraftMeta] = useState<AcademicMeta>(academicMeta);
@@ -89,7 +91,12 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
           templateDocxBase64: reader.result as string,
           templateDocxName: file.name,
         }));
-        setFeedback(`Template OOXML "${file.name}" anexado ao perfil.`);
+        setFeedback(
+          pick(
+            `Template OOXML "${file.name}" anexado ao perfil.`,
+            `OOXML template "${file.name}" attached to profile.`
+          )
+        );
       }
     };
     reader.readAsDataURL(file);
@@ -100,15 +107,17 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
     const cloned: InstitutionProfile = {
       ...base,
       id: `custom-${Date.now()}`,
-      name: fromZero ? 'Novo Perfil Institucional (Do Zero)' : `${base.shortName} (Personalizado)`,
-      shortName: fromZero ? 'Institucional' : `${base.shortName} Custom`,
+      name: fromZero
+        ? pick('Novo Perfil Institucional (Do Zero)', 'New Institutional Profile (From Scratch)')
+        : `${base.shortName} (${pick('Personalizado', 'Custom')})`,
+      shortName: fromZero ? pick('Institucional', 'Institutional') : `${base.shortName} Custom`,
       standardFamily: 'custom',
       isBuiltIn: false,
     };
     onSaveCustomProfile(cloned);
     onSelectProfile(cloned.id);
     setDraftProfile(cloned);
-    setFeedback('Perfil editável criado e selecionado!');
+    setFeedback(pick('Perfil editável criado e selecionado!', 'Editable profile created and selected!'));
   };
 
   const handleApplyAndSave = () => {
@@ -136,8 +145,8 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
         const customCopy: InstitutionProfile = {
           ...draftProfile,
           id: `custom-${Date.now()}`,
-          name: `${draftProfile.shortName} — Personalizado`,
-          shortName: `${draftProfile.shortName} (Meu)`,
+          name: `${draftProfile.shortName} — ${pick('Personalizado', 'Custom')}`,
+          shortName: `${draftProfile.shortName} (${pick('Meu', 'Mine')})`,
           isBuiltIn: false,
         };
         onSaveCustomProfile(customCopy);
@@ -167,7 +176,10 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Normas, Perfil Institucional, Insígnias e Capa"
+      aria-label={pick(
+        'Normas, Perfil Institucional, Insígnias e Capa',
+        'Standards, Institutional Profile, Insignia & Cover'
+      )}
     >
       <div
         className="w-full max-w-5xl rounded-xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
@@ -188,13 +200,16 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
           <div className="flex items-center gap-2">
             <Award className="w-4 h-4 text-[var(--accent-ink)]" />
             <h2 className="font-editorial-display text-base font-semibold">
-              Normas Académicas, Perfil Institucional, Insígnias & Capa
+              {pick(
+                'Normas Académicas, Perfil Institucional, Insígnias & Capa',
+                'Academic Standards, Institutional Profile, Insignia & Cover'
+              )}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar janela de perfil"
+            aria-label={pick('Fechar janela de perfil', 'Close profile modal')}
             className="p-1 rounded hover:bg-[var(--bg-surface)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -208,10 +223,10 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
         >
           {(
             [
-              ['perfil', '1. Norma & Perfis'],
-              ['insignias', '2. Capa & Insígnias'],
-              ['paginacao', '3. Margens, Tipografia & Paginação'],
-              ['metadados', '4. Dados Institucionais & Resumo'],
+              ['perfil', pick('1. Norma & Perfis', '1. Standard & Profiles')],
+              ['insignias', pick('2. Capa & Insígnias', '2. Cover & Insignia')],
+              ['paginacao', pick('3. Margens, Tipografia & Paginação', '3. Margins, Typography & Pagination')],
+              ['metadados', pick('4. Dados Institucionais & Resumo', '4. Institutional Data & Abstract')],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -242,9 +257,17 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-semibold text-sm">Escolha uma Norma Base ou Crie um Perfil Reutilizável</h3>
+                  <h3 className="font-semibold text-sm">
+                    {pick(
+                      'Escolha uma Norma Base ou Crie um Perfil Reutilizável',
+                      'Choose a Base Standard or Create a Reusable Profile'
+                    )}
+                  </h3>
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    APA 7.ª (atual) e APA 6.ª (legado) estão incluídas em prioridade, além de ABNT 2024/2011 e Norma Portuguesa (NP ISO 690:2024).
+                    {pick(
+                      'APA 7.ª (atual) e APA 6.ª (legado) estão incluídas em prioridade, além de ABNT 2024/2011 e Norma Portuguesa (NP ISO 690:2024).',
+                      'APA 7th (current) and APA 6th (legacy) are prioritized alongside ABNT 2024/2011 and Portuguese Standard (NP ISO 690:2024).'
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -254,7 +277,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     className="flex items-center gap-1 px-2.5 py-1.5 rounded border cursor-pointer hover:bg-[var(--bg-elevated)]"
                     style={{ borderColor: 'var(--border-hairline)' }}
                   >
-                    <Copy className="w-3.5 h-3.5" /> Clonar Atual
+                    <Copy className="w-3.5 h-3.5" /> {pick('Clonar Atual', 'Clone Current')}
                   </button>
                   <button
                     type="button"
@@ -262,7 +285,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     className="flex items-center gap-1 px-2.5 py-1.5 rounded border cursor-pointer hover:bg-[var(--bg-elevated)]"
                     style={{ borderColor: 'var(--border-hairline)' }}
                   >
-                    <Plus className="w-3.5 h-3.5" /> Novo do Zero
+                    <Plus className="w-3.5 h-3.5" /> {pick('Novo do Zero', 'New from Scratch')}
                   </button>
                   <button
                     type="button"
@@ -270,7 +293,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     className="flex items-center gap-1 px-2.5 py-1.5 rounded border cursor-pointer hover:bg-[var(--bg-elevated)]"
                     style={{ borderColor: 'var(--border-hairline)' }}
                   >
-                    <Download className="w-3.5 h-3.5" /> Exportar JSON
+                    <Download className="w-3.5 h-3.5" /> {pick('Exportar JSON', 'Export JSON')}
                   </button>
                   <button
                     type="button"
@@ -278,7 +301,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     className="flex items-center gap-1 px-2.5 py-1.5 rounded border cursor-pointer hover:bg-[var(--bg-elevated)]"
                     style={{ borderColor: 'var(--border-hairline)' }}
                   >
-                    <Upload className="w-3.5 h-3.5" /> Importar JSON
+                    <Upload className="w-3.5 h-3.5" /> {pick('Importar JSON', 'Import JSON')}
                   </button>
                   <input
                     ref={importJsonRef}
@@ -294,7 +317,9 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                           onSaveCustomProfile(parsed);
                           onSelectProfile(parsed.id);
                           setDraftProfile(parsed);
-                          setFeedback(`Perfil "${parsed.name}" importado!`);
+                          setFeedback(
+                            pick(`Perfil "${parsed.name}" importado!`, `Profile "${parsed.name}" imported!`)
+                          );
                         }
                       });
                     }}
@@ -338,7 +363,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                               onDeleteCustomProfile(prof.id);
                               if (draftProfile.id === prof.id) setDraftProfile(BUILT_IN_PROFILES[0]);
                             }}
-                            title="Eliminar perfil personalizado"
+                            title={pick('Eliminar perfil personalizado', 'Delete custom profile')}
                             className="p-0.5 text-[var(--danger-ink)] hover:opacity-80 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -347,13 +372,13 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       </div>
                       <div className="mt-1.5 text-[11px] text-[var(--text-muted)] space-y-0.5">
                         <div>
-                          Papel {effectivePaper} · Margens {prof.page.marginTopCm}/{prof.page.marginLeftCm}/{prof.page.marginBottomCm}/{prof.page.marginRightCm} cm
+                          {pick('Papel', 'Paper')} {effectivePaper} · {pick('Margens', 'Margins')} {prof.page.marginTopCm}/{prof.page.marginLeftCm}/{prof.page.marginBottomCm}/{prof.page.marginRightCm} cm
                         </div>
                         <div>
-                          {prof.typography.fontFamily} {prof.typography.fontSizePt}pt · Entrelinha {prof.typography.lineSpacing}
+                          {prof.typography.fontFamily} {prof.typography.fontSizePt}pt · {pick('Entrelinha', 'Line spacing')} {prof.typography.lineSpacing}
                         </div>
                         <div className="text-[10px] text-[var(--text-subtle)] truncate">
-                          <SourceTag src={prof.sourceRef} prefix="Fonte: " />
+                          <SourceTag src={prof.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
                         </div>
                       </div>
                     </div>
@@ -367,9 +392,14 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <div>
-                    <div className="font-medium">Papel nos perfis APA: A4 vs US Letter</div>
+                    <div className="font-medium">
+                      {pick('Papel nos perfis APA: A4 vs US Letter', 'APA profile paper size: A4 vs US Letter')}
+                    </div>
                     <div className="text-[11px] text-[var(--text-muted)]">
-                      A norma americana especifica Letter (21,59 × 27,94 cm); instituições lusófonas usam A4 (21,0 × 29,7 cm).
+                      {pick(
+                        'A norma americana especifica Letter (21,59 × 27,94 cm); instituições lusófonas usam A4 (21,0 × 29,7 cm).',
+                        'US APA specifies Letter (21.59 × 27.94 cm); European and Lusophone universities use A4 (21.0 × 29.7 cm).'
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -393,7 +423,9 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                             color: active ? '#FFFFFF' : 'var(--text-ink)',
                           }}
                         >
-                          {sz === 'A4' ? 'A4 (21 × 29,7 cm)' : 'Letter (EUA)'}
+                          {sz === 'A4'
+                            ? pick('A4 (21 × 29,7 cm)', 'A4 (21 × 29.7 cm)')
+                            : pick('Letter (EUA)', 'US Letter')}
                         </button>
                       );
                     })}
@@ -404,7 +436,9 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
               {!draftProfile.isBuiltIn && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
                   <div>
-                    <label className="block font-medium mb-1">Nome do Perfil Institucional</label>
+                    <label className="block font-medium mb-1">
+                      {pick('Nome do Perfil Institucional', 'Institutional Profile Name')}
+                    </label>
                     <input
                       type="text"
                       value={draftProfile.name}
@@ -414,7 +448,9 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-medium mb-1">Sigla / Nome Curto</label>
+                    <label className="block font-medium mb-1">
+                      {pick('Sigla / Nome Curto', 'Acronym / Short Name')}
+                    </label>
                     <input
                       type="text"
                       value={draftProfile.shortName}
@@ -429,11 +465,19 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
               {/* Optional Reference DOCX Template for OOXML Patcher */}
               <div className="p-3 rounded-lg border flex flex-wrap items-center justify-between gap-2" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
                 <div>
-                  <div className="font-medium">Template Word Institucional (.docx) — Opcional</div>
+                  <div className="font-medium">
+                    {pick('Template Word Institucional (.docx) — Opcional', 'Institutional Word Template (.docx) — Optional')}
+                  </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
                     {draftProfile.templateDocxName
-                      ? `Template ativo: ${draftProfile.templateDocxName} (será usado pelo Motor OpenXML Patcher)`
-                      : 'Pode anexar um modelo .docx da sua universidade com marcadores {{TITLE}}, {{AUTHOR}}, {{BODY}}.'}
+                      ? pick(
+                          `Template ativo: ${draftProfile.templateDocxName} (será usado pelo Motor OpenXML Patcher)`,
+                          `Active template: ${draftProfile.templateDocxName} (used by the OpenXML Patcher Engine)`
+                        )
+                      : pick(
+                          'Pode anexar um modelo .docx da sua universidade com marcadores {{TITLE}}, {{AUTHOR}}, {{BODY}}.',
+                          'Attach a university .docx template containing {{TITLE}}, {{AUTHOR}}, {{BODY}} placeholders.'
+                        )}
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -443,7 +487,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded border cursor-pointer"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                   >
-                    <FileUp className="w-3.5 h-3.5" /> Anexar .docx
+                    <FileUp className="w-3.5 h-3.5" /> {pick('Anexar .docx', 'Attach .docx')}
                   </button>
                   {draftProfile.templateDocxBase64 && (
                     <button
@@ -454,7 +498,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       className="px-2.5 py-1.5 rounded border text-[var(--danger-ink)] cursor-pointer"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     >
-                      Remover
+                      {pick('Remover', 'Remove')}
                     </button>
                   )}
                   <input
@@ -483,7 +527,10 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       })
                     }
                   />
-                  Incluir Capa Académica na Exportação & Vista Paginada
+                  {pick(
+                    'Incluir Capa Académica na Exportação & Vista Paginada',
+                    'Include Academic Cover in Export & Paged Preview'
+                  )}
                 </label>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -498,7 +545,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         })
                       }
                     />
-                    Incluir Resumo / Abstract
+                    {pick('Incluir Resumo / Abstract', 'Include Abstract')}
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
@@ -511,7 +558,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         })
                       }
                     />
-                    Incluir Sumário (Índice)
+                    {pick('Incluir Sumário (Índice)', 'Include Table of Contents')}
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
@@ -524,7 +571,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         })
                       }
                     />
-                    Folha de Aprovação
+                    {pick('Folha de Aprovação', 'Approval Sheet')}
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
@@ -537,20 +584,24 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         })
                       }
                     />
-                    Lista de Figuras / Tabelas
+                    {pick('Lista de Figuras / Tabelas', 'List of Figures / Tables')}
                   </label>
                 </div>
 
                 {/* Insignia Uploads */}
                 <div className="p-3 rounded-lg border space-y-3" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
-                  <div className="font-semibold">Insígnias Superiores (País e/ou Instituição)</div>
+                  <div className="font-semibold">
+                    {pick('Insígnias Superiores (País e/ou Instituição)', 'Top Insignia (Country and/or Institution)')}
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <div className="text-[11px] font-medium mb-1">Insígnia do País / República</div>
+                      <div className="text-[11px] font-medium mb-1">
+                        {pick('Insígnia do País / República', 'Country / Republic Emblem')}
+                      </div>
                       <div className="flex flex-wrap gap-1.5">
                         <label className="flex items-center gap-1 px-2 py-1 rounded border bg-[var(--bg-surface)] cursor-pointer text-[11px]" style={{ borderColor: 'var(--border-hairline)' }}>
-                          <ImagePlus className="w-3.5 h-3.5" /> Carregar
+                          <ImagePlus className="w-3.5 h-3.5" /> {pick('Carregar', 'Upload')}
                           <input
                             type="file"
                             accept="image/png,image/jpeg,image/svg+xml"
@@ -569,7 +620,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                           className="px-2 py-1 rounded border text-[11px] cursor-pointer"
                           style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                         >
-                          Usar Emblema Padrão
+                          {pick('Usar Emblema Padrão', 'Use Default Emblem')}
                         </button>
                         {draftProfile.cover.countryInsigniaDataUrl && (
                           <button
@@ -583,17 +634,19 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                             className="px-2 py-1 rounded border text-[11px] text-[var(--danger-ink)] cursor-pointer"
                             style={{ borderColor: 'var(--border-hairline)' }}
                           >
-                            Limpar
+                            {pick('Limpar', 'Clear')}
                           </button>
                         )}
                       </div>
                     </div>
 
                     <div>
-                      <div className="text-[11px] font-medium mb-1">Brasão / Logótipo da Instituição</div>
+                      <div className="text-[11px] font-medium mb-1">
+                        {pick('Brasão / Logótipo da Instituição', 'Institution Crest / Logo')}
+                      </div>
                       <div className="flex flex-wrap gap-1.5">
                         <label className="flex items-center gap-1 px-2 py-1 rounded border bg-[var(--bg-surface)] cursor-pointer text-[11px]" style={{ borderColor: 'var(--border-hairline)' }}>
-                          <ImagePlus className="w-3.5 h-3.5" /> Carregar
+                          <ImagePlus className="w-3.5 h-3.5" /> {pick('Carregar', 'Upload')}
                           <input
                             type="file"
                             accept="image/png,image/jpeg,image/svg+xml"
@@ -612,7 +665,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                           className="px-2 py-1 rounded border text-[11px] cursor-pointer"
                           style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                         >
-                          Usar Selo Padrão
+                          {pick('Usar Selo Padrão', 'Use Default Seal')}
                         </button>
                         {draftProfile.cover.institutionInsigniaDataUrl && (
                           <button
@@ -626,7 +679,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                             className="px-2 py-1 rounded border text-[11px] text-[var(--danger-ink)] cursor-pointer"
                             style={{ borderColor: 'var(--border-hairline)' }}
                           >
-                            Limpar
+                            {pick('Limpar', 'Clear')}
                           </button>
                         )}
                       </div>
@@ -635,7 +688,9 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-medium mb-1">Posição Relativa Superior</label>
+                      <label className="block text-[11px] font-medium mb-1">
+                        {pick('Posição Relativa Superior', 'Top Relative Placement')}
+                      </label>
                       <select
                         value={draftProfile.cover.insigniaLayout}
                         onChange={(e) =>
@@ -647,13 +702,21 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         className="w-full p-1.5 rounded border"
                         style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                       >
-                        <option value="stacked-center">Empilhadas ao Centro (País → Instituição)</option>
-                        <option value="split-top">Topo Dividido (País Esq. · Instituição Dir.)</option>
-                        <option value="left-header">Cabeçalho Esquerdo (Insígnia + Texto)</option>
+                        <option value="stacked-center">
+                          {pick('Empilhadas ao Centro (País → Instituição)', 'Stacked Center (Country → Institution)')}
+                        </option>
+                        <option value="split-top">
+                          {pick('Topo Dividido (País Esq. · Instituição Dir.)', 'Split Top (Country Left · Institution Right)')}
+                        </option>
+                        <option value="left-header">
+                          {pick('Cabeçalho Esquerdo (Insígnia + Texto)', 'Left Header (Crest + Text)')}
+                        </option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium mb-1">Altura das Insígnias (cm)</label>
+                      <label className="block text-[11px] font-medium mb-1">
+                        {pick('Altura das Insígnias (cm)', 'Insignia Height (cm)')}
+                      </label>
                       <input
                         type="number"
                         step="0.2"
@@ -695,20 +758,20 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         {draftProfile.cover.countryInsigniaDataUrl && (
                           <img
                             src={draftProfile.cover.countryInsigniaDataUrl}
-                            alt="Insígnia do País"
+                            alt={pick('Insígnia do País', 'Country Emblem')}
                             className="h-9 w-auto object-contain"
                           />
                         )}
                         {draftProfile.cover.institutionInsigniaDataUrl && (
                           <img
                             src={draftProfile.cover.institutionInsigniaDataUrl}
-                            alt="Insígnia Institucional"
+                            alt={pick('Insígnia Institucional', 'Institutional Crest')}
                             className="h-9 w-auto object-contain"
                           />
                         )}
                         {draftProfile.cover.insigniaLayout === 'left-header' && (
                           <div className="text-[9px] font-bold uppercase leading-tight">
-                            {draftMeta.institution || 'Instituição'}
+                            {draftMeta.institution || pick('Instituição', 'Institution')}
                           </div>
                         )}
                       </div>
@@ -716,7 +779,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
 
                     {draftProfile.cover.insigniaLayout !== 'left-header' && (
                       <div className="text-[10px] font-bold uppercase tracking-wide">
-                        {draftMeta.institution || 'UNIVERSIDADE DE EXEMPLO'}
+                        {draftMeta.institution || pick('UNIVERSIDADE DE EXEMPLO', 'SAMPLE UNIVERSITY')}
                         {draftMeta.faculty && (
                           <div className="font-normal text-[9px] mt-0.5 normal-case text-slate-600">
                             {draftMeta.faculty}
@@ -727,13 +790,15 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                   </div>
 
                   <div className="my-auto px-2">
-                    <div className="text-xs font-bold leading-snug">{docTitle || 'Título do Trabalho'}</div>
-                    <div className="text-[10px] text-slate-700 mt-3">{docAuthor || 'Autor(a)'}</div>
+                    <div className="text-xs font-bold leading-snug">{docTitle || pick('Título do Trabalho', 'Document Title')}</div>
+                    <div className="text-[10px] text-slate-700 mt-3">{docAuthor || pick('Autor(a)', 'Author')}</div>
                     {draftMeta.course && (
                       <div className="text-[9px] text-slate-500 mt-1">{draftMeta.course}</div>
                     )}
                     {draftMeta.advisor && (
-                      <div className="text-[9px] text-slate-500 mt-0.5">Orientação: {draftMeta.advisor}</div>
+                      <div className="text-[9px] text-slate-500 mt-0.5">
+                        {pick('Orientação:', 'Advisor:')} {draftMeta.advisor}
+                      </div>
                     )}
                   </div>
 
@@ -748,10 +813,12 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
           {tab === 'paginacao' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="p-3.5 rounded-lg border space-y-2.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
-                <div className="font-semibold">Dimensões da Página & Margens (cm)</div>
+                <div className="font-semibold">
+                  {pick('Dimensões da Página & Margens (cm)', 'Page Size & Margins (cm)')}
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block mb-1">Tamanho do Papel</label>
+                    <label className="block mb-1">{pick('Tamanho do Papel', 'Paper Size')}</label>
                     <select
                       value={draftProfile.page.size}
                       onChange={(e) =>
@@ -763,12 +830,12 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       className="w-full p-1.5 rounded border"
                       style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                     >
-                      <option value="A4">A4 (21,0 × 29,7 cm)</option>
-                      <option value="Letter">US Letter (21,59 × 27,94 cm — APA)</option>
+                      <option value="A4">{pick('A4 (21,0 × 29,7 cm)', 'A4 (21.0 × 29.7 cm)')}</option>
+                      <option value="Letter">{pick('US Letter (21,59 × 27,94 cm — APA)', 'US Letter (21.59 × 27.94 cm — APA)')}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block mb-1">Tipo de letra</label>
+                    <label className="block mb-1">{pick('Tipo de letra', 'Font Family')}</label>
                     <select
                       value={draftProfile.typography.fontFamily}
                       onChange={(e) =>
@@ -794,10 +861,10 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 <div className="grid grid-cols-4 gap-2">
                   {(
                     [
-                      ['marginTopCm', 'Superior'],
-                      ['marginBottomCm', 'Inferior'],
-                      ['marginLeftCm', 'Esquerda'],
-                      ['marginRightCm', 'Direita'],
+                      ['marginTopCm', pick('Superior', 'Top')],
+                      ['marginBottomCm', pick('Inferior', 'Bottom')],
+                      ['marginLeftCm', pick('Esquerda', 'Left')],
+                      ['marginRightCm', pick('Direita', 'Right')],
                     ] as const
                   ).map(([key, label]) => (
                     <div key={key}>
@@ -822,7 +889,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-[11px] mb-1">Corpo (pt)</label>
+                    <label className="block text-[11px] mb-1">{pick('Corpo (pt)', 'Body (pt)')}</label>
                     <input
                       type="number"
                       min="6"
@@ -840,7 +907,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">Entrelinha</label>
+                    <label className="block text-[11px] mb-1">{pick('Entrelinha', 'Line Spacing')}</label>
                     <select
                       value={draftProfile.typography.lineSpacing}
                       onChange={(e) =>
@@ -852,14 +919,14 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       className="w-full p-1.5 rounded border"
                       style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                     >
-                      <option value={1.0}>1.0 (Simples)</option>
+                      <option value={1.0}>{pick('1.0 (Simples)', '1.0 (Single)')}</option>
                       <option value={1.15}>1.15</option>
                       <option value={1.5}>1.5 (ABNT / NP)</option>
-                      <option value={2.0}>2.0 (Duplo — APA)</option>
+                      <option value={2.0}>{pick('2.0 (Duplo — APA)', '2.0 (Double — APA)')}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">Recuo 1.ª Linha (cm)</label>
+                    <label className="block text-[11px] mb-1">{pick('Recuo 1.ª Linha (cm)', '1st Line Indent (cm)')}</label>
                     <input
                       type="number"
                       step="0.05"
@@ -915,7 +982,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">Citação (pt)</label>
+                    <label className="block text-[11px] mb-1">{pick('Citação (pt)', 'Quote (pt)')}</label>
                     <input
                       type="number"
                       min="6"
@@ -933,7 +1000,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">Notas (pt)</label>
+                    <label className="block text-[11px] mb-1">{pick('Notas (pt)', 'Notes (pt)')}</label>
                     <input
                       type="number"
                       min="6"
@@ -954,10 +1021,14 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
               </div>
 
               <div className="p-3.5 rounded-lg border space-y-2.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
-                <div className="font-semibold">Paginação, Cabeçalhos Correntes & Quebras</div>
+                <div className="font-semibold">
+                  {pick('Paginação, Cabeçalhos Correntes & Quebras', 'Pagination, Running Heads & Breaks')}
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[11px] mb-1">Posição do N.º de Página</label>
+                    <label className="block text-[11px] mb-1">
+                      {pick('Posição do N.º de Página', 'Page Number Position')}
+                    </label>
                     <select
                       value={draftProfile.pagination.numberPosition}
                       onChange={(e) =>
@@ -969,13 +1040,15 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       className="w-full p-1.5 rounded border"
                       style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                     >
-                      <option value="top-right">Superior Direito (APA / ABNT)</option>
-                      <option value="bottom-right">Inferior Direito</option>
-                      <option value="bottom-center">Inferior Centrado</option>
+                      <option value="top-right">{pick('Superior Direito (APA / ABNT)', 'Top Right (APA / ABNT)')}</option>
+                      <option value="bottom-right">{pick('Inferior Direito', 'Bottom Right')}</option>
+                      <option value="bottom-center">{pick('Inferior Centrado', 'Bottom Center')}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">Numeração Pré-Textual</label>
+                    <label className="block text-[11px] mb-1">
+                      {pick('Numeração Pré-Textual', 'Front-Matter Numbering')}
+                    </label>
                     <select
                       value={draftProfile.pagination.preTextualNumbering}
                       onChange={(e) =>
@@ -987,15 +1060,17 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       className="w-full p-1.5 rounded border"
                       style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                     >
-                      <option value="arabic-continuous">Arábica Contínua (APA)</option>
-                      <option value="roman-lower">Romana Minúscula (i, ii, iii)</option>
-                      <option value="none">Oculta nos pré-textuais (ABNT)</option>
+                      <option value="arabic-continuous">{pick('Arábica Contínua (APA)', 'Continuous Arabic (APA)')}</option>
+                      <option value="roman-lower">{pick('Romana Minúscula (i, ii, iii)', 'Lowercase Roman (i, ii, iii)')}</option>
+                      <option value="none">{pick('Oculta nos pré-textuais (ABNT)', 'Hidden in front matter (ABNT)')}</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] mb-1">Cabeçalho Corrente (Running Head)</label>
+                  <label className="block text-[11px] mb-1">
+                    {pick('Cabeçalho Corrente (Running Head)', 'Running Head')}
+                  </label>
                   <select
                     value={draftProfile.pagination.runningHeadMode}
                     onChange={(e) =>
@@ -1007,10 +1082,10 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     className="w-full p-1.5 rounded border"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                   >
-                    <option value="none">Sem cabeçalho de texto (APA 7 Estudante / ABNT)</option>
-                    <option value="apa7-professional">TÍTULO ABREVIADO (APA 7 Profissional)</option>
-                    <option value="apa6-prefix">Running head: TÍTULO ABREVIADO (APA 6 Capa)</option>
-                    <option value="section-title">Título do Trabalho nas Páginas de Corpo</option>
+                    <option value="none">{pick('Sem cabeçalho de texto (APA 7 Estudante / ABNT)', 'No running header text (APA 7 Student / ABNT)')}</option>
+                    <option value="apa7-professional">{pick('TÍTULO ABREVIADO (APA 7 Profissional)', 'SHORTENED TITLE (APA 7 Professional)')}</option>
+                    <option value="apa6-prefix">{pick('Running head: TÍTULO ABREVIADO (APA 6 Capa)', 'Running head: SHORTENED TITLE (APA 6 Cover)')}</option>
+                    <option value="section-title">{pick('Título do Trabalho nas Páginas de Corpo', 'Document Title on Body Pages')}</option>
                   </select>
                 </div>
 
@@ -1026,7 +1101,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         })
                       }
                     />
-                    Mostrar número na página de Capa (exigido na APA 7)
+                    {pick('Mostrar número na página de Capa (exigido na APA 7)', 'Show page number on Cover page (required in APA 7)')}
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -1039,7 +1114,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         })
                       }
                     />
-                    Iniciar cada Título Principal (H1) em nova página
+                    {pick('Iniciar cada Título Principal (H1) em nova página', 'Start each Major Heading (H1) on a new page')}
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -1052,7 +1127,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         })
                       }
                     />
-                    Manter títulos ligados ao parágrafo seguinte (evitar títulos órfãos)
+                    {pick('Manter títulos ligados ao parágrafo seguinte (evitar títulos órfãos)', 'Keep headings attached to next paragraph (prevent orphan headings)')}
                   </label>
                 </div>
               </div>
@@ -1062,49 +1137,49 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
           {tab === 'metadados' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block font-medium mb-1">Instituição / Universidade</label>
+                <label className="block font-medium mb-1">{pick('Instituição / Universidade', 'Institution / University')}</label>
                 <input type="text" value={draftMeta.institution} onChange={(e) => setDraftMeta({ ...draftMeta, institution: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div>
-                <label className="block font-medium mb-1">Faculdade / Escola</label>
+                <label className="block font-medium mb-1">{pick('Faculdade / Escola', 'Faculty / School')}</label>
                 <input type="text" value={draftMeta.faculty} onChange={(e) => setDraftMeta({ ...draftMeta, faculty: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div>
-                <label className="block font-medium mb-1">Curso / Programa / Disciplina</label>
+                <label className="block font-medium mb-1">{pick('Curso / Programa / Disciplina', 'Degree / Program / Course')}</label>
                 <input type="text" value={draftMeta.course} onChange={(e) => setDraftMeta({ ...draftMeta, course: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div>
-                <label className="block font-medium mb-1">Orientador(a)</label>
+                <label className="block font-medium mb-1">{pick('Orientador(a)', 'Advisor / Supervisor')}</label>
                 <input type="text" value={draftMeta.advisor} onChange={(e) => setDraftMeta({ ...draftMeta, advisor: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block font-medium mb-1">Cidade</label>
+                  <label className="block font-medium mb-1">{pick('Cidade', 'City')}</label>
                   <input type="text" value={draftMeta.city} onChange={(e) => setDraftMeta({ ...draftMeta, city: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">País</label>
+                  <label className="block font-medium mb-1">{pick('País', 'Country')}</label>
                   <input type="text" value={draftMeta.country} onChange={(e) => setDraftMeta({ ...draftMeta, country: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">Ano</label>
+                  <label className="block font-medium mb-1">{pick('Ano', 'Year')}</label>
                   <input type="text" value={draftMeta.year} onChange={(e) => setDraftMeta({ ...draftMeta, year: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
                 </div>
               </div>
               <div>
-                <label className="block font-medium mb-1">Running Head (Título Abreviado ≤ 50 car.)</label>
+                <label className="block font-medium mb-1">{pick('Running Head (Título Abreviado ≤ 50 car.)', 'Running Head (Short Title ≤ 50 chars)')}</label>
                 <input type="text" maxLength={50} value={draftMeta.runningHeadShort} onChange={(e) => setDraftMeta({ ...draftMeta, runningHeadShort: e.target.value.toUpperCase() })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div className="md:col-span-2">
-                <label className="block font-medium mb-1">Palavras-chave (separadas por vírgula ou ponto e vírgula)</label>
+                <label className="block font-medium mb-1">{pick('Palavras-chave (separadas por vírgula ou ponto e vírgula)', 'Keywords (comma or semicolon separated)')}</label>
                 <input type="text" value={kwInput} onChange={(e) => setKwInput(e.target.value)} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div className="md:col-span-2">
-                <label className="block font-medium mb-1">Resumo (Português)</label>
+                <label className="block font-medium mb-1">{pick('Resumo (Português)', 'Abstract (Portuguese)')}</label>
                 <textarea rows={3} value={draftMeta.abstractPt} onChange={(e) => setDraftMeta({ ...draftMeta, abstractPt: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div className="md:col-span-2">
-                <label className="block font-medium mb-1">Abstract (English — opcional)</label>
+                <label className="block font-medium mb-1">{pick('Abstract (English — opcional)', 'Abstract (English — optional)')}</label>
                 <textarea rows={2} value={draftMeta.abstractEn} onChange={(e) => setDraftMeta({ ...draftMeta, abstractEn: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
               </div>
             </div>
@@ -1125,7 +1200,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
             className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
-            Cancelar
+            {pick('Cancelar', 'Cancel')}
           </button>
           <button
             type="button"
@@ -1133,7 +1208,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
             className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer"
             style={{ backgroundColor: 'var(--accent-ink)' }}
           >
-            Aplicar Norma & Perfil
+            {pick('Aplicar Norma & Perfil', 'Apply Standard & Profile')}
           </button>
         </div>
       </div>

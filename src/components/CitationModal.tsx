@@ -34,6 +34,7 @@ import {
   formatInlineCitation,
   makeCiteKey,
 } from '../utils/citations';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 
 interface CitationModalProps {
   open: boolean;
@@ -53,16 +54,6 @@ interface CitationModalProps {
   onChangeStyle: (style: CitationStyleId) => void;
 }
 
-const GROUP_LABELS: Record<
-  'periodicos' | 'livros' | 'academicas' | 'digitais-midia' | 'normas-tecnicas',
-  string
-> = {
-  periodicos: 'Periódicos e Imprensa',
-  livros: 'Livros e Obras de Referência',
-  academicas: 'Trabalhos Académicos e Relatórios',
-  'digitais-midia': 'Web, Entrevistas e Audiovisual',
-  'normas-tecnicas': 'Legislação, Patentes e Software',
-};
 
 function formatAuthorsForInput(authors: CslAuthor[]): string {
   return authors
@@ -105,6 +96,17 @@ export const CitationModal: React.FC<CitationModalProps> = ({
   onDeleteReference,
   onChangeStyle,
 }) => {
+  const { pick } = useUiLocale();
+  const groupLabels: Record<
+    'periodicos' | 'livros' | 'academicas' | 'digitais-midia' | 'normas-tecnicas',
+    string
+  > = {
+    periodicos: pick('Periódicos e Imprensa', 'Journals & Press'),
+    livros: pick('Livros e Obras de Referência', 'Books & Reference Works'),
+    academicas: pick('Trabalhos Académicos e Relatórios', 'Academic Works & Reports'),
+    'digitais-midia': pick('Web, Entrevistas e Audiovisual', 'Web, Interviews & Media'),
+    'normas-tecnicas': pick('Legislação, Patentes e Software', 'Legislation, Patents & Software'),
+  };
   const [tab, setTab] = useState<'inserir' | 'adicionar' | 'importar'>('inserir');
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<CslItemType | 'all'>('all');
@@ -281,10 +283,10 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
     if (editingRefId && onUpdateReference) {
       onUpdateReference(builtRef);
-      setStatusMsg(`Referência "@${builtRef.citeKey}" atualizada.`);
+      setStatusMsg(pick(`Referência "@${builtRef.citeKey}" atualizada.`, `Reference "@${builtRef.citeKey}" updated.`));
     } else {
       onAddReferences([builtRef]);
-      setStatusMsg(`Referência "@${builtRef.citeKey}" adicionada à biblioteca.`);
+      setStatusMsg(pick(`Referência "@${builtRef.citeKey}" adicionada à biblioteca.`, `Reference "@${builtRef.citeKey}" added to library.`));
     }
     resetFormFields();
     setTab('inserir');
@@ -334,10 +336,13 @@ export const CitationModal: React.FC<CitationModalProps> = ({
       };
       onAddReferences([uniqueRef]);
       setLookupInput('');
-      setStatusMsg(`Importada via ${sourceLabel}: @${uniqueRef.citeKey}`);
+      setStatusMsg(pick(`Importada via ${sourceLabel}: @${uniqueRef.citeKey}`, `Imported via ${sourceLabel}: @${uniqueRef.citeKey}`));
       setTab('inserir');
     } else {
-      setStatusMsg(`Não foi possível obter metadados online via ${sourceLabel} para "${clean}".`);
+      setStatusMsg(pick(
+        `Não foi possível obter metadados online via ${sourceLabel} para "${clean}".`,
+        `Could not fetch online metadata via ${sourceLabel} for "${clean}".`
+      ));
     }
   };
 
@@ -364,7 +369,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
         return;
       }
       if (res.refs.length === 0) {
-        setStatusMsg('A biblioteca ou coleção Zotero não devolveu registos bibliográficos.');
+        setStatusMsg(pick('A biblioteca ou coleção Zotero não devolveu registos bibliográficos.', 'The Zotero library or collection returned no bibliography records.'));
         return;
       }
       populatePreviewRefs(res.refs, 'Zotero');
@@ -376,7 +381,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
         return;
       }
       if (res.refs.length === 0) {
-        setStatusMsg('Nenhuma publicação pública encontrada neste perfil ORCID.');
+        setStatusMsg(pick('Nenhuma publicação pública encontrada neste perfil ORCID.', 'No public publications found on this ORCID profile.'));
         return;
       }
       populatePreviewRefs(res.refs, `ORCID (${res.orcid})`);
@@ -405,7 +410,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
     setCloudPreviewRefs([]);
     setCloudSelectedIds({});
     setCloudPreviewSource(null);
-    setStatusMsg(`${deduped.length} referência(s) importada(s) para a biblioteca!`);
+    setStatusMsg(pick(`${deduped.length} referência(s) importada(s) para a biblioteca!`, `${deduped.length} reference(s) imported into library!`));
     setTab('inserir');
   };
 
@@ -416,7 +421,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
     if (detected.refs.length > 0) {
       populatePreviewRefs(detected.refs, detected.format.toUpperCase());
     } else {
-      setStatusMsg('Formato CSL-JSON, BibTeX ou RIS não reconhecido.');
+      setStatusMsg(pick('Formato CSL-JSON, BibTeX ou RIS não reconhecido.', 'Unrecognized CSL-JSON, BibTeX, or RIS format.'));
     }
   };
 
@@ -434,10 +439,10 @@ export const CitationModal: React.FC<CitationModalProps> = ({
       });
       onAddReferences(deduped);
       setImportText('');
-      setStatusMsg(`${deduped.length} referência(s) importada(s)!`);
+      setStatusMsg(pick(`${deduped.length} referência(s) importada(s)!`, `${deduped.length} reference(s) imported!`));
       setTab('inserir');
     } else {
-      setStatusMsg('Formato CSL-JSON, BibTeX ou RIS não reconhecido.');
+      setStatusMsg(pick('Formato CSL-JSON, BibTeX ou RIS não reconhecido.', 'Unrecognized CSL-JSON, BibTeX, or RIS format.'));
     }
   };
 
@@ -446,13 +451,13 @@ export const CitationModal: React.FC<CitationModalProps> = ({
       const txt = await file.text();
       const detected = detectAndParseBibContent(txt);
       if (detected.refs.length === 0) {
-        setStatusMsg(`Nenhum registo bibliográfico reconhecido em "${file.name}".`);
+        setStatusMsg(pick(`Nenhum registo bibliográfico reconhecido em "${file.name}".`, `No bibliography records recognized in "${file.name}".`));
         return;
       }
       populatePreviewRefs(detected.refs, `${file.name} (${detected.format.toUpperCase()})`);
-      setStatusMsg(`${detected.refs.length} registo(s) carregado(s) para pré-visualização.`);
+      setStatusMsg(pick(`${detected.refs.length} registo(s) carregado(s) para pré-visualização.`, `${detected.refs.length} record(s) loaded for preview.`));
     } catch {
-      setStatusMsg(`Não foi possível ler o ficheiro "${file.name}".`);
+      setStatusMsg(pick(`Não foi possível ler o ficheiro "${file.name}".`, `Could not read file "${file.name}".`));
     }
   };
 
@@ -473,7 +478,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
       resetFormFields();
     }
     setConfirmDeleteId(null);
-    setStatusMsg(`Referência "@${ref.citeKey}" eliminada da biblioteca.`);
+    setStatusMsg(pick(`Referência "@${ref.citeKey}" eliminada da biblioteca.`, `Reference "@${ref.citeKey}" deleted from library.`));
   };
 
   return (
@@ -481,7 +486,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Gestor de Citações e Referências"
+      aria-label={pick('Gestor de Citações e Referências', 'Citations & Reference Manager')}
     >
       <div
         className="w-full max-w-3xl rounded-xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
@@ -501,13 +506,13 @@ export const CitationModal: React.FC<CitationModalProps> = ({
           <div className="flex items-center gap-2">
             <BookMarked className="w-4 h-4 text-[var(--accent-ink)]" />
             <h2 className="font-editorial-display text-base font-semibold">
-              Citações & Biblioteca Bibliográfica
+              {pick('Citações & Biblioteca Bibliográfica', 'Citations & Bibliography Library')}
             </h2>
           </div>
           <button
             type="button"
             onClick={handleCloseModal}
-            aria-label="Fechar citações"
+            aria-label={pick('Fechar citações', 'Close citations')}
             className="p-1 rounded hover:bg-[var(--bg-surface)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -521,8 +526,8 @@ export const CitationModal: React.FC<CitationModalProps> = ({
           <div className="flex flex-wrap gap-1">
             {(
               [
-                ['inserir', `Biblioteca (${citations.length})`],
-                ['adicionar', editingRefId ? 'Editar Referência' : 'Nova Referência'],
+                ['inserir', `${pick('Biblioteca', 'Library')} (${citations.length})`],
+                ['adicionar', editingRefId ? pick('Editar Referência', 'Edit Reference') : pick('Nova Referência', 'New Reference')],
                 ['importar', 'DOI · PMID · OpenAlex · BibTeX'],
               ] as const
             ).map(([id, label]) => (
@@ -546,9 +551,9 @@ export const CitationModal: React.FC<CitationModalProps> = ({
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-[11px] text-[var(--text-subtle)]">Norma:</label>
+            <label className="text-[11px] text-[var(--text-subtle)]">{pick('Norma:', 'Style:')}</label>
             <select
-              aria-label="Norma de citação"
+              aria-label={pick('Norma de citação', 'Citation style')}
               value={activeStyle}
               onChange={(e) => onChangeStyle(e.target.value as CitationStyleId)}
               className="p-1 rounded border text-xs"
@@ -570,7 +575,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
               <button
                 type="button"
                 onClick={() => setStatusMsg(null)}
-                aria-label="Fechar aviso"
+                aria-label={pick('Fechar aviso', 'Dismiss notice')}
                 className="text-emerald-700 hover:text-emerald-950 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -587,20 +592,20 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Filtrar autor, título ou chave…"
+                    placeholder={pick('Filtrar autor, título ou chave…', 'Filter author, title, or key…')}
                     className="w-full pl-8 pr-2.5 py-2 rounded border"
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   />
                 </div>
                 <div className="sm:col-span-3">
                   <select
-                    aria-label="Filtrar por tipo de obra"
+                    aria-label={pick('Filtrar por tipo de obra', 'Filter by work type')}
                     value={typeFilter}
                     onChange={(e) => setTypeFilter(e.target.value as CslItemType | 'all')}
                     className="w-full p-2 rounded border"
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   >
-                    <option value="all">Todos os tipos</option>
+                    <option value="all">{pick('Todos os tipos', 'All types')}</option>
                     {CSL_ITEM_TYPES_META.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.shortLabel}
@@ -610,14 +615,14 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                 </div>
                 <div className="sm:col-span-3">
                   <select
-                    aria-label="Modo de citação no texto"
+                    aria-label={pick('Modo de citação no texto', 'In-text citation mode')}
                     value={citeMode}
                     onChange={(e) => setCiteMode(e.target.value as 'parenthetical' | 'narrative')}
                     className="w-full p-2 rounded border"
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   >
-                    <option value="parenthetical">Parentética (Autor, Ano)</option>
-                    <option value="narrative">Narrativa Autor (Ano)</option>
+                    <option value="parenthetical">{pick('Parentética (Autor, Ano)', 'Parenthetical (Author, Year)')}</option>
+                    <option value="narrative">{pick('Narrativa Autor (Ano)', 'Narrative Author (Year)')}</option>
                   </select>
                 </div>
                 <div className="sm:col-span-2">
@@ -625,7 +630,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     type="text"
                     value={locator}
                     onChange={(e) => setLocator(e.target.value)}
-                    placeholder="Pág. (p. 45)"
+                    placeholder={pick('Pág. (p. 45)', 'Page (p. 45)')}
                     className="w-full p-2 rounded border"
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   />
@@ -637,7 +642,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                   className="p-6 text-center rounded-lg border text-[var(--text-muted)]"
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
-                  Nenhuma referência encontrada para os filtros atuais.
+                  {pick('Nenhuma referência encontrada para os filtros atuais.', 'No references found matching the current filters.')}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -694,14 +699,14 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                               className="px-2.5 py-1.5 rounded font-semibold text-white cursor-pointer"
                               style={{ backgroundColor: 'var(--accent-ink)' }}
                             >
-                              Inserir Citação
+                              {pick('Inserir Citação', 'Insert Citation')}
                             </button>
                             {onUpdateReference && (
                               <button
                                 type="button"
                                 onClick={() => populateFormForEdit(ref)}
-                                aria-label={`Editar referência @${ref.citeKey}`}
-                                title="Editar referência"
+                                aria-label={pick(`Editar referência @${ref.citeKey}`, `Edit reference @${ref.citeKey}`)}
+                                title={pick('Editar referência', 'Edit reference')}
                                 className="px-2 py-1.5 rounded border inline-flex items-center gap-1 font-medium cursor-pointer hover:border-[var(--accent-ink)]"
                                 style={{
                                   backgroundColor: 'var(--bg-surface)',
@@ -710,15 +715,15 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                                 }}
                               >
                                 <Pencil className="w-3 h-3" />
-                                <span>Editar</span>
+                                <span>{pick('Editar', 'Edit')}</span>
                               </button>
                             )}
                             {onDeleteReference && !isConfirming && (
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(ref.id)}
-                                aria-label={`Eliminar referência @${ref.citeKey}`}
-                                title="Eliminar referência"
+                                aria-label={pick(`Eliminar referência @${ref.citeKey}`, `Delete reference @${ref.citeKey}`)}
+                                title={pick('Eliminar referência', 'Delete reference')}
                                 className="px-2 py-1.5 rounded border inline-flex items-center gap-1 font-medium cursor-pointer hover:border-[var(--danger-ink)]"
                                 style={{
                                   backgroundColor: 'var(--bg-surface)',
@@ -727,7 +732,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                                 }}
                               >
                                 <Trash2 className="w-3 h-3" />
-                                <span>Eliminar</span>
+                                <span>{pick('Eliminar', 'Delete')}</span>
                               </button>
                             )}
                           </div>
@@ -737,21 +742,21 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                           <div
                             className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded border bg-red-50 border-red-200 text-red-950 text-[11px]"
                           >
-                            <span>Eliminar permanentemente «{ref.title}» (@{ref.citeKey})?</span>
+                            <span>{pick(`Eliminar permanentemente «${ref.title}» (@${ref.citeKey})?`, `Permanently delete “${ref.title}” (@${ref.citeKey})?`)}</span>
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
                                 className="px-2 py-0.5 rounded border bg-white border-red-200 text-red-900 cursor-pointer"
                               >
-                                Cancelar
+                                {pick('Cancelar', 'Cancel')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleConfirmDelete(ref)}
                                 className="px-2 py-0.5 rounded font-semibold bg-red-700 text-white cursor-pointer"
                               >
-                                Confirmar Eliminação
+                                {pick('Confirmar Eliminação', 'Confirm Deletion')}
                               </button>
                             </div>
                           </div>
@@ -776,7 +781,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                   }}
                 >
                   <span className="font-medium">
-                    A editar referência <strong>@{mCiteKey || 'ref'}</strong>
+                    {pick('A editar referência', 'Editing reference')} <strong>@{mCiteKey || 'ref'}</strong>
                   </span>
                   <button
                     type="button"
@@ -786,22 +791,22 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     }}
                     className="text-[11px] underline cursor-pointer"
                   >
-                    Cancelar edição
+                    {pick('Cancelar edição', 'Cancel editing')}
                   </button>
                 </div>
               )}
 
               <div>
-                <label className="block font-medium mb-1">Tipo de Obra</label>
+                <label className="block font-medium mb-1">{pick('Tipo de Obra', 'Work Type')}</label>
                 <select
-                  aria-label="Tipo de Obra"
+                  aria-label={pick('Tipo de Obra', 'Work Type')}
                   value={mType}
                   onChange={(e) => setMType(e.target.value as CslItemType)}
                   className="w-full p-2 rounded border"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 >
                   {groupedTypes.map(([group, items]) => (
-                    <optgroup key={group} label={GROUP_LABELS[group]}>
+                    <optgroup key={group} label={groupLabels[group]}>
                       {items.map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.label}
@@ -814,25 +819,25 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-medium mb-1">Ano de Publicação</label>
+                  <label className="block font-medium mb-1">{pick('Ano de Publicação', 'Publication Year')}</label>
                   <input
                     type="text"
-                    aria-label="Ano de Publicação"
+                    aria-label={pick('Ano de Publicação', 'Publication Year')}
                     value={mYear}
                     onChange={(e) => setMYear(e.target.value)}
-                    placeholder="2026 ou s.d."
+                    placeholder={pick('2026 ou s.d.', '2026 or n.d.')}
                     className="w-full p-2 rounded border"
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">Chave (@citeKey)</label>
+                  <label className="block font-medium mb-1">{pick('Chave (@citeKey)', 'Key (@citeKey)')}</label>
                   <input
                     type="text"
-                    aria-label="Chave de citação"
+                    aria-label={pick('Chave de citação', 'Citation key')}
                     value={mCiteKey}
                     onChange={(e) => setMCiteKey(e.target.value)}
-                    placeholder="Auto (ex: silva2026)"
+                    placeholder={pick('Auto (ex: silva2026)', 'Auto (e.g. silva2026)')}
                     className="w-full p-2 rounded border font-code"
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   />
@@ -843,7 +848,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                 <label className="block font-medium mb-1">{typeMeta.authorLabel}</label>
                 <input
                   type="text"
-                  aria-label="Autores"
+                  aria-label={pick('Autores', 'Authors')}
                   value={mAuthors}
                   onChange={(e) => setMAuthors(e.target.value)}
                   placeholder={typeMeta.authorPlaceholder}
@@ -853,10 +858,10 @@ export const CitationModal: React.FC<CitationModalProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block font-medium mb-1">Título Completo</label>
+                <label className="block font-medium mb-1">{pick('Título Completo', 'Full Title')}</label>
                 <input
                   type="text"
-                  aria-label="Título Completo"
+                  aria-label={pick('Título Completo', 'Full Title')}
                   required
                   value={mTitle}
                   onChange={(e) => setMTitle(e.target.value)}
@@ -911,13 +916,13 @@ export const CitationModal: React.FC<CitationModalProps> = ({
               )}
 
               <div>
-                <label className="block font-medium mb-1">Local / Cidade</label>
+                <label className="block font-medium mb-1">{pick('Local / Cidade', 'Place / City')}</label>
                 <input
                   type="text"
-                  aria-label="Local ou Cidade"
+                  aria-label={pick('Local ou Cidade', 'Place or City')}
                   value={mPlace}
                   onChange={(e) => setMPlace(e.target.value)}
-                  placeholder="Ex: Lisboa, São Paulo"
+                  placeholder={pick('Ex: Lisboa, São Paulo', 'E.g. London, New York')}
                   className="w-full p-2 rounded border"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 />
@@ -962,19 +967,19 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                       aria-label={typeMeta.volumeLabel || 'Volume'}
                       value={mVolume}
                       onChange={(e) => setMVolume(e.target.value)}
-                      placeholder="Ex: 12"
+                      placeholder={pick('Ex: 12', 'E.g. 12')}
                       className="w-full p-2 rounded border"
                       style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                     />
                   </div>
                   <div>
-                    <label className="block font-medium mb-1">{typeMeta.issueLabel || 'Número'}</label>
+                    <label className="block font-medium mb-1">{typeMeta.issueLabel || pick('Número', 'Issue')}</label>
                     <input
                       type="text"
-                      aria-label={typeMeta.issueLabel || 'Número'}
+                      aria-label={typeMeta.issueLabel || pick('Número', 'Issue')}
                       value={mIssue}
                       onChange={(e) => setMIssue(e.target.value)}
-                      placeholder="Ex: 3"
+                      placeholder={pick('Ex: 3', 'E.g. 3')}
                       className="w-full p-2 rounded border"
                       style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                     />
@@ -983,10 +988,10 @@ export const CitationModal: React.FC<CitationModalProps> = ({
               )}
 
               <div>
-                <label className="block font-medium mb-1">Páginas (ex: 45–62)</label>
+                <label className="block font-medium mb-1">{pick('Páginas (ex: 45–62)', 'Pages (e.g. 45–62)')}</label>
                 <input
                   type="text"
-                  aria-label="Páginas"
+                  aria-label={pick('Páginas', 'Pages')}
                   value={mPages}
                   onChange={(e) => setMPages(e.target.value)}
                   className="w-full p-2 rounded border"
@@ -996,7 +1001,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
               {typeMeta.showDoi !== false && (
                 <div>
-                  <label className="block font-medium mb-1">DOI (opcional)</label>
+                  <label className="block font-medium mb-1">{pick('DOI (opcional)', 'DOI (optional)')}</label>
                   <input
                     type="text"
                     aria-label="DOI"
@@ -1011,7 +1016,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
               {typeMeta.showIsbn && (
                 <div>
-                  <label className="block font-medium mb-1">ISBN (opcional)</label>
+                  <label className="block font-medium mb-1">{pick('ISBN (opcional)', 'ISBN (optional)')}</label>
                   <input
                     type="text"
                     aria-label="ISBN"
@@ -1025,7 +1030,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
               )}
 
               <div>
-                <label className="block font-medium mb-1">URL / Endereço Web (opcional)</label>
+                <label className="block font-medium mb-1">{pick('URL / Endereço Web (opcional)', 'URL / Web Address (optional)')}</label>
                 <input
                   type="text"
                   aria-label="URL"
@@ -1038,13 +1043,13 @@ export const CitationModal: React.FC<CitationModalProps> = ({
               </div>
 
               <div>
-                <label className="block font-medium mb-1">Data de Acesso (opcional)</label>
+                <label className="block font-medium mb-1">{pick('Data de Acesso (opcional)', 'Accessed Date (optional)')}</label>
                 <input
                   type="text"
-                  aria-label="Data de Acesso"
+                  aria-label={pick('Data de Acesso', 'Accessed Date')}
                   value={mAccessedDate}
                   onChange={(e) => setMAccessedDate(e.target.value)}
-                  placeholder="Ex: 12 dez. 2026"
+                  placeholder={pick('Ex: 12 dez. 2026', 'E.g. Dec 12, 2026')}
                   className="w-full p-2 rounded border"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 />
@@ -1064,7 +1069,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                       borderColor: 'var(--border-hairline)',
                     }}
                   >
-                    Cancelar
+                    {pick('Cancelar', 'Cancel')}
                   </button>
                 )}
                 <button
@@ -1073,7 +1078,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                   style={{ backgroundColor: 'var(--accent-ink)' }}
                 >
                   {editingRefId ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                  {editingRefId ? 'Guardar Alterações' : 'Guardar na Biblioteca'}
+                  {editingRefId ? pick('Guardar Alterações', 'Save Changes') : pick('Guardar na Biblioteca', 'Save to Library')}
                 </button>
               </div>
             </form>
@@ -1085,19 +1090,19 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-semibold flex items-center gap-1.5">
                     <Globe className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                    Busca por DOI, PubMed (PMID), OpenAlex ou ISBN
+                    {pick('Busca por DOI, PubMed (PMID), OpenAlex ou ISBN', 'Lookup by DOI, PubMed (PMID), OpenAlex, or ISBN')}
                   </div>
                   <select
-                    aria-label="Base de busca bibliográfica"
+                    aria-label={pick('Base de busca bibliográfica', 'Bibliography lookup source')}
                     value={lookupSource}
                     onChange={(e) => setLookupSource(e.target.value as typeof lookupSource)}
                     className="px-2 py-1 rounded border text-[11px]"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                   >
-                    <option value="auto">Detetar automaticamente</option>
+                    <option value="auto">{pick('Detetar automaticamente', 'Auto-detect')}</option>
                     <option value="doi">DOI (Crossref)</option>
                     <option value="pmid">PMID (PubMed)</option>
-                    <option value="openalex">OpenAlex (ID ou DOI)</option>
+                    <option value="openalex">{pick('OpenAlex (ID ou DOI)', 'OpenAlex (ID or DOI)')}</option>
                     <option value="isbn">ISBN (OpenLibrary)</option>
                   </select>
                 </div>
@@ -1106,7 +1111,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     type="text"
                     value={lookupInput}
                     onChange={(e) => setLookupInput(e.target.value)}
-                    placeholder="Ex: 10.1037/amp0000123 · PMID 34400810 · W2741809807 · 9780143126560"
+                    placeholder={pick('Ex: 10.1037/amp0000123 · PMID 34400810 · W2741809807 · 9780143126560', 'E.g. 10.1037/amp0000123 · PMID 34400810 · W2741809807 · 9780143126560')}
                     className="flex-1 p-2 rounded border"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                   />
@@ -1117,7 +1122,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     className="px-3.5 py-2 rounded font-semibold text-white cursor-pointer disabled:opacity-50"
                     style={{ backgroundColor: 'var(--accent-ink)' }}
                   >
-                    {lookupLoading ? 'A obter…' : 'Obter Metadados'}
+                    {lookupLoading ? pick('A obter…', 'Fetching…') : pick('Obter Metadados', 'Fetch Metadata')}
                   </button>
                 </div>
               </div>
@@ -1126,14 +1131,14 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-semibold flex items-center gap-1.5">
                     <CloudDownload className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                    Conectores de Leitura na Nuvem (Zotero · ORCID · Feed HTTPS)
+                    {pick('Conectores de Leitura na Nuvem (Zotero · ORCID · Feed HTTPS)', 'Cloud Read Connectors (Zotero · ORCID · HTTPS Feed)')}
                   </div>
                   <div className="flex items-center gap-1">
                     {(
                       [
                         ['zotero', 'Zotero'],
                         ['orcid', 'ORCID'],
-                        ['url', 'Feed HTTPS'],
+                        ['url', pick('Feed HTTPS', 'HTTPS Feed')],
                       ] as const
                     ).map(([id, label]) => (
                       <button
@@ -1155,15 +1160,15 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
-                    aria-label="Identificador ou URL do conector na nuvem"
+                    aria-label={pick('Identificador ou URL do conector na nuvem', 'Cloud connector identifier or URL')}
                     value={cloudQuery}
                     onChange={(e) => setCloudQuery(e.target.value)}
                     placeholder={
                       cloudProvider === 'zotero'
-                        ? 'Ex: users/475425 · groups/2140196 · URL de coleção Zotero'
+                        ? pick('Ex: users/475425 · groups/2140196 · URL de coleção Zotero', 'E.g. users/475425 · groups/2140196 · Zotero collection URL')
                         : cloudProvider === 'orcid'
-                        ? 'Ex: 0000-0002-1825-0097 ou https://orcid.org/...'
-                        : 'Ex: https://exemplo.org/referencias.json (.json / .bib / .ris)'
+                        ? pick('Ex: 0000-0002-1825-0097 ou https://orcid.org/...', 'E.g. 0000-0002-1825-0097 or https://orcid.org/...')
+                        : pick('Ex: https://exemplo.org/referencias.json (.json / .bib / .ris)', 'E.g. https://example.org/references.json (.json / .bib / .ris)')
                     }
                     className="flex-1 p-2 rounded border"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
@@ -1175,11 +1180,14 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     className="px-3.5 py-2 rounded font-semibold text-white cursor-pointer disabled:opacity-50 shrink-0"
                     style={{ backgroundColor: 'var(--accent-ink)' }}
                   >
-                    {cloudLoading ? 'A sincronizar…' : 'Carregar Registos'}
+                    {cloudLoading ? pick('A sincronizar…', 'Syncing…') : pick('Carregar Registos', 'Load Records')}
                   </button>
                 </div>
                 <p className="text-[11px] text-[var(--text-subtle)]">
-                  Sincronização apenas de leitura: pré-visualize e selecione abaixo os registos a importar para a biblioteca do documento.
+                  {pick(
+                    'Sincronização apenas de leitura: pré-visualize e selecione abaixo os registos a importar para a biblioteca do documento.',
+                    'Read-only sync: preview and select records below to import into the document library.'
+                  )}
                 </p>
               </div>
 
@@ -1190,7 +1198,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-semibold text-[var(--text-ink)]">
-                      Pré-visualização ({cloudPreviewSource}) · {cloudPreviewRefs.filter((r) => cloudSelectedIds[r.id]).length}/{cloudPreviewRefs.length} selecionado(s)
+                      {pick('Pré-visualização', 'Preview')} ({cloudPreviewSource}) · {cloudPreviewRefs.filter((r) => cloudSelectedIds[r.id]).length}/{cloudPreviewRefs.length} {pick('selecionado(s)', 'selected')}
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
@@ -1205,7 +1213,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                         className="px-2 py-1 rounded border text-[11px] bg-white/80 dark:bg-black/20 cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
-                        Selecionar tudo
+                        {pick('Selecionar tudo', 'Select all')}
                       </button>
                       <button
                         type="button"
@@ -1213,7 +1221,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                         className="px-2 py-1 rounded border text-[11px] bg-white/80 dark:bg-black/20 cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
-                        Limpar seleção
+                        {pick('Limpar seleção', 'Clear selection')}
                       </button>
                       <button
                         type="button"
@@ -1225,7 +1233,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                         className="px-2 py-1 rounded border text-[11px] bg-white/80 dark:bg-black/20 cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
-                        Fechar
+                        {pick('Fechar', 'Close')}
                       </button>
                     </div>
                   </div>
@@ -1275,7 +1283,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                       style={{ backgroundColor: 'var(--accent-ink)' }}
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      Importar selecionadas ({cloudPreviewRefs.filter((r) => cloudSelectedIds[r.id]).length})
+                      {pick('Importar selecionadas', 'Import selected')} ({cloudPreviewRefs.filter((r) => cloudSelectedIds[r.id]).length})
                     </button>
                   </div>
                 </div>
@@ -1283,7 +1291,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                  <label className="font-semibold">Colar ou carregar CSL-JSON (.json), BibTeX (.bib) ou RIS (.ris)</label>
+                  <label className="font-semibold">{pick('Colar ou carregar CSL-JSON (.json), BibTeX (.bib) ou RIS (.ris)', 'Paste or upload CSL-JSON (.json), BibTeX (.bib), or RIS (.ris)')}</label>
                   <div className="flex items-center gap-3">
                     <input
                       ref={bibFileInputRef}
@@ -1303,14 +1311,14 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                       onClick={() => bibFileInputRef.current?.click()}
                       className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
-                      <FileUp className="w-3 h-3" /> Carregar Ficheiro (.bib / .ris / .json)
+                      <FileUp className="w-3 h-3" /> {pick('Carregar Ficheiro (.bib / .ris / .json)', 'Upload File (.bib / .ris / .json)')}
                     </button>
                     <button
                       type="button"
                       onClick={handleDownloadBib}
                       className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
-                      <Download className="w-3 h-3" /> Exportar Biblioteca (.bib)
+                      <Download className="w-3 h-3" /> {pick('Exportar Biblioteca (.bib)', 'Export Library (.bib)')}
                     </button>
                   </div>
                 </div>
@@ -1329,7 +1337,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     className="px-3 py-1.5 rounded border font-medium cursor-pointer"
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   >
-                    Pré-visualizar
+                    {pick('Pré-visualizar', 'Preview')}
                   </button>
                   <button
                     type="button"
@@ -1337,7 +1345,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     className="flex items-center gap-1.5 px-3.5 py-1.5 rounded font-semibold text-white cursor-pointer"
                     style={{ backgroundColor: 'var(--accent-ink)' }}
                   >
-                    <Upload className="w-3.5 h-3.5" /> Importar Tudo
+                    <Upload className="w-3.5 h-3.5" /> {pick('Importar Tudo', 'Import All')}
                   </button>
                 </div>
               </div>

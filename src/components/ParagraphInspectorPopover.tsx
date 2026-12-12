@@ -14,6 +14,7 @@ import type {
   ParagraphPrecisionProps,
   TextAlignMode,
 } from '../types/editor';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 
 interface ParagraphInspectorPopoverProps {
   open: boolean;
@@ -50,6 +51,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
   onApplyParagraphProps,
   onCaptureToStyle,
 }) => {
+  const { pick } = useUiLocale();
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -109,16 +111,16 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
 
   const blockLabel =
     activeBlockTag === 'P'
-      ? 'Parágrafo'
+      ? pick('Parágrafo', 'Paragraph')
       : activeBlockTag.startsWith('H')
-      ? `Título (${activeBlockTag})`
+      ? pick(`Título (${activeBlockTag})`, `Heading (${activeBlockTag})`)
       : activeBlockTag;
 
   return (
     <div
       ref={panelRef}
       role="dialog"
-      aria-label="Inspetor de precisão de parágrafo"
+      aria-label={pick('Inspetor de precisão de parágrafo', 'Paragraph precision inspector')}
       className="fixed z-40 w-[356px] max-w-[calc(100vw-24px)] rounded-xl border shadow-2xl overflow-hidden text-xs"
       style={{
         top: Math.max(48, top),
@@ -138,20 +140,22 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
       >
         <div>
           <div className="font-semibold text-xs flex items-center gap-1.5">
-            <span>Precisão de Parágrafo</span>
+            <span>{pick('Precisão de Parágrafo', 'Paragraph Precision')}</span>
             <span className="text-[10.5px] font-normal text-[var(--text-subtle)]">
               · {blockLabel}
             </span>
           </div>
           <div className="text-[10.5px] font-code text-[var(--text-muted)] mt-0.5">
-            {metrics.words} palavras · {metrics.chars} car. · ~{metrics.estimatedLines}{' '}
-            {metrics.estimatedLines === 1 ? 'linha' : 'linhas'}
+            {pick(
+              `${metrics.words} palavras · ${metrics.chars} car. · ~${metrics.estimatedLines} ${metrics.estimatedLines === 1 ? 'linha' : 'linhas'}`,
+              `${metrics.words} words · ${metrics.chars} chars · ~${metrics.estimatedLines} ${metrics.estimatedLines === 1 ? 'line' : 'lines'}`
+            )}
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Fechar inspetor de parágrafo"
+          aria-label={pick('Fechar inspetor de parágrafo', 'Close paragraph inspector')}
           className="p-1 rounded hover:bg-[var(--bg-surface)] text-[var(--text-muted)] cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
@@ -163,14 +167,14 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
         {/* Alignment */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="font-medium text-[11px]">Alinhamento do bloco</span>
+            <span className="font-medium text-[11px]">{pick('Alinhamento do bloco', 'Block alignment')}</span>
             {paragraphProps.textAlign && (
               <button
                 type="button"
                 onClick={() => onApplyParagraphProps({ textAlign: null })}
                 className="text-[10px] text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
-                Usar do estilo
+                {pick('Usar do estilo', 'Use style default')}
               </button>
             )}
           </div>
@@ -202,7 +206,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
         <div>
           <div className="flex items-center justify-between mb-1">
             <label htmlFor="paraLineHeightInput" className="font-medium text-[11px]">
-              Entrelinha decimal
+              {pick('Entrelinha decimal', 'Line spacing (decimal)')}
             </label>
             <div className="flex items-center gap-1.5">
               {[1.0, 1.15, 1.35, 1.5, 2.0].map((v) => (
@@ -237,7 +241,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
               min={0.9}
               max={2.5}
               step={0.05}
-              aria-label="Controlo deslizante de entrelinha"
+              aria-label={pick('Controlo deslizante de entrelinha', 'Line spacing slider')}
               value={effLineHeight}
               onChange={(e) => onApplyParagraphProps({ lineHeight: Number(e.target.value) })}
               className="flex-1 accent-[var(--accent-ink)] cursor-pointer"
@@ -269,7 +273,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label htmlFor="paraSpaceBeforeInput" className="block font-medium text-[11px] mb-1">
-              Espaço Antes (pt)
+              {pick('Espaço Antes (pt)', 'Space Before (pt)')}
             </label>
             <input
               id="paraSpaceBeforeInput"
@@ -294,7 +298,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
           </div>
           <div>
             <label htmlFor="paraSpaceAfterInput" className="block font-medium text-[11px] mb-1">
-              Espaço Depois (pt)
+              {pick('Espaço Depois (pt)', 'Space After (pt)')}
             </label>
             <input
               id="paraSpaceAfterInput"
@@ -322,15 +326,15 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
         {/* Indents in cm */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="font-medium text-[11px]">Avanços e Recuos (cm)</span>
+            <span className="font-medium text-[11px]">{pick('Avanços e Recuos (cm)', 'Indentation (cm)')}</span>
             <span className="text-[10px] text-[var(--text-subtle)]">
-              Negativo em 1.ª linha = pendente
+              {pick('Negativo em 1.ª linha = pendente', 'Negative 1st line = hanging indent')}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label htmlFor="paraFirstIndentInput" className="block text-[10px] text-[var(--text-muted)] mb-0.5">
-                1.ª Linha
+                {pick('1.ª Linha', '1st Line')}
               </label>
               <input
                 id="paraFirstIndentInput"
@@ -356,7 +360,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
             </div>
             <div>
               <label htmlFor="paraLeftIndentInput" className="block text-[10px] text-[var(--text-muted)] mb-0.5">
-                Esquerdo
+                {pick('Esquerdo', 'Left')}
               </label>
               <input
                 id="paraLeftIndentInput"
@@ -381,7 +385,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
             </div>
             <div>
               <label htmlFor="paraRightIndentInput" className="block text-[10px] text-[var(--text-muted)] mb-0.5">
-                Direito
+                {pick('Direito', 'Right')}
               </label>
               <input
                 id="paraRightIndentInput"
@@ -419,7 +423,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="paraTrackingInput" className="font-medium text-[11px] flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-[var(--accent-ink)]" />
-              <span>Micro-tracking óptico (em)</span>
+              <span>{pick('Micro-tracking óptico (em)', 'Optical micro-tracking (em)')}</span>
             </label>
             <input
               id="paraTrackingInput"
@@ -444,7 +448,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
             min={-0.05}
             max={0.1}
             step={0.005}
-            aria-label="Controlo deslizante de micro-tracking óptico"
+            aria-label={pick('Controlo deslizante de micro-tracking óptico', 'Optical micro-tracking slider')}
             value={effTracking}
             onChange={(e) => onApplyParagraphProps({ letterSpacingEm: Number(e.target.value) })}
             className="w-full accent-[var(--accent-ink)] cursor-pointer"
@@ -457,12 +461,15 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                   letterSpacingEm: Math.max(-0.05, Number((effTracking - 0.015).toFixed(3))),
                 })
               }
-              title="Comprime ligeiramente os espaços entre caracteres para eliminar uma linha viúva de 1–2 palavras sem alterar o tamanho da fonte"
+              title={pick(
+                'Comprime ligeiramente os espaços entre caracteres para eliminar uma linha viúva de 1–2 palavras sem alterar o tamanho da fonte',
+                'Slightly tightens character spacing to pull back a 1–2 word widow line without changing font size'
+              )}
               className="flex-1 px-2 py-1 rounded border text-[10.5px] flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
               style={{ borderColor: 'var(--border-hairline)', color: 'var(--accent-ink)' }}
             >
               <Wand2 className="w-3 h-3" />
-              <span>Poupar 1 linha (−0.015 em)</span>
+              <span>{pick('Poupar 1 linha (−0.015 em)', 'Save 1 line (−0.015 em)')}</span>
             </button>
             <button
               type="button"
@@ -492,20 +499,23 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           <RotateCcw className="w-3 h-3" />
-          <span>Repor ao estilo</span>
+          <span>{pick('Repor ao estilo', 'Reset to style')}</span>
         </button>
         <button
           type="button"
           onClick={() => onCaptureToStyle(paragraphProps)}
           disabled={!metrics.hasCustomOverrides}
-          title="Guarda estes ajustes diretamente no Estilo Académico ativo para aplicar a todo o trabalho"
+          title={pick(
+            'Guarda estes ajustes diretamente no Estilo Académico ativo para aplicar a todo o trabalho',
+            'Save these adjustments directly into the active Academic Style preset'
+          )}
           className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer disabled:opacity-40"
           style={{
             backgroundColor: 'var(--accent-ink)',
             color: '#FFFFFF',
           }}
         >
-          Aplicar ao Estilo ativo
+          {pick('Aplicar ao Estilo ativo', 'Save to Active Style')}
         </button>
       </div>
     </div>

@@ -67,6 +67,8 @@ import { CompassMethodPanel } from './assistant/CompassMethodPanel';
 import { LiveCoachAcademicBlock } from './assistant/LiveCoachAcademicBlock';
 import { PhaseFlowPanel } from './assistant/PhaseFlowPanel';
 import { ReviewJuryPanel } from './assistant/ReviewJuryPanel';
+import { useUiLocale } from '../contexts/UiLocaleContext';
+import { getLocalizedWorkMode } from '../utils/i18n';
 
 export type AssistantTab =
   | 'planejar'
@@ -223,10 +225,11 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   onBulkSetChecklistLinks,
   onInsertPrismaDiagram,
 }) => {
-  const activeModeDef = useMemo(
-    () => DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode) || DEFAULT_WORK_MODES[0],
-    [projectConfig.mode]
-  );
+  const { uiLocale, pick, t } = useUiLocale();
+  const activeModeDef = useMemo(() => {
+    const raw = DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode) || DEFAULT_WORK_MODES[0];
+    return { ...raw, ...getLocalizedWorkMode(uiLocale, raw.id, raw) };
+  }, [projectConfig.mode, uiLocale]);
   const [connectorQuery, setConnectorQuery] = useState('');
   const [activeInfo, setActiveInfo] = useState<ConnectorItem | null>(null);
   const [liveExpandedConnectorId, setLiveExpandedConnectorId] = useState<string | null>(null);
@@ -548,7 +551,11 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
   return (
     <aside
-      aria-label={expanded ? 'Janela flutuante do assistente de redação' : 'Assistente inteligente de redação'}
+      aria-label={
+        expanded
+          ? pick('Janela flutuante do assistente de redação', 'Floating writing assistant window')
+          : pick('Assistente inteligente de redação', 'Smart writing assistant')
+      }
       className={
         expanded
           ? 'zen-hide fixed z-40 flex flex-col rounded-xl border shadow-2xl overflow-hidden'
@@ -582,7 +589,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
           }}
-          title="Arraste para mover sem interromper a edição · Duplo clique para enrolar/expandir"
+          title={pick(
+            'Arraste para mover sem interromper a edição · Duplo clique para enrolar/expandir',
+            'Drag to move without interrupting editing · Double-click to shade/expand'
+          )}
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <GripHorizontal className="w-4 h-4 text-[var(--text-subtle)] shrink-0" aria-hidden="true" />
@@ -590,7 +600,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-editorial-display text-sm font-semibold text-[var(--text-ink)] truncate">
-                  Assistente Flutuante — {currentTitle || 'Novo Documento'}
+                  {pick('Assistente Flutuante', 'Floating Assistant')} — {currentTitle || pick('Novo Documento', 'New Document')}
                 </h2>
                 <span className="inline-flex items-center gap-1 text-[10.5px] text-[var(--text-muted)] shrink-0">
                   <Lock className="w-2.5 h-2.5 text-[var(--accent-ink)]" aria-hidden="true" />
@@ -599,7 +609,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               </div>
               {!isShaded && (
                 <p className="text-[10.5px] text-[var(--text-subtle)] truncate">
-                  Janela livre e não-bloqueante — continue a escrever e clicar no documento normalmente.
+                  {pick(
+                    'Janela livre e não-bloqueante — continue a escrever e clicar no documento normalmente.',
+                    'Non-blocking floating window — keep writing and clicking in your document freely.'
+                  )}
                 </p>
               )}
             </div>
@@ -609,8 +622,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             <button
               type="button"
               onClick={() => setIsShaded((s) => !s)}
-              title={isShaded ? 'Expandir conteúdo da janela' : 'Enrolar para barra compacta'}
-              aria-label={isShaded ? 'Expandir janela flutuante' : 'Enrolar janela flutuante'}
+              title={isShaded ? pick('Expandir conteúdo da janela', 'Expand window content') : pick('Enrolar para barra compacta', 'Shade to compact bar')}
+              aria-label={isShaded ? pick('Expandir janela flutuante', 'Expand floating window') : pick('Enrolar janela flutuante', 'Shade floating window')}
               className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
               style={{
                 borderColor: 'var(--border-hairline)',
@@ -620,12 +633,12 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               {isShaded ? (
                 <>
                   <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Abrir</span>
+                  <span>{pick('Abrir', 'Expand')}</span>
                 </>
               ) : (
                 <>
                   <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Enrolar</span>
+                  <span>{pick('Enrolar', 'Shade')}</span>
                 </>
               )}
             </button>
@@ -633,7 +646,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               <button
                 type="button"
                 onClick={onToggleExpanded}
-                title="Encaixar de volta no painel lateral direito"
+                title={pick('Encaixar de volta no painel lateral direito', 'Dock back into right sidebar')}
                 className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
                 style={{
                   borderColor: 'var(--border-hairline)',
@@ -641,7 +654,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 }}
               >
                 <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Encaixar</span>
+                <span>{pick('Encaixar', 'Dock')}</span>
               </button>
             )}
             {onCloseFloating && (
@@ -649,8 +662,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 type="button"
                 data-enter-editor="true"
                 onClick={onCloseFloating}
-                title="Fechar janela flutuante"
-                aria-label="Fechar janela flutuante do assistente"
+                title={pick('Fechar janela flutuante', 'Close floating window')}
+                aria-label={pick('Fechar janela flutuante do assistente', 'Close floating assistant window')}
                 className="p-1 rounded border text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-surface)] cursor-pointer"
                 style={{ borderColor: 'var(--border-hairline)' }}
               >
@@ -669,18 +682,18 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
         className={expanded ? 'grid grid-cols-6 border-b shrink-0' : 'grid grid-cols-3 border-b shrink-0'}
         style={{ borderColor: 'var(--border-hairline)' }}
         role="tablist"
-        aria-label="Secções do assistente"
+        aria-label={pick('Secções do assistente', 'Assistant sections')}
       >
         {(
           [
-            { id: 'planejar', label: 'Planejar' },
-            { id: 'live', label: 'Ao Vivo' },
-            { id: 'argumentar', label: 'Argumentar' },
-            { id: 'referencia', label: 'Guia' },
-            { id: 'citacoes', label: 'Citações' },
+            { id: 'planejar', label: t('tabPlan') },
+            { id: 'live', label: t('tabLive') },
+            { id: 'argumentar', label: t('tabArgue') },
+            { id: 'referencia', label: t('tabReference') },
+            { id: 'citacoes', label: t('tabCitations') },
             {
               id: 'revisao',
-              label: totalAlertCount > 0 ? `Banca (${totalAlertCount})` : 'Banca',
+              label: totalAlertCount > 0 ? `${t('tabReviewJury')} (${totalAlertCount})` : t('tabReviewJury'),
             },
           ] as { id: AssistantTab; label: string }[]
         ).map((tab) => (
@@ -714,11 +727,11 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             {activeStyleMeta.label.split('—')[0].trim()}
           </span>
           <span className="mx-1.5 text-[var(--text-subtle)]">·</span>
-          <span className="font-code">{report.themeEval.keywordCoveragePct}% coesão</span>
+          <span className="font-code">{report.themeEval.keywordCoveragePct}% {pick('coesão', 'cohesion')}</span>
           {brainstormCards.length > 0 && (
             <>
               <span className="mx-1.5 text-[var(--text-subtle)]">·</span>
-              <span>{brainstormCards.length} ideias</span>
+              <span>{brainstormCards.length} {pick('ideias', 'ideas')}</span>
             </>
           )}
         </div>
@@ -729,22 +742,22 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 type="button"
                 onClick={() => onStyleChange(report.detectedScheme.id)}
                 className="text-[10px] font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                title={`Sincronizar guia com o esquema detetado (${report.detectedScheme.label})`}
+                title={pick(`Sincronizar guia com o esquema detetado (${report.detectedScheme.label})`, `Sync coach with detected scheme (${report.detectedScheme.label})`)}
               >
-                Sincronizar estilo
+                {pick('Sincronizar estilo', 'Sync style')}
               </button>
             )}
           {!expanded && onToggleExpanded && (
             <button
               type="button"
               onClick={onToggleExpanded}
-              title="Expandir janela grande do assistente"
-              aria-label="Expandir janela grande do assistente"
+              title={pick('Expandir janela grande do assistente', 'Expand floating assistant window')}
+              aria-label={pick('Expandir janela grande do assistente', 'Expand floating assistant window')}
               className="px-2 py-0.5 rounded border text-[10px] font-semibold flex items-center gap-1 text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer whitespace-nowrap"
               style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-elevated)' }}
             >
               <Maximize2 className="w-3 h-3" aria-hidden="true" />
-              <span>Janela grande</span>
+              <span>{pick('Janela grande', 'Pop-out')}</span>
             </button>
           )}
         </div>
@@ -769,7 +782,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 borderColor: 'var(--border-hairline)',
               }}
               role="tablist"
-              aria-label="Ferramentas de planeamento"
+              aria-label={pick('Ferramentas de planeamento', 'Planning tools')}
             >
               <button
                 type="button"
@@ -785,7 +798,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 }`}
               >
                 <ListOrdered className="w-3 h-3 shrink-0" />
-                <span>Fases</span>
+                <span>{t('subPhaseGuide')}</span>
               </button>
               <button
                 type="button"
@@ -801,7 +814,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 }`}
               >
                 <Compass className="w-3 h-3 shrink-0" />
-                <span>Bússola</span>
+                <span>{t('subCompass')}</span>
               </button>
               <button
                 type="button"
@@ -817,7 +830,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 }`}
               >
                 <Lightbulb className="w-3 h-3 shrink-0" />
-                <span>Ideias</span>
+                <span>{t('subIdeas')}</span>
               </button>
               <button
                 type="button"
@@ -833,7 +846,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 }`}
               >
                 <BrainCircuit className="w-3 h-3 shrink-0" />
-                <span>20Q</span>
+                <span>{t('sub20q')}</span>
               </button>
               <button
                 type="button"
@@ -849,7 +862,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 }`}
               >
                 <Layers className="w-3 h-3 shrink-0" />
-                <span>Esquemas</span>
+                <span>{t('subSchemes')}</span>
               </button>
             </div>
           </div>
@@ -893,7 +906,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1"
                         >
                           <Lightbulb className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
-                          <span>Tema ou assunto a explorar</span>
+                          <span>{pick('Tema ou assunto a explorar', 'Topic or subject to explore')}</span>
                         </label>
                         {currentTitle && (
                           <button
@@ -901,7 +914,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             onClick={() => setBrainstormTopic(currentTitle)}
                             className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
                           >
-                            Usar título atual
+                            {pick('Usar título atual', 'Use current title')}
                           </button>
                         )}
                       </div>
@@ -910,7 +923,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         type="text"
                         value={brainstormTopic}
                         onChange={(e) => setBrainstormTopic(e.target.value)}
-                        placeholder="Ex.: Os desafios da mobilidade urbana"
+                        placeholder={pick('Ex.: Os desafios da mobilidade urbana', 'E.g.: The challenges of urban mobility')}
                         className="w-full px-2.5 py-1.5 rounded border text-xs"
                         style={{
                           backgroundColor: 'var(--bg-elevated)',
@@ -931,10 +944,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold text-[var(--text-ink)] flex items-center gap-1.5">
                           <ListOrdered className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
-                          <span>Ordem ideal de apresentação</span>
+                          <span>{pick('Ordem ideal de apresentação', 'Ideal presentation order')}</span>
                         </span>
                         <select
-                          aria-label="Critério de ordenação das sugestões"
+                          aria-label={pick('Critério de ordenação das sugestões', 'Suggestion ordering criterion')}
                           value={ideaOrderMode}
                           onChange={(e) => setIdeaOrderMode(e.target.value as 'active' | 'auto')}
                           className="px-2 py-0.5 rounded border text-[10.5px] cursor-pointer"
@@ -944,8 +957,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             color: 'var(--text-ink)',
                           }}
                         >
-                          <option value="active">Seguir estilo ativo</option>
-                          <option value="auto">Inferir pelos cartões</option>
+                          <option value="active">{pick('Seguir estilo ativo', 'Follow active style')}</option>
+                          <option value="auto">{pick('Inferir pelos cartões', 'Infer from cards')}</option>
                         </select>
                       </div>
                       <p className="text-[11px] text-[var(--text-muted)] leading-snug">
@@ -957,7 +970,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     <section className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                          Sugestões na ordem recomendada (1º ao {brainstormPrompts.length}º)
+                          {pick(
+                            `Sugestões na ordem recomendada (1º ao ${brainstormPrompts.length}º)`,
+                            `Suggestions in recommended order (1 to ${brainstormPrompts.length})`
+                          )}
                         </h4>
                       </div>
                       <div className="grid grid-cols-1 gap-1.5">
@@ -980,25 +996,25 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             <div className="flex items-baseline justify-between gap-2">
                               <span className="text-[11px] font-semibold text-[var(--accent-ink)]">
                                 <span className="font-code mr-1.5 text-[var(--text-ink)]">
-                                  {p.orderIndex}º
+                                  {uiLocale === 'en' ? `#${p.orderIndex}` : `${p.orderIndex}º`}
                                 </span>
                                 {p.label}
                               </span>
                               <span className="text-[10px] font-code text-[var(--text-subtle)] shrink-0">
                                 {BRAINSTORM_CATEGORY_META[p.category].badge}
-                                {p.covered ? ' · ✓ No mural' : ''}
+                                {p.covered ? pick(' · ✓ No mural', ' · ✓ On board') : ''}
                               </span>
                             </div>
                             {p.fromDiagnostic && (
                               <div className="text-[10px] font-semibold text-[var(--warn-ink)] mt-0.5">
-                                Recomendado pela Revisão do texto atual
+                                {pick('Recomendado pela Revisão do texto atual', 'Recommended by current text Review')}
                               </div>
                             )}
                             <p className="text-[11px] text-[var(--text-ink)] mt-0.5 leading-snug">
                               {p.question}
                             </p>
                             <p className="text-[10.5px] text-[var(--text-subtle)] mt-1 leading-snug">
-                              Porquê nesta posição: {p.orderRationale}
+                              {pick('Porquê nesta posição:', 'Why in this position:')} {p.orderRationale}
                             </p>
                           </button>
                         ))}
@@ -1021,7 +1037,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       htmlFor="ideaCategorySelect"
                       className="text-[11px] font-semibold text-[var(--text-ink)]"
                     >
-                      Novo cartão de ideia
+                      {pick('Novo cartão de ideia', 'New idea card')}
                     </label>
                     <select
                       id="ideaCategorySelect"
@@ -1046,7 +1062,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     rows={2}
                     value={ideaText}
                     onChange={(e) => setIdeaText(e.target.value)}
-                    placeholder="Registe uma tese, razão, causa, facto público ou contraponto…"
+                    placeholder={pick('Registe uma tese, razão, causa, facto público ou contraponto…', 'Record a thesis, reason, cause, public fact, or counterpoint…')}
                     className="w-full px-2.5 py-1.5 rounded border text-xs resize-y"
                     style={{
                       backgroundColor: 'var(--bg-paper)',
@@ -1061,7 +1077,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Adicionar cartão ao mural</span>
+                    <span>{pick('Adicionar cartão ao mural', 'Add card to board')}</span>
                   </button>
                 </form>
 
@@ -1069,7 +1085,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 <section className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                      Mural de ideias ({brainstormCards.length})
+                      {pick('Mural de ideias', 'Idea board')} ({brainstormCards.length})
                     </h4>
                     {brainstormCards.length > 0 && (
                       <button
@@ -1077,7 +1093,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         onClick={() => setBrainstormCards([])}
                         className="text-[10.5px] text-[var(--danger-ink)] hover:underline cursor-pointer"
                       >
-                        Limpar mural
+                        {pick('Limpar mural', 'Clear board')}
                       </button>
                     )}
                   </div>
@@ -1087,7 +1103,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       className="text-[11px] text-[var(--text-subtle)] p-2.5 rounded border border-dashed"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     >
-                      Clique numa sugestão ordenada acima ou escreva ideias para organizar a sequência do artigo antes de redigir.
+                      {pick(
+                        'Clique numa sugestão ordenada acima ou escreva ideias para organizar a sequência do artigo antes de redigir.',
+                        'Click an ordered suggestion above or write ideas to organize the article sequence before drafting.'
+                      )}
                     </p>
                   ) : (
                     <>
@@ -1104,11 +1123,11 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-[var(--text-ink)]">
-                              Sequência sugerida ({idealCardOrder.schemeTitle.split('(')[0].trim()})
+                              {pick('Sequência sugerida', 'Suggested sequence')} ({idealCardOrder.schemeTitle.split('(')[0].trim()})
                             </span>
                             {!idealCardOrder.changed && (
                               <span className="font-code text-[10px] text-[var(--ok-ink)]">
-                                ✓ Ordem ideal
+                                {pick('✓ Ordem ideal', '✓ Ideal order')}
                               </span>
                             )}
                           </div>
@@ -1128,7 +1147,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                               }}
                             >
                               <ListOrdered className="w-3.5 h-3.5" />
-                              <span>Aplicar ordem ideal ao mural</span>
+                              <span>{pick('Aplicar ordem ideal ao mural', 'Apply ideal order to board')}</span>
                             </button>
                           )}
                         </div>
@@ -1155,7 +1174,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                                   <span>{BRAINSTORM_CATEGORY_META[card.category].badge}</span>
                                   {isOutOfOrder && (
                                     <span className="ml-1.5 font-normal text-[var(--warn-ink)]">
-                                      · ideal {idealPos}º
+                                      {pick(`· ideal ${idealPos}º`, `· ideal #${idealPos}`)}
                                     </span>
                                   )}
                                 </div>
@@ -1164,7 +1183,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                                     type="button"
                                     disabled={idx === 0}
                                     onClick={() => handleMoveIdeaCard(idx, -1)}
-                                    aria-label="Mover ideia para cima"
+                                    aria-label={pick('Mover ideia para cima', 'Move idea up')}
                                     className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer"
                                   >
                                     <ArrowUp className="w-3 h-3" />
@@ -1173,7 +1192,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                                     type="button"
                                     disabled={idx === brainstormCards.length - 1}
                                     onClick={() => handleMoveIdeaCard(idx, 1)}
-                                    aria-label="Mover ideia para baixo"
+                                    aria-label={pick('Mover ideia para baixo', 'Move idea down')}
                                     className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer"
                                   >
                                     <ArrowDown className="w-3 h-3" />
@@ -1185,7 +1204,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                                         prev.filter((c) => c.id !== card.id)
                                       )
                                     }
-                                    aria-label="Remover cartão de ideia"
+                                    aria-label={pick('Remover cartão de ideia', 'Remove idea card')}
                                     className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--danger-ink)] cursor-pointer"
                                   >
                                     <Trash2 className="w-3 h-3" />
@@ -1218,7 +1237,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
                           >
                             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Gerar rascunho na ordem ideal</span>
+                            <span>{pick('Gerar rascunho na ordem ideal', 'Generate draft in ideal order')}</span>
                           </button>
                           <button
                             type="button"
@@ -1230,7 +1249,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             }}
                           >
                             <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Preencher Oficina de Esquemas</span>
+                            <span>{pick('Preencher Oficina de Esquemas', 'Fill Outlines Workshop')}</span>
                           </button>
                         </div>
                       </div>
@@ -1253,7 +1272,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-code text-[10.5px] font-semibold text-[var(--accent-ink)]">
-                      MOTOR 20Q · PERGUNTA {twentyQResult.answeredCount + (nextQuestion ? 1 : 0)}
+                      {pick('MOTOR 20Q · PERGUNTA', '20Q ENGINE · QUESTION')} {twentyQResult.answeredCount + (nextQuestion ? 1 : 0)}
                     </span>
                     <div className="flex items-center gap-1.5">
                       {twentyQHistory.length > 0 && (
@@ -1262,7 +1281,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           onClick={handleUndo20Q}
                           className="text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
                         >
-                          Voltar
+                          {pick('Voltar', 'Back')}
                         </button>
                       )}
                       {twentyQResult.answeredCount > 0 && (
@@ -1270,8 +1289,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           type="button"
                           onClick={handleReset20Q}
                           className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
-                          title="Reiniciar questionário 20Q"
-                          aria-label="Reiniciar questionário 20Q"
+                          title={pick('Reiniciar questionário 20Q', 'Restart 20Q questionnaire')}
+                          aria-label={pick('Reiniciar questionário 20Q', 'Restart 20Q questionnaire')}
                         >
                           <RotateCcw className="w-3 h-3" />
                         </button>
@@ -1290,10 +1309,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       <div className="grid grid-cols-2 gap-1.5 pt-1">
                         {(
                           [
-                            { ans: 'sim', label: 'Sim' },
-                            { ans: 'parcial', label: 'Parcialmente' },
-                            { ans: 'nao', label: 'Não' },
-                            { ans: 'incerto', label: 'Não sei' },
+                            { ans: 'sim', label: pick('Sim', 'Yes') },
+                            { ans: 'parcial', label: pick('Parcialmente', 'Partially') },
+                            { ans: 'nao', label: pick('Não', 'No') },
+                            { ans: 'incerto', label: pick('Não sei', 'Not sure') },
                           ] as { ans: TwentyQAnswer; label: string }[]
                         ).map((opt) => (
                           <button
@@ -1314,10 +1333,13 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   ) : (
                     <div className="text-xs space-y-1.5">
                       <p className="font-semibold text-[var(--ok-ink)]">
-                        Diagnóstico 20Q concluído!
+                        {pick('Diagnóstico 20Q concluído!', '20Q Diagnosis complete!')}
                       </p>
                       <p className="text-[11px] text-[var(--text-muted)]">
-                        A estrutura mais indicada está em 1º lugar abaixo. Ative-a no Ao Vivo, abra na Oficina ou gere a estrutura no editor.
+                        {pick(
+                          'A estrutura mais indicada está em 1º lugar abaixo. Ative-a no Ao Vivo, abra na Oficina ou gere a estrutura no editor.',
+                          'The best-matched structure is ranked #1 below. Activate it in Live Coach, open it in the Workshop, or generate the outline in the editor.'
+                        )}
                       </p>
                     </div>
                   )}
@@ -1326,7 +1348,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 {/* Ranked Candidates */}
                 <div className="space-y-2">
                   <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                    Estruturas mais indicadas (14 modelos disponíveis)
+                    {pick('Estruturas mais indicadas (14 modelos disponíveis)', 'Best-matched structures (14 models available)')}
                   </h4>
                   {twentyQResult.candidates.slice(0, 3).map((cand, idx) => (
                     <div
@@ -1373,7 +1395,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                           style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
                         >
-                          Ativar guia ao vivo
+                          {pick('Ativar guia ao vivo', 'Activate live guide')}
                         </button>
                         <button
                           type="button"
@@ -1385,7 +1407,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                           style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
                         >
-                          Editar na Oficina
+                          {pick('Editar na Oficina', 'Edit in Workshop')}
                         </button>
                         <button
                           type="button"
@@ -1393,7 +1415,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           className="px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer hover:opacity-90"
                           style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
                         >
-                          Gerar estrutura
+                          {pick('Gerar estrutura', 'Generate structure')}
                         </button>
                       </div>
                     </div>
@@ -1411,7 +1433,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       htmlFor="schemeSelector"
                       className="block text-[11px] font-semibold text-[var(--text-subtle)] mb-1"
                     >
-                      Escolha o esquema estrutural (14 modelos):
+                      {pick('Escolha o esquema estrutural (14 modelos):', 'Choose structural outline (14 models):')}
                     </label>
                     <select
                       id="schemeSelector"
@@ -1484,7 +1506,12 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       }}
                     >
                       <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Importar ideias do mural ({brainstormCards.length}) para os campos</span>
+                      <span>
+                        {pick(
+                          `Importar ideias do mural (${brainstormCards.length}) para os campos`,
+                          `Import board ideas (${brainstormCards.length}) into fields`
+                        )}
+                      </span>
                     </button>
                   )}
 
@@ -1524,7 +1551,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       }}
                     >
                       <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Gerar rascunho estruturado no editor</span>
+                      <span>{pick('Gerar rascunho estruturado no editor', 'Generate structured draft in editor')}</span>
                     </button>
                   </form>
                 </div>
@@ -1545,7 +1572,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 htmlFor="liveStyleSelect"
                 className="text-[11px] font-semibold text-[var(--text-subtle)]"
               >
-                Estilo orientador ao vivo
+                {pick('Estilo orientador ao vivo', 'Live coaching style')}
               </label>
               <button
                 type="button"
@@ -1555,7 +1582,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 }}
                 className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
-                Descobrir via 20Q
+                {pick('Descobrir via 20Q', 'Discover via 20Q')}
               </button>
             </div>
             <select
@@ -1590,7 +1617,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 {paragraphCoach.roleLabel}
               </span>
               <span className="font-code text-[10.5px] text-[var(--text-subtle)] shrink-0">
-                {paragraphCoach.wordCount} pal. · {doneSteps}/{paragraphCoach.steps.length} passos
+                {paragraphCoach.wordCount} {pick('pal.', 'words')} · {doneSteps}/{paragraphCoach.steps.length} {pick('passos', 'steps')}
               </span>
             </div>
             <p className="text-[11.5px] text-[var(--text-ink)] leading-relaxed font-medium">
@@ -1603,7 +1630,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             <section className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                  Do seu mural de ideias para este bloco
+                  {pick('Do seu mural de ideias para este bloco', 'From your idea board for this block')}
                 </h4>
                 <button
                   type="button"
@@ -1613,7 +1640,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   }}
                   className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                 >
-                  Editar ideias
+                  {pick('Editar ideias', 'Edit ideas')}
                 </button>
               </div>
               <div className="space-y-1">
@@ -1627,7 +1654,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
                     }}
-                    title="Inserir ideia no cursor"
+                    title={pick('Inserir ideia no cursor', 'Insert idea at cursor')}
                   >
                     <div className="min-w-0">
                       <span className="text-[10px] font-semibold text-[var(--accent-ink)] block">
@@ -1648,7 +1675,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           <section className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                Sugestor de conectivos no cursor
+                {pick('Sugestor de conectivos no cursor', 'Connector suggester at cursor')}
               </h4>
               <button
                 type="button"
@@ -1658,7 +1685,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 }}
                 className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
-                Ver todos (64)
+                {pick('Ver todos (64)', 'View all (64)')}
               </button>
             </div>
             <div className="space-y-1.5">
@@ -1694,7 +1721,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         {sug.exampleSnippet && (
                           <p className="mt-1.5 text-[11px] font-editorial-prose italic text-[var(--text-ink)] leading-snug">
                             <span className="not-italic font-sans font-semibold text-[10px] text-[var(--text-subtle)] mr-1">
-                              Ex.:
+                              {pick('Ex.:', 'E.g.:')}
                             </span>
                             “{sug.exampleSnippet}”
                           </p>
@@ -1705,8 +1732,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         <button
                           type="button"
                           onClick={() => onInsertConnector(sug.connector)}
-                          aria-label={`Inserir ${sug.connector.trim()}`}
-                          title="Inserir no cursor"
+                          aria-label={`${pick('Inserir', 'Insert')} ${sug.connector.trim()}`}
+                          title={pick('Inserir no cursor', 'Insert at cursor')}
                           className="p-1 rounded text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -1717,8 +1744,11 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             onClick={() =>
                               setLiveExpandedConnectorId(isExpanded ? null : sug.id)
                             }
-                            aria-label={`Significado, exemplos e sinónimos de ${sug.connector.trim()}`}
-                            title="Significado, exemplos e sinónimos"
+                            aria-label={pick(
+                              `Significado, exemplos e sinónimos de ${sug.connector.trim()}`,
+                              `Meaning, examples, and synonyms for ${sug.connector.trim()}`
+                            )}
+                            title={pick('Significado, exemplos e sinónimos', 'Meaning, examples, and synonyms')}
                             className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
                           >
                             <Info className="w-3.5 h-3.5" />
@@ -1737,13 +1767,13 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       >
                         <div>
                           <span className="font-semibold text-[var(--text-ink)]">
-                            Significado:{' '}
+                            {pick('Significado:', 'Meaning:')}{' '}
                           </span>
                           <span className="text-[var(--text-muted)]">{infoMatch.meaning}</span>
                         </div>
                         <div>
                           <span className="font-semibold text-[var(--text-ink)]">
-                            Sinónimos:{' '}
+                            {pick('Sinónimos:', 'Synonyms:')}{' '}
                           </span>
                           <span className="text-[var(--text-muted)]">
                             {infoMatch.synonyms.join(' · ')}
@@ -1760,7 +1790,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           {/* Paragraph Step-by-Step Checklist */}
           <section className="space-y-1.5">
             <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-              Passos para construir este parágrafo
+              {pick('Passos para construir este parágrafo', 'Steps to build this paragraph')}
             </h4>
             <div className="space-y-1.5">
               {paragraphCoach.steps.map((step) => (
@@ -1796,7 +1826,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           }}
                         >
                           <Plus className="w-3 h-3" />
-                          <span>Inserir arranque sugerido</span>
+                          <span>{pick('Inserir arranque sugerido', 'Insert suggested starter')}</span>
                         </button>
                       )}
                     </div>
@@ -1810,7 +1840,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           {paragraphCoach.warnings.length > 0 && (
             <section className="space-y-1.5">
               <h4 className="text-[11px] font-semibold text-[var(--danger-ink)]">
-                Atenção neste parágrafo
+                {pick('Atenção neste parágrafo', 'Watch out in this paragraph')}
               </h4>
               <div className="space-y-1.5">
                 {paragraphCoach.warnings.map((w) => (
@@ -1844,7 +1874,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         onClick={() => handleJumpToRuleInGuia(w.ruleRef)}
                         className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                       >
-                        Ver regra →
+                        {pick('Ver regra →', 'View rule →')}
                       </button>
                     </div>
                   </div>
@@ -1939,7 +1969,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="text-[11px] font-medium text-[var(--text-subtle)]">
-                  Esquema identificado · Confiança {report.detectedScheme.confidence}
+                  {pick('Esquema identificado · Confiança', 'Detected outline · Confidence')} {report.detectedScheme.confidence}
                 </div>
                 <h3 className="text-xs font-semibold text-[var(--text-ink)] mt-0.5">
                   {report.detectedScheme.label}
@@ -1956,7 +1986,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 onClick={() => onStyleChange(report.detectedScheme.id)}
                 className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer inline-flex items-center gap-1"
               >
-                <span>Ativar este estilo no Ao Vivo e Ideias</span>
+                <span>{pick('Ativar este estilo no Ao Vivo e Ideias', 'Activate this style in Live Coach & Ideas')}</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
             )}
@@ -1965,13 +1995,13 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               <div>
-                <span className="text-[var(--text-subtle)] block">Coesão ao Tema</span>
+                <span className="text-[var(--text-subtle)] block">{pick('Coesão ao Tema', 'Theme Cohesion')}</span>
                 <span className="font-code font-medium text-[var(--text-ink)]">
                   {report.themeEval.keywordCoveragePct}%
                 </span>
               </div>
               <div>
-                <span className="text-[var(--text-subtle)] block">Pessoa gramatical</span>
+                <span className="text-[var(--text-subtle)] block">{pick('Pessoa gramatical', 'Grammatical person')}</span>
                 <span className="font-code font-medium text-[var(--text-ink)]">
                   {report.personVoice.firstPluralCount} plural · {report.personVoice.firstSingularCount} sing.
                 </span>
@@ -1981,7 +2011,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
           <section className="space-y-1.5">
             <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-              Título vs. Tema (Cap. VII)
+              {pick('Título vs. Tema (Cap. VII)', 'Title vs. Theme (Ch. VII)')}
             </h4>
             <div
               className="p-2.5 rounded border text-[11.5px] space-y-1"
@@ -2008,10 +2038,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           <section className="space-y-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
               <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] whitespace-nowrap">
-                Revisão Cap. XIV &amp; Gramática
+                {pick('Revisão Cap. XIV & Gramática', 'Review Ch. XIV & Grammar')}
               </h4>
               <span className="font-code text-[10.5px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
-                {errorCount} crítico(s) · {warnCount} alerta(s)
+                {errorCount} {pick('crítico(s)', 'critical')} · {warnCount} {pick('alerta(s)', 'warning(s)')}
               </span>
             </div>
 
@@ -2026,17 +2056,20 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 <CheckCircle2 className="w-4 h-4 text-[var(--ok-ink)] shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-[var(--text-ink)]">
-                    Texto alinhado às Técnicas de Redação
+                    {pick('Texto alinhado às Técnicas de Redação', 'Text aligned with Composition Standards')}
                   </p>
                   <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
-                    Sem desvios de registo, 1ª pessoa do singular ou erros gramaticais críticos detetados.
+                    {pick(
+                      'Sem desvios de registo, 1ª pessoa do singular ou erros gramaticais críticos detetados.',
+                      'No register shifts, 1st-person singular, or critical grammar issues detected.'
+                    )}
                   </p>
                 </div>
               </div>
             ) : (
               <div className="space-y-2">
                 {report.issues.map((issue) => {
-                  const isUnilateral = /absolutos|contraponto/i.test(issue.title);
+                  const isUnilateral = /absolutos|contraponto|counterpoint/i.test(issue.title);
                   const isGrammar = issue.category === 'gramatica';
                   return (
                     <article
@@ -2051,17 +2084,17 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         {issue.severity === 'error' ? (
                           <AlertCircle
                             className="w-3.5 h-3.5 text-[var(--danger-ink)] shrink-0 mt-0.5"
-                            aria-label="Crítico"
+                            aria-label={pick('Crítico', 'Critical')}
                           />
                         ) : issue.severity === 'warning' ? (
                           <AlertTriangle
                             className="w-3.5 h-3.5 text-[var(--warn-ink)] shrink-0 mt-0.5"
-                            aria-label="Alerta"
+                            aria-label={pick('Alerta', 'Warning')}
                           />
                         ) : (
                           <Info
                             className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0 mt-0.5"
-                            aria-label="Sugestão"
+                            aria-label={pick('Sugestão', 'Suggestion')}
                           />
                         )}
                         <div className="min-w-0 flex-1">
@@ -2086,7 +2119,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             className="px-2 py-0.5 rounded border text-[11px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
                             style={{ borderColor: 'var(--border-hairline)' }}
                           >
-                            Ir ao parágrafo {issue.paragraphIndex + 1}
+                            {pick(`Ir ao parágrafo ${issue.paragraphIndex + 1}`, `Go to paragraph ${issue.paragraphIndex + 1}`)}
                           </button>
                         )}
 
@@ -2113,13 +2146,16 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             onClick={() =>
                               handleJumpToBrainstormCategory(
                                 'contraponto',
-                                'Por outro lado, importa ponderar limitações e outros ângulos antes de concluir.'
+                                pick(
+                                  'Por outro lado, importa ponderar limitações e outros ângulos antes de concluir.',
+                                  'On the other hand, it is worth weighing limitations and alternative angles before concluding.'
+                                )
                               )
                             }
                             className="px-2 py-0.5 rounded border text-[11px] font-medium text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer"
                             style={{ borderColor: 'var(--accent-ink)' }}
                           >
-                            Gerar contraponto em Ideias →
+                            {pick('Gerar contraponto em Ideias →', 'Generate counterpoint in Ideas →')}
                           </button>
                         )}
 
@@ -2129,7 +2165,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             onClick={() => handleJumpToRuleInGuia(issue.ruleRef)}
                             className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                           >
-                            Ver regra no Guia →
+                            {pick('Ver regra no Guia →', 'View rule in Guide →')}
                           </button>
                         )}
                       </div>
@@ -2143,7 +2179,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           {report.repetitions.length > 0 && (
             <section className="space-y-1.5">
               <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                Radar de Repetições &amp; Sinónimos (Cap. XIV)
+                {pick('Radar de Repetições & Sinónimos (Cap. XIV)', 'Repetition & Synonym Radar (Ch. XIV)')}
               </h4>
               <div
                 className="p-2.5 rounded border divide-y text-xs"
@@ -2165,7 +2201,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      Sinónimos: {rep.synonyms.join(', ')}
+                      {pick('Sinónimos:', 'Synonyms:')} {rep.synonyms.join(', ')}
                     </p>
                   </div>
                 ))}
@@ -2189,7 +2225,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 borderColor: 'var(--border-hairline)',
               }}
               role="tablist"
-              aria-label="Acervo de referência"
+              aria-label={pick('Acervo de referência', 'Reference library')}
             >
               <button
                 type="button"
@@ -2202,7 +2238,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     : 'text-[var(--text-muted)]'
                 }`}
               >
-                Conectivos (64)
+                {pick('Conectivos (64)', 'Connectors (64)')}
               </button>
               <button
                 type="button"
@@ -2215,7 +2251,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     : 'text-[var(--text-muted)]'
                 }`}
               >
-                Guia &amp; Gramática
+                {pick('Guia & Gramática', 'Guide & Grammar')}
               </button>
             </div>
           </div>
@@ -2232,14 +2268,14 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     aria-hidden="true"
                   />
                   <label htmlFor="connectorSearch" className="sr-only">
-                    Filtrar partículas de ligação
+                    {pick('Filtrar partículas de ligação', 'Filter linking words')}
                   </label>
                   <input
                     id="connectorSearch"
                     type="text"
                     value={connectorQuery}
                     onChange={(e) => setConnectorQuery(e.target.value)}
-                    placeholder="Filtrar 64 conectivos por palavra ou uso…"
+                    placeholder={pick('Filtrar 64 conectivos por palavra ou uso…', 'Filter 64 connectors by word or use…')}
                     className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
@@ -2266,28 +2302,28 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           onClick={() => onInsertConnector(activeInfo.term)}
                           className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
                         >
-                          Inserir
+                          {pick('Inserir', 'Insert')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveInfo(null)}
                           className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
                         >
-                          Fechar
+                          {pick('Fechar', 'Close')}
                         </button>
                       </div>
                     </div>
 
                     {/* 1. Significado */}
                     <div>
-                      <span className="font-semibold text-[var(--text-ink)]">Significado: </span>
+                      <span className="font-semibold text-[var(--text-ink)]">{pick('Significado:', 'Meaning:')} </span>
                       <span className="text-[var(--text-muted)]">{activeInfo.meaning}</span>
                     </div>
 
                     {/* 2. Exemplos de uso */}
                     <div>
                       <span className="font-semibold text-[var(--text-ink)] block">
-                        Exemplos de uso:
+                        {pick('Exemplos de uso:', 'Usage examples:')}
                       </span>
                       <ul className="mt-0.5 space-y-1 pl-2 text-[var(--text-ink)] font-editorial-prose italic">
                         {activeInfo.examples.map((ex, i) => (
@@ -2298,7 +2334,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
                     {/* 3. Sinónimos */}
                     <div>
-                      <span className="font-semibold text-[var(--text-ink)]">Sinónimos: </span>
+                      <span className="font-semibold text-[var(--text-ink)]">{pick('Sinónimos:', 'Synonyms:')} </span>
                       <span className="text-[var(--text-muted)]">
                         {activeInfo.synonyms.join(' · ')}
                       </span>
@@ -2337,15 +2373,15 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             type="button"
                             onClick={() => onInsertConnector(item.term)}
                             className="text-left text-xs text-[var(--text-ink)] hover:text-[var(--accent-ink)] flex-1 min-w-0 truncate cursor-pointer"
-                            title={`Inserir "${item.term}" no cursor`}
+                            title={pick(`Inserir "${item.term}" no cursor`, `Insert "${item.term}" at cursor`)}
                           >
                             {item.term}
                           </button>
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
-                              aria-label={`Significado, exemplos e sinónimos de ${item.term}`}
-                              title="Significado, exemplos e sinónimos"
+                              aria-label={pick(`Significado, exemplos e sinónimos de ${item.term}`, `Meaning, examples, and synonyms for ${item.term}`)}
+                              title={pick('Significado, exemplos e sinónimos', 'Meaning, examples, and synonyms')}
                               onClick={() => setActiveInfo(item)}
                               className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
                             >
@@ -2353,8 +2389,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             </button>
                             <button
                               type="button"
-                              aria-label={`Inserir ${item.term}`}
-                              title="Inserir no cursor"
+                              aria-label={`${pick('Inserir', 'Insert')} ${item.term}`}
+                              title={pick('Inserir no cursor', 'Insert at cursor')}
                               onClick={() => onInsertConnector(item.term)}
                               className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
                             >
@@ -2372,7 +2408,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
               <section className="space-y-2">
                 <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                  Lembretes Gramaticais do Guia
+                  {pick('Lembretes Gramaticais do Guia', 'Guide Grammar Reminders')}
                 </h4>
                 <div className="space-y-2">
                   {GRAMMAR_CARDS.map((card) => {
@@ -2415,7 +2451,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               <section className="space-y-2">
                 <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1.5">
                   <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>12 Boas Práticas de Redação</span>
+                  <span>{pick('12 Boas Práticas de Redação', '12 Writing Best Practices')}</span>
                 </h4>
                 <div className="space-y-1.5">
                   {BEST_PRACTICES.map((tip, i) => (
@@ -2453,8 +2489,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
       {expanded && !isShaded && (
         <div
           onMouseDown={startFloatingResize}
-          title="Arraste para redimensionar a janela"
-          aria-label="Redimensionar janela flutuante"
+          title={pick('Arraste para redimensionar a janela', 'Drag to resize window')}
+          aria-label={pick('Redimensionar janela flutuante', 'Resize floating window')}
           className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize flex items-end justify-end p-0.5 text-[var(--text-subtle)] hover:text-[var(--accent-ink)]"
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">

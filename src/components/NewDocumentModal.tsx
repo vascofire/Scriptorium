@@ -15,9 +15,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import { DEFAULT_WORK_MODES } from '../data/academicCatalog';
 import { ARTICLE_TEMPLATES } from '../data/editorialData';
 import type { DocumentLaunchTarget, WorkModeId } from '../types/editor';
+import { getLocalizedWorkMode } from '../utils/i18n';
 
 export interface NewDocumentCreationRequest {
   kind: 'mode' | 'template';
@@ -72,20 +74,33 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
   onClose,
   onCreate,
 }) => {
+  const { pick, uiLocale } = useUiLocale();
+
   const galleryItems = useMemo<GalleryCardItem[]>(() => {
-    const modeCards: GalleryCardItem[] = DEFAULT_WORK_MODES.map((m) => ({
-      key: `mode:${m.id}`,
-      kind: 'mode',
-      modeId: m.id,
-      title: m.name,
-      subtitle: m.description,
-      category: m.isAcademic ? 'Académico' : m.id === 'livre' ? 'Geral' : 'Dissertação',
-      badge: m.isAcademic ? 'Académico' : m.id === 'livre' ? 'Livre' : 'Editorial',
-      isAcademic: m.isAcademic,
-      previewSections: m.requiredSections.slice(0, 4),
-      defaultTitle: '',
-      defaultLaunch: m.isAcademic ? 'plan' : 'edit',
-    }));
+    const modeCards: GalleryCardItem[] = DEFAULT_WORK_MODES.map((m) => {
+      const locMode = getLocalizedWorkMode(uiLocale, m.id, m);
+      return {
+        key: `mode:${m.id}`,
+        kind: 'mode',
+        modeId: m.id,
+        title: locMode.name,
+        subtitle: locMode.description,
+        category: m.isAcademic
+          ? pick('Académico', 'Academic')
+          : m.id === 'livre'
+          ? pick('Geral', 'General')
+          : pick('Dissertação', 'Dissertation'),
+        badge: m.isAcademic
+          ? pick('Académico', 'Academic')
+          : m.id === 'livre'
+          ? pick('Livre', 'Freeform')
+          : pick('Editorial', 'Editorial'),
+        isAcademic: m.isAcademic,
+        previewSections: m.requiredSections.slice(0, 4),
+        defaultTitle: '',
+        defaultLaunch: m.isAcademic ? 'plan' : 'edit',
+      };
+    });
 
     const templateCards: GalleryCardItem[] = ARTICLE_TEMPLATES.filter((t) => t.id !== 'blank').map(
       (tpl) => ({
@@ -93,10 +108,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
         kind: 'template',
         modeId: tpl.workMode || 'web',
         templateId: tpl.id,
-        title: tpl.name,
-        subtitle: tpl.description,
-        category: tpl.category,
-        badge: tpl.category,
+        title: pick(tpl.name, tpl.nameEn || tpl.name),
+        subtitle: pick(tpl.description, tpl.descriptionEn || tpl.description),
+        category: pick(tpl.category, tpl.categoryEn || tpl.category),
+        badge: pick(tpl.category, tpl.categoryEn || tpl.category),
         isAcademic: false,
         previewSections: extractPreviewSectionsFromHtml(tpl.html),
         defaultTitle: '',
@@ -105,7 +120,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
     );
 
     return [...modeCards, ...templateCards];
-  }, []);
+  }, [uiLocale, pick]);
 
   const [filter, setFilter] = useState<GalleryFilter>('todos');
   const [search, setSearch] = useState('');
@@ -185,15 +200,16 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
     });
   };
 
-  const selectedModeDef =
+  const rawSelectedModeDef =
     DEFAULT_WORK_MODES.find((m) => m.id === selectedItem.modeId) || DEFAULT_WORK_MODES[0];
+  const selectedModeDef = getLocalizedWorkMode(uiLocale, rawSelectedModeDef.id, rawSelectedModeDef);
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/55"
       role="dialog"
       aria-modal="true"
-      aria-label="Novo Documento — Modelos e Modos"
+      aria-label={pick('Novo Documento — Modelos e Modos', 'New Document — Templates & Modes')}
     >
       <form
         onSubmit={handleSubmit}
@@ -221,12 +237,15 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="font-editorial-display text-base sm:text-lg font-semibold leading-tight truncate">
-                Novo Documento — Modelos &amp; Modos
+                {pick('Novo Documento — Modelos & Modos', 'New Document — Templates & Modes')}
               </h2>
               <p className="text-[11.5px] text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5 truncate">
                 <Lock className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
                 <span>
-                  O modo escolhido fica fixo neste arquivo e orienta estrutura, normas e assistente.
+                  {pick(
+                    'O modo escolhido fica fixo neste arquivo e orienta estrutura, normas e assistente.',
+                    'The selected mode is locked to this document and guides structure, standards, and assistant.'
+                  )}
                 </span>
               </p>
             </div>
@@ -235,7 +254,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar janela de novo documento"
+            aria-label={pick('Fechar janela de novo documento', 'Close new document dialog')}
             className="p-1.5 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
@@ -254,7 +273,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <AlertTriangle className="w-3.5 h-3.5 text-[var(--warn-ink)] shrink-0" />
               <span className="text-[var(--text-ink)] truncate">
-                O documento atual ({currentDocTitle || 'Sem título'}) tem alterações por guardar.
+                {pick(
+                  `O documento atual (${currentDocTitle || 'Sem título'}) tem alterações por guardar.`,
+                  `The current document (${currentDocTitle || 'Untitled'}) has unsaved changes.`
+                )}
               </span>
             </div>
             <button
@@ -271,7 +293,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
               }}
             >
               <Save className="w-3 h-3" />
-              <span>Guardar atual antes</span>
+              <span>{pick('Guardar atual antes', 'Save current first')}</span>
             </button>
           </div>
         )}
@@ -284,13 +306,13 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Filtrar modelos">
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={pick('Filtrar modelos', 'Filter templates')}>
             {(
               [
-                { id: 'todos', label: 'Todos os modelos' },
-                { id: 'academicos', label: 'Académicos (5)' },
-                { id: 'editorial', label: 'Website & Livre (2)' },
-                { id: 'modelos', label: 'Artigos Prontos (7)' },
+                { id: 'todos', label: pick('Todos os modelos', 'All templates') },
+                { id: 'academicos', label: pick('Académicos (5)', 'Academic (5)') },
+                { id: 'editorial', label: pick('Website & Livre (2)', 'Website & Freeform (2)') },
+                { id: 'modelos', label: pick('Artigos Prontos (7)', 'Ready Articles (7)') },
               ] as { id: GalleryFilter; label: string }[]
             ).map((tab) => (
               <button
@@ -319,8 +341,8 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Procurar modelo ou secção…"
-              aria-label="Procurar modelo"
+              placeholder={pick('Procurar modelo ou secção…', 'Search template or section…')}
+              aria-label={pick('Procurar modelo', 'Search template')}
               className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
@@ -337,7 +359,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
           <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5">
             {filteredItems.length === 0 ? (
               <div className="py-12 text-center text-xs text-[var(--text-subtle)]">
-                Nenhum modelo encontrado para “{search}”.
+                {pick(`Nenhum modelo encontrado para “${search}”.`, `No templates found for “${search}”.`)}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
@@ -468,7 +490,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[var(--accent-ink)]">
-                    Modelo selecionado
+                    {pick('Modelo selecionado', 'Selected template')}
                   </span>
                   <span className="font-code text-[10px] text-[var(--text-subtle)] flex items-center gap-1">
                     <Lock className="w-2.5 h-2.5" aria-hidden="true" />
@@ -489,14 +511,14 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                   htmlFor="newDocTitleInput"
                   className="block text-xs font-semibold text-[var(--text-ink)] mb-1"
                 >
-                  Título do documento
+                  {pick('Título do documento', 'Document title')}
                 </label>
                 <input
                   id="newDocTitleInput"
                   type="text"
                   value={docTitle}
                   onChange={(e) => setDocTitle(e.target.value)}
-                  placeholder="Ex.: O impacto da leitura crítica…"
+                  placeholder={pick('Ex.: O impacto da leitura crítica…', 'E.g., The impact of critical reading…')}
                   className="w-full px-3 py-2 rounded-md border text-xs"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
@@ -505,7 +527,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                   }}
                 />
                 <p className="text-[10.5px] text-[var(--text-subtle)] mt-1">
-                  Opcional agora — pode definir ou ajustar o título durante a planificação ou edição.
+                  {pick(
+                    'Opcional agora — pode definir ou ajustar o título durante a planificação ou edição.',
+                    'Optional now — you can set or adjust the title during planning or editing.'
+                  )}
                 </p>
               </div>
 
@@ -513,7 +538,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
               {selectedItem.kind === 'mode' && selectedItem.modeId !== 'livre' && (
                 <div className="space-y-1.5">
                   <div className="text-xs font-semibold text-[var(--text-ink)]">
-                    Conteúdo inicial da folha
+                    {pick('Conteúdo inicial da folha', 'Initial page content')}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -527,10 +552,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                     >
                       <div className="flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                        <span>Estrutura guiada</span>
+                        <span>{pick('Estrutura guiada', 'Guided outline')}</span>
                       </div>
                       <div className="text-[10px] font-normal opacity-85 mt-0.5">
-                        Secções do modelo
+                        {pick('Secções do modelo', 'Template sections')}
                       </div>
                     </button>
                     <button
@@ -544,10 +569,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                     >
                       <div className="flex items-center gap-1.5">
                         <FileText className="w-3.5 h-3.5 shrink-0" />
-                        <span>Folha em branco</span>
+                        <span>{pick('Folha em branco', 'Blank page')}</span>
                       </div>
                       <div className="text-[10px] font-normal opacity-85 mt-0.5">
-                        Começar do zero
+                        {pick('Começar do zero', 'Start from scratch')}
                       </div>
                     </button>
                   </div>
@@ -557,7 +582,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
               {/* Prominent Open Mode Choice: Large Planning Window vs Direct Editor */}
               <div className="space-y-2">
                 <div className="text-xs font-semibold text-[var(--text-ink)]">
-                  Como deseja abrir este documento?
+                  {pick('Como deseja abrir este documento?', 'How would you like to open this document?')}
                 </div>
 
                 <button
@@ -579,10 +604,13 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-[var(--text-ink)]">
-                      Planificar antes (Janela grande do assistente)
+                      {pick('Planificar antes (Janela grande do assistente)', 'Plan first (Expanded assistant studio)')}
                     </div>
                     <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
-                      Abre o estúdio amplo de Bússola, Ideias, 20Q e Esquemas antes de redigir.
+                      {pick(
+                        'Abre o estúdio amplo de Bússola, Ideias, 20Q e Esquemas antes de redigir.',
+                        'Opens the wide Compass, Ideas, 20Q, and Schemes studio before drafting.'
+                      )}
                     </p>
                   </div>
                 </button>
@@ -606,10 +634,13 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-[var(--text-ink)]">
-                      Abrir direto no modo de edição
+                      {pick('Abrir direto no modo de edição', 'Open directly in editor mode')}
                     </div>
                     <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
-                      Entra imediatamente na folha WYSIWYG pronta a escrever.
+                      {pick(
+                        'Entra imediatamente na folha WYSIWYG pronta a escrever.',
+                        'Jumps straight into the WYSIWYG writing sheet.'
+                      )}
                     </p>
                   </div>
                 </button>
@@ -627,7 +658,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                 className="px-3.5 py-2 rounded-md border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
                 style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-ink)' }}
               >
-                Cancelar
+                {pick('Cancelar', 'Cancel')}
               </button>
               <button
                 type="submit"
@@ -638,12 +669,12 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                 {launchTarget === 'plan' ? (
                   <>
                     <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Criar e planificar</span>
+                    <span>{pick('Criar e planificar', 'Create & plan')}</span>
                   </>
                 ) : (
                   <>
                     <FileEdit className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Criar e editar</span>
+                    <span>{pick('Criar e editar', 'Create & edit')}</span>
                   </>
                 )}
               </button>

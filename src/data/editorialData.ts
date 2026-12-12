@@ -82,16 +82,22 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
   {
     id: 'blank',
     name: 'Em branco',
+    nameEn: 'Blank Document',
     description: 'Folha limpa para começar do zero.',
+    descriptionEn: 'Clean sheet to start writing from scratch.',
     category: 'Geral',
+    categoryEn: 'General',
     workMode: 'livre',
     html: '<h1>Título do artigo</h1><p>Comece aqui a sua composição...</p>',
   },
   {
     id: 'ensaio',
     name: 'Ensaio Dissertativo (3 Argumentos)',
+    nameEn: 'Argumentative Essay (3 Arguments)',
     description: 'Esquema clássico com Introdução (Tema + 3 argumentos), Desenvolvimento e Conclusão.',
+    descriptionEn: 'Classic essay layout with Introduction (Thesis + 3 arguments), Body, and Conclusion.',
     category: 'Dissertação',
+    categoryEn: 'Essay',
     workMode: 'web',
     html: `<h1>Título curto sem verbo</h1>
 <p>[Apresentação do TEMA como oração completa], pois [argumento 1], [argumento 2] e, além do mais, [argumento 3].</p>
@@ -107,8 +113,11 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
   {
     id: 'tutorial',
     name: 'Tutorial Prático',
+    nameEn: 'Hands-on Tutorial',
     description: 'Guia passo a passo com pré-requisitos, etapas numeradas e verificação final.',
+    descriptionEn: 'Step-by-step guide with prerequisites, numbered stages, and final check.',
     category: 'Tutorial',
+    categoryEn: 'Tutorial',
     workMode: 'web',
     html: `<h1>Como executar [objetivo do tutorial]</h1>
 <p>Neste guia prático, apresentamos o percurso completo para configurar e validar cada etapa com segurança.</p>
@@ -124,8 +133,11 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
   {
     id: 'recensao',
     name: 'Recensão Crítica',
+    nameEn: 'Critical Book / Study Review',
     description: 'Análise equilibrada de obra, livro ou estudo com contextualização e apreciação.',
+    descriptionEn: 'Balanced review of a book, work, or study with context, strengths, and critique.',
     category: 'Cultura',
+    categoryEn: 'Review',
     workMode: 'web',
     html: `<h1>Análise crítica de [Nome da Obra]</h1>
 <p>Publicada originalmente por [Autor], a obra examina com profundidade questões centrais sobre [assunto].</p>
@@ -139,8 +151,11 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
   {
     id: 'informativo',
     name: 'Artigo Informativo (Pirâmide Invertida)',
+    nameEn: 'Informative Article (Inverted Pyramid)',
     description: 'Lead jornalístico no topo com factos essenciais em ordem decrescente de relevância.',
+    descriptionEn: 'Journalistic lead at the top with essential facts ordered by decreasing significance.',
     category: 'Sociedade',
+    categoryEn: 'Journalism',
     workMode: 'web',
     html: `<h1>Panorama atual sobre [Assunto]</h1>
 <p>Em [local/contexto], [facto principal: o quê, quem e por quê] passou a redefinir o debate público em torno deste tema.</p>
@@ -154,8 +169,11 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
   {
     id: 'scqa',
     name: 'Análise Executiva (SCQA — Barbara Minto)',
+    nameEn: 'Executive Analysis (SCQA — Barbara Minto)',
     description: 'Situação consensual, Complicação, Questão central e Resposta estruturada.',
+    descriptionEn: 'Situation, Complication, Central Question, and Structured Answer.',
     category: 'Economia',
+    categoryEn: 'Strategy',
     workMode: 'web',
     html: `<h1>Respostas estratégicas para [Tema]</h1>
 <p>Atualmente, [Situação consensual reconhecida pelo leitor]. Entretanto, [Complicação que rompe o equilíbrio], o que levanta uma questão central: [Questão]?</p>
@@ -169,8 +187,11 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
   {
     id: 'toulmin',
     name: 'Argumentação Toulmin (Com Refutação)',
+    nameEn: 'Toulmin Argument (With Rebuttal)',
     description: 'Alegação, Evidências, Garantia lógica e Refutação antecipada de objeções.',
+    descriptionEn: 'Claim, Evidence, Warrant, and Preemptive Rebuttal of counterarguments.',
     category: 'Dissertação',
+    categoryEn: 'Argumentation',
     workMode: 'web',
     html: `<h1>Fundamentos sobre [Tema em debate]</h1>
 <p>Defendemos que [Alegação principal], na maioria dos contextos verificáveis, desde que asseguradas condições institucionais adequadas.</p>
@@ -186,8 +207,11 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
   {
     id: 'problema-solucao',
     name: 'Problema → Causa → Solução (Monroe)',
+    nameEn: 'Problem → Cause → Solution (Monroe)',
     description: 'Diagnóstico do problema, raízes estruturais, proposta viável e projeção futura.',
+    descriptionEn: 'Problem diagnosis, structural root causes, actionable proposal, and outlook.',
     category: 'Sociedade',
+    categoryEn: 'Policy / Essay',
     workMode: 'web',
     html: `<h1>Caminhos para enfrentar [Problema]</h1>
 <p>Torna-se inadiável enfrentar o agravamento de [Problema], cujos reflexos atingem diretamente a coesão social.</p>

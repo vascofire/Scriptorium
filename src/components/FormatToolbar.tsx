@@ -53,6 +53,8 @@ import type {
   TextAlignMode,
   WorkModeId,
 } from '../types/editor';
+import { useUiLocale } from '../contexts/UiLocaleContext';
+import { getLocalizedWorkMode } from '../utils/i18n';
 import { ParagraphInspectorPopover } from './ParagraphInspectorPopover';
 
 interface FormatToolbarProps {
@@ -146,6 +148,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   onInsertPageBreak,
   onOpenSearch,
 }) => {
+  const { pick, uiLocale } = useUiLocale();
   const isAcademicMode = !!DEFAULT_WORK_MODES.find((m) => m.id === workMode)?.isAcademic;
   const [paraInspectorOpen, setParaInspectorOpen] = React.useState(false);
   const paraInspectorBtnRef = React.useRef<HTMLButtonElement | null>(null);
@@ -198,14 +201,14 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         borderColor: 'var(--border-hairline)',
       }}
       role="toolbar"
-      aria-label="Barra de formatação"
+      aria-label={pick('Barra de formatação', 'Formatting toolbar')}
     >
       {/* Undo / Redo */}
       <button
         type="button"
         data-cmd="undo"
-        aria-label="Desfazer"
-        title="Desfazer (Ctrl+Z)"
+        aria-label={pick('Desfazer', 'Undo')}
+        title={pick('Desfazer (Ctrl+Z)', 'Undo (Ctrl+Z)')}
         onClick={() => onExecCmd('undo')}
         className={cmdBtnClass()}
       >
@@ -214,8 +217,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="redo"
-        aria-label="Refazer"
-        title="Refazer (Ctrl+Y)"
+        aria-label={pick('Refazer', 'Redo')}
+        title={pick('Refazer (Ctrl+Y)', 'Redo (Ctrl+Y)')}
         onClick={() => onExecCmd('redo')}
         className={cmdBtnClass()}
       >
@@ -226,7 +229,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
 
       {/* Block level selector + normal paragraph */}
       <label htmlFor="blockFormatSelect" className="sr-only">
-        Estilo de bloco
+        {pick('Estilo de bloco', 'Block style')}
       </label>
       <select
         id="blockFormatSelect"
@@ -239,19 +242,19 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
           color: 'var(--text-ink)',
         }}
       >
-        <option value="P">Parágrafo</option>
-        <option value="H1">Título 1 (H1)</option>
-        <option value="H2">Subtítulo 2 (H2)</option>
-        <option value="H3">Secção 3 (H3)</option>
-        <option value="H4">Subsecção 4 (H4)</option>
-        <option value="H5">Nível 5 (H5)</option>
-        <option value="H6">Nível 6 (H6)</option>
+        <option value="P">{pick('Parágrafo', 'Paragraph')}</option>
+        <option value="H1">{pick('Título 1 (H1)', 'Heading 1 (H1)')}</option>
+        <option value="H2">{pick('Subtítulo 2 (H2)', 'Heading 2 (H2)')}</option>
+        <option value="H3">{pick('Secção 3 (H3)', 'Heading 3 (H3)')}</option>
+        <option value="H4">{pick('Subsecção 4 (H4)', 'Heading 4 (H4)')}</option>
+        <option value="H5">{pick('Nível 5 (H5)', 'Heading 5 (H5)')}</option>
+        <option value="H6">{pick('Nível 6 (H6)', 'Heading 6 (H6)')}</option>
       </select>
       <button
         type="button"
         data-cmd="paragraph"
-        aria-label="Converter para parágrafo normal"
-        title="Parágrafo normal"
+        aria-label={pick('Converter para parágrafo normal', 'Convert to normal paragraph')}
+        title={pick('Parágrafo normal', 'Normal paragraph')}
         onClick={() => onExecCmd('formatBlock', 'P')}
         className={cmdBtnClass(activeBlockTag === 'P')}
       >
@@ -273,14 +276,23 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
             }}
             title={
               hasSelection
-                ? `Aplicar tipo de letra ao texto selecionado (${effectiveFontFamily})`
+                ? pick(
+                    `Aplicar tipo de letra ao texto selecionado (${effectiveFontFamily})`,
+                    `Apply font family to selection (${effectiveFontFamily})`
+                  )
                 : activeFontFamily !== null
-                ? `Fonte local no cursor: ${activeFontFamily} (clique em Repor para seguir o estilo)`
-                : `Tipo de letra do documento: ${effectiveFontFamily}`
+                ? pick(
+                    `Fonte local no cursor: ${activeFontFamily} (clique em Repor para seguir o estilo)`,
+                    `Local cursor font: ${activeFontFamily} (click Reset to follow document style)`
+                  )
+                : pick(
+                    `Tipo de letra do documento: ${effectiveFontFamily}`,
+                    `Document font family: ${effectiveFontFamily}`
+                  )
             }
           >
             <label htmlFor="fontFamilySelect" className="sr-only">
-              Selector de tipo de letra (fonte)
+              {pick('Selector de tipo de letra (fonte)', 'Font family selector')}
             </label>
             <select
               id="fontFamilySelect"
@@ -306,21 +318,21 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
               {!hasKnownFontFamily && (
                 <option value={effectiveFontFamily}>{effectiveFontFamily}</option>
               )}
-              <optgroup label="Com Serifa (Clássicas & Teses)">
+              <optgroup label={pick('Com Serifa (Clássicas & Teses)', 'Serif (Classic & Theses)')}>
                 {ACADEMIC_FONT_FAMILIES.filter((f) => f.category === 'serif').map((f) => (
                   <option key={f.id} value={f.id} style={{ fontFamily: f.cssStack }}>
                     {f.label}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Sem Serifa (ABNT / APA 7)">
+              <optgroup label={pick('Sem Serifa (ABNT / APA 7)', 'Sans-Serif (APA 7 / ABNT)')}>
                 {ACADEMIC_FONT_FAMILIES.filter((f) => f.category === 'sans').map((f) => (
                   <option key={f.id} value={f.id} style={{ fontFamily: f.cssStack }}>
                     {f.label}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Monoespaçada (Código & Anexos)">
+              <optgroup label={pick('Monoespaçada (Código & Anexos)', 'Monospace (Code & Appendices)')}>
                 {ACADEMIC_FONT_FAMILIES.filter((f) => f.category === 'mono').map((f) => (
                   <option key={f.id} value={f.id} style={{ fontFamily: f.cssStack }}>
                     {f.label}
@@ -331,8 +343,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
             {activeFontFamily !== null && (
               <button
                 type="button"
-                aria-label="Repor fonte padrão do estilo"
-                title="Voltar à fonte padrão do estilo"
+                aria-label={pick('Repor fonte padrão do estilo', 'Reset to style font')}
+                title={pick('Voltar à fonte padrão do estilo', 'Revert to style default font')}
                 onClick={() => onExecCmd('fontFamily', 'reset')}
                 className="px-1 py-1 border-l text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
                 style={{ borderColor: 'var(--border-hairline)' }}
@@ -351,12 +363,18 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
             }}
             title={
               activeFontSizePt !== null
-                ? `Tamanho expresso: ${activeFontSizePt} pt (clique em Repor para seguir o estilo)`
-                : `Tamanho herdado do estilo (${effectiveDisplayPt} pt). Digite ou escolha outro tamanho em pt.`
+                ? pick(
+                    `Tamanho expresso: ${activeFontSizePt} pt (clique em Repor para seguir o estilo)`,
+                    `Explicit size: ${activeFontSizePt} pt (click Reset to follow style)`
+                  )
+                : pick(
+                    `Tamanho herdado do estilo (${effectiveDisplayPt} pt). Digite ou escolha outro tamanho em pt.`,
+                    `Inherited style size (${effectiveDisplayPt} pt). Type or choose another pt size.`
+                  )
             }
           >
             <label htmlFor="fontSizePtInput" className="sr-only">
-              Tamanho da fonte em pontos (pt)
+              {pick('Tamanho da fonte em pontos (pt)', 'Font size in points (pt)')}
             </label>
             <input
               id="fontSizePtInput"
@@ -382,7 +400,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
             />
             <span className="text-[10px] text-[var(--text-subtle)] pr-1 select-none">pt</span>
             <label htmlFor="fontSizePtSelect" className="sr-only">
-              Escolher tamanho predefinido em pontos
+              {pick('Escolher tamanho predefinido em pontos', 'Choose preset size in points')}
             </label>
             <select
               id="fontSizePtSelect"
@@ -401,7 +419,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                 borderColor: 'var(--border-hairline)',
                 color: 'var(--text-muted)',
               }}
-              aria-label="Lista de tamanhos em pt"
+              aria-label={pick('Lista de tamanhos em pt', 'List of sizes in pt')}
             >
               <option value="">▾</option>
               {WORD_FONT_SIZE_PT_OPTIONS.map((pt) => (
@@ -409,13 +427,13 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                   {pt} pt
                 </option>
               ))}
-              <option value="reset">Tamanho do estilo</option>
+              <option value="reset">{pick('Tamanho do estilo', 'Style default size')}</option>
             </select>
             {activeFontSizePt !== null && (
               <button
                 type="button"
-                aria-label="Repor tamanho padrão do estilo"
-                title="Voltar ao tamanho padrão do estilo"
+                aria-label={pick('Repor tamanho padrão do estilo', 'Reset to style font size')}
+                title={pick('Voltar ao tamanho padrão do estilo', 'Revert to style font size')}
                 onClick={() => onExecCmd('fontSize', 'reset')}
                 className="px-1 py-1 border-l text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
                 style={{ borderColor: 'var(--border-hairline)' }}
@@ -428,13 +446,16 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
           {academicStyles.length > 0 && onSelectAcademicStyle && (
             <>
               <label htmlFor="academicStyleSelect" className="sr-only">
-                Estilo Académico Guardado
+                {pick('Estilo Académico Guardado', 'Saved Academic Style')}
               </label>
               <select
                 id="academicStyleSelect"
                 value={activeAcademicStyle?.id || ''}
                 onChange={(e) => onSelectAcademicStyle(e.target.value)}
-                title="Escolher estilo tipográfico guardado para o trabalho académico"
+                title={pick(
+                  'Escolher estilo tipográfico guardado para o trabalho académico',
+                  'Select a saved typographic style preset for your academic document'
+                )}
                 className="px-2 py-1 text-xs rounded border cursor-pointer max-w-[185px] truncate"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
@@ -456,7 +477,10 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
               type="button"
               id="customizeAcademicStylesBtn"
               onClick={onOpenAcademicStyleModal}
-              title="Definir, personalizar e guardar estilos académicos, parágrafos e micro-tipografia"
+              title={pick(
+                'Definir, personalizar e guardar estilos académicos, parágrafos e micro-tipografia',
+                'Define, customize, and save academic styles, paragraph spacing, and micro-typography'
+              )}
               className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -465,7 +489,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
               }}
             >
               <SlidersHorizontal className="w-3 h-3 shrink-0" />
-              <span className="hidden xl:inline">Estilos…</span>
+              <span className="hidden xl:inline">{pick('Estilos…', 'Styles…')}</span>
             </button>
           )}
 
@@ -477,7 +501,10 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                 id="paragraphPrecisionBtn"
                 aria-expanded={paraInspectorOpen}
                 onClick={() => setParaInspectorOpen((prev) => !prev)}
-                title="Precisão de parágrafo (entrelinha decimal, avanço em cm, tracking óptico anti-viúva)"
+                title={pick(
+                  'Precisão de parágrafo (entrelinha decimal, avanço em cm, tracking óptico anti-viúva)',
+                  'Paragraph precision (decimal line spacing, cm indent, optical anti-widow tracking)'
+                )}
                 className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
                 style={{
                   backgroundColor: paraInspectorOpen ? 'var(--accent-soft)' : 'var(--bg-surface)',
@@ -492,7 +519,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                 }}
               >
                 <Pilcrow className="w-3 h-3 shrink-0" />
-                <span className="hidden xl:inline">Parágrafo…</span>
+                <span className="hidden xl:inline">{pick('Parágrafo…', 'Paragraph…')}</span>
               </button>
               <ParagraphInspectorPopover
                 open={paraInspectorOpen}
@@ -519,8 +546,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="bold"
-        aria-label="Negrito"
-        title="Negrito (Ctrl+B)"
+        aria-label={pick('Negrito', 'Bold')}
+        title={pick('Negrito (Ctrl+B)', 'Bold (Ctrl+B)')}
         onClick={() => onExecCmd('bold')}
         className={cmdBtnClass(activeFormats.bold)}
       >
@@ -529,8 +556,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="italic"
-        aria-label="Itálico"
-        title="Itálico (Ctrl+I)"
+        aria-label={pick('Itálico', 'Italic')}
+        title={pick('Itálico (Ctrl+I)', 'Italic (Ctrl+I)')}
         onClick={() => onExecCmd('italic')}
         className={cmdBtnClass(activeFormats.italic)}
       >
@@ -539,8 +566,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="underline"
-        aria-label="Sublinhado"
-        title="Sublinhado (Ctrl+U)"
+        aria-label={pick('Sublinhado', 'Underline')}
+        title={pick('Sublinhado (Ctrl+U)', 'Underline (Ctrl+U)')}
         onClick={() => onExecCmd('underline')}
         className={cmdBtnClass(activeFormats.underline)}
       >
@@ -549,8 +576,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="strikeThrough"
-        aria-label="Rasurado"
-        title="Rasurado"
+        aria-label={pick('Rasurado', 'Strikethrough')}
+        title={pick('Rasurado', 'Strikethrough')}
         onClick={() => onExecCmd('strikeThrough')}
         className={cmdBtnClass(activeFormats.strikeThrough)}
       >
@@ -559,8 +586,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="inlineCode"
-        aria-label="Código em linha"
-        title="Código em linha (`código`)"
+        aria-label={pick('Código em linha', 'Inline code')}
+        title={pick('Código em linha (`código`)', 'Inline code (`code`)')}
         onClick={onToggleInlineCode}
         className={cmdBtnClass(activeFormats.inlineCode)}
       >
@@ -569,8 +596,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="superscript"
-        aria-label="Sobrescrito"
-        title="Sobrescrito (x²)"
+        aria-label={pick('Sobrescrito', 'Superscript')}
+        title={pick('Sobrescrito (x²)', 'Superscript (x²)')}
         onClick={() => onExecCmd('superscript')}
         className={cmdBtnClass(activeFormats.superscript)}
       >
@@ -579,8 +606,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="subscript"
-        aria-label="Subscrito"
-        title="Subscrito (x₂)"
+        aria-label={pick('Subscrito', 'Subscript')}
+        title={pick('Subscrito (x₂)', 'Subscript (x₂)')}
         onClick={() => onExecCmd('subscript')}
         className={cmdBtnClass(activeFormats.subscript)}
       >
@@ -589,8 +616,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="highlight"
-        aria-label="Realçar texto"
-        title="Realçar texto (Ctrl+Shift+H)"
+        aria-label={pick('Realçar texto', 'Highlight text')}
+        title={pick('Realçar texto (Ctrl+Shift+H)', 'Highlight text (Ctrl+Shift+H)')}
         onClick={() => onExecCmd('highlight')}
         className={cmdBtnClass(activeFormats.highlight)}
       >
@@ -599,8 +626,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="transformCase"
-        aria-label="Alternar maiúsculas e minúsculas"
-        title="Alternar Maiúsculas / Minúsculas / Título (Shift+F3)"
+        aria-label={pick('Alternar maiúsculas e minúsculas', 'Cycle text case')}
+        title={pick('Alternar Maiúsculas / Minúsculas / Título (Shift+F3)', 'Cycle UPPER / lower / Title Case (Shift+F3)')}
         onClick={onTransformCase}
         className={cmdBtnClass()}
       >
@@ -613,8 +640,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="alignLeft"
-        aria-label="Alinhar à esquerda"
-        title="Alinhar à esquerda (Ctrl+Shift+L)"
+        aria-label={pick('Alinhar à esquerda', 'Align left')}
+        title={pick('Alinhar à esquerda (Ctrl+Shift+L)', 'Align left (Ctrl+Shift+L)')}
         onClick={() => onExecCmd('alignLeft')}
         className={cmdBtnClass(activeTextAlign === 'left')}
       >
@@ -623,8 +650,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="alignCenter"
-        aria-label="Centrar"
-        title="Centrar (Ctrl+Shift+E)"
+        aria-label={pick('Centrar', 'Align center')}
+        title={pick('Centrar (Ctrl+Shift+E)', 'Align center (Ctrl+Shift+E)')}
         onClick={() => onExecCmd('alignCenter')}
         className={cmdBtnClass(activeTextAlign === 'center')}
       >
@@ -633,8 +660,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="alignRight"
-        aria-label="Alinhar à direita"
-        title="Alinhar à direita (Ctrl+Shift+R)"
+        aria-label={pick('Alinhar à direita', 'Align right')}
+        title={pick('Alinhar à direita (Ctrl+Shift+R)', 'Align right (Ctrl+Shift+R)')}
         onClick={() => onExecCmd('alignRight')}
         className={cmdBtnClass(activeTextAlign === 'right')}
       >
@@ -643,8 +670,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="alignJustify"
-        aria-label="Justificar"
-        title="Justificar (Ctrl+Shift+J)"
+        aria-label={pick('Justificar', 'Justify')}
+        title={pick('Justificar (Ctrl+Shift+J)', 'Justify (Ctrl+Shift+J)')}
         onClick={() => onExecCmd('alignJustify')}
         className={cmdBtnClass(activeTextAlign === 'justify')}
       >
@@ -657,8 +684,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="insertUnorderedList"
-        aria-label="Lista de marcadores"
-        title="Lista de marcadores"
+        aria-label={pick('Lista de marcadores', 'Bulleted list')}
+        title={pick('Lista de marcadores', 'Bulleted list')}
         onClick={() => onExecCmd('insertUnorderedList')}
         className={cmdBtnClass()}
       >
@@ -667,8 +694,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="insertOrderedList"
-        aria-label="Lista numerada"
-        title="Lista numerada"
+        aria-label={pick('Lista numerada', 'Numbered list')}
+        title={pick('Lista numerada', 'Numbered list')}
         onClick={() => onExecCmd('insertOrderedList')}
         className={cmdBtnClass()}
       >
@@ -676,8 +703,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       </button>
       <button
         type="button"
-        aria-label="Lista de tarefas"
-        title="Inserir lista de tarefas"
+        aria-label={pick('Lista de tarefas', 'Task checklist')}
+        title={pick('Inserir lista de tarefas', 'Insert task checklist')}
         onClick={onInsertTaskList}
         className={cmdBtnClass()}
       >
@@ -686,8 +713,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="outdent"
-        aria-label="Diminuir indentação"
-        title="Diminuir indentação"
+        aria-label={pick('Diminuir indentação', 'Decrease indent')}
+        title={pick('Diminuir indentação', 'Decrease indent')}
         onClick={onOutdent}
         className={cmdBtnClass()}
       >
@@ -696,8 +723,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="indent"
-        aria-label="Aumentar indentação"
-        title="Aumentar indentação"
+        aria-label={pick('Aumentar indentação', 'Increase indent')}
+        title={pick('Aumentar indentação', 'Increase indent')}
         onClick={onIndent}
         className={cmdBtnClass()}
       >
@@ -706,8 +733,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="formatBlock"
-        aria-label="Citação"
-        title="Citação"
+        aria-label={pick('Citação', 'Blockquote')}
+        title={pick('Citação', 'Blockquote')}
         onClick={() => onExecCmd('formatBlock', 'BLOCKQUOTE')}
         className={cmdBtnClass()}
       >
@@ -719,8 +746,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       {/* Custom Insertions */}
       <button
         type="button"
-        aria-label="Inserir tabela"
-        title="Inserir tabela"
+        aria-label={pick('Inserir tabela', 'Insert table')}
+        title={pick('Inserir tabela', 'Insert table')}
         onClick={onOpenInsertTable}
         className={cmdBtnClass()}
       >
@@ -729,8 +756,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       {onOpenTableCaption && (
         <button
           type="button"
-          aria-label="Legenda da tabela"
-          title="Definir legenda numerada da tabela atual (Tabela X)"
+          aria-label={pick('Legenda da tabela', 'Table caption')}
+          title={pick('Definir legenda numerada da tabela atual (Tabela X)', 'Set numbered caption for current table (Table X)')}
           onClick={onOpenTableCaption}
           className={cmdBtnClass()}
         >
@@ -739,8 +766,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       )}
       <button
         type="button"
-        aria-label="Inserir bloco de código"
-        title="Inserir bloco de código"
+        aria-label={pick('Inserir bloco de código', 'Insert code block')}
+        title={pick('Inserir bloco de código', 'Insert code block')}
         onClick={onOpenInsertCode}
         className={cmdBtnClass()}
       >
@@ -748,8 +775,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       </button>
       <button
         type="button"
-        aria-label="Inserir ligação"
-        title="Inserir ligação (Ctrl+K)"
+        aria-label={pick('Inserir ligação', 'Insert link')}
+        title={pick('Inserir ligação (Ctrl+K)', 'Insert link (Ctrl+K)')}
         onClick={onOpenInsertLink}
         className={cmdBtnClass()}
       >
@@ -757,8 +784,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       </button>
       <button
         type="button"
-        aria-label="Inserir imagem"
-        title="Inserir imagem"
+        aria-label={pick('Inserir imagem', 'Insert image')}
+        title={pick('Inserir imagem', 'Insert image')}
         onClick={onOpenInsertImage}
         className={cmdBtnClass()}
       >
@@ -767,8 +794,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="insertHorizontalRule"
-        aria-label="Separador horizontal"
-        title="Separador horizontal"
+        aria-label={pick('Separador horizontal', 'Horizontal rule')}
+        title={pick('Separador horizontal', 'Horizontal rule')}
         onClick={() => onExecCmd('insertHorizontalRule')}
         className={cmdBtnClass()}
       >
@@ -777,8 +804,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <button
         type="button"
         data-cmd="removeFormat"
-        aria-label="Limpar formatação"
-        title="Limpar formatação"
+        aria-label={pick('Limpar formatação', 'Clear formatting')}
+        title={pick('Limpar formatação', 'Clear formatting')}
         onClick={() => onExecCmd('removeFormat')}
         className={cmdBtnClass()}
       >
@@ -790,8 +817,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       {/* Academic Specialist Insertions */}
       <button
         type="button"
-        aria-label="Inserir citação bibliográfica"
-        title="Inserir Citação (@)"
+        aria-label={pick('Inserir citação bibliográfica', 'Insert bibliographic citation')}
+        title={pick('Inserir Citação (@)', 'Insert Citation (@)')}
         onClick={onOpenCitation}
         className={cmdBtnClass()}
       >
@@ -799,8 +826,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       </button>
       <button
         type="button"
-        aria-label="Inserir nota de rodapé"
-        title="Inserir Nota de Rodapé"
+        aria-label={pick('Inserir nota de rodapé', 'Insert footnote')}
+        title={pick('Inserir Nota de Rodapé', 'Insert Footnote')}
         onClick={onOpenFootnote}
         className={cmdBtnClass()}
       >
@@ -808,8 +835,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       </button>
       <button
         type="button"
-        aria-label="Editor de equações"
-        title="Inserir / Editar Equação (LaTeX)"
+        aria-label={pick('Editor de equações', 'Equation editor')}
+        title={pick('Inserir / Editar Equação (LaTeX)', 'Insert / Edit Equation (LaTeX)')}
         onClick={onOpenEquation}
         className={cmdBtnClass()}
       >
@@ -817,8 +844,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       </button>
       <button
         type="button"
-        aria-label="Construtor de gráficos e eixo numérico"
-        title="Construir Gráfico Cartesiano / Eixo Numérico"
+        aria-label={pick('Construtor de gráficos e eixo numérico', 'Chart & number line builder')}
+        title={pick('Construir Gráfico Cartesiano / Eixo Numérico', 'Build Cartesian Chart / Number Line')}
         onClick={onOpenChart}
         className={cmdBtnClass()}
       >
@@ -827,8 +854,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       {onOpenCrossRef && (
         <button
           type="button"
-          aria-label="Inserir referência cruzada"
-          title="Inserir Referência Cruzada (Figura X / Tabela X)"
+          aria-label={pick('Inserir referência cruzada', 'Insert cross-reference')}
+          title={pick('Inserir Referência Cruzada (Figura X / Tabela X)', 'Insert Cross-Reference (Figure X / Table X)')}
           onClick={onOpenCrossRef}
           className={cmdBtnClass()}
         >
@@ -837,8 +864,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       )}
       <button
         type="button"
-        aria-label="Quebra de página"
-        title="Inserir Quebra de Página"
+        aria-label={pick('Quebra de página', 'Page break')}
+        title={pick('Inserir Quebra de Página', 'Insert Page Break')}
         onClick={onInsertPageBreak}
         className={cmdBtnClass()}
       >
@@ -849,8 +876,8 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
 
       <button
         type="button"
-        aria-label="Procurar e substituir"
-        title="Procurar e substituir (Ctrl+F)"
+        aria-label={pick('Procurar e substituir', 'Find and replace')}
+        title={pick('Procurar e substituir (Ctrl+F)', 'Find and replace (Ctrl+F)')}
         onClick={onOpenSearch}
         className={cmdBtnClass()}
       >
@@ -860,7 +887,10 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       <div className="ml-auto flex items-center gap-1.5">
         <span
           id="workModeBadge"
-          title="Modo do documento (escolhido ao criar o arquivo; fixo durante a edição)"
+          title={pick(
+            'Modo do documento (escolhido ao criar o arquivo; fixo durante a edição)',
+            'Document mode (chosen on creation; locked during editing)'
+          )}
           className="px-2 py-1 text-[11px] rounded border inline-flex items-center gap-1 font-medium select-none"
           style={{
             backgroundColor: 'var(--bg-elevated)',
@@ -870,18 +900,21 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         >
           <Lock className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
           <span>
-            {(DEFAULT_WORK_MODES.find((m) => m.id === workMode) || DEFAULT_WORK_MODES[0]).shortName}
+            {(() => {
+              const wm = DEFAULT_WORK_MODES.find((m) => m.id === workMode) || DEFAULT_WORK_MODES[0];
+              return getLocalizedWorkMode(uiLocale, wm.id, wm).shortName;
+            })()}
           </span>
         </span>
 
         <label htmlFor="orthographySelect" className="sr-only">
-          Acordo Ortográfico
+          {pick('Acordo Ortográfico', 'Portuguese Orthography Standard')}
         </label>
         <select
           id="orthographySelect"
           value={orthography}
           onChange={(e) => onChangeOrthography(e.target.value as OrthographyMode)}
-          title="Variante pt-PT e Acordo Ortográfico"
+          title={pick('Variante pt-PT e Acordo Ortográfico', 'Portuguese Orthography Variant')}
           className="px-2 py-1 text-[11px] rounded border cursor-pointer"
           style={{
             backgroundColor: 'var(--bg-elevated)',
@@ -890,7 +923,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
           }}
         >
           <option value="ao90">pt-PT · AO90</option>
-          <option value="pre-ao90">pt-PT · Pré-AO90</option>
+          <option value="pre-ao90">{pick('pt-PT · Pré-AO90', 'pt-PT · Pre-AO90')}</option>
         </select>
       </div>
     </div>

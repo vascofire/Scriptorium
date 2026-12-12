@@ -44,9 +44,11 @@ import {
   scriptoriumSchema,
   serializePmDocToHtml,
 } from '../utils/prosemirrorSchema';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 
 export interface SelectionContextPayload {
   activeBlockTag: string;
+  activeBlockIndex: number;
   activeTextAlign: TextAlignMode;
   activeFontSizePt: number | null;
   activeFontFamily: string | null;
@@ -391,8 +393,10 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
     },
     ref
   ) => {
+    const { pick, uiLocale } = useUiLocale();
     const mountRef = useRef<HTMLDivElement | null>(null);
     const viewRef = useRef<EditorView | null>(null);
+    const nodeViewRefreshersRef = useRef<Set<() => void>>(new Set());
     const latestCallbacks = useRef({
       onDocChange,
       onSelectionContext,
@@ -402,6 +406,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       citationStyle,
       focusMode,
       issues: inlineIssueHighlights ? issues : [],
+      pick,
+      uiLocale,
     });
     latestCallbacks.current = {
       onDocChange,
@@ -412,6 +418,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       citationStyle,
       focusMode,
       issues: inlineIssueHighlights ? issues : [],
+      pick,
+      uiLocale,
     };
 
     const [mentionState, setMentionState] = useState<{
@@ -578,6 +586,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
 
       latestCallbacks.current.onSelectionContext({
         activeBlockTag,
+        activeBlockIndex: $from.depth >= 1 ? $from.index(0) : 0,
         activeTextAlign,
         activeFontSizePt,
         activeFontFamily,
@@ -697,9 +706,11 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               const tType = node.attrs.targetType === 'table' ? 'table' : 'figure';
               const tId = node.attrs.targetId || '';
               const idx = tType === 'table' ? tblMap.get(tId) : figMap.get(tId);
-              const nextLabel = idx
-                ? `${tType === 'table' ? 'Tabela' : 'Figura'} ${idx}`
-                : `${tType === 'table' ? 'Tabela' : 'Figura'} (${tId || '?'})`;
+              const kindLabel =
+                tType === 'table'
+                  ? latestCallbacks.current.pick('Tabela', 'Table')
+                  : latestCallbacks.current.pick('Figura', 'Figure');
+              const nextLabel = idx ? `${kindLabel} ${idx}` : `${kindLabel} (${tId || '?'})`;
               if (node.attrs.displayText !== nextLabel) {
                 tr = tr.setNodeMarkup(pos, undefined, {
                   ...node.attrs,
@@ -827,7 +838,10 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 ? 'pm-equation-block pm-equation-annotated'
                 : 'pm-equation-block';
               dom.contentEditable = 'false';
-              dom.title = 'Duplo clique para editar equação';
+              dom.title = latestCallbacks.current.pick(
+                'Duplo clique para editar equação',
+                'Double-click to edit equation'
+              );
               renderEquationMedia(body, n.attrs.svgDataUrl || '', n.attrs.latex || '', 'pm-eq-block-img', true);
               dom.replaceChildren(body);
               if (n.attrs.label && !n.attrs.annotationsJson) {
@@ -835,6 +849,13 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 dom.appendChild(labelSpan);
               }
             };
+            const refreshLocale = () => {
+              dom.title = latestCallbacks.current.pick(
+                'Duplo clique para editar equação',
+                'Double-click to edit equation'
+              );
+            };
+            nodeViewRefreshersRef.current.add(refreshLocale);
             applyNode(initialNode);
             return {
               dom,
@@ -842,6 +863,9 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 if (updatedNode.type.name !== 'equation_block') return false;
                 applyNode(updatedNode);
                 return true;
+              },
+              destroy() {
+                nodeViewRefreshersRef.current.delete(refreshLocale);
               },
             };
           },
@@ -866,9 +890,19 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 ? 'pm-equation-inline pm-equation-annotated'
                 : 'pm-equation-inline';
               dom.contentEditable = 'false';
-              dom.title = 'Duplo clique para editar equação';
+              dom.title = latestCallbacks.current.pick(
+                'Duplo clique para editar equação',
+                'Double-click to edit equation'
+              );
               renderEquationMedia(dom, n.attrs.svgDataUrl || '', n.attrs.latex || '', 'pm-eq-img', false);
             };
+            const refreshLocale = () => {
+              dom.title = latestCallbacks.current.pick(
+                'Duplo clique para editar equação',
+                'Double-click to edit equation'
+              );
+            };
+            nodeViewRefreshersRef.current.add(refreshLocale);
             applyNode(initialNode);
             return {
               dom,
@@ -876,6 +910,9 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 if (updatedNode.type.name !== 'equation_inline') return false;
                 applyNode(updatedNode);
                 return true;
+              },
+              destroy() {
+                nodeViewRefreshersRef.current.delete(refreshLocale);
               },
             };
           },
@@ -896,15 +933,21 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             const toolbar = document.createElement('div');
             toolbar.className = 'pm-image-resize-toolbar';
             toolbar.setAttribute('role', 'toolbar');
-            toolbar.setAttribute('aria-label', 'Mover e redimensionar imagem');
+            toolbar.setAttribute(
+              'aria-label',
+              latestCallbacks.current.pick('Mover e redimensionar imagem', 'Move and resize image')
+            );
             toolbar.setAttribute('data-pm-ui-chrome', 'true');
 
             const handle = document.createElement('button');
             handle.type = 'button';
             handle.className = 'pm-image-resize-handle';
-            handle.setAttribute('aria-label', 'Arrastar para redimensionar imagem');
+            handle.setAttribute(
+              'aria-label',
+              latestCallbacks.current.pick('Arrastar para redimensionar imagem', 'Drag to resize image')
+            );
             handle.setAttribute('data-pm-ui-chrome', 'true');
-            handle.title = 'Arrastar para redimensionar';
+            handle.title = latestCallbacks.current.pick('Arrastar para redimensionar', 'Drag to resize');
 
             const commitWidth = (nextWidth: number | null) => {
               const pos = typeof getPos === 'function' ? getPos() : undefined;
@@ -1015,17 +1058,27 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 img.style.width = '';
                 img.style.height = 'auto';
                 img.removeAttribute('data-width');
-                badge.textContent = 'Original';
+                badge.textContent = latestCallbacks.current.pick('Original', 'Original');
               }
             };
 
-            const mkBtn = (label: string, title: string, onClick: () => void) => {
+            const btnLocaleUpdaters: Array<() => void> = [];
+            const mkBtn = (
+              getLabel: () => string,
+              getTitle: () => string,
+              onClick: () => void
+            ) => {
               const btn = document.createElement('button');
               btn.type = 'button';
               btn.className = 'pm-image-resize-btn';
-              btn.textContent = label;
-              btn.title = title;
-              btn.setAttribute('aria-label', title);
+              const syncText = () => {
+                const ttl = getTitle();
+                btn.textContent = getLabel();
+                btn.title = ttl;
+                btn.setAttribute('aria-label', ttl);
+              };
+              syncText();
+              btnLocaleUpdaters.push(syncText);
               btn.addEventListener('mousedown', (ev) => {
                 ev.preventDefault();
                 ev.stopPropagation();
@@ -1038,11 +1091,41 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               return btn;
             };
 
-            toolbar.appendChild(mkBtn('↑', 'Mover imagem acima', () => moveImageBlock('up')));
-            toolbar.appendChild(mkBtn('↓', 'Mover imagem abaixo', () => moveImageBlock('down')));
-            toolbar.appendChild(mkBtn('Esq', 'Alinhar imagem à esquerda', () => alignImageBlock('left')));
-            toolbar.appendChild(mkBtn('Centro', 'Centrar imagem', () => alignImageBlock('center')));
-            toolbar.appendChild(mkBtn('Dir', 'Alinhar imagem à direita', () => alignImageBlock('right')));
+            toolbar.appendChild(
+              mkBtn(
+                () => '↑',
+                () => latestCallbacks.current.pick('Mover imagem acima', 'Move image up'),
+                () => moveImageBlock('up')
+              )
+            );
+            toolbar.appendChild(
+              mkBtn(
+                () => '↓',
+                () => latestCallbacks.current.pick('Mover imagem abaixo', 'Move image down'),
+                () => moveImageBlock('down')
+              )
+            );
+            toolbar.appendChild(
+              mkBtn(
+                () => latestCallbacks.current.pick('Esq', 'Left'),
+                () => latestCallbacks.current.pick('Alinhar imagem à esquerda', 'Align image left'),
+                () => alignImageBlock('left')
+              )
+            );
+            toolbar.appendChild(
+              mkBtn(
+                () => latestCallbacks.current.pick('Centro', 'Center'),
+                () => latestCallbacks.current.pick('Centrar imagem', 'Center image'),
+                () => alignImageBlock('center')
+              )
+            );
+            toolbar.appendChild(
+              mkBtn(
+                () => latestCallbacks.current.pick('Dir', 'Right'),
+                () => latestCallbacks.current.pick('Alinhar imagem à direita', 'Align image right'),
+                () => alignImageBlock('right')
+              )
+            );
 
             [
               { label: '25%', frac: 0.25 },
@@ -1051,25 +1134,53 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               { label: '100%', frac: 1 },
             ].forEach(({ label, frac }) => {
               toolbar.appendChild(
-                mkBtn(label, `Redimensionar imagem para ${label}`, () => {
-                  commitWidth(Math.round(getContainerMaxWidth() * frac));
-                })
+                mkBtn(
+                  () => label,
+                  () =>
+                    latestCallbacks.current.pick(
+                      `Redimensionar imagem para ${label}`,
+                      `Resize image to ${label}`
+                    ),
+                  () => {
+                    commitWidth(Math.round(getContainerMaxWidth() * frac));
+                  }
+                )
               );
             });
             toolbar.appendChild(
-              mkBtn('−', 'Diminuir largura em 24 px', () => {
-                const cur = currentNode.attrs.width || img.getBoundingClientRect().width || 320;
-                commitWidth(cur - 24);
-              })
+              mkBtn(
+                () => '−',
+                () =>
+                  latestCallbacks.current.pick(
+                    'Diminuir largura em 24 px',
+                    'Decrease width by 24 px'
+                  ),
+                () => {
+                  const cur = currentNode.attrs.width || img.getBoundingClientRect().width || 320;
+                  commitWidth(cur - 24);
+                }
+              )
             );
             toolbar.appendChild(
-              mkBtn('+', 'Aumentar largura em 24 px', () => {
-                const cur = currentNode.attrs.width || img.getBoundingClientRect().width || 320;
-                commitWidth(cur + 24);
-              })
+              mkBtn(
+                () => '+',
+                () =>
+                  latestCallbacks.current.pick(
+                    'Aumentar largura em 24 px',
+                    'Increase width by 24 px'
+                  ),
+                () => {
+                  const cur = currentNode.attrs.width || img.getBoundingClientRect().width || 320;
+                  commitWidth(cur + 24);
+                }
+              )
             );
             toolbar.appendChild(
-              mkBtn('Repor', 'Repor tamanho original', () => commitWidth(null))
+              mkBtn(
+                () => latestCallbacks.current.pick('Repor', 'Reset'),
+                () => latestCallbacks.current.pick('Repor tamanho original', 'Reset original size'),
+                () => commitWidth(null)
+              )
             );
             toolbar.appendChild(badge);
 
@@ -1124,6 +1235,26 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               applyVisualWidth(typeof n.attrs.width === 'number' ? n.attrs.width : null);
             };
 
+            const refreshLocale = () => {
+              toolbar.setAttribute(
+                'aria-label',
+                latestCallbacks.current.pick('Mover e redimensionar imagem', 'Move and resize image')
+              );
+              handle.setAttribute(
+                'aria-label',
+                latestCallbacks.current.pick('Arrastar para redimensionar imagem', 'Drag to resize image')
+              );
+              handle.title = latestCallbacks.current.pick(
+                'Arrastar para redimensionar',
+                'Drag to resize'
+              );
+              btnLocaleUpdaters.forEach((fn) => fn());
+              applyVisualWidth(
+                typeof currentNode.attrs.width === 'number' ? currentNode.attrs.width : null
+              );
+            };
+            nodeViewRefreshersRef.current.add(refreshLocale);
+
             dom.appendChild(img);
             dom.appendChild(toolbar);
             dom.appendChild(handle);
@@ -1151,6 +1282,9 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               ignoreMutation() {
                 return true;
               },
+              destroy() {
+                nodeViewRefreshersRef.current.delete(refreshLocale);
+              },
             };
           },
         },
@@ -1158,7 +1292,10 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           id: 'editorCanvas',
           role: 'textbox',
           'aria-multiline': 'true',
-          'aria-label': 'Área de edição do artigo',
+          'aria-label': latestCallbacks.current.pick(
+            'Área de edição do artigo',
+            'Document editing area'
+          ),
           spellcheck: spellcheckEnabled ? 'true' : 'false',
         },
         dispatchTransaction(tr) {
@@ -1307,6 +1444,18 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       view.dom.spellcheck = spellcheckEnabled;
       view.dom.setAttribute('spellcheck', spellcheckEnabled ? 'true' : 'false');
     }, [spellcheckEnabled]);
+
+    // Sync locale attributes on ProseMirror host & active nodeViews
+    useEffect(() => {
+      const view = viewRef.current;
+      if (view) {
+        view.dom.setAttribute(
+          'aria-label',
+          pick('Área de edição do artigo', 'Document editing area')
+        );
+      }
+      nodeViewRefreshersRef.current.forEach((fn) => fn());
+    }, [uiLocale, pick]);
 
     const applyDomMutatedDoc = (mutator: (container: HTMLElement) => boolean): boolean => {
       const view = viewRef.current;
@@ -1643,8 +1792,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         const node = scriptoriumSchema.nodes.chart_figure.create({
           figureId: figId,
           specJson: JSON.stringify(enrichedSpec),
-          caption: spec.caption || spec.title || 'Figura',
-          sourceNote: spec.sourceNote || 'Elaboração própria',
+          caption: spec.caption || spec.title || pick('Figura', 'Figure'),
+          sourceNote: spec.sourceNote || pick('Elaboração própria', "Author's own elaboration"),
           svgDataUrl,
         });
         if (typeof editPos === 'number' && editPos >= 0) {
@@ -1775,9 +1924,9 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             const tType = node.attrs.targetType === 'table' ? 'table' : 'figure';
             const tId = node.attrs.targetId || '';
             const idx = tType === 'table' ? tblMap.get(tId) : figMap.get(tId);
-            const nextLabel = idx
-              ? `${tType === 'table' ? 'Tabela' : 'Figura'} ${idx}`
-              : `${tType === 'table' ? 'Tabela' : 'Figura'} (${tId || '?'})`;
+            const kindLabel =
+              tType === 'table' ? pick('Tabela', 'Table') : pick('Figura', 'Figure');
+            const nextLabel = idx ? `${kindLabel} ${idx}` : `${kindLabel} (${tId || '?'})`;
             if (node.attrs.displayText !== nextLabel) {
               tr = tr.setNodeMarkup(pos, undefined, {
                 ...node.attrs,
@@ -1914,7 +2063,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         {mentionState && matchingCitations.length > 0 && (
           <div
             role="listbox"
-            aria-label="Sugestões de citação rápida"
+            aria-label={pick('Sugestões de citação rápida', 'Quick citation suggestions')}
             className="fixed z-50 w-80 rounded-lg border shadow-xl overflow-hidden text-xs"
             style={{
               top: mentionState.top,
@@ -1932,7 +2081,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 color: 'var(--text-subtle)',
               }}
             >
-              Inserir citação (@{mentionState.query})
+              {pick('Inserir citação', 'Insert citation')} (@{mentionState.query})
             </div>
             {matchingCitations.map((c) => (
               <button
@@ -1946,7 +2095,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 style={{ borderColor: 'var(--border-hairline)' }}
               >
                 <div className="font-medium text-[var(--accent-ink)]">
-                  @{c.citeKey} · {c.authors[0]?.family || 'Autor'} ({c.issuedYear})
+                  @{c.citeKey} · {c.authors[0]?.family || pick('Autor', 'Author')} ({c.issuedYear})
                 </div>
                 <div className="truncate text-[11px] text-[var(--text-muted)]">{c.title}</div>
               </button>

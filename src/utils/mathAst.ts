@@ -92,136 +92,137 @@ export interface SymbolDef {
   display: string;
   latex: string;
   title: string;
+  titleEn?: string;
   category: 'basic' | 'greek' | 'relations' | 'sets' | 'stats';
   keywords?: string;
 }
 
 export const MATH_SYMBOLS: SymbolDef[] = [
   // Basic / Operators
-  { display: '+', latex: '+', title: 'Mais', category: 'basic', keywords: 'soma adicao mais' },
-  { display: '−', latex: '-', title: 'Menos', category: 'basic', keywords: 'subtracao menos' },
-  { display: '±', latex: '\\pm', title: 'Mais ou menos', category: 'basic', keywords: 'erro tolerancia' },
-  { display: '∓', latex: '\\mp', title: 'Menos ou mais', category: 'basic' },
-  { display: '×', latex: '\\times', title: 'Multiplicação', category: 'basic', keywords: 'vezes produto cartesiano' },
-  { display: '÷', latex: '\\div', title: 'Divisão', category: 'basic', keywords: 'dividir' },
-  { display: '·', latex: '\\cdot', title: 'Produto escalar', category: 'basic', keywords: 'ponto multiplicacao' },
-  { display: '∘', latex: '\\circ', title: 'Composição de funções', category: 'basic', keywords: 'composta circulo' },
-  { display: '∗', latex: '\\ast', title: 'Convolução / Asterisco', category: 'basic' },
-  { display: '∞', latex: '\\infty', title: 'Infinito', category: 'basic', keywords: 'limite infinito' },
-  { display: '∂', latex: '\\partial', title: 'Derivada parcial', category: 'basic', keywords: 'parcial derivada' },
-  { display: '∇', latex: '\\nabla', title: 'Nabla / Gradiente', category: 'basic', keywords: 'gradiente divergente rotacional' },
-  { display: '°', latex: '^{\\circ}', title: 'Graus', category: 'basic', keywords: 'angulo temperatura' },
-  { display: '⋯', latex: '\\cdots', title: 'Reticências centradas', category: 'basic', keywords: 'pontos' },
-  { display: '…', latex: '\\ldots', title: 'Reticências na base', category: 'basic', keywords: 'pontos' },
-  { display: '⋮', latex: '\\vdots', title: 'Reticências verticais', category: 'basic', keywords: 'matriz pontos' },
-  { display: '⋱', latex: '\\ddots', title: 'Reticências diagonais', category: 'basic', keywords: 'matriz pontos' },
+  { display: '+', latex: '+', title: 'Mais', titleEn: 'Plus', category: 'basic', keywords: 'soma adicao mais' },
+  { display: '−', latex: '-', title: 'Menos', titleEn: 'Minus', category: 'basic', keywords: 'subtracao menos' },
+  { display: '±', latex: '\\pm', title: 'Mais ou menos', titleEn: 'Plus or minus', category: 'basic', keywords: 'erro tolerancia' },
+  { display: '∓', latex: '\\mp', title: 'Menos ou mais', titleEn: 'Minus or plus', category: 'basic' },
+  { display: '×', latex: '\\times', title: 'Multiplicação', titleEn: 'Multiplication', category: 'basic', keywords: 'vezes produto cartesiano' },
+  { display: '÷', latex: '\\div', title: 'Divisão', titleEn: 'Division', category: 'basic', keywords: 'dividir' },
+  { display: '·', latex: '\\cdot', title: 'Produto escalar', titleEn: 'Dot product', category: 'basic', keywords: 'ponto multiplicacao' },
+  { display: '∘', latex: '\\circ', title: 'Composição de funções', titleEn: 'Function composition', category: 'basic', keywords: 'composta circulo' },
+  { display: '∗', latex: '\\ast', title: 'Convolução / Asterisco', titleEn: 'Convolution / Asterisk', category: 'basic' },
+  { display: '∞', latex: '\\infty', title: 'Infinito', titleEn: 'Infinity', category: 'basic', keywords: 'limite infinito' },
+  { display: '∂', latex: '\\partial', title: 'Derivada parcial', titleEn: 'Partial derivative', category: 'basic', keywords: 'parcial derivada' },
+  { display: '∇', latex: '\\nabla', title: 'Nabla / Gradiente', titleEn: 'Nabla / Gradient', category: 'basic', keywords: 'gradiente divergente rotacional' },
+  { display: '°', latex: '^{\\circ}', title: 'Graus', titleEn: 'Degrees', category: 'basic', keywords: 'angulo temperatura' },
+  { display: '⋯', latex: '\\cdots', title: 'Reticências centradas', titleEn: 'Centered ellipsis', category: 'basic', keywords: 'pontos' },
+  { display: '…', latex: '\\ldots', title: 'Reticências na base', titleEn: 'Baseline ellipsis', category: 'basic', keywords: 'pontos' },
+  { display: '⋮', latex: '\\vdots', title: 'Reticências verticais', titleEn: 'Vertical ellipsis', category: 'basic', keywords: 'matriz pontos' },
+  { display: '⋱', latex: '\\ddots', title: 'Reticências diagonais', titleEn: 'Diagonal ellipsis', category: 'basic', keywords: 'matriz pontos' },
 
   // Relations & Arrows
-  { display: '=', latex: '=', title: 'Igual', category: 'relations', keywords: 'igualdade' },
-  { display: '≠', latex: '\\neq', title: 'Diferente', category: 'relations', keywords: 'nao igual diferente' },
-  { display: '<', latex: '<', title: 'Menor que', category: 'relations' },
-  { display: '>', latex: '>', title: 'Maior que', category: 'relations' },
-  { display: '≤', latex: '\\leq', title: 'Menor ou igual', category: 'relations' },
-  { display: '≥', latex: '\\geq', title: 'Maior ou igual', category: 'relations' },
-  { display: '≪', latex: '\\ll', title: 'Muito menor que', category: 'relations' },
-  { display: '≫', latex: '\\gg', title: 'Muito maior que', category: 'relations' },
-  { display: '≈', latex: '\\approx', title: 'Aproximadamente igual', category: 'relations', keywords: 'aproximacao' },
-  { display: '≡', latex: '\\equiv', title: 'Equivalente / Idêntico', category: 'relations', keywords: 'congruente identico' },
-  { display: '≢', latex: '\\not\\equiv', title: 'Não equivalente', category: 'relations' },
-  { display: '∼', latex: '\\sim', title: 'Distribui-se como / Similar', category: 'relations', keywords: 'distribuicao semelhante' },
-  { display: '≃', latex: '\\simeq', title: 'Assintoticamente igual', category: 'relations' },
-  { display: '≅', latex: '\\cong', title: 'Congruente / Isomorfo', category: 'relations' },
-  { display: '∝', latex: '\\propto', title: 'Proporcional a', category: 'relations' },
-  { display: '→', latex: '\\to', title: 'Seta / converge para', category: 'relations', keywords: 'limite tende para seta' },
-  { display: '←', latex: '\\leftarrow', title: 'Seta esquerda', category: 'relations' },
-  { display: '↔', latex: '\\leftrightarrow', title: 'Equivalência direcional', category: 'relations' },
-  { display: '⇒', latex: '\\Rightarrow', title: 'Implica', category: 'relations', keywords: 'implicacao se entao' },
-  { display: '⇐', latex: '\\Leftarrow', title: 'Implicado por', category: 'relations' },
-  { display: '⇔', latex: '\\Leftrightarrow', title: 'Se e só se', category: 'relations', keywords: 'biimplicacao equivalencia' },
-  { display: '↦', latex: '\\mapsto', title: 'Mapeia para', category: 'relations', keywords: 'funcao aplica' },
-  { display: '⟶', latex: '\\longrightarrow', title: 'Seta longa direita', category: 'relations' },
+  { display: '=', latex: '=', title: 'Igual', titleEn: 'Equals', category: 'relations', keywords: 'igualdade' },
+  { display: '≠', latex: '\\neq', title: 'Diferente', titleEn: 'Not equal', category: 'relations', keywords: 'nao igual diferente' },
+  { display: '<', latex: '<', title: 'Menor que', titleEn: 'Less than', category: 'relations' },
+  { display: '>', latex: '>', title: 'Maior que', titleEn: 'Greater than', category: 'relations' },
+  { display: '≤', latex: '\\leq', title: 'Menor ou igual', titleEn: 'Less than or equal', category: 'relations' },
+  { display: '≥', latex: '\\geq', title: 'Maior ou igual', titleEn: 'Greater than or equal', category: 'relations' },
+  { display: '≪', latex: '\\ll', title: 'Muito menor que', titleEn: 'Much less than', category: 'relations' },
+  { display: '≫', latex: '\\gg', title: 'Muito maior que', titleEn: 'Much greater than', category: 'relations' },
+  { display: '≈', latex: '\\approx', title: 'Aproximadamente igual', titleEn: 'Approximately equal', category: 'relations', keywords: 'aproximacao' },
+  { display: '≡', latex: '\\equiv', title: 'Equivalente / Idêntico', titleEn: 'Equivalent / Identical', category: 'relations', keywords: 'congruente identico' },
+  { display: '≢', latex: '\\not\\equiv', title: 'Não equivalente', titleEn: 'Not equivalent', category: 'relations' },
+  { display: '∼', latex: '\\sim', title: 'Distribui-se como / Similar', titleEn: 'Distributed as / Similar', category: 'relations', keywords: 'distribuicao semelhante' },
+  { display: '≃', latex: '\\simeq', title: 'Assintoticamente igual', titleEn: 'Asymptotically equal', category: 'relations' },
+  { display: '≅', latex: '\\cong', title: 'Congruente / Isomorfo', titleEn: 'Congruent / Isomorphic', category: 'relations' },
+  { display: '∝', latex: '\\propto', title: 'Proporcional a', titleEn: 'Proportional to', category: 'relations' },
+  { display: '→', latex: '\\to', title: 'Seta / converge para', titleEn: 'Arrow / converges to', category: 'relations', keywords: 'limite tende para seta' },
+  { display: '←', latex: '\\leftarrow', title: 'Seta esquerda', titleEn: 'Left arrow', category: 'relations' },
+  { display: '↔', latex: '\\leftrightarrow', title: 'Equivalência direcional', titleEn: 'Left-right arrow', category: 'relations' },
+  { display: '⇒', latex: '\\Rightarrow', title: 'Implica', titleEn: 'Implies', category: 'relations', keywords: 'implicacao se entao' },
+  { display: '⇐', latex: '\\Leftarrow', title: 'Implicado por', titleEn: 'Implied by', category: 'relations' },
+  { display: '⇔', latex: '\\Leftrightarrow', title: 'Se e só se', titleEn: 'If and only if', category: 'relations', keywords: 'biimplicacao equivalencia' },
+  { display: '↦', latex: '\\mapsto', title: 'Mapeia para', titleEn: 'Maps to', category: 'relations', keywords: 'funcao aplica' },
+  { display: '⟶', latex: '\\longrightarrow', title: 'Seta longa direita', titleEn: 'Long right arrow', category: 'relations' },
 
   // Greek lowercase & uppercase
-  { display: 'α', latex: '\\alpha', title: 'Alfa (alpha)', category: 'greek' },
-  { display: 'β', latex: '\\beta', title: 'Beta (beta)', category: 'greek' },
-  { display: 'γ', latex: '\\gamma', title: 'Gama (gamma)', category: 'greek' },
-  { display: 'δ', latex: '\\delta', title: 'Delta minúscula (delta)', category: 'greek' },
-  { display: 'ε', latex: '\\varepsilon', title: 'Épsilon (varepsilon)', category: 'greek' },
-  { display: 'ζ', latex: '\\zeta', title: 'Zeta (zeta)', category: 'greek' },
-  { display: 'η', latex: '\\eta', title: 'Eta (eta)', category: 'greek' },
-  { display: 'θ', latex: '\\theta', title: 'Teta (theta)', category: 'greek' },
-  { display: 'ϑ', latex: '\\vartheta', title: 'Teta variante (vartheta)', category: 'greek' },
-  { display: 'ι', latex: '\\iota', title: 'Iota (iota)', category: 'greek' },
-  { display: 'κ', latex: '\\kappa', title: 'Kapa (kappa)', category: 'greek' },
-  { display: 'λ', latex: '\\lambda', title: 'Lambda (lambda)', category: 'greek' },
-  { display: 'μ', latex: '\\mu', title: 'Mu / Média (mu)', category: 'greek', keywords: 'media populacional' },
-  { display: 'ν', latex: '\\nu', title: 'Nu (nu)', category: 'greek' },
-  { display: 'ξ', latex: '\\xi', title: 'Xi (xi)', category: 'greek' },
-  { display: 'π', latex: '\\pi', title: 'Pi (pi)', category: 'greek' },
-  { display: 'ρ', latex: '\\rho', title: 'Ró / Correlação (rho)', category: 'greek', keywords: 'correlacao densidade' },
-  { display: 'σ', latex: '\\sigma', title: 'Sigma / Desvio padrão (sigma)', category: 'greek', keywords: 'desvio padrao' },
-  { display: 'τ', latex: '\\tau', title: 'Tau (tau)', category: 'greek' },
-  { display: 'υ', latex: '\\upsilon', title: 'Ípsilon (upsilon)', category: 'greek' },
-  { display: 'φ', latex: '\\phi', title: 'Fi (phi)', category: 'greek' },
-  { display: 'ϕ', latex: '\\varphi', title: 'Fi variante (varphi)', category: 'greek' },
-  { display: 'χ', latex: '\\chi', title: 'Qui (chi)', category: 'greek', keywords: 'qui-quadrado' },
-  { display: 'ψ', latex: '\\psi', title: 'Psi (psi)', category: 'greek' },
-  { display: 'ω', latex: '\\omega', title: 'Ómega (omega)', category: 'greek' },
-  { display: 'Γ', latex: '\\Gamma', title: 'Gama maiúscula (Gamma)', category: 'greek' },
-  { display: 'Δ', latex: '\\Delta', title: 'Delta maiúscula / Variação (Delta)', category: 'greek', keywords: 'variacao diferenca' },
-  { display: 'Θ', latex: '\\Theta', title: 'Teta maiúscula (Theta)', category: 'greek' },
-  { display: 'Λ', latex: '\\Lambda', title: 'Lambda maiúscula (Lambda)', category: 'greek' },
-  { display: 'Ξ', latex: '\\Xi', title: 'Xi maiúscula (Xi)', category: 'greek' },
-  { display: 'Π', latex: '\\Pi', title: 'Pi maiúscula (Pi)', category: 'greek' },
-  { display: 'Σ', latex: '\\Sigma', title: 'Sigma maiúscula (Sigma)', category: 'greek' },
-  { display: 'Φ', latex: '\\Phi', title: 'Fi maiúscula (Phi)', category: 'greek' },
-  { display: 'Ψ', latex: '\\Psi', title: 'Psi maiúscula (Psi)', category: 'greek' },
-  { display: 'Ω', latex: '\\Omega', title: 'Ómega maiúscula (Omega)', category: 'greek' },
+  { display: 'α', latex: '\\alpha', title: 'Alfa (alpha)', titleEn: 'Alpha', category: 'greek' },
+  { display: 'β', latex: '\\beta', title: 'Beta (beta)', titleEn: 'Beta', category: 'greek' },
+  { display: 'γ', latex: '\\gamma', title: 'Gama (gamma)', titleEn: 'Gamma', category: 'greek' },
+  { display: 'δ', latex: '\\delta', title: 'Delta minúscula (delta)', titleEn: 'Lowercase delta', category: 'greek' },
+  { display: 'ε', latex: '\\varepsilon', title: 'Épsilon (varepsilon)', titleEn: 'Epsilon (varepsilon)', category: 'greek' },
+  { display: 'ζ', latex: '\\zeta', title: 'Zeta (zeta)', titleEn: 'Zeta', category: 'greek' },
+  { display: 'η', latex: '\\eta', title: 'Eta (eta)', titleEn: 'Eta', category: 'greek' },
+  { display: 'θ', latex: '\\theta', title: 'Teta (theta)', titleEn: 'Theta', category: 'greek' },
+  { display: 'ϑ', latex: '\\vartheta', title: 'Teta variante (vartheta)', titleEn: 'Variant theta (vartheta)', category: 'greek' },
+  { display: 'ι', latex: '\\iota', title: 'Iota (iota)', titleEn: 'Iota', category: 'greek' },
+  { display: 'κ', latex: '\\kappa', title: 'Kapa (kappa)', titleEn: 'Kappa', category: 'greek' },
+  { display: 'λ', latex: '\\lambda', title: 'Lambda (lambda)', titleEn: 'Lambda', category: 'greek' },
+  { display: 'μ', latex: '\\mu', title: 'Mu / Média (mu)', titleEn: 'Mu / Mean', category: 'greek', keywords: 'media populacional' },
+  { display: 'ν', latex: '\\nu', title: 'Nu (nu)', titleEn: 'Nu', category: 'greek' },
+  { display: 'ξ', latex: '\\xi', title: 'Xi (xi)', titleEn: 'Xi', category: 'greek' },
+  { display: 'π', latex: '\\pi', title: 'Pi (pi)', titleEn: 'Pi', category: 'greek' },
+  { display: 'ρ', latex: '\\rho', title: 'Ró / Correlação (rho)', titleEn: 'Rho / Correlation', category: 'greek', keywords: 'correlacao densidade' },
+  { display: 'σ', latex: '\\sigma', title: 'Sigma / Desvio padrão (sigma)', titleEn: 'Sigma / Standard deviation', category: 'greek', keywords: 'desvio padrao' },
+  { display: 'τ', latex: '\\tau', title: 'Tau (tau)', titleEn: 'Tau', category: 'greek' },
+  { display: 'υ', latex: '\\upsilon', title: 'Ípsilon (upsilon)', titleEn: 'Upsilon', category: 'greek' },
+  { display: 'φ', latex: '\\phi', title: 'Fi (phi)', titleEn: 'Phi', category: 'greek' },
+  { display: 'ϕ', latex: '\\varphi', title: 'Fi variante (varphi)', titleEn: 'Variant phi (varphi)', category: 'greek' },
+  { display: 'χ', latex: '\\chi', title: 'Qui (chi)', titleEn: 'Chi', category: 'greek', keywords: 'qui-quadrado' },
+  { display: 'ψ', latex: '\\psi', title: 'Psi (psi)', titleEn: 'Psi', category: 'greek' },
+  { display: 'ω', latex: '\\omega', title: 'Ómega (omega)', titleEn: 'Omega', category: 'greek' },
+  { display: 'Γ', latex: '\\Gamma', title: 'Gama maiúscula (Gamma)', titleEn: 'Uppercase Gamma', category: 'greek' },
+  { display: 'Δ', latex: '\\Delta', title: 'Delta maiúscula / Variação (Delta)', titleEn: 'Uppercase Delta / Change', category: 'greek', keywords: 'variacao diferenca' },
+  { display: 'Θ', latex: '\\Theta', title: 'Teta maiúscula (Theta)', titleEn: 'Uppercase Theta', category: 'greek' },
+  { display: 'Λ', latex: '\\Lambda', title: 'Lambda maiúscula (Lambda)', titleEn: 'Uppercase Lambda', category: 'greek' },
+  { display: 'Ξ', latex: '\\Xi', title: 'Xi maiúscula (Xi)', titleEn: 'Uppercase Xi', category: 'greek' },
+  { display: 'Π', latex: '\\Pi', title: 'Pi maiúscula (Pi)', titleEn: 'Uppercase Pi', category: 'greek' },
+  { display: 'Σ', latex: '\\Sigma', title: 'Sigma maiúscula (Sigma)', titleEn: 'Uppercase Sigma', category: 'greek' },
+  { display: 'Φ', latex: '\\Phi', title: 'Fi maiúscula (Phi)', titleEn: 'Uppercase Phi', category: 'greek' },
+  { display: 'Ψ', latex: '\\Psi', title: 'Psi maiúscula (Psi)', titleEn: 'Uppercase Psi', category: 'greek' },
+  { display: 'Ω', latex: '\\Omega', title: 'Ómega maiúscula (Omega)', titleEn: 'Uppercase Omega', category: 'greek' },
 
   // Sets & Logic
-  { display: '∈', latex: '\\in', title: 'Pertence a', category: 'sets', keywords: 'elemento conjunto' },
-  { display: '∉', latex: '\\notin', title: 'Não pertence a', category: 'sets' },
-  { display: '⊂', latex: '\\subset', title: 'Subconjunto próprio', category: 'sets' },
-  { display: '⊆', latex: '\\subseteq', title: 'Subconjunto ou igual', category: 'sets' },
-  { display: '⊃', latex: '\\supset', title: 'Superconjunto próprio', category: 'sets' },
-  { display: '⊇', latex: '\\supseteq', title: 'Superconjunto ou igual', category: 'sets' },
-  { display: '∪', latex: '\\cup', title: 'União', category: 'sets' },
-  { display: '∩', latex: '\\cap', title: 'Interseção', category: 'sets' },
-  { display: '∖', latex: '\\setminus', title: 'Diferença de conjuntos', category: 'sets' },
-  { display: '∅', latex: '\\emptyset', title: 'Conjunto vazio', category: 'sets', keywords: 'nulo vazio' },
-  { display: '∀', latex: '\\forall', title: 'Para todo (quantificador universal)', category: 'sets', keywords: 'qualquer todo' },
-  { display: '∃', latex: '\\exists', title: 'Existe (quantificador existencial)', category: 'sets' },
-  { display: '∄', latex: '\\nexists', title: 'Não existe', category: 'sets' },
-  { display: '¬', latex: '\\neg', title: 'Negação lógica', category: 'sets' },
-  { display: '∧', latex: '\\land', title: 'Conjunção (E lógico)', category: 'sets' },
-  { display: '∨', latex: '\\lor', title: 'Disjunção (OU lógico)', category: 'sets' },
-  { display: '∴', latex: '\\therefore', title: 'Portanto', category: 'sets', keywords: 'conclusao logo' },
-  { display: '∵', latex: '\\because', title: 'Porque / Uma vez que', category: 'sets' },
-  { display: '⊢', latex: '\\vdash', title: 'Deduz / Prova', category: 'sets' },
-  { display: '⊨', latex: '\\models', title: 'Satisfaz / Implica semanticamente', category: 'sets' },
-  { display: 'ℝ', latex: '\\mathbb{R}', title: 'Números Reais', category: 'sets', keywords: 'conjunto reais' },
-  { display: 'ℕ', latex: '\\mathbb{N}', title: 'Números Naturais', category: 'sets', keywords: 'conjunto naturais' },
-  { display: 'ℤ', latex: '\\mathbb{Z}', title: 'Números Inteiros', category: 'sets', keywords: 'conjunto inteiros' },
-  { display: 'ℚ', latex: '\\mathbb{Q}', title: 'Números Racionais', category: 'sets', keywords: 'conjunto racionais' },
-  { display: 'ℂ', latex: '\\mathbb{C}', title: 'Números Complexos', category: 'sets', keywords: 'conjunto complexos' },
-  { display: 'ℙ', latex: '\\mathbb{P}', title: 'Probabilidade / Primos', category: 'sets', keywords: 'probabilidade' },
-  { display: '𝔼', latex: '\\mathbb{E}', title: 'Valor Esperado / Esperança', category: 'sets', keywords: 'esperanca media' },
+  { display: '∈', latex: '\\in', title: 'Pertence a', titleEn: 'Element of', category: 'sets', keywords: 'elemento conjunto' },
+  { display: '∉', latex: '\\notin', title: 'Não pertence a', titleEn: 'Not an element of', category: 'sets' },
+  { display: '⊂', latex: '\\subset', title: 'Subconjunto próprio', titleEn: 'Proper subset', category: 'sets' },
+  { display: '⊆', latex: '\\subseteq', title: 'Subconjunto ou igual', titleEn: 'Subset or equal', category: 'sets' },
+  { display: '⊃', latex: '\\supset', title: 'Superconjunto próprio', titleEn: 'Proper superset', category: 'sets' },
+  { display: '⊇', latex: '\\supseteq', title: 'Superconjunto ou igual', titleEn: 'Superset or equal', category: 'sets' },
+  { display: '∪', latex: '\\cup', title: 'União', titleEn: 'Union', category: 'sets' },
+  { display: '∩', latex: '\\cap', title: 'Interseção', titleEn: 'Intersection', category: 'sets' },
+  { display: '∖', latex: '\\setminus', title: 'Diferença de conjuntos', titleEn: 'Set difference', category: 'sets' },
+  { display: '∅', latex: '\\emptyset', title: 'Conjunto vazio', titleEn: 'Empty set', category: 'sets', keywords: 'nulo vazio' },
+  { display: '∀', latex: '\\forall', title: 'Para todo (quantificador universal)', titleEn: 'For all (universal quantifier)', category: 'sets', keywords: 'qualquer todo' },
+  { display: '∃', latex: '\\exists', title: 'Existe (quantificador existencial)', titleEn: 'There exists (existential quantifier)', category: 'sets' },
+  { display: '∄', latex: '\\nexists', title: 'Não existe', titleEn: 'Does not exist', category: 'sets' },
+  { display: '¬', latex: '\\neg', title: 'Negação lógica', titleEn: 'Logical negation', category: 'sets' },
+  { display: '∧', latex: '\\land', title: 'Conjunção (E lógico)', titleEn: 'Logical AND (conjunction)', category: 'sets' },
+  { display: '∨', latex: '\\lor', title: 'Disjunção (OU lógico)', titleEn: 'Logical OR (disjunction)', category: 'sets' },
+  { display: '∴', latex: '\\therefore', title: 'Portanto', titleEn: 'Therefore', category: 'sets', keywords: 'conclusao logo' },
+  { display: '∵', latex: '\\because', title: 'Porque / Uma vez que', titleEn: 'Because', category: 'sets' },
+  { display: '⊢', latex: '\\vdash', title: 'Deduz / Prova', titleEn: 'Proves / Turnstile', category: 'sets' },
+  { display: '⊨', latex: '\\models', title: 'Satisfaz / Implica semanticamente', titleEn: 'Models / Entails', category: 'sets' },
+  { display: 'ℝ', latex: '\\mathbb{R}', title: 'Números Reais', titleEn: 'Real numbers', category: 'sets', keywords: 'conjunto reais' },
+  { display: 'ℕ', latex: '\\mathbb{N}', title: 'Números Naturais', titleEn: 'Natural numbers', category: 'sets', keywords: 'conjunto naturais' },
+  { display: 'ℤ', latex: '\\mathbb{Z}', title: 'Números Inteiros', titleEn: 'Integers', category: 'sets', keywords: 'conjunto inteiros' },
+  { display: 'ℚ', latex: '\\mathbb{Q}', title: 'Números Racionais', titleEn: 'Rational numbers', category: 'sets', keywords: 'conjunto racionais' },
+  { display: 'ℂ', latex: '\\mathbb{C}', title: 'Números Complexos', titleEn: 'Complex numbers', category: 'sets', keywords: 'conjunto complexos' },
+  { display: 'ℙ', latex: '\\mathbb{P}', title: 'Probabilidade / Primos', titleEn: 'Probability / Primes', category: 'sets', keywords: 'probabilidade' },
+  { display: '𝔼', latex: '\\mathbb{E}', title: 'Valor Esperado / Esperança', titleEn: 'Expected value', category: 'sets', keywords: 'esperanca media' },
 
   // Physics, Geometry & Stats extras
-  { display: 'ℏ', latex: '\\hbar', title: 'Constante de Planck reduzida', category: 'stats' },
-  { display: 'ℓ', latex: '\\ell', title: 'Ele cursivo', category: 'stats' },
-  { display: '′', latex: "'", title: 'Linha / Derivada', category: 'stats' },
-  { display: '⊥', latex: '\\perp', title: 'Perpendicular / Ortogonal', category: 'stats', keywords: 'independente ortogonal' },
-  { display: '∥', latex: '\\parallel', title: 'Paralelo', category: 'stats' },
-  { display: '∠', latex: '\\angle', title: 'Ângulo', category: 'stats' },
-  { display: '△', latex: '\\triangle', title: 'Triângulo / Laplaciano', category: 'stats' },
-  { display: '⊗', latex: '\\otimes', title: 'Produto tensorial', category: 'stats' },
-  { display: '⊕', latex: '\\oplus', title: 'Soma direta', category: 'stats' },
-  { display: '⟨', latex: '\\langle', title: 'Bra esquerdo', category: 'stats' },
-  { display: '⟩', latex: '\\rangle', title: 'Ket direito', category: 'stats' },
-  { display: '†', latex: '\\dagger', title: 'Adjunto / Hermitiano', category: 'stats' },
-  { display: 'ℜ', latex: '\\Re', title: 'Parte real', category: 'stats' },
-  { display: 'ℑ', latex: '\\Im', title: 'Parte imaginária', category: 'stats' },
+  { display: 'ℏ', latex: '\\hbar', title: 'Constante de Planck reduzida', titleEn: 'Reduced Planck constant', category: 'stats' },
+  { display: 'ℓ', latex: '\\ell', title: 'Ele cursivo', titleEn: 'Script ell', category: 'stats' },
+  { display: '′', latex: "'", title: 'Linha / Derivada', titleEn: 'Prime / Derivative', category: 'stats' },
+  { display: '⊥', latex: '\\perp', title: 'Perpendicular / Ortogonal', titleEn: 'Perpendicular / Orthogonal', category: 'stats', keywords: 'independente ortogonal' },
+  { display: '∥', latex: '\\parallel', title: 'Paralelo', titleEn: 'Parallel', category: 'stats' },
+  { display: '∠', latex: '\\angle', title: 'Ângulo', titleEn: 'Angle', category: 'stats' },
+  { display: '△', latex: '\\triangle', title: 'Triângulo / Laplaciano', titleEn: 'Triangle / Laplacian', category: 'stats' },
+  { display: '⊗', latex: '\\otimes', title: 'Produto tensorial', titleEn: 'Tensor product', category: 'stats' },
+  { display: '⊕', latex: '\\oplus', title: 'Soma direta', titleEn: 'Direct sum', category: 'stats' },
+  { display: '⟨', latex: '\\langle', title: 'Bra esquerdo', titleEn: 'Left angle bracket', category: 'stats' },
+  { display: '⟩', latex: '\\rangle', title: 'Ket direito', titleEn: 'Right angle bracket', category: 'stats' },
+  { display: '†', latex: '\\dagger', title: 'Adjunto / Hermitiano', titleEn: 'Dagger / Adjoint', category: 'stats' },
+  { display: 'ℜ', latex: '\\Re', title: 'Parte real', titleEn: 'Real part', category: 'stats' },
+  { display: 'ℑ', latex: '\\Im', title: 'Parte imaginária', titleEn: 'Imaginary part', category: 'stats' },
 ];
 
 const LATEX_TO_SYMBOL = new Map<string, SymbolDef>();
@@ -2303,53 +2304,87 @@ export interface BreadcrumbItem {
   cursor: AstCursor;
 }
 
-function describeNodeSlotPt(node: MathNode, slot: string): { nodeLabel: string; slotLabel: string } {
+function describeNodeSlot(
+  node: MathNode,
+  slot: string,
+  locale: 'pt' | 'en' = 'pt'
+): { nodeLabel: string; slotLabel: string } {
+  const en = locale === 'en';
   switch (node.type) {
     case 'frac':
       return {
-        nodeLabel: node.binom ? 'Binómio' : 'Fração',
-        slotLabel: slot === 'num' ? 'Numerador' : 'Denominador',
+        nodeLabel: node.binom ? (en ? 'Binomial' : 'Binómio') : en ? 'Fraction' : 'Fração',
+        slotLabel: slot === 'num' ? (en ? 'Numerator' : 'Numerador') : en ? 'Denominator' : 'Denominador',
       };
     case 'sqrt':
       return {
-        nodeLabel: node.hasIndex ? 'Raiz n' : 'Raiz Quadrada',
-        slotLabel: slot === 'index' ? 'Índice' : 'Radicando',
+        nodeLabel: node.hasIndex ? (en ? 'Nth Root' : 'Raiz n') : en ? 'Square Root' : 'Raiz Quadrada',
+        slotLabel: slot === 'index' ? (en ? 'Index' : 'Índice') : en ? 'Radicand' : 'Radicando',
       };
     case 'script':
       return {
-        nodeLabel: 'Índice',
-        slotLabel: slot === 'base' ? 'Base' : slot === 'sup' ? 'Expoente' : 'Subscrito',
+        nodeLabel: en ? 'Script' : 'Índice',
+        slotLabel:
+          slot === 'base'
+            ? 'Base'
+            : slot === 'sup'
+            ? en
+              ? 'Exponent'
+              : 'Expoente'
+            : en
+            ? 'Subscript'
+            : 'Subscrito',
       };
     case 'nary':
       return {
-        nodeLabel: 'Operador',
-        slotLabel: slot === 'lower' ? 'Limite inferior' : 'Limite superior',
+        nodeLabel: en ? 'Operator' : 'Operador',
+        slotLabel:
+          slot === 'lower' ? (en ? 'Lower limit' : 'Limite inferior') : en ? 'Upper limit' : 'Limite superior',
       };
     case 'limit':
-      return { nodeLabel: 'Limite', slotLabel: 'Tendência' };
+      return { nodeLabel: en ? 'Limit' : 'Limite', slotLabel: en ? 'Approach' : 'Tendência' };
     case 'accent':
-      return { nodeLabel: 'Estilo / Acento', slotLabel: 'Conteúdo' };
+      return { nodeLabel: en ? 'Style / Accent' : 'Estilo / Acento', slotLabel: en ? 'Content' : 'Conteúdo' };
     case 'delim':
-      return { nodeLabel: 'Delimitador', slotLabel: 'Expressão' };
+      return { nodeLabel: en ? 'Delimiter' : 'Delimitador', slotLabel: en ? 'Expression' : 'Expressão' };
     case 'matrix': {
       const m = /^cell:(\d+):(\d+)$/.exec(slot);
-      const cellLabel = m ? `L${Number(m[1]) + 1}·C${Number(m[2]) + 1}` : 'Célula';
+      const cellLabel = m
+        ? `${en ? 'R' : 'L'}${Number(m[1]) + 1}·C${Number(m[2]) + 1}`
+        : en
+        ? 'Cell'
+        : 'Célula';
       return {
-        nodeLabel: node.env === 'cases' ? 'Sistema' : node.env === 'aligned' ? 'Alinhamento' : 'Matriz',
+        nodeLabel:
+          node.env === 'cases'
+            ? en
+              ? 'System'
+              : 'Sistema'
+            : node.env === 'aligned'
+            ? en
+              ? 'Alignment'
+              : 'Alinhamento'
+            : en
+            ? 'Matrix'
+            : 'Matriz',
         slotLabel: cellLabel,
       };
     }
     case 'text':
-      return { nodeLabel: 'Texto', slotLabel: 'Texto normal' };
+      return { nodeLabel: en ? 'Text' : 'Texto', slotLabel: en ? 'Plain text' : 'Texto normal' };
     default:
-      return { nodeLabel: 'Bloco', slotLabel: slot };
+      return { nodeLabel: en ? 'Block' : 'Bloco', slotLabel: slot };
   }
 }
 
-export function getCursorBreadcrumb(root: MathRow, rawCursor: AstCursor): BreadcrumbItem[] {
+export function getCursorBreadcrumb(
+  root: MathRow,
+  rawCursor: AstCursor,
+  locale: 'pt' | 'en' = 'pt'
+): BreadcrumbItem[] {
   const cursor = clampCursor(root, rawCursor);
   const items: BreadcrumbItem[] = [
-    { label: 'Equação', cursor: { path: [], offset: root.length } },
+    { label: locale === 'en' ? 'Equation' : 'Equação', cursor: { path: [], offset: root.length } },
   ];
 
   let curRow = root;
@@ -2360,7 +2395,7 @@ export function getCursorBreadcrumb(root: MathRow, rawCursor: AstCursor): Breadc
     const node = curRow[nodeIdx];
     const nextPath = [...accPath, seg];
     const slotRow = getChildSlotsForNode(node).find((s) => s.slot === seg.slot)?.row || [];
-    const desc = describeNodeSlotPt(node, seg.slot);
+    const desc = describeNodeSlot(node, seg.slot, locale);
     items.push({
       label: `${desc.nodeLabel} › ${desc.slotLabel}`,
       cursor: { path: nextPath, offset: slotRow.length },

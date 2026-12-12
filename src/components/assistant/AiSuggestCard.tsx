@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bot, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
+import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 export type AiSuggestAction = 'clarity' | 'reverse-outline' | 'jury-questions' | 'argument-check';
 
@@ -20,8 +21,10 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
   excerptText,
   fullText,
   compactActionOnly,
-  headingLabel = 'Consultor IA (Opcional)',
+  headingLabel,
 }) => {
+  const { uiLocale, pick, t } = useUiLocale();
+  const resolvedHeading = headingLabel ?? pick('Consultor IA (Opcional)', 'Optional AI Advisor');
   const [open, setOpen] = useState(Boolean(compactActionOnly));
   const [statusLoaded, setStatusLoaded] = useState(false);
   const [available, setAvailable] = useState(false);
@@ -55,7 +58,12 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
         : fullText.trim() || excerptText.trim();
 
     if (!sourceText) {
-      setErrorMsg('Escreva primeiro algum texto no editor para obter uma análise.');
+      setErrorMsg(
+        pick(
+          'Escreva primeiro algum texto no editor para obter uma análise.',
+          'Write some text in the editor first to run an analysis.'
+        )
+      );
       return;
     }
 
@@ -72,29 +80,38 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
           title,
           modeLabel,
           objective,
-          locale: 'pt',
+          locale: uiLocale,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(
-          data?.message || 'O consultor IA não está disponível neste momento.'
+          data?.message ||
+            pick(
+              'O consultor IA não está disponível neste momento.',
+              'The AI advisor is unavailable right now.'
+            )
         );
         return;
       }
       setResultText(data?.suggestion || '');
     } catch {
-      setErrorMsg('Sem ligação ao servidor local para análise IA.');
+      setErrorMsg(
+        pick(
+          'Sem ligação ao servidor local para análise IA.',
+          'Unable to reach the local server for AI analysis.'
+        )
+      );
     } finally {
       setLoadingAction(null);
     }
   };
 
   const actions: { id: AiSuggestAction; label: string }[] = [
-    { id: 'clarity', label: 'Clareza e Estilo' },
-    { id: 'argument-check', label: 'Solidez (Toulmin)' },
-    { id: 'reverse-outline', label: 'Esquema Reverso IA' },
-    { id: 'jury-questions', label: 'Perguntas de Banca IA' },
+    { id: 'clarity', label: t('ai.clarityBtn') },
+    { id: 'argument-check', label: t('ai.argumentBtn') },
+    { id: 'reverse-outline', label: t('ai.reverseOutlineBtn') },
+    { id: 'jury-questions', label: t('ai.juryQuestionsBtn') },
   ];
 
   const visibleActions = compactActionOnly
@@ -115,10 +132,10 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
       >
         <span className="flex items-center gap-1.5">
           <Bot className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-          <span>{headingLabel}</span>
+          <span>{resolvedHeading}</span>
         </span>
         <span className="flex items-center gap-1.5 text-[10px] font-normal text-[var(--text-subtle)]">
-          <span>{!statusLoaded ? '…' : available ? 'Pronto' : 'Offline'}</span>
+          <span>{!statusLoaded ? '…' : available ? pick('Pronto', 'Ready') : 'Offline'}</span>
           {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
         </span>
       </button>
@@ -126,7 +143,7 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
       {open && (
         <div className="p-3 space-y-2 text-xs" style={{ backgroundColor: 'var(--bg-surface)' }}>
           <p className="text-[10.5px] text-[var(--text-muted)] leading-snug">
-            Apoio diagnóstico não-autoritário: não altera o texto automaticamente nem inventa referências bibliográficas.
+            {t('ai.subtitle')}
           </p>
 
           {statusLoaded && !available && (
@@ -134,7 +151,7 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
               className="p-2 rounded border text-[11px] text-[var(--text-muted)]"
               style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
             >
-              Sem chave Gemini configurada no servidor. Todas as ferramentas locais (normas, citações, argumentos e banca) continuam a funcionar normalmente offline.
+              {t('ai.offlineNotice')}
             </div>
           )}
 
@@ -153,7 +170,7 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
                 }}
               >
                 <Sparkles className="w-3 h-3 text-[var(--accent-ink)]" />
-                <span>{loadingAction === act.id ? 'A analisar…' : act.label}</span>
+                <span>{loadingAction === act.id ? t('ai.analyzing') : act.label}</span>
               </button>
             ))}
           </div>

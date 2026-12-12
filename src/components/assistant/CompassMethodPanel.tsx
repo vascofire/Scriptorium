@@ -21,6 +21,8 @@ import {
   type MethodTwentyQAnswers,
 } from '../../utils/academicEngine';
 import { SourceTag } from '../SourceTag';
+import { useUiLocale } from '../../contexts/UiLocaleContext';
+import { getLocalizedMethodology, getLocalizedWorkMode } from '../../utils/i18n';
 
 interface CompassMethodPanelProps {
   config: ProjectConfig;
@@ -45,15 +47,24 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
   onApplySkeletonHtml,
   onInsertHtml,
 }) => {
+  const { uiLocale, pick } = useUiLocale();
   const [newObjText, setNewObjText] = useState('');
   const [selectedBloomId, setSelectedBloomId] = useState(BLOOM_TAXONOMY_LEVELS[3].id);
   const objInputRef = useRef<HTMLInputElement | null>(null);
   const [mAnswers, setMAnswers] = useState<MethodTwentyQAnswers>({});
   const [showMethodRouter, setShowMethodRouter] = useState(false);
 
-  const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === config.mode) || DEFAULT_WORK_MODES[0];
-  const methodDef =
+  const rawModeDef = DEFAULT_WORK_MODES.find((m) => m.id === config.mode) || DEFAULT_WORK_MODES[0];
+  const modeDef = {
+    ...rawModeDef,
+    ...getLocalizedWorkMode(uiLocale, rawModeDef.id, rawModeDef),
+  };
+  const rawMethodDef =
     DEFAULT_METHODOLOGIES.find((m) => m.id === config.methodology) || DEFAULT_METHODOLOGIES[0];
+  const methodDef = {
+    ...rawMethodDef,
+    ...getLocalizedMethodology(uiLocale, rawMethodDef.id, rawMethodDef),
+  };
   const drift = evaluateCompassDrift(config.compass, headings, paragraphs, '', config.mode);
   const rec = recommendMethodologyFromAnswers(mAnswers);
   const activeBloom =
@@ -96,7 +107,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
   };
 
   const handleGenerateSkeleton = () => {
-    const title = currentTitle || `${modeDef.name}: Investigação`;
+    const title = currentTitle || `${modeDef.name}: ${pick('Investigação', 'Research')}`;
     const html = buildAcademicSkeletonHtml({
       title,
       modeId: config.mode,
@@ -116,21 +127,21 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         <div className="flex items-center justify-between">
           <span className="font-semibold flex items-center gap-1.5">
             <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            Modo do Documento &amp; Desenho Científico
+            {pick('Modo do Documento & Desenho Científico', 'Document Mode & Research Design')}
           </span>
           <span className="text-[11px] font-medium text-[var(--accent-ink)]">
-            Alinhamento {drift.overallScore}%
+            {pick('Alinhamento', 'Alignment')} {drift.overallScore}%
           </span>
         </div>
 
         <div>
           <div className="flex items-center justify-between mb-1">
             <span className="text-[11px] text-[var(--text-subtle)]">
-              Género / Modo do Documento
+              {pick('Género / Modo do Documento', 'Document Genre / Mode')}
             </span>
             <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--text-subtle)]">
               <Lock className="w-2.5 h-2.5 text-[var(--accent-ink)]" aria-hidden="true" />
-              <span>Fixo na criação</span>
+              <span>{pick('Fixo na criação', 'Locked at creation')}</span>
             </span>
           </div>
           <div
@@ -145,14 +156,14 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         <div>
           <div className="flex items-center justify-between mb-1">
             <label className="text-[11px] text-[var(--text-subtle)]">
-              Metodologia ({methodDef.reportingGuidelineName})
+              {pick('Metodologia', 'Methodology')} ({methodDef.reportingGuidelineName})
             </label>
             <button
               type="button"
               onClick={() => setShowMethodRouter((v) => !v)}
               className="text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
             >
-              {showMethodRouter ? 'Fechar guia' : 'Ajudar a escolher'}
+              {showMethodRouter ? pick('Fechar guia', 'Close guide') : pick('Ajudar a escolher', 'Help me choose')}
             </button>
           </div>
           <select
@@ -168,14 +179,14 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           >
             {DEFAULT_METHODOLOGIES.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name}
+                {getLocalizedMethodology(uiLocale, m.id, m).name}
               </option>
             ))}
           </select>
           <p className="text-[11px] text-[var(--text-muted)] mt-1">
             {methodDef.summary}{' '}
             <span className="text-[10px] text-[var(--text-subtle)]">
-              (<SourceTag src={methodDef.sourceRef} />)
+              (<SourceTag src={methodDef.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />)
             </span>
           </p>
         </div>
@@ -185,17 +196,17 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
             className="p-2.5 rounded border space-y-2"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-strong)' }}
           >
-            <div className="font-semibold text-[11px]">Roteador Rápido de Metodologia</div>
+            <div className="font-semibold text-[11px]">{pick('Roteador Rápido de Metodologia', 'Quick Methodology Router')}</div>
             <div className="space-y-1.5">
               <div>
-                <div className="text-[11px] mb-1">Finalidade principal:</div>
+                <div className="text-[11px] mb-1">{pick('Finalidade principal:', 'Primary research goal:')}</div>
                 <div className="flex flex-wrap gap-1">
                   {(
                     [
-                      ['medir', 'Medir / Testar'],
-                      ['compreender', 'Compreender'],
-                      ['construir', 'Construir artefacto'],
-                      ['sintetizar', 'Revisar literatura'],
+                      ['medir', pick('Medir / Testar', 'Measure / Test')],
+                      ['compreender', pick('Compreender', 'Understand')],
+                      ['construir', pick('Construir artefacto', 'Build artifact')],
+                      ['sintetizar', pick('Revisar literatura', 'Review literature')],
                     ] as const
                   ).map(([val, lbl]) => (
                     <button
@@ -227,7 +238,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                       }))
                     }
                   />
-                  Há intervenção controlada
+                  {pick('Há intervenção controlada', 'Controlled intervention')}
                 </label>
                 <label className="flex items-center gap-1 text-[11px] cursor-pointer">
                   <input
@@ -240,11 +251,11 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                       }))
                     }
                   />
-                  Caso delimitado único/múltiplo
+                  {pick('Caso delimitado único/múltiplo', 'Single/multiple bounded case')}
                 </label>
               </div>
               <div className="p-2 rounded bg-[var(--bg-elevated)] text-[11px]">
-                <strong>Recomendação:</strong> {rec.rationale}
+                <strong>{pick('Recomendação:', 'Recommendation:')}</strong> {rec.rationale}
                 <button
                   type="button"
                   onClick={() => {
@@ -253,7 +264,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                   }}
                   className="ml-2 text-[var(--accent-ink)] font-semibold hover:underline cursor-pointer"
                 >
-                  Aplicar
+                  {pick('Aplicar', 'Apply')}
                 </button>
               </div>
             </div>
@@ -267,7 +278,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           style={{ backgroundColor: 'var(--accent-ink)' }}
         >
           <Wand2 className="w-3.5 h-3.5" />
-          Gerar Esqueleto Guiado ({modeDef.shortName} · {activeProfile.shortName})
+          {pick('Gerar Esqueleto Guiado', 'Generate Guided Skeleton')} ({modeDef.shortName} · {activeProfile.shortName})
         </button>
       </div>
 
@@ -278,11 +289,11 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
       >
         <div className="font-semibold flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-          Bússola de Investigação (Anti-Desvio)
+          {pick('Bússola de Investigação (Anti-Desvio)', 'Research Compass (Anti-Drift)')}
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium mb-0.5">Problema de Investigação</label>
+          <label className="block text-[11px] font-medium mb-0.5">{pick('Problema de Investigação', 'Research Problem')}</label>
           <textarea
             rows={2}
             value={config.compass.problem}
@@ -292,14 +303,14 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                 compass: { ...p.compass, problem: e.target.value },
               }))
             }
-            placeholder="Qual lacuna ou tensão empírica motiva o trabalho?"
+            placeholder={pick('Qual lacuna ou tensão empírica motiva o trabalho?', 'What knowledge gap or empirical tension motivates this study?')}
             className="w-full p-1.5 rounded border text-xs"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium mb-0.5">Pergunta de Partida</label>
+          <label className="block text-[11px] font-medium mb-0.5">{pick('Pergunta de Partida', 'Research Question')}</label>
           <input
             type="text"
             value={config.compass.researchQuestion}
@@ -309,14 +320,14 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                 compass: { ...p.compass, researchQuestion: e.target.value },
               }))
             }
-            placeholder="Em que medida...?"
+            placeholder={pick('Em que medida...?', 'To what extent...?')}
             className="w-full p-1.5 rounded border text-xs"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium mb-0.5">Objetivo Geral</label>
+          <label className="block text-[11px] font-medium mb-0.5">{pick('Objetivo Geral', 'General Objective')}</label>
           <input
             type="text"
             value={config.compass.generalObjective}
@@ -326,7 +337,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                 compass: { ...p.compass, generalObjective: e.target.value },
               }))
             }
-            placeholder="Analisar / Avaliar / Propor..."
+            placeholder={pick('Analisar / Avaliar / Propor...', 'Analyze / Evaluate / Propose...')}
             className="w-full p-1.5 rounded border text-xs"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
           />
@@ -334,7 +345,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
 
         <div>
           <label className="block text-[11px] font-medium mb-1">
-            Objetivos Específicos ({drift.alignedObjectivesCount}/{drift.totalObjectivesCount} cobertos no texto)
+            {pick('Objetivos Específicos', 'Specific Objectives')} ({drift.alignedObjectivesCount}/{drift.totalObjectivesCount} {pick('cobertos no texto', 'covered in text')})
           </label>
           <div className="space-y-1.5 mb-2">
             {config.compass.specificObjectives.map((obj, idx) => {
@@ -355,7 +366,9 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                       OE{idx + 1}. {obj.text}
                     </div>
                     <div className="text-[10px] text-[var(--text-subtle)]">
-                      {cov?.coveredInBody ? 'Coberto no corpo do texto' : 'Ainda sem evidência no texto'}
+                      {cov?.coveredInBody
+                        ? pick('Coberto no corpo do texto', 'Covered in document body')
+                        : pick('Ainda sem evidência no texto', 'No evidence detected yet')}
                     </div>
                   </div>
                   <button
@@ -372,7 +385,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                       }))
                     }
                     className="p-0.5 text-[var(--danger-ink)] cursor-pointer shrink-0"
-                    title="Remover objetivo"
+                    title={pick('Remover objetivo', 'Remove objective')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -388,9 +401,9 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           >
             <div className="space-y-0.5 text-[10.5px]">
               <div className="font-semibold text-[var(--accent-ink)]">
-                Taxonomia de Bloom (verbos mensuráveis)
+                {pick('Taxonomia de Bloom (verbos mensuráveis)', 'Bloom’s Taxonomy (measurable verbs)')}
               </div>
-              <SourceTag src={activeBloom.sourceRef} />
+              <SourceTag src={activeBloom.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
             </div>
             <div className="flex flex-wrap gap-1">
               {BLOOM_TAXONOMY_LEVELS.map((lvl) => (
@@ -445,7 +458,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                   addObjective();
                 }
               }}
-              placeholder="Adicionar objetivo específico…"
+              placeholder={pick('Adicionar objetivo específico…', 'Add specific objective…')}
               className="flex-1 p-1.5 rounded border text-xs"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
             />
@@ -454,8 +467,8 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               onClick={addObjective}
               className="px-2.5 py-1.5 rounded border cursor-pointer"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-              title="Adicionar"
-              aria-label="Adicionar objetivo específico"
+              title={pick('Adicionar', 'Add')}
+              aria-label={pick('Adicionar objetivo específico', 'Add specific objective')}
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -471,7 +484,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="font-semibold flex items-center gap-1.5">
             <CalendarDays className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            <span>Cronograma de Pesquisa</span>
+            <span>{pick('Cronograma de Pesquisa', 'Research Timeline')}</span>
           </div>
           {onInsertHtml && (
             <button
@@ -485,7 +498,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               }}
             >
               <Table2 className="w-3 h-3" />
-              <span>Inserir Cronograma no Documento</span>
+              <span>{pick('Inserir Cronograma no Documento', 'Insert Timeline into Document')}</span>
             </button>
           )}
         </div>
@@ -500,25 +513,25 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               <div className="flex items-center gap-1.5">
                 <input
                   type="text"
-                  aria-label={`Etapa ${idx + 1} do cronograma`}
+                  aria-label={pick(`Etapa ${idx + 1} do cronograma`, `Timeline stage ${idx + 1}`)}
                   value={st.stage}
                   onChange={(e) =>
                     updateTimelineStages((arr) =>
                       arr.map((item) => (item.id === st.id ? { ...item, stage: e.target.value } : item))
                     )
                   }
-                  placeholder="Nome da etapa"
+                  placeholder={pick('Nome da etapa', 'Stage name')}
                   className="flex-1 min-w-0 p-1 rounded border text-[11px] font-medium"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 />
                 <button
                   type="button"
-                  aria-label={`Remover etapa ${idx + 1}`}
+                  aria-label={pick(`Remover etapa ${idx + 1}`, `Remove stage ${idx + 1}`)}
                   onClick={() =>
                     updateTimelineStages((arr) => arr.filter((item) => item.id !== st.id))
                   }
                   className="p-1 text-[var(--danger-ink)] cursor-pointer shrink-0"
-                  title="Remover etapa"
+                  title={pick('Remover etapa', 'Remove stage')}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -526,19 +539,19 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               <div className="grid grid-cols-12 gap-1.5">
                 <input
                   type="text"
-                  aria-label={`Período da etapa ${idx + 1}`}
+                  aria-label={pick(`Período da etapa ${idx + 1}`, `Stage ${idx + 1} period`)}
                   value={st.period}
                   onChange={(e) =>
                     updateTimelineStages((arr) =>
                       arr.map((item) => (item.id === st.id ? { ...item, period: e.target.value } : item))
                     )
                   }
-                  placeholder="Ex: Mês 1–2"
+                  placeholder={pick('Ex: Mês 1–2', 'E.g.: Month 1–2')}
                   className="col-span-3 p-1 rounded border text-[10.5px]"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 />
                 <select
-                  aria-label={`Estado da etapa ${idx + 1}`}
+                  aria-label={pick(`Estado da etapa ${idx + 1}`, `Stage ${idx + 1} status`)}
                   value={st.status}
                   onChange={(e) =>
                     updateTimelineStages((arr) =>
@@ -552,13 +565,13 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                   className="col-span-4 p-1 rounded border text-[10.5px]"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 >
-                  <option value="planeado">Planeado</option>
-                  <option value="em-curso">Em curso</option>
-                  <option value="concluido">Concluído</option>
+                  <option value="planeado">{pick('Planeado', 'Planned')}</option>
+                  <option value="em-curso">{pick('Em curso', 'In progress')}</option>
+                  <option value="concluido">{pick('Concluído', 'Completed')}</option>
                 </select>
                 <input
                   type="text"
-                  aria-label={`Entregável da etapa ${idx + 1}`}
+                  aria-label={pick(`Entregável da etapa ${idx + 1}`, `Stage ${idx + 1} deliverable`)}
                   value={st.deliverable || ''}
                   onChange={(e) =>
                     updateTimelineStages((arr) =>
@@ -567,7 +580,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                       )
                     )
                   }
-                  placeholder="Entregável"
+                  placeholder={pick('Entregável', 'Deliverable')}
                   className="col-span-5 p-1 rounded border text-[10.5px]"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 />
@@ -583,8 +596,8 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               ...arr,
               {
                 id: `tl-${Date.now()}`,
-                stage: 'Nova etapa de investigação',
-                period: 'Mês —',
+                stage: pick('Nova etapa de investigação', 'New research stage'),
+                period: pick('Mês —', 'Month —'),
                 status: 'planeado',
                 deliverable: '',
               },
@@ -594,7 +607,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           <Plus className="w-3 h-3" />
-          <span>Adicionar etapa ao cronograma</span>
+          <span>{pick('Adicionar etapa ao cronograma', 'Add timeline stage')}</span>
         </button>
       </div>
     </div>

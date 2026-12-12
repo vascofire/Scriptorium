@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Pause, Play, RotateCcw, Target, Timer } from 'lucide-react';
 import type { SessionGoalState } from '../../types/editor';
 import { loadSessionState, saveSessionState } from '../../utils/projectStorage';
+import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface WritingSessionCardProps {
   currentWordCount: number;
 }
 
 export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentWordCount }) => {
+  const { pick, t } = useUiLocale();
   const [open, setOpen] = useState(false);
   const mountedAtRef = useRef<number>(Date.now());
   const [hadSavedBaseline] = useState<boolean>(() => loadSessionState().sessionStartWords > 0);
@@ -98,11 +100,11 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
       >
         <span className="flex items-center gap-1.5">
           <Timer className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-          <span>Sessão de Escrita ({mm}:{ss})</span>
+          <span>{t('session.title')} ({mm}:{ss})</span>
         </span>
         <span className="flex items-center gap-2 text-[10.5px] font-normal text-[var(--text-subtle)]">
           <span>
-            +{wordsWritten}/{wordGoal} pal.
+            +{wordsWritten}/{wordGoal} {pick('pal.', 'w.')}
           </span>
           {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
         </span>
@@ -143,18 +145,18 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
               <button
                 type="button"
                 onClick={() => setRunning((v) => !v)}
-                aria-label={running ? 'Pausar temporizador' : 'Iniciar temporizador'}
+                aria-label={running ? pick('Pausar temporizador', 'Pause timer') : pick('Iniciar temporizador', 'Start timer')}
                 className="px-2 py-1 rounded text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
                 style={{ backgroundColor: 'var(--accent-ink)' }}
               >
                 {running ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                <span>{running ? 'Pausar' : 'Iniciar'}</span>
+                <span>{running ? t('session.pause') : t('session.start')}</span>
               </button>
               <button
                 type="button"
                 onClick={handleReset}
-                aria-label="Reiniciar sessão"
-                title="Reiniciar temporizador e base de palavras"
+                aria-label={t('session.reset')}
+                title={pick('Reiniciar temporizador e base de palavras', 'Reset timer and word baseline')}
                 className="p-1 rounded border cursor-pointer hover:bg-[var(--bg-elevated)]"
                 style={{ borderColor: 'var(--border-hairline)' }}
               >
@@ -168,7 +170,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <label htmlFor="sessionWordGoalInput" className="flex items-center gap-1 text-[var(--text-muted)]">
                 <Target className="w-3 h-3 text-[var(--accent-ink)]" />
-                <span>Meta gentil da sessão (palavras):</span>
+                <span>{pick('Meta gentil da sessão (palavras):', 'Gentle session goal (words):')}</span>
               </label>
               <input
                 id="sessionWordGoalInput"
@@ -205,10 +207,19 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
             </div>
             <div className="text-[10.5px] text-[var(--text-subtle)]">
               {secondsLeft === 0
-                ? 'Sessão concluída! Faça uma pausa breve ou registe onde retomar.'
+                ? pick(
+                    'Sessão concluída! Faça uma pausa breve ou registe onde retomar.',
+                    'Session complete! Take a short break or note where to resume.'
+                  )
                 : pct >= 100
-                ? `Meta atingida (+${wordsWritten} palavras líquidas nesta sessão).`
-                : `${wordsWritten} de ${wordGoal} palavras (${pct}%) · sem penalizações se parar antes.`}
+                ? pick(
+                    `Meta atingida (+${wordsWritten} palavras líquidas nesta sessão).`,
+                    `Goal reached (+${wordsWritten} net words this session).`
+                  )
+                : pick(
+                    `${wordsWritten} de ${wordGoal} palavras (${pct}%) · sem penalizações se parar antes.`,
+                    `${wordsWritten} of ${wordGoal} words (${pct}%) · stop anytime without penalty.`
+                  )}
             </div>
           </div>
 
@@ -218,7 +229,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
               htmlFor="sessionResumeNote"
               className="block text-[11px] font-medium text-[var(--text-muted)] mb-1"
             >
-              Próximo passo ao retomar
+              {t('session.resumeNote')}
             </label>
             <input
               id="sessionResumeNote"
@@ -231,7 +242,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
                   lastUpdatedAt: Date.now(),
                 }))
               }
-              placeholder="Ex.: completar a transição entre o 2.º estudo e a lacuna metodológica…"
+              placeholder={t('session.resumePlaceholder')}
               className="w-full px-2 py-1.5 rounded border text-xs"
               style={{
                 backgroundColor: 'var(--bg-elevated)',

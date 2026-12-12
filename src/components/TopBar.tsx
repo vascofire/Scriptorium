@@ -402,10 +402,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                     className="w-full px-2 py-1 text-left rounded hover:bg-[var(--bg-surface)] cursor-pointer"
                   >
                     <div className="text-[11.5px] font-medium text-[var(--text-ink)] truncate">
-                      {tpl.name}
+                      {p(tpl.name, tpl.nameEn || tpl.name)}
                     </div>
                     <div className="text-[10px] text-[var(--text-subtle)] truncate">
-                      {tpl.category}
+                      {p(tpl.category, tpl.categoryEn || tpl.category)}
                     </div>
                   </button>
                 ))}

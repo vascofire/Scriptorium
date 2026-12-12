@@ -70,8 +70,11 @@ export interface ConnectorGroup {
 export interface TemplateDefinition {
   id: string;
   name: string;
+  nameEn?: string;
   description: string;
+  descriptionEn?: string;
   category: string;
+  categoryEn?: string;
   workMode?: WorkModeId;
   html: string;
 }

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { History, RotateCcw, X } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import { CATEGORIES, FIXED_TAGS } from '../data/editorialData';
 import type {
   DocumentMeta,
@@ -7,6 +8,7 @@ import type {
   OutlineTargetKind,
   VersionSnapshot,
 } from '../types/editor';
+import { formatUiDate } from '../utils/i18n';
 import { buildFilename } from '../utils/markdown';
 import { getAllowedInsertKinds } from '../utils/outline';
 
@@ -24,53 +26,56 @@ const ModalBackdrop: React.FC<ModalBackdropProps> = ({
   children,
   footer,
   maxWidthClass = 'max-w-xl',
-}) => (
-  <div
-    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
-    role="dialog"
-    aria-modal="true"
-    aria-label={title}
-  >
+}) => {
+  const { pick } = useUiLocale();
+  return (
     <div
-      className={`w-full ${maxWidthClass} rounded-lg border shadow-xl overflow-hidden flex flex-col max-h-[90vh]`}
-      style={{
-        backgroundColor: 'var(--bg-paper)',
-        borderColor: 'var(--border-strong)',
-        color: 'var(--text-ink)',
-      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
     >
       <div
-        className="flex items-center justify-between px-5 py-3.5 border-b shrink-0"
+        className={`w-full ${maxWidthClass} rounded-lg border shadow-xl overflow-hidden flex flex-col max-h-[90vh]`}
         style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-hairline)',
+          backgroundColor: 'var(--bg-paper)',
+          borderColor: 'var(--border-strong)',
+          color: 'var(--text-ink)',
         }}
       >
-        <h2 className="font-editorial-display text-base font-semibold">{title}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={`Fechar ${title}`}
-          className="p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-      <div className="overflow-y-auto p-5 flex-1 min-h-0">{children}</div>
-      {footer && (
         <div
-          className="shrink-0 px-5 py-3 border-t flex items-center justify-end gap-2"
+          className="flex items-center justify-between px-5 py-3.5 border-b shrink-0"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',
           }}
         >
-          {footer}
+          <h2 className="font-editorial-display text-base font-semibold">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={pick(`Fechar ${title}`, `Close ${title}`)}
+            className="p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      )}
+        <div className="overflow-y-auto p-5 flex-1 min-h-0">{children}</div>
+        {footer && (
+          <div
+            className="shrink-0 px-5 py-3 border-t flex items-center justify-end gap-2"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            {footer}
+          </div>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 // 1. Metadata Modal (Jekyll & Free Front Matter + 22 fixed tags)
 interface MetadataModalProps {
@@ -86,9 +91,12 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
   onSave,
   onClose,
 }) => {
+  const { pick } = useUiLocale();
   const [form, setForm] = useState<DocumentMeta>({ ...initialMeta });
   const [errorMsg, setErrorMsg] = useState(
-    requireTitleNotice ? 'Preencha o título do artigo antes de guardar.' : ''
+    requireTitleNotice
+      ? pick('Preencha o título do artigo antes de guardar.', 'Please enter the document title before saving.')
+      : ''
   );
 
   const toggleTag = (tag: string) => {
@@ -104,7 +112,12 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) {
-      setErrorMsg('O título é obrigatório para gerar o ficheiro e o cabeçalho.');
+      setErrorMsg(
+        pick(
+          'O título é obrigatório para gerar o ficheiro e o cabeçalho.',
+          'Title is required to generate the filename and header.'
+        )
+      );
       return;
     }
     onSave(form);
@@ -119,7 +132,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
 
   return (
     <ModalBackdrop
-      title="Metadados do Artigo"
+      title={pick('Metadados do Artigo', 'Document Metadata')}
       onClose={onClose}
       maxWidthClass="max-w-2xl"
       footer={
@@ -130,7 +143,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
             className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
-            Cancelar
+            {pick('Cancelar', 'Cancel')}
           </button>
           <button
             type="submit"
@@ -138,7 +151,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
             className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer"
             style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
           >
-            Aplicar metadados
+            {pick('Aplicar metadados', 'Apply metadata')}
           </button>
         </>
       }
@@ -160,7 +173,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="sm:col-span-2">
             <label htmlFor="meta-title" className="block font-semibold mb-1">
-              Título *
+              {pick('Título *', 'Title *')}
             </label>
             <input
               id="meta-title"
@@ -170,18 +183,18 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
                 setForm((p) => ({ ...p, title: e.target.value }));
                 setErrorMsg('');
               }}
-              placeholder="Ex.: Os desafios da vida urbana"
+              placeholder={pick('Ex.: Os desafios da vida urbana', 'E.g., Challenges of urban life')}
               className={inputCls}
               style={inputStyle}
             />
             <p className="font-code text-[11px] text-[var(--text-subtle)] mt-1">
-              Ficheiro gerado: {buildFilename(form)}
+              {pick('Ficheiro gerado:', 'Generated filename:')} {buildFilename(form)}
             </p>
           </div>
 
           <div className="sm:col-span-2">
             <label htmlFor="meta-subtitle" className="block font-semibold mb-1">
-              Subtítulo
+              {pick('Subtítulo', 'Subtitle')}
             </label>
             <input
               id="meta-subtitle"
@@ -195,7 +208,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
 
           <div>
             <label htmlFor="meta-category" className="block font-semibold mb-1">
-              Categoria
+              {pick('Categoria', 'Category')}
             </label>
             <select
               id="meta-category"
@@ -214,7 +227,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
 
           <div>
             <label htmlFor="meta-date" className="block font-semibold mb-1">
-              Data (AAAA-MM-DD HH:MM)
+              {pick('Data (AAAA-MM-DD HH:MM)', 'Date (YYYY-MM-DD HH:MM)')}
             </label>
             <input
               id="meta-date"
@@ -246,7 +259,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
 
           <div>
             <label htmlFor="meta-output" className="block font-semibold mb-1">
-              Formato de Saída
+              {pick('Formato de Saída', 'Output Format')}
             </label>
             <select
               id="meta-output"
@@ -257,21 +270,21 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
               className={inputCls}
               style={inputStyle}
             >
-              <option value="free">Livre (slug.md)</option>
-              <option value="jekyll">Jekyll (AAAA-MM-DD-slug.md)</option>
+              <option value="free">{pick('Livre (slug.md)', 'Freeform (slug.md)')}</option>
+              <option value="jekyll">{pick('Jekyll (AAAA-MM-DD-slug.md)', 'Jekyll (YYYY-MM-DD-slug.md)')}</option>
             </select>
           </div>
 
           <div>
             <label htmlFor="meta-image" className="block font-semibold mb-1">
-              Imagem de destaque
+              {pick('Imagem de destaque', 'Featured image')}
             </label>
             <input
               id="meta-image"
               type="text"
               value={form.image}
               onChange={(e) => setForm((p) => ({ ...p, image: e.target.value }))}
-              placeholder="/uploads/capa.jpg"
+              placeholder="/uploads/cover.jpg"
               className={inputCls}
               style={inputStyle}
             />
@@ -279,7 +292,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
 
           <div>
             <label htmlFor="meta-caption" className="block font-semibold mb-1">
-              Legenda da imagem
+              {pick('Legenda da imagem', 'Image caption')}
             </label>
             <input
               id="meta-caption"
@@ -293,7 +306,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
 
           <div>
             <label htmlFor="meta-author" className="block font-semibold mb-1">
-              Autor
+              {pick('Autor', 'Author')}
             </label>
             <input
               id="meta-author"
@@ -307,7 +320,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
 
           <div>
             <label htmlFor="meta-author-bio" className="block font-semibold mb-1">
-              Biografia curta do autor
+              {pick('Biografia curta do autor', 'Short author bio')}
             </label>
             <input
               id="meta-author-bio"
@@ -322,7 +335,9 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
 
         {/* 22 Fixed Tags */}
         <div>
-          <div className="font-semibold mb-1.5">Etiquetas (22 temas disponíveis)</div>
+          <div className="font-semibold mb-1.5">
+            {pick('Etiquetas (22 temas disponíveis)', 'Tags (22 available topics)')}
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {FIXED_TAGS.map((tag) => {
               const checked = form.tags.includes(tag);
@@ -352,7 +367,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
             onChange={(e) => setForm((p) => ({ ...p, comments: e.target.checked }))}
             className="accent-[var(--accent-ink)]"
           />
-          <span>Permitir comentários (comments: true)</span>
+          <span>{pick('Permitir comentários (comments: true)', 'Allow comments (comments: true)')}</span>
         </label>
       </form>
     </ModalBackdrop>
@@ -375,6 +390,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
   onInsert,
   onClose,
 }) => {
+  const { pick } = useUiLocale();
   const allowedKinds = getAllowedInsertKinds(targetKind, selectedLevel);
   const canTitle = allowedKinds.includes('title');
   const canSubtitle = allowedKinds.includes('subtitle');
@@ -390,15 +406,27 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
 
   const ruleMessage =
     targetKind === 'root'
-      ? 'Na raiz "Documento", apenas é permitido inserir um Título (H1), que será adicionado no fim do documento.'
+      ? pick(
+          'Na raiz "Documento", apenas é permitido inserir um Título (H1), que será adicionado no fim do documento.',
+          'At the "Document" root, you can only insert a Heading (H1), added at the end of the document.'
+        )
       : targetKind === 'body'
-      ? 'Um bloco de corpo de texto não permite inserção de subitens.'
+      ? pick(
+          'Um bloco de corpo de texto não permite inserção de subitens.',
+          'A body text block does not allow inserting child items.'
+        )
       : selectedLevel !== null && selectedLevel >= 6
-      ? `No subtítulo H6 ("${selectedLabel}"), apenas é possível inserir Corpo de texto.`
-      : `Dentro de ${selectedLevel === 1 ? 'Título (H1)' : `Subtítulo (H${selectedLevel})`} "${selectedLabel}", apenas pode inserir Subtítulo (H${(selectedLevel || 1) + 1}) ou Corpo de texto no fim desta hierarquia.`;
+      ? pick(
+          `No subtítulo H6 ("${selectedLabel}"), apenas é possível inserir Corpo de texto.`,
+          `Under heading H6 ("${selectedLabel}"), you can only insert Body text.`
+        )
+      : pick(
+          `Dentro de ${selectedLevel === 1 ? 'Título (H1)' : `Subtítulo (H${selectedLevel})`} "${selectedLabel}", apenas pode inserir Subtítulo (H${(selectedLevel || 1) + 1}) ou Corpo de texto no fim desta hierarquia.`,
+          `Inside ${selectedLevel === 1 ? 'Heading (H1)' : `Subheading (H${selectedLevel})`} "${selectedLabel}", you can insert Subheading (H${(selectedLevel || 1) + 1}) or Body text at the end of this section.`
+        );
 
   return (
-    <ModalBackdrop title="Inserir item na estrutura" onClose={onClose} maxWidthClass="max-w-md">
+    <ModalBackdrop title={pick('Inserir item na estrutura', 'Insert outline item')} onClose={onClose} maxWidthClass="max-w-md">
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         <div
           className="p-2.5 rounded border text-[11.5px] text-[var(--text-muted)] leading-relaxed"
@@ -411,7 +439,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
         </div>
 
         <div className="space-y-2">
-          <p className="font-semibold">Tipo de elemento:</p>
+          <p className="font-semibold">{pick('Tipo de elemento:', 'Element type:')}</p>
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
@@ -423,7 +451,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
                   : 'border-[var(--border-hairline)]'
               }`}
             >
-              Título (H1)
+              {pick('Título (H1)', 'Heading (H1)')}
             </button>
             <button
               type="button"
@@ -435,7 +463,9 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
                   : 'border-[var(--border-hairline)]'
               }`}
             >
-              {canSubtitle && selectedLevel ? `Subtítulo (H${selectedLevel + 1})` : 'Subtítulo'}
+              {canSubtitle && selectedLevel
+                ? pick(`Subtítulo (H${selectedLevel + 1})`, `Subheading (H${selectedLevel + 1})`)
+                : pick('Subtítulo', 'Subheading')}
             </button>
             <button
               type="button"
@@ -447,14 +477,14 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
                   : 'border-[var(--border-hairline)]'
               }`}
             >
-              Corpo de texto
+              {pick('Corpo de texto', 'Body text')}
             </button>
           </div>
         </div>
 
         <div>
           <label htmlFor="insert-item-text" className="block font-semibold mb-1">
-            Texto inicial
+            {pick('Texto inicial', 'Initial text')}
           </label>
           <textarea
             id="insert-item-text"
@@ -463,7 +493,9 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
             onChange={(e) => setText(e.target.value)}
             disabled={allowedKinds.length === 0}
             placeholder={
-              kind === 'body' ? 'Escreva o parágrafo…' : 'Escreva o texto do título…'
+              kind === 'body'
+                ? pick('Escreva o parágrafo…', 'Write the paragraph…')
+                : pick('Escreva o texto do título…', 'Write the heading text…')
             }
             autoFocus
             className="w-full px-3 py-2 rounded border text-xs"
@@ -482,7 +514,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
             className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
-            Cancelar
+            {pick('Cancelar', 'Cancel')}
           </button>
           <button
             type="submit"
@@ -490,7 +522,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
             className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
           >
-            Inserir no fim da hierarquia
+            {pick('Inserir no fim da hierarquia', 'Insert at end of section')}
           </button>
         </div>
       </form>
@@ -512,6 +544,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
   onConfirm,
   onClose,
 }) => {
+  const { pick } = useUiLocale();
   const [f1, setF1] = useState(
     mode === 'table' ? '3' : mode === 'code' ? 'ts' : initialValue
   );
@@ -519,13 +552,13 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
   const [f3, setF3] = useState('');
 
   const titles: Record<SimplePromptModalProps['mode'], string> = {
-    table: 'Inserir Tabela',
-    'table-caption': 'Legenda da Tabela',
-    code: 'Inserir Bloco de Código',
-    link: 'Inserir Ligação',
-    image: 'Inserir Imagem',
-    rename: 'Renomear Ficheiro',
-    footnote: 'Inserir Nota de Rodapé',
+    table: pick('Inserir Tabela', 'Insert Table'),
+    'table-caption': pick('Legenda da Tabela', 'Table Caption'),
+    code: pick('Inserir Bloco de Código', 'Insert Code Block'),
+    link: pick('Inserir Ligação', 'Insert Link'),
+    image: pick('Inserir Imagem', 'Insert Image'),
+    rename: pick('Renomear Ficheiro', 'Rename File'),
+    footnote: pick('Inserir Nota de Rodapé', 'Insert Footnote'),
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -547,7 +580,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="tbl-rows" className="block font-semibold mb-1">
-                  Linhas
+                  {pick('Linhas', 'Rows')}
                 </label>
                 <input
                   id="tbl-rows"
@@ -562,7 +595,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
               </div>
               <div>
                 <label htmlFor="tbl-cols" className="block font-semibold mb-1">
-                  Colunas
+                  {pick('Colunas', 'Columns')}
                 </label>
                 <input
                   id="tbl-cols"
@@ -578,14 +611,14 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
             </div>
             <div>
               <label htmlFor="tbl-caption-new" className="block font-semibold mb-1">
-                Legenda numerada (opcional)
+                {pick('Legenda numerada (opcional)', 'Numbered caption (optional)')}
               </label>
               <input
                 id="tbl-caption-new"
                 type="text"
                 value={f3}
                 onChange={(e) => setF3(e.target.value)}
-                placeholder="Ex.: Resultados comparativos da amostra"
+                placeholder={pick('Ex.: Resultados comparativos da amostra', 'E.g., Comparative sample results')}
                 className="w-full px-3 py-1.5 rounded border"
                 style={inputStyle}
               />
@@ -596,14 +629,20 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
         {mode === 'table-caption' && (
           <div>
             <label htmlFor="tbl-caption-edit" className="block font-semibold mb-1">
-              Texto da legenda da tabela (numeração automática: Tabela X)
+              {pick(
+                'Texto da legenda da tabela (numeração automática: Tabela X)',
+                'Table caption text (auto-numbered: Table X)'
+              )}
             </label>
             <input
               id="tbl-caption-edit"
               type="text"
               value={f1}
               onChange={(e) => setF1(e.target.value)}
-              placeholder="Ex.: Distribuição sociodemográfica dos participantes (deixe vazio para remover)"
+              placeholder={pick(
+                'Ex.: Distribuição sociodemográfica dos participantes (deixe vazio para remover)',
+                'E.g., Participant demographics (leave blank to remove)'
+              )}
               className="w-full px-3 py-1.5 rounded border"
               style={inputStyle}
               autoFocus
@@ -615,7 +654,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
           <>
             <div>
               <label htmlFor="code-lang" className="block font-semibold mb-1">
-                Linguagem (opcional)
+                {pick('Linguagem (opcional)', 'Language (optional)')}
               </label>
               <input
                 id="code-lang"
@@ -629,14 +668,14 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
             </div>
             <div>
               <label htmlFor="code-body" className="block font-semibold mb-1">
-                Código
+                {pick('Código', 'Code')}
               </label>
               <textarea
                 id="code-body"
                 rows={5}
                 value={f2}
                 onChange={(e) => setF2(e.target.value)}
-                placeholder="Escreva ou cole o código…"
+                placeholder={pick('Escreva ou cole o código…', 'Write or paste code…')}
                 className="w-full px-3 py-2 rounded border font-code"
                 style={inputStyle}
               />
@@ -648,7 +687,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
           <>
             <div>
               <label htmlFor="url-field" className="block font-semibold mb-1">
-                URL da ligação
+                {pick('URL da ligação', 'Link URL')}
               </label>
               <input
                 id="url-field"
@@ -664,7 +703,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
             </div>
             <div>
               <label htmlFor="label-field" className="block font-semibold mb-1">
-                Texto da ligação (opcional)
+                {pick('Texto da ligação (opcional)', 'Link text (optional)')}
               </label>
               <input
                 id="label-field"
@@ -682,7 +721,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
           <>
             <div>
               <label htmlFor="image-file-input" className="block font-semibold mb-1">
-                Carregar ficheiro de imagem do computador
+                {pick('Carregar ficheiro de imagem do computador', 'Upload image file from computer')}
               </label>
               <div
                 className="rounded border border-dashed p-3 flex flex-col gap-2"
@@ -698,7 +737,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
                       color: 'var(--text-ink)',
                     }}
                   >
-                    Escolher ficheiro…
+                    {pick('Escolher ficheiro…', 'Choose file…')}
                   </label>
                   <input
                     id="image-file-input"
@@ -721,26 +760,28 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
                     }}
                   />
                   <span className="text-[11px]" style={{ color: 'var(--text-subtle)' }}>
-                    PNG, JPG, WEBP, SVG ou GIF
+                    {pick('PNG, JPG, WEBP, SVG ou GIF', 'PNG, JPG, WEBP, SVG or GIF')}
                   </span>
                 </div>
                 {f1.startsWith('data:image/') && (
                   <div className="flex items-center gap-2 pt-1">
                     <img
                       src={f1}
-                      alt={f2 || 'Pré-visualização'}
+                      alt={f2 || pick('Pré-visualização', 'Preview')}
                       className="h-14 w-auto max-w-[120px] rounded border object-contain bg-white"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     />
                     <div className="flex-1 min-w-0">
-                      <div className="text-[11px] font-semibold truncate">Imagem carregada localmente</div>
+                      <div className="text-[11px] font-semibold truncate">
+                        {pick('Imagem carregada localmente', 'Image loaded locally')}
+                      </div>
                       <button
                         type="button"
                         onClick={() => setF1('')}
                         className="text-[11px] underline cursor-pointer mt-0.5"
                         style={{ color: 'var(--text-subtle)' }}
                       >
-                        Limpar ficheiro
+                        {pick('Limpar ficheiro', 'Clear file')}
                       </button>
                     </div>
                   </div>
@@ -750,7 +791,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
 
             <div>
               <label htmlFor="url-field" className="block font-semibold mb-1">
-                Ou inserir URL / ligação externa da imagem
+                {pick('Ou inserir URL / ligação externa da imagem', 'Or enter image URL / external link')}
               </label>
               <input
                 id="url-field"
@@ -758,7 +799,11 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
                 required={!f1.trim()}
                 value={f1.startsWith('data:image/') ? '' : f1}
                 onChange={(e) => setF1(e.target.value)}
-                placeholder={f1.startsWith('data:image/') ? '(Ficheiro local selecionado acima)' : 'https://… ou /uploads/imagem.jpg'}
+                placeholder={
+                  f1.startsWith('data:image/')
+                    ? pick('(Ficheiro local selecionado acima)', '(Local file selected above)')
+                    : 'https://…'
+                }
                 className="w-full px-3 py-1.5 rounded border"
                 style={inputStyle}
                 autoFocus
@@ -768,21 +813,21 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="label-field" className="block font-semibold mb-1">
-                  Texto alternativo / legenda (alt)
+                  {pick('Texto alternativo / legenda (alt)', 'Alt text / caption')}
                 </label>
                 <input
                   id="label-field"
                   type="text"
                   value={f2}
                   onChange={(e) => setF2(e.target.value)}
-                  placeholder="Descrição da imagem"
+                  placeholder={pick('Descrição da imagem', 'Image description')}
                   className="w-full px-3 py-1.5 rounded border"
                   style={inputStyle}
                 />
               </div>
               <div>
                 <label htmlFor="image-width-field" className="block font-semibold mb-1">
-                  Largura inicial (px, opcional)
+                  {pick('Largura inicial (px, opcional)', 'Initial width (px, optional)')}
                 </label>
                 <select
                   id="image-width-field"
@@ -791,11 +836,11 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
                   className="w-full px-3 py-1.5 rounded border"
                   style={inputStyle}
                 >
-                  <option value="">Automática / Original</option>
-                  <option value="220">Pequena (220 px)</option>
-                  <option value="360">Média (360 px)</option>
-                  <option value="520">Grande (520 px)</option>
-                  <option value="640">Largura da página (640 px)</option>
+                  <option value="">{pick('Automática / Original', 'Automatic / Original')}</option>
+                  <option value="220">{pick('Pequena (220 px)', 'Small (220 px)')}</option>
+                  <option value="360">{pick('Média (360 px)', 'Medium (360 px)')}</option>
+                  <option value="520">{pick('Grande (520 px)', 'Large (520 px)')}</option>
+                  <option value="640">{pick('Largura da página (640 px)', 'Page width (640 px)')}</option>
                 </select>
               </div>
             </div>
@@ -805,7 +850,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
         {mode === 'rename' && (
           <div>
             <label htmlFor="rename-field" className="block font-semibold mb-1">
-              Novo nome do ficheiro (.md)
+              {pick('Novo nome do ficheiro (.md)', 'New filename (.md)')}
             </label>
             <input
               id="rename-field"
@@ -823,7 +868,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
         {mode === 'footnote' && (
           <div>
             <label htmlFor="footnote-field" className="block font-semibold mb-1">
-              Texto da nota de rodapé
+              {pick('Texto da nota de rodapé', 'Footnote text')}
             </label>
             <textarea
               id="footnote-field"
@@ -831,7 +876,10 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
               required
               value={f1}
               onChange={(e) => setF1(e.target.value)}
-              placeholder="Escreva a explicação complementar, remissão normativa ou tradução…"
+              placeholder={pick(
+                'Escreva a explicação complementar, remissão normativa ou tradução…',
+                'Enter complementary explanation, note, or translation…'
+              )}
               className="w-full px-3 py-2 rounded border"
               style={inputStyle}
               autoFocus
@@ -846,14 +894,14 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
             className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
-            Cancelar
+            {pick('Cancelar', 'Cancel')}
           </button>
           <button
             type="submit"
             className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer"
             style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
           >
-            Confirmar
+            {pick('Confirmar', 'Confirm')}
           </button>
         </div>
       </form>
@@ -872,45 +920,56 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   versions,
   onRestore,
   onClose,
-}) => (
-  <ModalBackdrop title="Histórico de Versões (até 20 entradas)" onClose={onClose}>
-    <div className="space-y-2 text-xs">
-      {versions.length === 0 ? (
-        <div className="py-6 text-center text-[var(--text-subtle)]">
-          <History className="w-6 h-6 mx-auto mb-2 opacity-60" />
-          <p>Ainda não existem versões guardadas neste navegador.</p>
-        </div>
-      ) : (
-        versions.map((v) => (
-          <div
-            key={v.id}
-            className="p-3 rounded border flex items-center justify-between gap-3"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-hairline)',
-            }}
-          >
-            <div className="min-w-0">
-              <div className="font-semibold truncate">{v.title || v.filename}</div>
-              <div className="font-code text-[11px] text-[var(--text-subtle)]">
-                {new Date(v.timestamp).toLocaleString('pt-PT')} · {v.filename}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onRestore(v)}
-              className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer shrink-0 hover:bg-[var(--bg-surface)]"
-              style={{ borderColor: 'var(--border-strong)' }}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Restaurar</span>
-            </button>
+}) => {
+  const { pick, uiLocale } = useUiLocale();
+  return (
+    <ModalBackdrop
+      title={pick('Histórico de Versões (até 20 entradas)', 'Version History (up to 20 entries)')}
+      onClose={onClose}
+    >
+      <div className="space-y-2 text-xs">
+        {versions.length === 0 ? (
+          <div className="py-6 text-center text-[var(--text-subtle)]">
+            <History className="w-6 h-6 mx-auto mb-2 opacity-60" />
+            <p>
+              {pick(
+                'Ainda não existem versões guardadas neste navegador.',
+                'No versions saved in this browser yet.'
+              )}
+            </p>
           </div>
-        ))
-      )}
-    </div>
-  </ModalBackdrop>
-);
+        ) : (
+          versions.map((v) => (
+            <div
+              key={v.id}
+              className="p-3 rounded border flex items-center justify-between gap-3"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <div className="min-w-0">
+                <div className="font-semibold truncate">{v.title || v.filename}</div>
+                <div className="font-code text-[11px] text-[var(--text-subtle)]">
+                  {formatUiDate(v.timestamp, uiLocale)} · {v.filename}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onRestore(v)}
+                className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer shrink-0 hover:bg-[var(--bg-surface)]"
+                style={{ borderColor: 'var(--border-strong)' }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{pick('Restaurar', 'Restore')}</span>
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </ModalBackdrop>
+  );
+};
 
 // 5. Confirmation Modal (Outline node / section delete confirmation)
 interface ConfirmModalProps {
@@ -931,76 +990,79 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirmSingle,
   onConfirmSection,
   onClose,
-}) => (
-  <ModalBackdrop
-    title={title}
-    onClose={onClose}
-    maxWidthClass="max-w-md"
-    footer={
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="px-3.5 py-1.5 rounded border text-xs cursor-pointer hover:bg-[var(--bg-elevated)]"
-          style={{ borderColor: 'var(--border-hairline)' }}
-        >
-          Cancelar
-        </button>
-        {isHeadingWithChildren && onConfirmSection ? (
-          <>
+}) => {
+  const { pick } = useUiLocale();
+  return (
+    <ModalBackdrop
+      title={title}
+      onClose={onClose}
+      maxWidthClass="max-w-md"
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-1.5 rounded border text-xs cursor-pointer hover:bg-[var(--bg-elevated)]"
+            style={{ borderColor: 'var(--border-hairline)' }}
+          >
+            {pick('Cancelar', 'Cancel')}
+          </button>
+          {isHeadingWithChildren && onConfirmSection ? (
+            <>
+              <button
+                type="button"
+                onClick={onConfirmSingle}
+                className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--text-ink)',
+                }}
+              >
+                {pick('Eliminar só título', 'Delete heading only')}
+              </button>
+              <button
+                type="button"
+                onClick={onConfirmSection}
+                className="px-3.5 py-1.5 rounded text-xs font-semibold cursor-pointer hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--danger-ink)',
+                  color: '#FFFFFF',
+                }}
+              >
+                {pick('Eliminar secção completa', 'Delete entire section')}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
               onClick={onConfirmSingle}
-              className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
-              style={{
-                borderColor: 'var(--border-strong)',
-                color: 'var(--text-ink)',
-              }}
-            >
-              Eliminar só título
-            </button>
-            <button
-              type="button"
-              onClick={onConfirmSection}
-              className="px-3.5 py-1.5 rounded text-xs font-semibold cursor-pointer hover:opacity-90"
+              className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer hover:opacity-90"
               style={{
                 backgroundColor: 'var(--danger-ink)',
                 color: '#FFFFFF',
               }}
             >
-              Eliminar secção completa
+              {pick('Eliminar', 'Delete')}
             </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={onConfirmSingle}
-            className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer hover:opacity-90"
+          )}
+        </div>
+      }
+    >
+      <div className="space-y-2.5 text-xs">
+        <p className="text-[var(--text-ink)] leading-relaxed">{message}</p>
+        {excerpt && (
+          <div
+            className="p-2.5 rounded border font-editorial-prose italic text-[var(--text-muted)] line-clamp-3"
             style={{
-              backgroundColor: 'var(--danger-ink)',
-              color: '#FFFFFF',
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-hairline)',
             }}
           >
-            Eliminar
-          </button>
+            “{excerpt}”
+          </div>
         )}
       </div>
-    }
-  >
-    <div className="space-y-2.5 text-xs">
-      <p className="text-[var(--text-ink)] leading-relaxed">{message}</p>
-      {excerpt && (
-        <div
-          className="p-2.5 rounded border font-editorial-prose italic text-[var(--text-muted)] line-clamp-3"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-hairline)',
-          }}
-        >
-          “{excerpt}”
-        </div>
-      )}
-    </div>
-  </ModalBackdrop>
-);
+    </ModalBackdrop>
+  );
+};
 

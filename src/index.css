@@ -894,6 +894,67 @@ body,
   color: #94a3b8;
   font-size: 9px;
 }
+.prose-paged table.paged-table-cont {
+  counter-increment: none;
+}
+.prose-paged p[data-split-cont="true"] {
+  text-indent: 0 !important;
+}
+.paged-toc-list {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+.paged-toc-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.paged-toc-title {
+  flex-shrink: 0;
+  max-width: 82%;
+}
+.paged-toc-dots {
+  flex: 1;
+  border-bottom: 1px dotted #94a3b8;
+  margin: 0 4px;
+}
+.paged-toc-page {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.paged-toc-list li[data-toc-heading-index],
+.paged-toc-list li[data-toc-figure-id],
+.paged-toc-list li[data-toc-table-id] {
+  cursor: pointer;
+  border-radius: 3px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+.paged-toc-list li[data-toc-heading-index]:hover,
+.paged-toc-list li[data-toc-figure-id]:hover,
+.paged-toc-list li[data-toc-table-id]:hover {
+  background-color: rgba(148, 163, 184, 0.14);
+}
+.prose-paged-footnotes {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid #94a3b8;
+  font-size: 8.5pt;
+  line-height: 1.35;
+  color: #334155;
+}
+.prose-paged-footnotes-rule {
+  width: 34%;
+  height: 1px;
+  background-color: #475569;
+  margin-bottom: 6px;
+}
+.prose-paged [data-active-paged-block="true"] {
+  outline: 1.5px dashed rgba(37, 99, 235, 0.55);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 
 /* Text Highlight (<mark>) across all themes */
 .editor-page mark,

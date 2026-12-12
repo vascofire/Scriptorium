@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BUILT_IN_PROFILES } from '../data/academicCatalog';
+import { BUILT_IN_PROFILES, DEFAULT_ACADEMIC_META } from '../data/academicCatalog';
 import {
   buildPagedBlocks,
+  buildPreTextualBlocks,
   buildSheetNumbering,
+  computeDocumentPageMaps,
+  DEFAULT_PAGED_LABELS_EN,
   extractTopLevelHtmlBlocks,
   getPaperDimensionsPx,
   paginateBlocksToPages,
@@ -81,7 +84,6 @@ test('keepHeadingsWithNext pushes orphan heading at bottom of page to next page 
     'blk-2': 140,
   };
 
-  // Max height 540: blk-0 + blk-1 (510) would fit alone, but blk-1 needs >=72px preview of blk-2 (582 > 540)
   const pages = paginateBlocksToPages(blocks, 540, measured);
   assert.equal(pages.length, 2);
   assert.deepEqual(
@@ -114,6 +116,150 @@ test('primarySectionNewPage forces non-first H1 onto a new page', () => {
   assert.equal(pages.length, 2);
   assert.equal(pages[0].blocks[0].tagName, 'H1');
   assert.equal(pages[1].blocks[0].tagName, 'H1');
+});
+
+test('intra-block splitting divides long paragraphs with widow/orphan control and continuation no-indent', () => {
+  const longText = Array.from({ length: 18 }, (_, i) => `Esta é a frase número ${i + 1} do argumento académico detalhado.`).join(' ');
+  const blocks = buildPagedBlocks({
+    bodyHtml: `<p>Introdução breve.</p><p>${longText}</p>`,
+    contentWidthPx: 520,
+    profile: apaProfile,
+  });
+
+  const pages = paginateBlocksToPages(
+    blocks,
+    400,
+    {
+      'blk-0': 140,
+      'blk-1': 440,
+    },
+    { widowOrphanControl: true, lineHeightPx: 24 }
+  );
+
+  assert.equal(pages.length, 2);
+  assert.equal(pages[0].blocks.length, 2);
+  assert.match(pages[0].blocks[1].id, /blk-1__p1/);
+  assert.match(pages[1].blocks[0].id, /blk-1__p2/);
+  assert.match(pages[1].blocks[0].html, /data-split-cont="true"/);
+});
+
+test('intra-block splitting divides ordered lists preserving start numbering and tables repeating thead', () => {
+  const listItems = Array.from({ length: 10 }, (_, i) => `<li>Item de análise ${i + 1} com descrição extensa.</li>`).join('');
+  const tableRows = Array.from({ length: 8 }, (_, i) => `<tr><td>Linha ${i + 1}</td><td>Valor ${i + 1}</td></tr>`).join('');
+  const html = `<ol>${listItems}</ol><table data-caption="Dados" data-table-id="t1"><thead><tr><th>Col A</th><th>Col B</th></tr></thead><tbody>${tableRows}</tbody></table>`;
+
+  const blocks = buildPagedBlocks({
+    bodyHtml: html,
+    contentWidthPx: 520,
+    profile: apaProfile,
+  });
+
+  const pages = paginateBlocksToPages(
+    blocks,
+    300,
+    {
+      'blk-0': 340,
+      'blk-1': 340,
+    },
+    { widowOrphanControl: true, lineHeightPx: 22 }
+  );
+
+  assert.ok(pages.length >= 2);
+  const allHtml = pages.flatMap((p) => p.blocks.map((b) => b.html)).join('\n');
+  assert.match(allHtml, /<ol[^>]*start="/);
+  assert.match(allHtml, /paged-table-cont/);
+  assert.equal((allHtml.match(/<thead><tr><th>Col A<\/th>/g) || []).length, 2);
+});
+
+test('footnotes are collected per page and pre-textual pagination plus TOC page numbers update sheet numbering', () => {
+  const html = [
+    '<h1>Introdução</h1>',
+    '<p>Texto com nota.<sup data-type="footnote" data-index="1" data-note="Primeira nota explicativa.">[1]</sup></p>',
+    '<h1>Resultados</h1>',
+    '<p>Segundo capítulo.<sup data-type="footnote" data-index="2" data-note="Segunda nota técnica.">[2]</sup></p>',
+  ].join('');
+
+  const blocks = buildPagedBlocks({
+    bodyHtml: html,
+    contentWidthPx: 520,
+    profile: {
+      ...abntProfile,
+      headings: { ...abntProfile.headings, primarySectionNewPage: true },
+    },
+  });
+
+  const bodyPages = paginateBlocksToPages(blocks, 500, {
+    'blk-0': 40,
+    'blk-1': 60,
+    'blk-2': 40,
+    'blk-3': 60,
+  });
+
+  assert.equal(bodyPages.length, 2);
+  assert.equal(bodyPages[0].footnotes.length, 1);
+  assert.equal(bodyPages[0].footnotes[0].note, 'Primeira nota explicativa.');
+  assert.equal(bodyPages[1].footnotes.length, 1);
+  assert.equal(bodyPages[1].footnotes[0].index, 2);
+
+  // Simulate 2 pre-textual pages
+  const sheets = buildSheetNumbering({
+    hasCover: true,
+    hasPreTextual: true,
+    preTextualPageCount: 2,
+    bodyPageCount: bodyPages.length,
+    profile: {
+      ...abntProfile,
+      pagination: {
+        ...abntProfile.pagination,
+        coverNumbered: false,
+        preTextualNumbering: 'roman-lower',
+        bodyStartNumberAtOne: false,
+      },
+    },
+    shortTitle: 'TESE',
+    docTitle: 'Título',
+  });
+
+  assert.deepEqual(
+    sheets.map((s) => s.pageNumberLabel),
+    ['', 'ii', 'iii', '4', '5']
+  );
+
+  const bodySheetNumberings = sheets.filter((s) => s.kind === 'body');
+  const maps = computeDocumentPageMaps({ bodyPages, bodySheetNumberings });
+  assert.equal(maps.tocPageMap[0], '4');
+  assert.equal(maps.tocPageMap[1], '5');
+
+  const preBlocks = buildPreTextualBlocks({
+    profile: {
+      ...abntProfile,
+      cover: { ...abntProfile.cover, includeAbstract: false, includeToc: true },
+    },
+    academicMeta: {
+      ...DEFAULT_ACADEMIC_META(),
+      year: '2026',
+      keywords: [],
+      runningHeadShort: 'TESE',
+    },
+    indices: {
+      toc: [
+        { level: 1, title: 'Introdução', numberLabel: '1' },
+        { level: 1, title: 'Resultados', numberLabel: '2' },
+      ],
+      figures: [],
+      tables: [],
+      equations: [],
+      footnotes: [],
+    },
+    pageMaps: maps,
+    labels: DEFAULT_PAGED_LABELS_EN,
+    contentWidthPx: 520,
+  });
+
+  const tocHtml = preBlocks.map((b) => b.html).join('');
+  assert.match(tocHtml, /Table of Contents/);
+  assert.match(tocHtml, />4<\/span>/);
+  assert.match(tocHtml, />5<\/span>/);
 });
 
 test('buildSheetNumbering formats cover, roman-lower pre-textual, and continuous or reset body numbers', () => {

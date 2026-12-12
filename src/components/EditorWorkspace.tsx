@@ -24,10 +24,15 @@ import {
 } from '../utils/citations';
 import {
   buildPagedBlocks,
+  buildPreTextualBlocks,
   buildSheetNumbering,
+  computeDocumentPageMaps,
+  DEFAULT_PAGED_LABELS_EN,
+  DEFAULT_PAGED_LABELS_PT,
   getPaperDimensionsPx,
   paginateBlocksToPages,
 } from '../utils/pagedPreview';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import {
   ProseMirrorEditor,
   type ProseMirrorController,
@@ -66,6 +71,7 @@ interface EditorWorkspaceProps {
   onEditorContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
   onEditEquation: (spec: EquationSpec, editPos: number) => void;
   onEditChart: (spec: ChartBuilderSpec, editPos: number) => void;
+  activeBlockIndex?: number;
   onCalculatedPageCount?: (count: number) => void;
 }
 
@@ -101,14 +107,17 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   onEditorContextMenu,
   onEditEquation,
   onEditChart,
+  activeBlockIndex = 0,
   onCalculatedPageCount,
 }) => {
+  const { pick, uiLocale } = useUiLocale();
   const [findQuery, setFindQuery] = useState('');
   const [replaceText, setReplaceText] = useState('');
   const [matchCount, setMatchCount] = useState<number | null>(null);
   const [replaceFeedback, setReplaceFeedback] = useState<string>('');
   const [isDragOver, setIsDragOver] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
+  const [followCursor, setFollowCursor] = useState(true);
   const pagedViewportRef = useRef<HTMLDivElement | null>(null);
   const measureProbeRef = useRef<HTMLDivElement | null>(null);
   const sheetRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -194,7 +203,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     if (!findQuery) return;
     const count = onReplaceAll(findQuery, replaceText);
     setMatchCount(0);
-    setReplaceFeedback(`${count} ocorrência(s) substituída(s)`);
+    setReplaceFeedback(
+      pick(`${count} ocorrência(s) substituída(s)`, `${count} occurrence(s) replaced`)
+    );
   };
 
   const handleCopyMarkdown = async () => {
@@ -225,6 +236,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const zoomRatio = Math.max(0.5, Math.min(2, zoom / 100));
   const isLetterPaper = activeProfile.page.size === 'Letter';
   const paperDims = useMemo(() => getPaperDimensionsPx(activeProfile), [activeProfile]);
+  const pagedLabels = uiLocale === 'en' ? DEFAULT_PAGED_LABELS_EN : DEFAULT_PAGED_LABELS_PT;
 
   const bibliographyEntriesHtml = useMemo(
     () =>
@@ -239,11 +251,17 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       buildPagedBlocks({
         bodyHtml: syncedPreviewHtml,
         bibliographyEntriesHtml,
-        referencesHeading: 'Referências',
+        referencesHeading: pagedLabels.references,
         contentWidthPx: paperDims.contentWidthPx,
         profile: activeProfile,
       }),
-    [syncedPreviewHtml, bibliographyEntriesHtml, paperDims.contentWidthPx, activeProfile]
+    [
+      syncedPreviewHtml,
+      bibliographyEntriesHtml,
+      pagedLabels.references,
+      paperDims.contentWidthPx,
+      activeProfile,
+    ]
   );
 
   const showPagedActive = (view === 'preview' || view === 'split') && previewKind === 'paged';
@@ -288,41 +306,118 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     });
   }, [showPagedActive, pagedBlocks, academicCssVars, numberedSections, activeProfile]);
 
+  const effectiveLineHeightPx = Math.round(
+    (activeProfile.typography.fontSizePt || 12) *
+      (96 / 72) *
+      Math.max(1.15, activeProfile.typography.lineSpacing || 1.5)
+  );
+
   const bodyPages = useMemo(
-    () => paginateBlocksToPages(pagedBlocks, paperDims.contentHeightPx, measuredHeights),
-    [pagedBlocks, paperDims.contentHeightPx, measuredHeights]
+    () =>
+      paginateBlocksToPages(pagedBlocks, paperDims.contentHeightPx, measuredHeights, {
+        widowOrphanControl: activeProfile.pagination.widowOrphanControl,
+        allowIntraBlockSplit: true,
+        lineHeightPx: effectiveLineHeightPx,
+      }),
+    [
+      pagedBlocks,
+      paperDims.contentHeightPx,
+      measuredHeights,
+      activeProfile.pagination.widowOrphanControl,
+      effectiveLineHeightPx,
+    ]
   );
 
   const hasCoverSheet = activeProfile.cover.enabled;
   const hasPreTextualSheet = Boolean(
-    activeProfile.cover.includeAbstract ||
-      activeProfile.cover.includeToc ||
+    (activeProfile.cover.includeAbstract && projectConfig.academicMeta.abstractPt) ||
+      (activeProfile.cover.includeToc && indices.toc.length > 0) ||
       (activeProfile.cover.includeListOfFigures && indices.figures.length > 0) ||
       (activeProfile.cover.includeListOfTables && indices.tables.length > 0)
   );
 
-  const sheetNumberings = useMemo(
-    () =>
-      buildSheetNumbering({
+  const { preTextualPages, sheetNumberings, pageMaps } = useMemo(() => {
+    const shortTitle =
+      projectConfig.academicMeta.runningHeadShort ||
+      activeProfile.pagination.runningHeadText ||
+      '';
+    const docTitle = meta.title || '';
+
+    if (!hasPreTextualSheet) {
+      const nums = buildSheetNumbering({
         hasCover: hasCoverSheet,
-        hasPreTextual: hasPreTextualSheet,
+        hasPreTextual: false,
+        preTextualPageCount: 0,
         bodyPageCount: bodyPages.length,
         profile: activeProfile,
-        shortTitle:
-          projectConfig.academicMeta.runningHeadShort ||
-          activeProfile.pagination.runningHeadText ||
-          '',
-        docTitle: meta.title || '',
-      }),
-    [
-      hasCoverSheet,
-      hasPreTextualSheet,
-      bodyPages.length,
-      activeProfile,
-      projectConfig.academicMeta.runningHeadShort,
-      meta.title,
-    ]
-  );
+        shortTitle,
+        docTitle,
+      });
+      const maps = computeDocumentPageMaps({
+        bodyPages,
+        bodySheetNumberings: nums.filter((s) => s.kind === 'body'),
+      });
+      return { preTextualPages: [], sheetNumberings: nums, pageMaps: maps };
+    }
+
+    // Pass 1: estimate pre-textual page count to lock body page numbers accurately
+    const draftPreBlocks = buildPreTextualBlocks({
+      profile: activeProfile,
+      academicMeta: projectConfig.academicMeta,
+      indices,
+      pageMaps: { tocPageMap: {}, figurePageMap: {}, tablePageMap: {}, sourceBlockToBodyPageIdx: {} },
+      labels: pagedLabels,
+      contentWidthPx: paperDims.contentWidthPx,
+    });
+    const draftPrePages = paginateBlocksToPages(draftPreBlocks, paperDims.contentHeightPx, undefined, {
+      widowOrphanControl: true,
+      allowIntraBlockSplit: true,
+      lineHeightPx: 22,
+    });
+
+    const finalNums = buildSheetNumbering({
+      hasCover: hasCoverSheet,
+      hasPreTextual: true,
+      preTextualPageCount: draftPrePages.length,
+      bodyPageCount: bodyPages.length,
+      profile: activeProfile,
+      shortTitle,
+      docTitle,
+    });
+    const bodySheetNums = finalNums.filter((s) => s.kind === 'body');
+    const finalMaps = computeDocumentPageMaps({ bodyPages, bodySheetNumberings: bodySheetNums });
+
+    const finalPreBlocks = buildPreTextualBlocks({
+      profile: activeProfile,
+      academicMeta: projectConfig.academicMeta,
+      indices,
+      pageMaps: finalMaps,
+      labels: pagedLabels,
+      contentWidthPx: paperDims.contentWidthPx,
+    });
+    const finalPrePages = paginateBlocksToPages(finalPreBlocks, paperDims.contentHeightPx, undefined, {
+      widowOrphanControl: true,
+      allowIntraBlockSplit: true,
+      lineHeightPx: 22,
+    });
+
+    return {
+      preTextualPages: finalPrePages,
+      sheetNumberings: finalNums,
+      pageMaps: finalMaps,
+    };
+  }, [
+    hasCoverSheet,
+    hasPreTextualSheet,
+    bodyPages,
+    activeProfile,
+    projectConfig.academicMeta,
+    meta.title,
+    indices,
+    pagedLabels,
+    paperDims.contentWidthPx,
+    paperDims.contentHeightPx,
+  ]);
 
   const totalSheetCount = sheetNumberings.length;
 
@@ -342,6 +437,53 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     const clamped = Math.max(0, Math.min(totalSheetCount - 1, index));
     setCurrentSheetIdx(clamped);
     sheetRefs.current[clamped]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // Sync Split View paged preview with cursor's block in ProseMirror
+  const activeBodyPageIdx = pageMaps.sourceBlockToBodyPageIdx[activeBlockIndex] ?? null;
+  const activeCursorSheetIdx =
+    activeBodyPageIdx !== null
+      ? (hasCoverSheet ? 1 : 0) + preTextualPages.length + activeBodyPageIdx
+      : null;
+
+  useEffect(() => {
+    if (view !== 'split' || !showPagedActive || !followCursor) return;
+    if (activeCursorSheetIdx === null) return;
+    setCurrentSheetIdx(activeCursorSheetIdx);
+    sheetRefs.current[activeCursorSheetIdx]?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+    });
+  }, [view, showPagedActive, followCursor, activeCursorSheetIdx]);
+
+  const handlePreTextualNavClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const targetEl = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+      '[data-toc-heading-index], [data-toc-figure-id], [data-toc-table-id]'
+    );
+    if (!targetEl) return;
+
+    let targetBlock: (typeof pagedBlocks)[number] | undefined;
+    const hAttr = targetEl.getAttribute('data-toc-heading-index');
+    const figAttr = targetEl.getAttribute('data-toc-figure-id');
+    const tblAttr = targetEl.getAttribute('data-toc-table-id');
+
+    if (hAttr !== null) {
+      const hIdx = Number(hAttr);
+      targetBlock = pagedBlocks.find((b) => b.headingIndex === hIdx);
+    } else if (figAttr) {
+      targetBlock = pagedBlocks.find((b) => b.figureId === figAttr);
+    } else if (tblAttr) {
+      targetBlock = pagedBlocks.find((b) => b.tableId === tblAttr);
+    }
+
+    if (targetBlock && typeof targetBlock.sourceBlockIndex === 'number') {
+      const bodyIdx = pageMaps.sourceBlockToBodyPageIdx[targetBlock.sourceBlockIndex];
+      if (typeof bodyIdx === 'number') {
+        const sheetIdx = (hasCoverSheet ? 1 : 0) + preTextualPages.length + bodyIdx;
+        jumpToSheet(sheetIdx);
+      }
+      pmRef.current?.scrollToBlockIndex(targetBlock.sourceBlockIndex);
+    }
   };
 
   const fitScale = Math.min(1, Math.max(0.45, (viewportWidthPx - 40) / paperDims.paperWidthPx));
@@ -386,14 +528,14 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           <div className="flex items-center gap-1.5">
             <Search className="w-3.5 h-3.5 text-[var(--text-subtle)]" aria-hidden="true" />
             <label htmlFor="srFindInput" className="sr-only">
-              Procurar texto
+              {pick('Procurar texto', 'Find text')}
             </label>
             <input
               id="srFindInput"
               type="text"
               value={findQuery}
               onChange={(e) => handleCount(e.target.value)}
-              placeholder="Procurar no texto…"
+              placeholder={pick('Procurar no texto…', 'Find in document…')}
               autoFocus
               className="px-2 py-1 rounded border text-xs w-44"
               style={{
@@ -407,14 +549,14 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           <div className="flex items-center gap-1.5">
             <Replace className="w-3.5 h-3.5 text-[var(--text-subtle)]" aria-hidden="true" />
             <label htmlFor="srReplaceInput" className="sr-only">
-              Substituir por
+              {pick('Substituir por', 'Replace with')}
             </label>
             <input
               id="srReplaceInput"
               type="text"
               value={replaceText}
               onChange={(e) => setReplaceText(e.target.value)}
-              placeholder="Substituir por…"
+              placeholder={pick('Substituir por…', 'Replace with…')}
               className="px-2 py-1 rounded border text-xs w-44"
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -435,12 +577,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               color: '#FFFFFF',
             }}
           >
-            Substituir tudo
+            {pick('Substituir tudo', 'Replace all')}
           </button>
 
           {matchCount !== null && (
             <span className="font-code text-[11px] text-[var(--text-muted)]">
-              {matchCount} ocorrência(s)
+              {pick(`${matchCount} ocorrência(s)`, `${matchCount} match(es)`)}
             </span>
           )}
           {replaceFeedback && (
@@ -450,7 +592,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           <button
             type="button"
             onClick={onCloseSr}
-            aria-label="Fechar barra de procura"
+            aria-label={pick('Fechar barra de procura', 'Close find bar')}
             className="ml-auto p-1 rounded hover:bg-[var(--bg-surface)] text-[var(--text-muted)] cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
@@ -463,10 +605,16 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-[var(--bg-canvas)]/90 border-2 border-dashed border-[var(--accent-ink)] m-3 rounded-lg pointer-events-none">
           <div className="text-center">
             <p className="font-editorial-display text-lg font-semibold text-[var(--accent-ink)]">
-              Largue o ficheiro Markdown (.md) para importar
+              {pick(
+                'Largue o ficheiro Markdown (.md) para importar',
+                'Drop a Markdown (.md) file to import'
+              )}
             </p>
             <p className="text-xs text-[var(--text-muted)] mt-1">
-              O front matter YAML e o corpo serão carregados no editor.
+              {pick(
+                'O front matter YAML e o corpo serão carregados no editor.',
+                'YAML front matter and body will be loaded into the editor.'
+              )}
             </p>
           </div>
         </div>
@@ -483,7 +631,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           {/* Quiet unboxed metadata & profile strip above paper */}
           <div className="max-w-[794px] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)]">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span>{meta.category || 'Geral'}</span>
+              <span>{meta.category || pick('Geral', 'General')}</span>
               <span aria-hidden="true">·</span>
               <span>
                 {activeProfile.shortName} ({activeProfile.page.size})
@@ -497,7 +645,11 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 </>
               )}
               <span aria-hidden="true">·</span>
-              <span>{projectConfig.orthography === 'ao90' ? 'pt-PT · AO90' : 'pt-PT · Pré-AO90'}</span>
+              <span>
+                {projectConfig.orthography === 'ao90'
+                  ? 'pt-PT · AO90'
+                  : pick('pt-PT · Pré-AO90', 'pt-PT · Pre-AO90')}
+              </span>
               {meta.tags.length > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -512,7 +664,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   onClick={onOpenAcademicStyleModal}
                   className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  Estilos & Fontes
+                  {pick('Estilos & Fontes', 'Styles & Fonts')}
                 </button>
               )}
               <button
@@ -520,20 +672,20 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 onClick={onOpenProfileModal}
                 className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
               >
-                Capa & Perfil
+                {pick('Capa & Perfil', 'Cover & Profile')}
               </button>
               <button
                 type="button"
                 onClick={onOpenMetadata}
                 className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
               >
-                Editar metadados
+                {pick('Editar metadados', 'Edit metadata')}
               </button>
             </div>
           </div>
 
           <div
-            lang="pt"
+            lang={uiLocale === 'en' ? 'en' : 'pt'}
             style={
               {
                 zoom: zoomRatio,
@@ -569,7 +721,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         {/* Preview Area: Paged Academic View OR Markdown GFM */}
         {(view === 'preview' || view === 'split') && (
           <section
-            aria-label="Pré-visualização do Documento"
+            aria-label={pick('Pré-visualização do Documento', 'Document Preview')}
             className={`flex flex-col overflow-hidden ${
               view === 'split'
                 ? 'w-full md:w-1/2 h-1/2 md:h-auto border-t md:border-t-0 md:border-l'
@@ -600,7 +752,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                     color: previewKind === 'paged' ? '#FFFFFF' : 'var(--text-ink)',
                   }}
                 >
-                  <BookOpen className="w-3.5 h-3.5" /> Vista Paginada
+                  <BookOpen className="w-3.5 h-3.5" /> {pick('Vista Paginada', 'Paged View')}
                 </button>
                 <button
                   type="button"
@@ -614,7 +766,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                     color: previewKind === 'markdown' ? '#FFFFFF' : 'var(--text-ink)',
                   }}
                 >
-                  <FileCode2 className="w-3.5 h-3.5" /> Markdown & YAML
+                  <FileCode2 className="w-3.5 h-3.5" /> Markdown &amp; YAML
                 </button>
               </div>
 
@@ -637,12 +789,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   {copiedMd ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-[var(--ok-ink)]" />
-                      <span>Copiado</span>
+                      <span>{pick('Copiado', 'Copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" />
-                      <span>Copiar Markdown</span>
+                      <span>{pick('Copiar Markdown', 'Copy Markdown')}</span>
                     </>
                   )}
                 </button>
@@ -672,20 +824,21 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                       type="button"
                       disabled={currentSheetIdx <= 0}
                       onClick={() => jumpToSheet(currentSheetIdx - 1)}
-                      aria-label="Página anterior"
+                      aria-label={pick('Página anterior', 'Previous page')}
                       className="p-1 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--bg-surface)]"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
                     <span className="font-code font-medium text-[var(--text-ink)]">
-                      Página {Math.min(currentSheetIdx + 1, totalSheetCount)} de {totalSheetCount}
+                      {pick('Página', 'Page')} {Math.min(currentSheetIdx + 1, totalSheetCount)}{' '}
+                      {pick('de', 'of')} {totalSheetCount}
                     </span>
                     <button
                       type="button"
                       disabled={currentSheetIdx >= totalSheetCount - 1}
                       onClick={() => jumpToSheet(currentSheetIdx + 1)}
-                      aria-label="Próxima página"
+                      aria-label={pick('Próxima página', 'Next page')}
                       className="p-1 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--bg-surface)]"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     >
@@ -694,8 +847,27 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {view === 'split' && (
+                      <button
+                        type="button"
+                        onClick={() => setFollowCursor((v) => !v)}
+                        aria-pressed={followCursor}
+                        className="px-2 py-0.5 rounded border text-[10.5px] font-medium cursor-pointer"
+                        style={{
+                          backgroundColor: followCursor ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                          borderColor: followCursor ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                          color: followCursor ? 'var(--accent-ink)' : 'var(--text-muted)',
+                        }}
+                        title={pick(
+                          'Sincronizar folha visível com a posição do cursor no editor',
+                          'Sync visible sheet with editor cursor position'
+                        )}
+                      >
+                        {pick('Seguir cursor', 'Follow cursor')}
+                      </button>
+                    )}
                     <select
-                      aria-label="Ir para página"
+                      aria-label={pick('Ir para página', 'Jump to page')}
                       value={currentSheetIdx}
                       onChange={(e) => jumpToSheet(Number(e.target.value))}
                       className="px-2 py-0.5 rounded border text-[11px] cursor-pointer"
@@ -708,10 +880,10 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                       {sheetNumberings.map((sh, i) => (
                         <option key={sh.sheetIndex} value={i}>
                           {sh.kind === 'cover'
-                            ? `Pág. ${i + 1} — Capa`
+                            ? `${pick('Pág.', 'Page')} ${i + 1} — ${pick('Capa', 'Cover')}`
                             : sh.kind === 'pre-textual'
-                            ? `Pág. ${i + 1} — Pré-textuais`
-                            : `Pág. ${i + 1} — Corpo${sh.pageNumberLabel ? ` (${sh.pageNumberLabel})` : ''}`}
+                            ? `${pick('Pág.', 'Page')} ${i + 1} — ${pick('Pré-textuais', 'Front Matter')}${sh.pageNumberLabel ? ` (${sh.pageNumberLabel})` : ''}`
+                            : `${pick('Pág.', 'Page')} ${i + 1} — ${pick('Corpo', 'Body')}${sh.pageNumberLabel ? ` (${sh.pageNumberLabel})` : ''}`}
                         </option>
                       ))}
                     </select>
@@ -833,7 +1005,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                                 {activeProfile.cover.countryInsigniaDataUrl && (
                                   <img
                                     src={activeProfile.cover.countryInsigniaDataUrl}
-                                    alt="Insígnia Nacional"
+                                    alt={pick('Insígnia Nacional', 'National Emblem')}
                                     style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
                                     className="w-auto object-contain"
                                   />
@@ -841,7 +1013,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                                 {activeProfile.cover.institutionInsigniaDataUrl && (
                                   <img
                                     src={activeProfile.cover.institutionInsigniaDataUrl}
-                                    alt="Insígnia Institucional"
+                                    alt={pick('Insígnia Institucional', 'Institutional Emblem')}
                                     style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
                                     className="w-auto object-contain"
                                   />
@@ -876,16 +1048,18 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                                 }pt`,
                               }}
                             >
-                              {meta.title || 'Sem título'}
+                              {meta.title || pick('Sem título', 'Untitled')}
                             </h1>
                             {meta.subtitle && <p className="text-sm text-slate-600">{meta.subtitle}</p>}
-                            <div className="pt-4 font-medium">{meta.author || 'Autor(a)'}</div>
+                            <div className="pt-4 font-medium">
+                              {meta.author || pick('Autor(a)', 'Author')}
+                            </div>
                             {projectConfig.academicMeta.course && (
                               <div className="text-sm text-slate-700">{projectConfig.academicMeta.course}</div>
                             )}
                             {projectConfig.academicMeta.advisor && (
                               <div className="text-sm text-slate-700">
-                                Orientação: {projectConfig.academicMeta.advisor}
+                                {pick('Orientação:', 'Advisor:')} {projectConfig.academicMeta.advisor}
                               </div>
                             )}
                           </div>
@@ -914,103 +1088,63 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                       );
                     })()}
 
-                    {/* Pre-textual Sheet */}
-                    {hasPreTextualSheet && (() => {
-                      const preSheetIdx = hasCoverSheet ? 1 : 0;
-                      const sheetMeta = sheetNumberings[preSheetIdx];
-                      return (
-                        <div
-                          ref={(el) => {
-                            sheetRefs.current[preSheetIdx] = el;
-                          }}
-                          data-paged-sheet="pre-textual"
-                          className={`mx-auto border shadow-md flex flex-col justify-between ${pagedPaperClass}`}
-                          style={{
-                            width: `${paperDims.paperWidthPx}px`,
-                            minHeight: `${paperDims.paperHeightPx}px`,
-                            padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
-                            fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
-                            fontSize: `${activeProfile.typography.fontSizePt}pt`,
-                            lineHeight: activeProfile.typography.lineSpacing,
-                          }}
-                        >
-                          <div className="space-y-5">
-                            <div className="flex items-center justify-between text-[10pt] text-slate-500 min-h-[18px]">
-                              <span>{sheetMeta?.runningHeadLabel || runningHeadLabel}</span>
-                              <span>
-                                {sheetMeta?.numberPosition === 'top-right'
-                                  ? sheetMeta.pageNumberLabel
-                                  : ''}
-                              </span>
+                    {/* Paginated Pre-textual Sheets (Abstract, TOC with Page Numbers, Lists) */}
+                    {hasPreTextualSheet &&
+                      preTextualPages.map((prePage, prePageIdx) => {
+                        const preSheetIdx = (hasCoverSheet ? 1 : 0) + prePageIdx;
+                        const sheetMeta = sheetNumberings[preSheetIdx];
+                        return (
+                          <div
+                            key={`pre-textual-${prePageIdx}`}
+                            ref={(el) => {
+                              sheetRefs.current[preSheetIdx] = el;
+                            }}
+                            onClick={handlePreTextualNavClick}
+                            data-paged-sheet={`pre-textual-${prePageIdx + 1}`}
+                            className={`mx-auto border shadow-md flex flex-col justify-between ${pagedPaperClass}`}
+                            style={{
+                              width: `${paperDims.paperWidthPx}px`,
+                              minHeight: `${paperDims.paperHeightPx}px`,
+                              padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
+                              fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
+                              fontSize: `${activeProfile.typography.fontSizePt}pt`,
+                              lineHeight: activeProfile.typography.lineSpacing,
+                            }}
+                          >
+                            <div className="space-y-4">
+                              <div className="flex items-center justify-between text-[10pt] text-slate-500 min-h-[18px]">
+                                <span>{sheetMeta?.runningHeadLabel || runningHeadLabel}</span>
+                                <span>
+                                  {sheetMeta?.numberPosition === 'top-right'
+                                    ? sheetMeta.pageNumberLabel
+                                    : ''}
+                                </span>
+                              </div>
+                              {prePage.blocks.map((blk) => (
+                                <div
+                                  key={blk.id}
+                                  dangerouslySetInnerHTML={{ __html: blk.html }}
+                                />
+                              ))}
                             </div>
-                            {activeProfile.cover.includeAbstract && projectConfig.academicMeta.abstractPt && (
-                              <div>
-                                <h2 className="font-bold text-center mb-2">Resumo</h2>
-                                <p className="text-justify">{projectConfig.academicMeta.abstractPt}</p>
-                                {projectConfig.academicMeta.keywords.length > 0 && (
-                                  <p className="mt-2">
-                                    <strong>Palavras-chave:</strong>{' '}
-                                    {projectConfig.academicMeta.keywords.join('; ')}.
-                                  </p>
-                                )}
-                              </div>
-                            )}
-                            {activeProfile.cover.includeToc && indices.toc.length > 0 && (
-                              <div>
-                                <h2 className="font-bold text-center mb-2">Sumário Automático</h2>
-                                <ul className="space-y-1 text-sm">
-                                  {indices.toc.map((t, i) => (
-                                    <li key={i} style={{ paddingLeft: `${(t.level - 1) * 16}px` }}>
-                                      <span className="font-semibold mr-2">{t.numberLabel}</span>
-                                      <span>{t.title}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-                            {indices.figures.length > 0 && (
-                              <div>
-                                <h3 className="font-bold text-sm mb-1">Lista de Figuras</h3>
-                                <ul className="text-xs space-y-0.5">
-                                  {indices.figures.map((f) => (
-                                    <li key={f.index}>
-                                      Figura {f.index} — {f.caption}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-                            {indices.tables.length > 0 && (
-                              <div>
-                                <h3 className="font-bold text-sm mb-1">Lista de Tabelas</h3>
-                                <ul className="text-xs space-y-0.5">
-                                  {indices.tables.map((t) => (
-                                    <li key={t.index}>
-                                      Tabela {t.index} — {t.caption}
-                                    </li>
-                                  ))}
-                                </ul>
+
+                            {sheetMeta && sheetMeta.numberPosition !== 'top-right' && sheetMeta.pageNumberLabel && (
+                              <div
+                                className={`text-[10pt] text-slate-500 pt-2 ${
+                                  sheetMeta.numberPosition === 'bottom-center' ? 'text-center' : 'text-right'
+                                }`}
+                              >
+                                {sheetMeta.pageNumberLabel}
                               </div>
                             )}
                           </div>
-
-                          {sheetMeta && sheetMeta.numberPosition !== 'top-right' && sheetMeta.pageNumberLabel && (
-                            <div
-                              className={`text-[10pt] text-slate-500 pt-2 ${
-                                sheetMeta.numberPosition === 'bottom-center' ? 'text-center' : 'text-right'
-                              }`}
-                            >
-                              {sheetMeta.pageNumberLabel}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
+                        );
+                      })}
 
                     {/* Paginated Body & References Sheets */}
                     {bodyPages.map((page) => {
                       const sheetIdx =
-                        (hasCoverSheet ? 1 : 0) + (hasPreTextualSheet ? 1 : 0) + page.bodyPageIndex;
+                        (hasCoverSheet ? 1 : 0) + preTextualPages.length + page.bodyPageIndex;
                       const sheetMeta = sheetNumberings[sheetIdx];
                       return (
                         <div
@@ -1039,8 +1173,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                               </span>
                             </div>
                             <div
-                              lang="pt"
-                              className={`prose-paged ${
+                              lang={uiLocale === 'en' ? 'en' : 'pt'}
+                              className={`prose-paged flex-1 flex flex-col ${
                                 isAcademicMode && activeProfile.typography.firstParaNoIndentAfterHeading
                                   ? 'acad-first-no-indent'
                                   : ''
@@ -1055,10 +1189,35 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                                 <div
                                   key={blk.id}
                                   data-block-tag={blk.tagName}
+                                  data-active-paged-block={
+                                    view === 'split' &&
+                                    followCursor &&
+                                    blk.sourceBlockIndex === activeBlockIndex
+                                      ? 'true'
+                                      : undefined
+                                  }
                                   className="flow-root"
                                   dangerouslySetInnerHTML={{ __html: blk.html }}
                                 />
                               ))}
+
+                              {page.footnotes.length > 0 && (
+                                <div
+                                  className="prose-paged-footnotes"
+                                  data-paged-footnotes="true"
+                                  aria-label={pick('Notas de rodapé da página', 'Page footnotes')}
+                                >
+                                  <div className="prose-paged-footnotes-rule" aria-hidden="true" />
+                                  <ol className="space-y-1 list-none p-0 m-0">
+                                    {page.footnotes.map((fn, idx) => (
+                                      <li key={`${fn.index}-${idx}`}>
+                                        <sup className="font-semibold mr-1">[{fn.index}]</sup>
+                                        <span>{fn.note}</span>
+                                      </li>
+                                    ))}
+                                  </ol>
+                                </div>
+                              )}
                             </div>
                           </div>
 

@@ -10,6 +10,7 @@ import {
   type MathRow,
   type SlotPathSegment,
 } from '../../utils/mathAst';
+import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface MathAstRendererProps {
   root: MathRow;
@@ -297,6 +298,7 @@ interface RowRenderContext {
   focused: boolean;
   interactive: boolean;
   fractionSize: EquationFractionSize;
+  pick: (pt: string, en: string) => string;
   onSelectCursor: (cursor: AstCursor) => void;
   onStartDragSelection?: (cursor: AstCursor) => void;
   onExtendDragSelection?: (cursor: AstCursor) => void;
@@ -349,7 +351,7 @@ const MathRowView: React.FC<{
             ? 'border-[#2563EB] bg-[#DBEAFE]/70 text-[#2563EB] ring-1 ring-[#2563EB]/30'
             : 'border-slate-400/75 bg-slate-100/80 text-slate-400 hover:border-[#3B82F6] hover:bg-[#EFF6FF]'
         }`}
-        title={placeholderLabel || 'Clique para editar este espaço'}
+        title={placeholderLabel || ctx.pick('Clique para editar este espaço', 'Click to edit this slot')}
       >
         {isActiveSlot && ctx.focused ? (
           <Caret visible />
@@ -485,7 +487,7 @@ const MathNodeView: React.FC<{
           : 'w-[0.38em]';
       return (
         <span
-          aria-label="Espaço"
+          aria-label={ctx.pick('Espaço', 'Space')}
           data-math-space={node.kind}
           className={`inline-block align-baseline select-none ${wClass} ${
             ctx.interactive
@@ -528,9 +530,9 @@ const MathNodeView: React.FC<{
             row={node.body}
             path={[...path, { nodeId: node.id, slot: 'body' }]}
             ctx={ctx}
-            plainText
             compact
-            placeholderLabel="Texto normal"
+            plainText
+            placeholderLabel={ctx.pick('Texto normal', 'Plain text')}
           />
         </span>
       );
@@ -545,7 +547,7 @@ const MathNodeView: React.FC<{
               path={[...path, { nodeId: node.id, slot: 'num' }]}
               ctx={ctx}
               compact
-              placeholderLabel="Numerador"
+              placeholderLabel={ctx.pick('Numerador', 'Numerator')}
             />
           </span>
           {!node.binom && (
@@ -557,7 +559,7 @@ const MathNodeView: React.FC<{
               path={[...path, { nodeId: node.id, slot: 'den' }]}
               ctx={ctx}
               compact
-              placeholderLabel="Denominador"
+              placeholderLabel={ctx.pick('Denominador', 'Denominator')}
             />
           </span>
         </span>
@@ -584,7 +586,7 @@ const MathNodeView: React.FC<{
                 path={[...path, { nodeId: node.id, slot: 'index' }]}
                 ctx={ctx}
                 compact
-                placeholderLabel="Índice"
+                placeholderLabel={ctx.pick('Índice', 'Index')}
               />
             </span>
           )}
@@ -608,7 +610,7 @@ const MathNodeView: React.FC<{
               row={node.body}
               path={[...path, { nodeId: node.id, slot: 'body' }]}
               ctx={ctx}
-              placeholderLabel="Radicando"
+              placeholderLabel={ctx.pick('Radicando', 'Radicand')}
             />
           </span>
         </span>
@@ -636,7 +638,7 @@ const MathNodeView: React.FC<{
                   path={[...path, { nodeId: node.id, slot: 'sup' }]}
                   ctx={ctx}
                   compact
-                  placeholderLabel="Expoente"
+                  placeholderLabel={ctx.pick('Expoente', 'Exponent')}
                 />
               </span>
               <span className="-mb-[0.3em]">
@@ -645,7 +647,7 @@ const MathNodeView: React.FC<{
                   path={[...path, { nodeId: node.id, slot: 'sub' }]}
                   ctx={ctx}
                   compact
-                  placeholderLabel="Subscrito"
+                  placeholderLabel={ctx.pick('Subscrito', 'Subscript')}
                 />
               </span>
             </span>
@@ -656,7 +658,7 @@ const MathNodeView: React.FC<{
                 path={[...path, { nodeId: node.id, slot: 'sup' }]}
                 ctx={ctx}
                 compact
-                placeholderLabel="Expoente"
+                placeholderLabel={ctx.pick('Expoente', 'Exponent')}
               />
             </span>
           ) : hasSub ? (
@@ -666,7 +668,7 @@ const MathNodeView: React.FC<{
                 path={[...path, { nodeId: node.id, slot: 'sub' }]}
                 ctx={ctx}
                 compact
-                placeholderLabel="Subscrito"
+                placeholderLabel={ctx.pick('Subscrito', 'Subscript')}
               />
             </span>
           ) : null}
@@ -697,7 +699,7 @@ const MathNodeView: React.FC<{
                       path={[...path, { nodeId: node.id, slot: 'upper' }]}
                       ctx={ctx}
                       compact
-                      placeholderLabel="Limite superior"
+                      placeholderLabel={ctx.pick('Limite superior', 'Upper limit')}
                     />
                   )}
                 </span>
@@ -708,7 +710,7 @@ const MathNodeView: React.FC<{
                       path={[...path, { nodeId: node.id, slot: 'lower' }]}
                       ctx={ctx}
                       compact
-                      placeholderLabel="Limite inferior"
+                      placeholderLabel={ctx.pick('Limite inferior', 'Lower limit')}
                     />
                   )}
                 </span>
@@ -727,7 +729,7 @@ const MathNodeView: React.FC<{
                 path={[...path, { nodeId: node.id, slot: 'upper' }]}
                 ctx={ctx}
                 compact
-                placeholderLabel="Limite superior"
+                placeholderLabel={ctx.pick('Limite superior', 'Upper limit')}
               />
             </span>
           )}
@@ -741,7 +743,7 @@ const MathNodeView: React.FC<{
                 path={[...path, { nodeId: node.id, slot: 'lower' }]}
                 ctx={ctx}
                 compact
-                placeholderLabel="Limite inferior"
+                placeholderLabel={ctx.pick('Limite inferior', 'Lower limit')}
               />
             </span>
           )}
@@ -759,7 +761,7 @@ const MathNodeView: React.FC<{
               path={[...path, { nodeId: node.id, slot: 'sub' }]}
               ctx={ctx}
               compact
-              placeholderLabel="Tendência do limite"
+              placeholderLabel={ctx.pick('Tendência do limite', 'Limit approach')}
             />
           </span>
         </span>
@@ -780,7 +782,7 @@ const MathNodeView: React.FC<{
               path={[...path, { nodeId: node.id, slot: 'body' }]}
               ctx={ctx}
               plainText={isBold}
-              placeholderLabel={isBold ? 'Vetor / Matriz negrito' : 'Símbolo caligráfico'}
+              placeholderLabel={isBold ? ctx.pick('Vetor / Matriz negrito', 'Bold Vector / Matrix') : ctx.pick('Símbolo caligráfico', 'Calligraphic symbol')}
             />
           </span>
         );
@@ -815,7 +817,7 @@ const MathNodeView: React.FC<{
               row={node.body}
               path={[...path, { nodeId: node.id, slot: 'body' }]}
               ctx={ctx}
-              placeholderLabel="Símbolo"
+              placeholderLabel={ctx.pick('Símbolo', 'Symbol')}
             />
           </span>
           {isBottom && (
@@ -839,7 +841,7 @@ const MathNodeView: React.FC<{
               row={node.body}
               path={[...path, { nodeId: node.id, slot: 'body' }]}
               ctx={ctx}
-              placeholderLabel="Expressão"
+              placeholderLabel={ctx.pick('Expressão', 'Expression')}
             />
           </span>
           <StretchyDelimiter delim={node.right} side="right" />
@@ -908,15 +910,15 @@ const MathNodeView: React.FC<{
                       placeholderLabel={
                         isCases
                           ? isNotebookSystem
-                            ? `${ri + 1}.ª equação`
+                            ? ctx.pick(`${ri + 1}.ª equação`, `Equation #${ri + 1}`)
                             : ci === 0
-                            ? 'Expressão'
-                            : 'Condição'
+                            ? ctx.pick('Expressão', 'Expression')
+                            : ctx.pick('Condição', 'Condition')
                           : isAligned
                           ? ci === 0
-                            ? 'Lado esquerdo'
-                            : '= Lado direito'
-                          : `L${ri + 1}C${ci + 1}`
+                            ? ctx.pick('Lado esquerdo', 'Left side')
+                            : ctx.pick('= Lado direito', '= Right side')
+                          : ctx.pick(`L${ri + 1}C${ci + 1}`, `R${ri + 1}C${ci + 1}`)
                       }
                     />
                   </span>
@@ -942,12 +944,14 @@ export const MathAstRenderer: React.FC<MathAstRendererProps> = ({
   onStartDragSelection,
   onExtendDragSelection,
 }) => {
+  const { pick } = useUiLocale();
   const ctx: RowRenderContext = {
     cursor,
     selection,
     focused,
     interactive,
     fractionSize,
+    pick,
     onSelectCursor,
     onStartDragSelection,
     onExtendDragSelection,
@@ -966,8 +970,8 @@ export const MathAstRenderer: React.FC<MathAstRendererProps> = ({
       >
         {isRootActive && focused && <Caret visible />}
         <span className="font-sans text-xs">
-          Escreva aqui (ex.: <code className="font-mono">x^2 + 1/2</code> ou{' '}
-          <code className="font-mono">\alpha</code>) ou escolha uma estrutura acima…
+          {pick('Escreva aqui (ex.:', 'Type here (e.g.:')} <code className="font-mono">x^2 + 1/2</code> {pick('ou', 'or')}{' '}
+          <code className="font-mono">\alpha</code>{pick(') ou escolha uma estrutura acima…', ') or choose a structure above…')}
         </span>
       </span>
     );

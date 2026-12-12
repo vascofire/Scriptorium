@@ -277,3 +277,163 @@ export function t(locale: UiLocale, key: UiStringKey): string {
     (UI_STRINGS.pt[key as keyof typeof dict] as string)
   );
 }
+
+const WORK_MODE_LABELS_EN: Record<string, { name: string; shortName: string; description: string }> = {
+  web: {
+    name: 'Website Article',
+    shortName: 'Website',
+    description: 'Essay, tutorial, or digital article with YAML Front-Matter, SEO, and structured rhetoric.',
+  },
+  'artigo-cientifico': {
+    name: 'Scientific Article (IMRaD)',
+    shortName: 'Journal Article',
+    description: 'Manuscript structured around international IMRaD conventions (Introduction, Methods, Results, Discussion).',
+  },
+  monografia: {
+    name: 'Undergraduate Thesis / Capstone',
+    shortName: 'Capstone',
+    description: 'Graduation thesis with institutional cover, literature review, and empirical study.',
+  },
+  dissertacao: {
+    name: 'Master’s Dissertation',
+    shortName: 'Dissertation',
+    description: 'In-depth master’s research with delimited problem, critical state of the art, and methodological validation.',
+  },
+  tese: {
+    name: 'Doctoral Thesis (PhD)',
+    shortName: 'PhD Thesis',
+    description: 'Original scientific contribution defending a central thesis with empirical chapters and epistemological rigor.',
+  },
+  'projeto-pesquisa': {
+    name: 'Research Proposal',
+    shortName: 'Proposal',
+    description: 'Pre-study research plan with problem, rationale, objectives, feasible methodology, and timeline.',
+  },
+  livre: {
+    name: 'Free Writing',
+    shortName: 'Freeform',
+    description: 'Flexible writing without rigid structural rules while keeping all drafting, citation, and chart tools.',
+  },
+};
+
+export function getLocalizedWorkMode(
+  locale: UiLocale,
+  id: string,
+  fallback: { name: string; shortName: string; description?: string }
+): { name: string; shortName: string; description: string } {
+  if (locale !== 'en') {
+    return {
+      name: fallback.name,
+      shortName: fallback.shortName,
+      description: fallback.description || '',
+    };
+  }
+  const match = WORK_MODE_LABELS_EN[id];
+  return match || {
+    name: fallback.name,
+    shortName: fallback.shortName,
+    description: fallback.description || '',
+  };
+}
+
+const METHODOLOGY_LABELS_EN: Record<string, { name: string; summary: string }> = {
+  experimental: {
+    name: 'Experimental / Randomized Controlled Trial',
+    summary: 'Controlled manipulation of independent variables with control/randomized groups to test causality.',
+  },
+  observacional: {
+    name: 'Observational / Cohort / Cross-Sectional',
+    summary: 'Systematic observation of phenomena or associations without direct manipulation of exposure.',
+  },
+  survey: {
+    name: 'Survey / Questionnaire Research',
+    summary: 'Standardized data collection from representative samples using validated instruments.',
+  },
+  qualitativa: {
+    name: 'Qualitative (Interviews / Ethnography / Phenomenology)',
+    summary: 'Deep interpretation of meanings, discourse, and practices in naturalistic contexts.',
+  },
+  mista: {
+    name: 'Mixed Methods (Quantitative + Qualitative)',
+    summary: 'Deliberate integration of numerical and qualitative data (convergent, explanatory, or exploratory design).',
+  },
+  'estudo-de-caso': {
+    name: 'Case Study (Single or Multiple)',
+    summary: 'In-depth empirical inquiry of a contemporary phenomenon within its real-world context (Yin).',
+  },
+  'pesquisa-acao': {
+    name: 'Action Research',
+    summary: 'Iterative cycles of planning, acting, observing, and reflecting in collaboration with participants.',
+  },
+  'design-science': {
+    name: 'Design Science Research (DSRM)',
+    summary: 'Design, construction, and rigorous empirical evaluation of artifacts solving practical problems.',
+  },
+  'revisao-sistematica': {
+    name: 'Systematic Review / Meta-Analysis',
+    summary: 'Reproducible synthesis of primary studies following explicit protocol and PRISMA 2020 criteria.',
+  },
+  'revisao-escopo': {
+    name: 'Scoping Review',
+    summary: 'Comprehensive mapping of literature extent, nature, and gaps across emerging or broad concepts.',
+  },
+  'revisao-narrativa': {
+    name: 'Narrative Review / Critical State of the Art',
+    summary: 'Interpretive synthesis of theoretical milestones and scholarly debates without exhaustive meta-analysis.',
+  },
+  'teorica-ensaio': {
+    name: 'Theoretical Essay / Conceptual Analysis',
+    summary: 'Argumentative development and conceptual framing backed by rigorous analytical reasoning.',
+  },
+};
+
+export function getLocalizedMethodology(
+  locale: UiLocale,
+  id: string,
+  fallback: { name: string; summary?: string }
+): { name: string; summary: string } {
+  if (locale !== 'en') return { name: fallback.name, summary: fallback.summary || '' };
+  return (
+    METHODOLOGY_LABELS_EN[id] || {
+      name: fallback.name,
+      summary: fallback.summary || '',
+    }
+  );
+}
+
+const CSL_SHORT_LABELS_EN: Record<string, string> = {
+  'article-journal': 'Journal',
+  'article-magazine': 'Magazine',
+  'article-newspaper': 'Newspaper',
+  book: 'Book',
+  chapter: 'Chapter',
+  'paper-conference': 'Conference',
+  thesis: 'Thesis / Diss.',
+  report: 'Report',
+  webpage: 'Webpage',
+  'post-weblog': 'Blog',
+  dataset: 'Dataset',
+  software: 'Software',
+  legislation: 'Legislation',
+  'legal_case': 'Case Law',
+  patent: 'Patent',
+  interview: 'Interview',
+  motion_picture: 'Film / Video',
+  broadcast: 'Podcast / Audio',
+  manuscript: 'Manuscript',
+  standard: 'Standard',
+};
+
+export function getLocalizedCslShortLabel(
+  locale: UiLocale,
+  id: string,
+  fallback: string
+): string {
+  if (locale !== 'en') return fallback;
+  return CSL_SHORT_LABELS_EN[id] || fallback;
+}
+
+export function formatUiDate(timestamp: number, locale: UiLocale): string {
+  return new Date(timestamp).toLocaleString(locale === 'en' ? 'en-US' : 'pt-PT');
+}
+

@@ -5,6 +5,7 @@ import type {
   FractionRectLayout,
   FractionShapeKind,
 } from '../../types/editor';
+import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface FractionControlsPanelProps {
   spec: ChartBuilderSpec;
@@ -14,19 +15,25 @@ interface FractionControlsPanelProps {
   surfaceInputStyle: React.CSSProperties;
 }
 
-const QUICK_FRACTIONS: { label: string; num: number; den: number; note: string }[] = [
-  { label: '1/4', num: 1, den: 4, note: 'Própria' },
-  { label: '3/4', num: 3, den: 4, note: 'Própria' },
-  { label: '7/4', num: 7, den: 4, note: 'Imprópria' },
-  { label: '6/3', num: 6, den: 3, note: 'Aparente' },
+const QUICK_FRACTIONS: {
+  label: string;
+  num: number;
+  den: number;
+  notePt: string;
+  noteEn: string;
+}[] = [
+  { label: '1/4', num: 1, den: 4, notePt: 'Própria', noteEn: 'Proper' },
+  { label: '3/4', num: 3, den: 4, notePt: 'Própria', noteEn: 'Proper' },
+  { label: '7/4', num: 7, den: 4, notePt: 'Imprópria', noteEn: 'Improper' },
+  { label: '6/3', num: 6, den: 3, notePt: 'Aparente', noteEn: 'Apparent' },
 ];
 
-const FRACTION_MODES: { id: FractionMode; label: string }[] = [
-  { id: 'single', label: 'Fração única' },
-  { id: 'compare', label: 'Comparar' },
-  { id: 'add', label: 'Somar (+)' },
-  { id: 'subtract', label: 'Subtrair (−)' },
-  { id: 'multiply', label: 'Multiplicar (×)' },
+const FRACTION_MODES: { id: FractionMode; labelPt: string; labelEn: string }[] = [
+  { id: 'single', labelPt: 'Fração única', labelEn: 'Single fraction' },
+  { id: 'compare', labelPt: 'Comparar', labelEn: 'Compare' },
+  { id: 'add', labelPt: 'Somar (+)', labelEn: 'Add (+)' },
+  { id: 'subtract', labelPt: 'Subtrair (−)', labelEn: 'Subtract (−)' },
+  { id: 'multiply', labelPt: 'Multiplicar (×)', labelEn: 'Multiply (×)' },
 ];
 
 export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
@@ -36,6 +43,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
   inputStyle,
   surfaceInputStyle,
 }) => {
+  const { pick } = useUiLocale();
   const num1 = spec.fractionNumerator ?? 7;
   const den1 = spec.fractionDenominator ?? 4;
   const num2 = spec.fractionNumerator2 ?? 1;
@@ -61,7 +69,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
       <div className="space-y-3">
         <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
           <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
-            Opções de Visualização das Frações
+            {pick('Opções de Visualização das Frações', 'Fraction Display Options')}
           </div>
           <label className="flex items-center gap-1.5 cursor-pointer">
             <input
@@ -71,7 +79,10 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
                 onChange((s) => ({ ...s, fractionShowMixed: e.target.checked }))
               }
             />
-            Mostrar numeral misto nas impróprias (ex.: 7/4 = 1 + 3/4)
+            {pick(
+              'Mostrar numeral misto nas impróprias (ex.: 7/4 = 1 + 3/4)',
+              'Show mixed number for improper fractions (e.g., 7/4 = 1 + 3/4)'
+            )}
           </label>
           <label className="flex items-center gap-1.5 cursor-pointer">
             <input
@@ -81,18 +92,21 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
                 onChange((s) => ({ ...s, fractionShowKindBadge: e.target.checked }))
               }
             />
-            Classificar tipo (própria, imprópria, aparente)
+            {pick(
+              'Classificar tipo (própria, imprópria, aparente)',
+              'Classify fraction type (proper, improper, apparent)'
+            )}
           </label>
         </div>
 
         <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
           <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
-            Cores das Partes
+            {pick('Cores das Partes', 'Part Colors')}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div>
               <label className="block mb-1" htmlFor="frac-fill-color">
-                1.ª Fração
+                {pick('1.ª Fração', '1st Fraction')}
               </label>
               <input
                 id="frac-fill-color"
@@ -106,7 +120,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
             </div>
             <div>
               <label className="block mb-1" htmlFor="frac-fill2">
-                2.ª Fração
+                {pick('2.ª Fração', '2nd Fraction')}
               </label>
               <input
                 id="frac-fill2"
@@ -120,7 +134,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
             </div>
             <div>
               <label className="block mb-1" htmlFor="frac-result-color">
-                Resultado
+                {pick('Resultado', 'Result')}
               </label>
               <input
                 id="frac-result-color"
@@ -134,7 +148,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
             </div>
             <div>
               <label className="block mb-1" htmlFor="frac-empty-color">
-                Não pintadas
+                {pick('Não pintadas', 'Unshaded')}
               </label>
               <input
                 id="frac-empty-color"
@@ -157,7 +171,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
       {/* Mode / Operation Selector */}
       <div className="p-2.5 rounded border space-y-1.5" style={inputStyle}>
         <div className="font-medium text-[11px] text-[var(--accent-ink)]">
-          Modo / Operação com Frações
+          {pick('Modo / Operação com Frações', 'Fraction Mode / Operation')}
         </div>
         <div className="flex flex-wrap gap-1">
           {FRACTION_MODES.map((m) => {
@@ -175,7 +189,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
                   color: active ? '#FFFFFF' : 'var(--text-ink)',
                 }}
               >
-                {m.label}
+                {pick(m.labelPt, m.labelEn)}
               </button>
             );
           })}
@@ -185,7 +199,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
       {/* Quick Presets for Proper vs Improper */}
       <div>
         <div className="text-[11px] text-[var(--text-subtle)] mb-1">
-          Exemplos rápidos (1.ª fração)
+          {pick('Exemplos rápidos (1.ª fração)', 'Quick examples (1st fraction)')}
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {QUICK_FRACTIONS.map((preset) => {
@@ -209,7 +223,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
                 }}
               >
                 <div className="font-mono font-bold text-xs">{preset.label}</div>
-                <div className="text-[10px] opacity-80">{preset.note}</div>
+                <div className="text-[10px] opacity-80">{pick(preset.notePt, preset.noteEn)}</div>
               </button>
             );
           })}
@@ -221,7 +235,9 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="block mb-1 font-medium" htmlFor="frac-numerator">
-              Numerador {hasSecondFraction ? '1' : '(partes pintadas)'}
+              {hasSecondFraction
+                ? pick('Numerador 1', 'Numerator 1')
+                : pick('Numerador (partes pintadas)', 'Numerator (shaded parts)')}
             </label>
             <input
               id="frac-numerator"
@@ -241,7 +257,9 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
           </div>
           <div>
             <label className="block mb-1 font-medium" htmlFor="frac-denominator">
-              Denominador {hasSecondFraction ? '1' : '(partes por unidade)'}
+              {hasSecondFraction
+                ? pick('Denominador 1', 'Denominator 1')
+                : pick('Denominador (partes por unidade)', 'Denominator (parts per whole)')}
             </label>
             <input
               id="frac-denominator"
@@ -265,7 +283,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
           <div className="grid grid-cols-2 gap-2.5 pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
             <div>
               <label className="block mb-1 font-medium" htmlFor="frac-num2">
-                Numerador 2
+                {pick('Numerador 2', 'Numerator 2')}
               </label>
               <input
                 id="frac-num2"
@@ -285,7 +303,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
             </div>
             <div>
               <label className="block mb-1 font-medium" htmlFor="frac-den2">
-                Denominador 2
+                {pick('Denominador 2', 'Denominator 2')}
               </label>
               <input
                 id="frac-den2"
@@ -308,34 +326,34 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
 
         <div className="text-[11px] text-[var(--text-muted)] flex items-center justify-between">
           <span>
-            Unidades necessárias:{' '}
+            {pick('Unidades necessárias:', 'Units required:')}{' '}
             <strong className="text-[var(--text-ink)]">
               {Math.max(1, num1 === 0 ? 1 : Math.ceil(num1 / Math.max(1, den1)))}
             </strong>
           </span>
           <span className="font-mono font-semibold text-[var(--accent-ink)]">
             {num1 < den1
-              ? 'Própria (< 1)'
+              ? pick('Própria (< 1)', 'Proper (< 1)')
               : num1 % den1 === 0
-              ? `Inteiro (= ${num1 / den1})`
-              : `Imprópria (${Math.floor(num1 / den1)} + ${num1 % den1}/${den1})`}
+              ? `${pick('Inteiro', 'Whole')} (= ${num1 / den1})`
+              : `${pick('Imprópria', 'Improper')} (${Math.floor(num1 / den1)} + ${num1 % den1}/${den1})`}
           </span>
         </div>
       </div>
 
       {/* Geometric Shape Selector */}
       <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-        <div className="font-medium">Forma Geométrica</div>
+        <div className="font-medium">{pick('Forma Geométrica', 'Geometric Shape')}</div>
         <div
           role="group"
-          aria-label="Forma geométrica da fração"
+          aria-label={pick('Forma geométrica da fração', 'Fraction geometric shape')}
           className="grid grid-cols-3 gap-1.5"
         >
           {(
             [
-              ['circle', 'Círculos'],
-              ['square', 'Quadrados'],
-              ['rectangle', 'Retângulos'],
+              ['circle', pick('Círculos', 'Circles')],
+              ['square', pick('Quadrados', 'Squares')],
+              ['rectangle', pick('Retângulos', 'Rectangles')],
             ] as const
           ).map(([id, label]) => {
             const active = shape === id;
@@ -370,7 +388,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
         {(shape === 'square' || shape === 'rectangle') && (
           <div className="pt-1">
             <label className="block mb-1" htmlFor="frac-rect-layout">
-              Divisão das unidades
+              {pick('Divisão das unidades', 'Unit division')}
             </label>
             <select
               id="frac-rect-layout"
@@ -385,10 +403,12 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
               style={surfaceInputStyle}
             >
               {shape === 'square' && (
-                <option value="grid">Grelha equilibrada (automática)</option>
+                <option value="grid">
+                  {pick('Grelha equilibrada (automática)', 'Balanced grid (automatic)')}
+                </option>
               )}
-              <option value="vertical">Colunas verticais</option>
-              <option value="horizontal">Faixas horizontais</option>
+              <option value="vertical">{pick('Colunas verticais', 'Vertical columns')}</option>
+              <option value="horizontal">{pick('Faixas horizontais', 'Horizontal strips')}</option>
             </select>
           </div>
         )}

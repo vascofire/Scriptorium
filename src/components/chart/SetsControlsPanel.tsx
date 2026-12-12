@@ -7,6 +7,7 @@ import type {
   VennFunctionPair,
 } from '../../types/editor';
 import { analyzeVennFunctionRelation, parseSetElements } from '../../utils/mathDiagrams';
+import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface SetsControlsPanelProps {
   spec: ChartBuilderSpec;
@@ -16,32 +17,32 @@ interface SetsControlsPanelProps {
   surfaceInputStyle: React.CSSProperties;
 }
 
-const OPERATIONS_2: { id: SetOperationKind; label: string }[] = [
-  { id: 'intersection', label: 'Interseção (A ∩ B)' },
-  { id: 'union', label: 'Reunião (A ∪ B)' },
-  { id: 'diff-ab', label: 'Diferença (A \\ B)' },
-  { id: 'diff-ba', label: 'Diferença (B \\ A)' },
-  { id: 'sym-diff', label: 'Diferença Simétrica (A △ B)' },
-  { id: 'complement-a', label: 'Complementar de A (U \\ A)' },
-  { id: 'complement-union', label: 'Complementar da Reunião (U \\ (A ∪ B))' },
-  { id: 'complement-inter', label: 'Complementar da Interseção (U \\ (A ∩ B))' },
-  { id: 'disjoint', label: 'Conjuntos Disjuntos (A ∩ B = ∅)' },
-  { id: 'subset', label: 'Inclusão (B ⊂ A)' },
-  { id: 'none', label: 'Apenas Conjuntos (sem destaque)' },
-  { id: 'custom', label: 'Regiões Manuais' },
+const OPERATIONS_2: { id: SetOperationKind; labelPt: string; labelEn: string }[] = [
+  { id: 'intersection', labelPt: 'Interseção (A ∩ B)', labelEn: 'Intersection (A ∩ B)' },
+  { id: 'union', labelPt: 'Reunião (A ∪ B)', labelEn: 'Union (A ∪ B)' },
+  { id: 'diff-ab', labelPt: 'Diferença (A \\ B)', labelEn: 'Difference (A \\ B)' },
+  { id: 'diff-ba', labelPt: 'Diferença (B \\ A)', labelEn: 'Difference (B \\ A)' },
+  { id: 'sym-diff', labelPt: 'Diferença Simétrica (A △ B)', labelEn: 'Symmetric Difference (A △ B)' },
+  { id: 'complement-a', labelPt: 'Complementar de A (U \\ A)', labelEn: 'Complement of A (U \\ A)' },
+  { id: 'complement-union', labelPt: 'Complementar da Reunião (U \\ (A ∪ B))', labelEn: 'Complement of Union (U \\ (A ∪ B))' },
+  { id: 'complement-inter', labelPt: 'Complementar da Interseção (U \\ (A ∩ B))', labelEn: 'Complement of Intersection (U \\ (A ∩ B))' },
+  { id: 'disjoint', labelPt: 'Conjuntos Disjuntos (A ∩ B = ∅)', labelEn: 'Disjoint Sets (A ∩ B = ∅)' },
+  { id: 'subset', labelPt: 'Inclusão (B ⊂ A)', labelEn: 'Subset (B ⊂ A)' },
+  { id: 'none', labelPt: 'Apenas Conjuntos (sem destaque)', labelEn: 'Sets Only (no highlight)' },
+  { id: 'custom', labelPt: 'Regiões Manuais', labelEn: 'Manual Regions' },
 ];
 
-const OPERATIONS_3: { id: SetOperationKind; label: string }[] = [
-  { id: 'intersection', label: 'Interseção (A ∩ B ∩ C)' },
-  { id: 'union', label: 'Reunião (A ∪ B ∪ C)' },
-  { id: 'diff-ab', label: 'Diferença (A \\ B)' },
-  { id: 'diff-ba', label: 'Diferença (B \\ A)' },
-  { id: 'sym-diff', label: 'Diferença Simétrica (A △ B △ C)' },
-  { id: 'complement-a', label: 'Complementar de A (U \\ A)' },
-  { id: 'complement-union', label: 'Complementar da Reunião' },
-  { id: 'complement-inter', label: 'Complementar da Interseção' },
-  { id: 'none', label: 'Apenas Conjuntos (sem destaque)' },
-  { id: 'custom', label: 'Regiões Manuais' },
+const OPERATIONS_3: { id: SetOperationKind; labelPt: string; labelEn: string }[] = [
+  { id: 'intersection', labelPt: 'Interseção (A ∩ B ∩ C)', labelEn: 'Intersection (A ∩ B ∩ C)' },
+  { id: 'union', labelPt: 'Reunião (A ∪ B ∪ C)', labelEn: 'Union (A ∪ B ∪ C)' },
+  { id: 'diff-ab', labelPt: 'Diferença (A \\ B)', labelEn: 'Difference (A \\ B)' },
+  { id: 'diff-ba', labelPt: 'Diferença (B \\ A)', labelEn: 'Difference (B \\ A)' },
+  { id: 'sym-diff', labelPt: 'Diferença Simétrica (A △ B △ C)', labelEn: 'Symmetric Difference (A △ B △ C)' },
+  { id: 'complement-a', labelPt: 'Complementar de A (U \\ A)', labelEn: 'Complement of A (U \\ A)' },
+  { id: 'complement-union', labelPt: 'Complementar da Reunião', labelEn: 'Complement of Union' },
+  { id: 'complement-inter', labelPt: 'Complementar da Interseção', labelEn: 'Complement of Intersection' },
+  { id: 'none', labelPt: 'Apenas Conjuntos (sem destaque)', labelEn: 'Sets Only (no highlight)' },
+  { id: 'custom', labelPt: 'Regiões Manuais', labelEn: 'Manual Regions' },
 ];
 
 export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
@@ -51,6 +52,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
   inputStyle,
   surfaceInputStyle,
 }) => {
+  const { pick, uiLocale } = useUiLocale();
   const diagramMode = spec.setsDiagramMode === 'function' ? 'function' : 'venn';
   const count: 2 | 3 = spec.setsCount === 3 ? 3 : 2;
   const op: SetOperationKind = spec.setsOperation || 'intersection';
@@ -61,7 +63,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
   const domElements = parseSetElements(spec.setsElementsA);
   const codElements = parseSetElements(spec.setsElementsB);
   const pairs: VennFunctionPair[] = spec.setsFunctionPairs || [];
-  const fnAnalysis = analyzeVennFunctionRelation(spec.setsElementsA, spec.setsElementsB, pairs);
+  const fnAnalysis = analyzeVennFunctionRelation(spec.setsElementsA, spec.setsElementsB, pairs, uiLocale);
 
   const regionOptions: { key: SetRegionKey; label: string }[] =
     count === 2
@@ -69,17 +71,17 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
           { key: 'A', label: `${lblA} \\ ${lblB}` },
           { key: 'AB', label: `${lblA} ∩ ${lblB}` },
           { key: 'B', label: `${lblB} \\ ${lblA}` },
-          { key: 'U', label: `Fora (${spec.setsUniverseLabel || 'U'})` },
+          { key: 'U', label: `${pick('Fora', 'Outside')} (${spec.setsUniverseLabel || 'U'})` },
         ]
       : [
-          { key: 'A', label: `Só ${lblA}` },
-          { key: 'B', label: `Só ${lblB}` },
-          { key: 'C', label: `Só ${lblC}` },
+          { key: 'A', label: pick(`Só ${lblA}`, `${lblA} only`) },
+          { key: 'B', label: pick(`Só ${lblB}`, `${lblB} only`) },
+          { key: 'C', label: pick(`Só ${lblC}`, `${lblC} only`) },
           { key: 'AB', label: `${lblA} ∩ ${lblB}` },
           { key: 'AC', label: `${lblA} ∩ ${lblC}` },
           { key: 'BC', label: `${lblB} ∩ ${lblC}` },
           { key: 'ABC', label: `${lblA} ∩ ${lblB} ∩ ${lblC}` },
-          { key: 'U', label: `Fora (${spec.setsUniverseLabel || 'U'})` },
+          { key: 'U', label: `${pick('Fora', 'Outside')} (${spec.setsUniverseLabel || 'U'})` },
         ];
 
   if (tab === 'eixos') {
@@ -88,12 +90,14 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
         {/* Circle / Oval Positioning & Element Spacing */}
         <div className="p-2.5 rounded border space-y-2.5" style={inputStyle}>
           <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
-            Posicionamento &amp; Espaçamento Interno
+            {pick('Posicionamento & Espaçamento Interno', 'Positioning & Internal Spacing')}
           </div>
 
           <div>
             <div className="flex justify-between text-[11px] mb-1">
-              <label htmlFor="sets-offset-x">Posição horizontal (Esq. ↔ Dir.)</label>
+              <label htmlFor="sets-offset-x">
+                {pick('Posição horizontal (Esq. ↔ Dir.)', 'Horizontal position (Left ↔ Right)')}
+              </label>
               <span className="font-mono">{spec.setsOffsetX ?? 0}px</span>
             </div>
             <input
@@ -114,8 +118,8 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
             <div className="flex justify-between text-[11px] mb-1">
               <label htmlFor="sets-circle-spread">
                 {diagramMode === 'function'
-                  ? 'Distância entre conjuntos (A ↔ B)'
-                  : 'Abertura / separação dos círculos'}
+                  ? pick('Distância entre conjuntos (A ↔ B)', 'Distance between sets (A ↔ B)')
+                  : pick('Abertura / separação dos círculos', 'Circle spread / separation')}
               </label>
               <span className="font-mono">{Math.round((spec.setsCircleSpread ?? 1) * 100)}%</span>
             </div>
@@ -135,7 +139,9 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
 
           <div>
             <div className="flex justify-between text-[11px] mb-1">
-              <label htmlFor="sets-elem-spacing">Espaçamento entre elementos / números</label>
+              <label htmlFor="sets-elem-spacing">
+                {pick('Espaçamento entre elementos / números', 'Spacing between elements / numbers')}
+              </label>
               <span className="font-mono">{Math.round((spec.setsElementSpacing ?? 1) * 100)}%</span>
             </div>
             <input
@@ -155,7 +161,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
 
         <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
           <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
-            Estilo Visual (Manual de Matemática PT)
+            {pick('Estilo Visual (Manual de Matemática)', 'Visual Style (Math Textbook)')}
           </div>
 
           {diagramMode === 'venn' ? (
@@ -163,7 +169,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block mb-1" htmlFor="sets-content-mode">
-                    Conteúdo das regiões
+                    {pick('Conteúdo das regiões', 'Region content')}
                   </label>
                   <select
                     id="sets-content-mode"
@@ -177,14 +183,14 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     className="w-full p-1.5 rounded border"
                     style={surfaceInputStyle}
                   >
-                    <option value="elements">Elementos explícitos</option>
-                    <option value="cardinality">Cardinalidades (#)</option>
-                    <option value="abstract">Apenas regiões (abstrato)</option>
+                    <option value="elements">{pick('Elementos explícitos', 'Explicit elements')}</option>
+                    <option value="cardinality">{pick('Cardinalidades (#)', 'Cardinalities (#)')}</option>
+                    <option value="abstract">{pick('Apenas regiões (abstrato)', 'Regions only (abstract)')}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block mb-1" htmlFor="sets-shading-style">
-                    Estilo do sombreado
+                    {pick('Estilo do sombreado', 'Shading style')}
                   </label>
                   <select
                     id="sets-shading-style"
@@ -198,9 +204,9 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     className="w-full p-1.5 rounded border"
                     style={surfaceInputStyle}
                   >
-                    <option value="both">Cor suave + Riscado diagonal</option>
-                    <option value="hatch">Riscado diagonal clássico</option>
-                    <option value="fill">Preenchimento suave</option>
+                    <option value="both">{pick('Cor suave + Riscado diagonal', 'Soft fill + Diagonal hatch')}</option>
+                    <option value="hatch">{pick('Riscado diagonal clássico', 'Classic diagonal hatch')}</option>
+                    <option value="fill">{pick('Preenchimento suave', 'Soft solid fill')}</option>
                   </select>
                 </div>
               </div>
@@ -214,7 +220,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                       onChange((s) => ({ ...s, setsShowElementDots: e.target.checked }))
                     }
                   />
-                  Mostrar ponto (•) antes de cada elemento
+                  {pick('Mostrar ponto (•) antes de cada elemento', 'Show dot (•) before each element')}
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
@@ -224,7 +230,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                       onChange((s) => ({ ...s, setsShowFormulaBar: e.target.checked }))
                     }
                   />
-                  Mostrar expressão e resultado em baixo
+                  {pick('Mostrar expressão e resultado em baixo', 'Show expression and result below')}
                 </label>
               </div>
             </>
@@ -238,7 +244,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     onChange((s) => ({ ...s, setsFunctionShowCodomain: e.target.checked }))
                   }
                 />
-                Destacar imagens do Contradomínio CD(f)
+                {pick('Destacar imagens do Contradomínio CD(f)', 'Highlight Range / Image set Im(f)')}
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -248,7 +254,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     onChange((s) => ({ ...s, setsShowFormulaBar: e.target.checked }))
                   }
                 />
-                Mostrar classificação e contradomínio em baixo
+                {pick('Mostrar classificação e contradomínio em baixo', 'Show classification and range below')}
               </label>
             </div>
           )}
@@ -256,13 +262,13 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
 
         <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
           <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
-            Nomes e Cores dos Conjuntos
+            {pick('Nomes e Cores dos Conjuntos', 'Set Names & Colors')}
           </div>
           <div className="grid grid-cols-2 gap-2">
             {diagramMode === 'venn' ? (
               <div>
                 <label className="block mb-1" htmlFor="sets-label-u">
-                  Universo
+                  {pick('Universo', 'Universe')}
                 </label>
                 <input
                   id="sets-label-u"
@@ -279,7 +285,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
             ) : (
               <div>
                 <label className="block mb-1" htmlFor="sets-fn-name">
-                  Nome da função / relação
+                  {pick('Nome da função / relação', 'Function / relation name')}
                 </label>
                 <input
                   id="sets-fn-name"
@@ -296,7 +302,9 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
             )}
             <div>
               <label className="block mb-1" htmlFor="sets-hi-color">
-                {diagramMode === 'function' ? 'Cor das setas' : 'Cor do destaque (operação)'}
+                {diagramMode === 'function'
+                  ? pick('Cor das setas', 'Arrow color')
+                  : pick('Cor do destaque (operação)', 'Highlight color (operation)')}
               </label>
               <input
                 id="sets-hi-color"
@@ -312,7 +320,9 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="block mb-1">{diagramMode === 'function' ? 'Partida' : 'Conjunto 1'}</label>
+              <label className="block mb-1">
+                {diagramMode === 'function' ? pick('Partida', 'Domain') : pick('Conjunto 1', 'Set 1')}
+              </label>
               <div className="flex items-center gap-1">
                 <input
                   type="color"
@@ -335,7 +345,9 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
               </div>
             </div>
             <div>
-              <label className="block mb-1">{diagramMode === 'function' ? 'Chegada' : 'Conjunto 2'}</label>
+              <label className="block mb-1">
+                {diagramMode === 'function' ? pick('Chegada', 'Codomain') : pick('Conjunto 2', 'Set 2')}
+              </label>
               <div className="flex items-center gap-1">
                 <input
                   type="color"
@@ -359,7 +371,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
             </div>
             {diagramMode === 'venn' && count === 3 && (
               <div>
-                <label className="block mb-1">Conjunto 3</label>
+                <label className="block mb-1">{pick('Conjunto 3', 'Set 3')}</label>
                 <div className="flex items-center gap-1">
                   <input
                     type="color"
@@ -393,10 +405,10 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
       {/* Diagram Mode Switch: Venn Operations vs Function / Relation Arrow Diagram */}
       <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
         <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold">Modo de Representação</span>
+          <span className="font-semibold">{pick('Modo de Representação', 'Representation Mode')}</span>
           <div
             role="group"
-            aria-label="Modo de diagrama de conjuntos ou função"
+            aria-label={pick('Modo de diagrama de conjuntos ou função', 'Set or function diagram mode')}
             className="inline-flex rounded border p-0.5 gap-0.5"
             style={{
               backgroundColor: 'var(--bg-surface)',
@@ -405,8 +417,8 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
           >
             {(
               [
-                ['venn', 'Operações (Venn)'],
-                ['function', 'Função / Relação'],
+                ['venn', pick('Operações (Venn)', 'Operations (Venn)')],
+                ['function', pick('Função / Relação', 'Function / Relation')],
               ] as const
             ).map(([mId, mLabel]) => (
               <button
@@ -432,13 +444,15 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
           {/* Quick Function Classification Presets */}
           <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
             <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
-              Exemplos Rápidos (Relações &amp; Funções)
+              {pick('Exemplos Rápidos (Relações & Funções)', 'Quick Examples (Relations & Functions)')}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {(
                 [
                   {
-                    label: 'Bijetiva',
+                    id: 'bijective',
+                    labelPt: 'Bijetiva',
+                    labelEn: 'Bijective',
                     a: '1, 2, 3',
                     b: '2, 4, 6',
                     pairs: [
@@ -448,7 +462,9 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     ],
                   },
                   {
-                    label: 'Injetiva',
+                    id: 'injective',
+                    labelPt: 'Injetiva',
+                    labelEn: 'Injective',
                     a: '1, 2, 3',
                     b: '2, 4, 6, 8',
                     pairs: [
@@ -458,7 +474,9 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     ],
                   },
                   {
-                    label: 'Sobrejetiva',
+                    id: 'surjective',
+                    labelPt: 'Sobrejetiva',
+                    labelEn: 'Surjective',
                     a: '1, 2, 3, 4',
                     b: 'a, b, c',
                     pairs: [
@@ -469,7 +487,9 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     ],
                   },
                   {
-                    label: 'Não função',
+                    id: 'not-function',
+                    labelPt: 'Não função',
+                    labelEn: 'Not a function',
                     a: '1, 2, 3',
                     b: 'a, b, c',
                     pairs: [
@@ -481,7 +501,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                 ] as const
               ).map((preset) => (
                 <button
-                  key={preset.label}
+                  key={preset.id}
                   type="button"
                   onClick={() =>
                     onChange((s) => ({
@@ -494,7 +514,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                   className="py-1 px-2 rounded border text-[11px] font-medium cursor-pointer hover:border-[var(--accent-ink)]"
                   style={surfaceInputStyle}
                 >
-                  {preset.label}
+                  {pick(preset.labelPt, preset.labelEn)}
                 </button>
               ))}
             </div>
@@ -505,7 +525,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block mb-1" htmlFor="sets-fn-dom">
-                  Domínio ({lblA})
+                  {pick('Domínio', 'Domain')} ({lblA})
                 </label>
                 <input
                   id="sets-fn-dom"
@@ -519,7 +539,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
               </div>
               <div>
                 <label className="block mb-1" htmlFor="sets-fn-cod">
-                  Chegada ({lblB})
+                  {pick('Chegada', 'Codomain')} ({lblB})
                 </label>
                 <input
                   id="sets-fn-cod"
@@ -548,7 +568,9 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
           {/* Correspondence Arrows */}
           <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
             <div className="flex items-center justify-between">
-              <span className="font-semibold">Correspondências (Setas x → y)</span>
+              <span className="font-semibold">
+                {pick('Correspondências (Setas x → y)', 'Mappings (Arrows x → y)')}
+              </span>
               <button
                 type="button"
                 onClick={() => {
@@ -564,7 +586,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                 }}
                 className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline"
               >
-                <Plus className="w-3 h-3" /> Nova Seta
+                <Plus className="w-3 h-3" /> {pick('Nova Seta', 'New Arrow')}
               </button>
             </div>
 
@@ -573,7 +595,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                 <div key={`${pair.from}-${pair.to}-${idx}`} className="flex items-center gap-1.5">
                   <select
                     value={pair.from}
-                    aria-label={`Origem da seta ${idx + 1}`}
+                    aria-label={pick(`Origem da seta ${idx + 1}`, `Arrow ${idx + 1} source`)}
                     onChange={(e) => {
                       const next = [...pairs];
                       next[idx] = { ...pair, from: e.target.value };
@@ -591,7 +613,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                   <span className="font-bold text-[var(--accent-ink)]">→</span>
                   <select
                     value={pair.to}
-                    aria-label={`Destino da seta ${idx + 1}`}
+                    aria-label={pick(`Destino da seta ${idx + 1}`, `Arrow ${idx + 1} target`)}
                     onChange={(e) => {
                       const next = [...pairs];
                       next[idx] = { ...pair, to: e.target.value };
@@ -615,7 +637,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                       }))
                     }
                     className="p-1 text-[var(--danger-ink)] cursor-pointer shrink-0"
-                    title="Remover correspondência"
+                    title={pick('Remover correspondência', 'Remove mapping')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -629,10 +651,10 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
           {/* 2 vs 3 Sets + Operation */}
           <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold">Diagrama de Venn</span>
+              <span className="font-semibold">{pick('Diagrama de Venn', 'Venn Diagram')}</span>
               <div
                 role="group"
-                aria-label="Número de conjuntos"
+                aria-label={pick('Número de conjuntos', 'Number of sets')}
                 className="inline-flex rounded border p-0.5 gap-0.5"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
@@ -651,7 +673,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                       color: count === n ? '#FFFFFF' : 'var(--text-ink)',
                     }}
                   >
-                    {n} Conjuntos
+                    {n} {pick('Conjuntos', 'Sets')}
                   </button>
                 ))}
               </div>
@@ -659,7 +681,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
 
             <div>
               <label className="block mb-1 font-medium" htmlFor="sets-operation-select">
-                Operação ou Relação
+                {pick('Operação ou Relação', 'Operation or Relation')}
               </label>
               <select
                 id="sets-operation-select"
@@ -675,7 +697,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
               >
                 {(count === 2 ? OPERATIONS_2 : OPERATIONS_3).map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.label}
+                    {pick(item.labelPt, item.labelEn)}
                   </option>
                 ))}
               </select>
@@ -684,7 +706,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
             {op === 'custom' && (
               <div className="pt-1">
                 <div className="text-[11px] text-[var(--text-subtle)] mb-1">
-                  Selecione as regiões a sombreado:
+                  {pick('Selecione as regiões a sombreado:', 'Select regions to shade:')}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {regionOptions.map((reg) => {
@@ -721,20 +743,22 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
           {/* Elements per Set */}
           <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
             <div className="flex items-center justify-between">
-              <span className="font-semibold">Elementos dos Conjuntos</span>
-              <span className="text-[10.5px] text-[var(--text-subtle)]">Separar por vírgulas</span>
+              <span className="font-semibold">{pick('Elementos dos Conjuntos', 'Set Elements')}</span>
+              <span className="text-[10.5px] text-[var(--text-subtle)]">
+                {pick('Separar por vírgulas', 'Comma-separated')}
+              </span>
             </div>
 
             <div>
               <label className="block mb-1" htmlFor="sets-el-a">
-                Conjunto {lblA}
+                {pick('Conjunto', 'Set')} {lblA}
               </label>
               <input
                 id="sets-el-a"
                 type="text"
                 value={spec.setsElementsA ?? ''}
                 onChange={(e) => onChange((s) => ({ ...s, setsElementsA: e.target.value }))}
-                placeholder="Ex.: 1, 2, 3, 4"
+                placeholder={pick('Ex.: 1, 2, 3, 4', 'e.g., 1, 2, 3, 4')}
                 className="w-full p-1.5 rounded border font-mono text-xs"
                 style={surfaceInputStyle}
               />
@@ -742,14 +766,14 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
 
             <div>
               <label className="block mb-1" htmlFor="sets-el-b">
-                Conjunto {lblB}
+                {pick('Conjunto', 'Set')} {lblB}
               </label>
               <input
                 id="sets-el-b"
                 type="text"
                 value={spec.setsElementsB ?? ''}
                 onChange={(e) => onChange((s) => ({ ...s, setsElementsB: e.target.value }))}
-                placeholder="Ex.: 3, 4, 5, 6"
+                placeholder={pick('Ex.: 3, 4, 5, 6', 'e.g., 3, 4, 5, 6')}
                 className="w-full p-1.5 rounded border font-mono text-xs"
                 style={surfaceInputStyle}
               />
@@ -758,14 +782,14 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
             {count === 3 && (
               <div>
                 <label className="block mb-1" htmlFor="sets-el-c">
-                  Conjunto {lblC}
+                  {pick('Conjunto', 'Set')} {lblC}
                 </label>
                 <input
                   id="sets-el-c"
                   type="text"
                   value={spec.setsElementsC ?? ''}
                   onChange={(e) => onChange((s) => ({ ...s, setsElementsC: e.target.value }))}
-                  placeholder="Ex.: 4, 6, 7, 8"
+                  placeholder={pick('Ex.: 4, 6, 7, 8', 'e.g., 4, 6, 7, 8')}
                   className="w-full p-1.5 rounded border font-mono text-xs"
                   style={surfaceInputStyle}
                 />
@@ -774,15 +798,17 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
 
             <div>
               <label className="block mb-1" htmlFor="sets-el-u">
-                Outros elementos em {spec.setsUniverseLabel || 'U'} (fora de {lblA}, {lblB}
-                {count === 3 ? `, ${lblC}` : ''})
+                {pick(
+                  `Outros elementos em ${spec.setsUniverseLabel || 'U'} (fora de ${lblA}, ${lblB}${count === 3 ? `, ${lblC}` : ''})`,
+                  `Other elements in ${spec.setsUniverseLabel || 'U'} (outside ${lblA}, ${lblB}${count === 3 ? `, ${lblC}` : ''})`
+                )}
               </label>
               <input
                 id="sets-el-u"
                 type="text"
                 value={spec.setsElementsU ?? ''}
                 onChange={(e) => onChange((s) => ({ ...s, setsElementsU: e.target.value }))}
-                placeholder="Ex.: 9, 10"
+                placeholder={pick('Ex.: 9, 10', 'e.g., 9, 10')}
                 className="w-full p-1.5 rounded border font-mono text-xs"
                 style={surfaceInputStyle}
               />

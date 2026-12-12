@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, Plus, Save, SlidersHorizontal, Sparkles, Trash2, Type, X } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import {
   ACADEMIC_FONT_FAMILIES,
   DEFAULT_ACADEMIC_STYLE_PRESETS,
@@ -50,9 +51,28 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
   onSaveStyle,
   onDeleteStyle,
 }) => {
+  const { pick } = useUiLocale();
   const [draft, setDraft] = useState<AcademicStylePreset>(activeStyle);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<StyleModalTab>('escala');
+
+  const partSizeFields: PartSizeField[] = PART_SIZE_FIELDS.map((f) => {
+    const enMap: Record<PartSizeField['key'], { label: string; hint: string }> = {
+      coverTitlePt: { label: 'Cover Title', hint: 'Title page / institutional cover' },
+      h1Pt: { label: 'Heading 1 (H1)', hint: 'Chapters or primary sections' },
+      h2Pt: { label: 'Heading 2 (H2)', hint: 'Secondary sections' },
+      h3Pt: { label: 'Heading 3 (H3)', hint: '3rd-level subsections' },
+      h4Pt: { label: 'Subheading 4+ (H4–H6)', hint: 'Smaller divisions' },
+      bodyPt: { label: 'Normal Text (Body)', hint: 'Paragraphs and main lists' },
+      longQuotePt: { label: 'Block Quote (+3 lines)', hint: 'Indented block quotations' },
+      footnotePt: { label: 'Notes & Captions', hint: 'Footnotes and figure sources' },
+    };
+    return {
+      key: f.key,
+      label: pick(f.label, enMap[f.key].label),
+      hint: pick(f.hint, enMap[f.key].hint),
+    };
+  });
 
   useEffect(() => {
     if (open) {
@@ -77,31 +97,45 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
 
   const handleDuplicateOrNew = (fromBlank: boolean) => {
     const base = fromBlank ? DEFAULT_ACADEMIC_STYLE_PRESETS[0] : draft;
+    const customSuffix = pick('Personalizado', 'Custom');
     const newStyle: AcademicStylePreset = {
       ...base,
       id: `acad-custom-${Date.now()}`,
-      name: fromBlank ? 'Estilo Institucional Novo' : `${base.name.replace(/\s*\(Personalizado\)$/, '')} (Personalizado)`,
+      name: fromBlank
+        ? pick('Estilo Institucional Novo', 'New Institutional Style')
+        : `${base.name.replace(/\s*\((Personalizado|Custom)\)$/, '')} (${customSuffix})`,
       description: fromBlank
-        ? 'Estilo tipográfico personalizado criado pelo utilizador.'
+        ? pick('Estilo tipográfico personalizado criado pelo utilizador.', 'User-created custom typographic style.')
         : base.description,
       isBuiltIn: false,
     };
     setDraft(newStyle);
-    setFeedback('Rascunho de novo estilo preparado. Ajuste os tamanhos em pt e clique em "Guardar & Aplicar".');
+    setFeedback(
+      pick(
+        'Rascunho de novo estilo preparado. Ajuste os tamanhos em pt e clique em "Guardar & Aplicar".',
+        'New style draft ready. Adjust pt sizes and click "Save & Apply".'
+      )
+    );
   };
 
   const handleSaveAsNew = () => {
-    const trimmedName = draft.name.trim() || 'Estilo Académico Personalizado';
+    const trimmedName =
+      draft.name.trim() || pick('Estilo Académico Personalizado', 'Custom Academic Style');
     const created: AcademicStylePreset = {
       ...draft,
       id: `acad-custom-${Date.now()}`,
-      name: draft.isBuiltIn ? `${trimmedName} (Meu)` : trimmedName,
+      name: draft.isBuiltIn ? `${trimmedName} (${pick('Meu', 'Mine')})` : trimmedName,
       isBuiltIn: false,
     };
     onSaveStyle(created);
     onSelectStyle(created.id);
     setDraft(created);
-    setFeedback(`Estilo "${created.name}" guardado para uso imediato!`);
+    setFeedback(
+      pick(
+        `Estilo "${created.name}" guardado para uso imediato!`,
+        `Style "${created.name}" saved for immediate use!`
+      )
+    );
   };
 
   const handleApplyAndSave = () => {
@@ -110,7 +144,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
         const customCopy: AcademicStylePreset = {
           ...draft,
           id: `acad-custom-${Date.now()}`,
-          name: `${draft.name.trim()} (Personalizado)`,
+          name: `${draft.name.trim()} (${pick('Personalizado', 'Custom')})`,
           isBuiltIn: false,
         };
         onSaveStyle(customCopy);
@@ -121,7 +155,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
     } else {
       const cleaned: AcademicStylePreset = {
         ...draft,
-        name: draft.name.trim() || 'Estilo Personalizado',
+        name: draft.name.trim() || pick('Estilo Personalizado', 'Custom Style'),
       };
       onSaveStyle(cleaned);
       onSelectStyle(cleaned.id);
@@ -134,7 +168,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Estilos e Tamanhos Tipográficos Académicos"
+      aria-label={pick('Estilos e Tamanhos Tipográficos Académicos', 'Academic Styles & Type Sizes')}
     >
       <div
         className="w-full max-w-5xl rounded-xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
@@ -156,17 +190,20 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
             <SlidersHorizontal className="w-4 h-4 text-[var(--accent-ink)]" />
             <div>
               <h2 className="font-editorial-display text-base font-semibold">
-                Estilos Académicos &amp; Tamanhos de Fonte (pt)
+                {pick('Estilos Académicos & Tamanhos de Fonte (pt)', 'Academic Styles & Font Sizes (pt)')}
               </h2>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Defina tamanhos expressos em pontos (como no MS Word) por parte do trabalho e guarde estilos da sua instituição para uso imediato.
+                {pick(
+                  'Defina tamanhos expressos em pontos (como no MS Word) por parte do trabalho e guarde estilos da sua instituição para uso imediato.',
+                  'Set exact point sizes (Word-style) for each document section and save custom institutional styles for quick reuse.'
+                )}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar gestor de estilos académicos"
+            aria-label={pick('Fechar gestor de estilos académicos', 'Close academic styles manager')}
             className="p-1 rounded hover:bg-[var(--bg-surface)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -179,26 +216,26 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
           <div className="lg:col-span-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-semibold text-xs uppercase tracking-wide text-[var(--text-subtle)]">
-                Estilos Disponíveis
+                {pick('Estilos Disponíveis', 'Available Styles')}
               </h3>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => handleDuplicateOrNew(false)}
-                  title="Duplicar estilo selecionado para personalizar"
+                  title={pick('Duplicar estilo selecionado para personalizar', 'Duplicate selected style to customize')}
                   className="px-2 py-1 rounded border text-[11px] flex items-center gap-1 hover:bg-[var(--bg-elevated)] cursor-pointer"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
-                  <Copy className="w-3 h-3" /> Duplicar
+                  <Copy className="w-3 h-3" /> {pick('Duplicar', 'Duplicate')}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleDuplicateOrNew(true)}
-                  title="Criar novo estilo do zero"
+                  title={pick('Criar novo estilo do zero', 'Create new style from scratch')}
                   className="px-2 py-1 rounded border text-[11px] flex items-center gap-1 hover:bg-[var(--bg-elevated)] cursor-pointer"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
-                  <Plus className="w-3 h-3" /> Novo
+                  <Plus className="w-3 h-3" /> {pick('Novo', 'New')}
                 </button>
               </div>
             </div>
@@ -233,7 +270,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                                 setDraft(DEFAULT_ACADEMIC_STYLE_PRESETS[0]);
                               }
                             }}
-                            title="Eliminar estilo guardado"
+                            title={pick('Eliminar estilo guardado', 'Delete saved style')}
                             className="p-0.5 text-[var(--danger-ink)] hover:opacity-80 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -242,11 +279,11 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                       </div>
                     </div>
                     <div className="mt-1 text-[10.5px] text-[var(--text-muted)]">
-                      {st.fontFamily} · Corpo {st.bodyPt}pt · H1 {st.h1Pt}pt · H2 {st.h2Pt}pt · Cit. {st.longQuotePt}pt
+                      {st.fontFamily} · {pick('Corpo', 'Body')} {st.bodyPt}pt · H1 {st.h1Pt}pt · H2 {st.h2Pt}pt · {pick('Cit.', 'Quote')} {st.longQuotePt}pt
                     </div>
                     <div className="mt-1 flex items-center justify-between text-[10px] text-[var(--text-subtle)]">
-                      <span>{st.isBuiltIn ? 'Predefinido' : 'Guardado por si'}</span>
-                      <span>Entrelinha {st.lineSpacing}</span>
+                      <span>{st.isBuiltIn ? pick('Predefinido', 'Built-in') : pick('Guardado por si', 'Saved by you')}</span>
+                      <span>{pick('Entrelinha', 'Line spacing')} {st.lineSpacing}</span>
                     </div>
                   </div>
                 );
@@ -268,12 +305,12 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
               className="flex flex-wrap items-center gap-1.5 border-b pb-2"
               style={{ borderColor: 'var(--border-hairline)' }}
               role="tablist"
-              aria-label="Secções de personalização de estilo"
+              aria-label={pick('Secções de personalização de estilo', 'Style customization tabs')}
             >
               {[
-                { id: 'escala' as StyleModalTab, label: 'Escala & Fontes (pt)', icon: <Type className="w-3.5 h-3.5" /> },
-                { id: 'paragrafos' as StyleModalTab, label: 'Parágrafos & Geometria', icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
-                { id: 'micro' as StyleModalTab, label: 'Micro-tipografia (Além do Word)', icon: <Sparkles className="w-3.5 h-3.5" /> },
+                { id: 'escala' as StyleModalTab, label: pick('Escala & Fontes (pt)', 'Scale & Fonts (pt)'), icon: <Type className="w-3.5 h-3.5" /> },
+                { id: 'paragrafos' as StyleModalTab, label: pick('Parágrafos & Geometria', 'Paragraphs & Geometry'), icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
+                { id: 'micro' as StyleModalTab, label: pick('Micro-tipografia (Além do Word)', 'Micro-typography (Beyond Word)'), icon: <Sparkles className="w-3.5 h-3.5" /> },
               ].map((t) => {
                 const selected = activeTab === t.id;
                 return (
@@ -306,18 +343,18 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-5">
-                      <label className="block font-medium mb-1">Nome do Estilo</label>
+                      <label className="block font-medium mb-1">{pick('Nome do Estilo', 'Style Name')}</label>
                       <input
                         type="text"
                         value={draft.name}
                         onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                        placeholder="Ex.: Univ. Coimbra — Dissertação"
+                        placeholder={pick('Ex.: Univ. Coimbra — Dissertação', 'E.g., University Thesis Style')}
                         className="w-full px-2.5 py-1.5 rounded border text-xs"
                         style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                       />
                     </div>
                     <div className="sm:col-span-4">
-                      <label className="block font-medium mb-1">Tipo de letra</label>
+                      <label className="block font-medium mb-1">{pick('Tipo de letra', 'Font family')}</label>
                       <select
                         value={draft.fontFamily}
                         onChange={(e) => setDraft({ ...draft, fontFamily: e.target.value })}
@@ -328,21 +365,21 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                           fontFamily: resolveAcademicFontCss(draft.fontFamily),
                         }}
                       >
-                        <optgroup label="Com Serifa (Clássicas & Teses)">
+                        <optgroup label={pick('Com Serifa (Clássicas & Teses)', 'Serif (Classic & Theses)')}>
                           {ACADEMIC_FONT_FAMILIES.filter((f) => f.category === 'serif').map((f) => (
                             <option key={f.id} value={f.id} style={{ fontFamily: f.cssStack }}>
                               {f.label} — {f.hint}
                             </option>
                           ))}
                         </optgroup>
-                        <optgroup label="Sem Serifa (ABNT / APA 7)">
+                        <optgroup label={pick('Sem Serifa (ABNT / APA 7)', 'Sans-serif (ABNT / APA 7)')}>
                           {ACADEMIC_FONT_FAMILIES.filter((f) => f.category === 'sans').map((f) => (
                             <option key={f.id} value={f.id} style={{ fontFamily: f.cssStack }}>
                               {f.label} — {f.hint}
                             </option>
                           ))}
                         </optgroup>
-                        <optgroup label="Monoespaçada (Código & Anexos)">
+                        <optgroup label={pick('Monoespaçada (Código & Anexos)', 'Monospace (Code & Appendices)')}>
                           {ACADEMIC_FONT_FAMILIES.filter((f) => f.category === 'mono').map((f) => (
                             <option key={f.id} value={f.id} style={{ fontFamily: f.cssStack }}>
                               {f.label} — {f.hint}
@@ -352,14 +389,14 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                       </select>
                     </div>
                     <div className="sm:col-span-3">
-                      <label className="block font-medium mb-1">Entrelinha (decimal)</label>
+                      <label className="block font-medium mb-1">{pick('Entrelinha (decimal)', 'Line spacing (decimal)')}</label>
                       <div className="flex items-center gap-1.5">
                         <input
                           type="number"
                           min={0.9}
                           max={2.8}
                           step={0.05}
-                          aria-label="Entrelinha decimal do estilo"
+                          aria-label={pick('Entrelinha decimal do estilo', 'Style decimal line spacing')}
                           value={draft.lineSpacing}
                           onChange={(e) => {
                             const n = Number(e.target.value);
@@ -375,7 +412,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                           min={1.0}
                           max={2.5}
                           step={0.05}
-                          aria-label="Ajuste deslizante da entrelinha do estilo"
+                          aria-label={pick('Ajuste deslizante da entrelinha do estilo', 'Style line spacing slider')}
                           value={draft.lineSpacing}
                           onChange={(e) => setDraft({ ...draft, lineSpacing: Number(e.target.value) })}
                           className="flex-1 accent-[var(--accent-ink)] cursor-pointer"
@@ -391,7 +428,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                         checked={draft.h1Bold}
                         onChange={(e) => setDraft({ ...draft, h1Bold: e.target.checked })}
                       />
-                      <span>H1 em negrito</span>
+                      <span>{pick('H1 em negrito', 'Bold H1')}</span>
                     </label>
                     <label className="flex items-center gap-1.5 cursor-pointer">
                       <input
@@ -399,7 +436,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                         checked={!!draft.h1Uppercase}
                         onChange={(e) => setDraft({ ...draft, h1Uppercase: e.target.checked })}
                       />
-                      <span>H1 em MAIÚSCULAS (ABNT)</span>
+                      <span>{pick('H1 em MAIÚSCULAS (ABNT)', 'UPPERCASE H1 (ABNT)')}</span>
                     </label>
                     <label className="flex items-center gap-1.5 cursor-pointer">
                       <input
@@ -407,7 +444,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                         checked={!!draft.h1Centered}
                         onChange={(e) => setDraft({ ...draft, h1Centered: e.target.checked })}
                       />
-                      <span>H1 centrado (APA)</span>
+                      <span>{pick('H1 centrado (APA)', 'Centered H1 (APA)')}</span>
                     </label>
                     <label className="flex items-center gap-1.5 cursor-pointer">
                       <input
@@ -415,7 +452,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                         checked={!!draft.h1BorderBottom}
                         onChange={(e) => setDraft({ ...draft, h1BorderBottom: e.target.checked })}
                       />
-                      <span>Filete inferior em H1</span>
+                      <span>{pick('Filete inferior em H1', 'Bottom rule on H1')}</span>
                     </label>
                   </div>
                 </div>
@@ -427,15 +464,15 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <h3 className="font-semibold text-xs">
-                      Tamanhos Expressos por Parte do Trabalho Académico (em pontos · pt)
+                      {pick('Tamanhos Expressos por Parte do Trabalho Académico (em pontos · pt)', 'Point Sizes per Document Section (pt)')}
                     </h3>
                     <span className="text-[10.5px] text-[var(--text-subtle)]">
-                      Escreva o valor exato ou escolha na lista (6–72 pt)
+                      {pick('Escreva o valor exato ou escolha na lista (6–72 pt)', 'Enter exact value or pick from list (6–72 pt)')}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {PART_SIZE_FIELDS.map((field) => {
+                    {partSizeFields.map((field) => {
                       const val = draft[field.key];
                       return (
                         <div
@@ -456,7 +493,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                               min={6}
                               max={72}
                               step={0.5}
-                              aria-label={`${field.label} em pt`}
+                              aria-label={pick(`${field.label} em pt`, `${field.label} in pt`)}
                               value={val}
                               onChange={(e) => updatePtField(field.key, Number(e.target.value))}
                               className="w-16 px-2 py-1 rounded border text-xs text-right font-code"
@@ -467,7 +504,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                               }}
                             />
                             <select
-                              aria-label={`Lista de tamanhos Word para ${field.label}`}
+                              aria-label={pick(`Lista de tamanhos Word para ${field.label}`, `Word size list for ${field.label}`)}
                               value={WORD_FONT_SIZE_PT_OPTIONS.includes(val) ? String(val) : ''}
                               onChange={(e) => {
                                 if (e.target.value) updatePtField(field.key, Number(e.target.value));
@@ -502,7 +539,9 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-medium mb-1">Alinhamento padrão dos parágrafos</label>
+                    <label className="block font-medium mb-1">
+                      {pick('Alinhamento padrão dos parágrafos', 'Default paragraph alignment')}
+                    </label>
                     <select
                       value={draft.defaultTextAlign ?? 'justify'}
                       onChange={(e) =>
@@ -511,14 +550,14 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                       className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
                       style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                     >
-                      <option value="justify">Justificado (ABNT / NP 405 / Teses PT)</option>
-                      <option value="left">Alinhado à esquerda (APA 7)</option>
-                      <option value="center">Centrado</option>
-                      <option value="right">Alinhado à direita</option>
+                      <option value="justify">{pick('Justificado (ABNT / NP 405 / Teses PT)', 'Justified (ABNT / NP 405 / PT Theses)')}</option>
+                      <option value="left">{pick('Alinhado à esquerda (APA 7)', 'Align left (APA 7)')}</option>
+                      <option value="center">{pick('Centrado', 'Centered')}</option>
+                      <option value="right">{pick('Alinhado à direita', 'Align right')}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block font-medium mb-1">Avanço de 1.ª linha (cm)</label>
+                    <label className="block font-medium mb-1">{pick('Avanço de 1.ª linha (cm)', 'First-line indent (cm)')}</label>
                     <div className="flex items-center gap-2">
                       <input
                         type="range"
@@ -564,17 +603,23 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                   />
                   <div>
                     <div className="font-medium">
-                      Suprimir avanço no 1.º parágrafo após qualquer título (regra editorial Chicago/livros)
+                      {pick(
+                        'Suprimir avanço no 1.º parágrafo após qualquer título (regra editorial Chicago/livros)',
+                        'Suppress first-line indent on 1st paragraph after any heading (Chicago / book style)'
+                      )}
                     </div>
                     <div className="text-[10.5px] text-[var(--text-muted)]">
-                      Aplica avanço 0 cm automaticamente logo após H1–H6 e mantém o avanço definido nos parágrafos seguintes.
+                      {pick(
+                        'Aplica avanço 0 cm automaticamente logo após H1–H6 e mantém o avanço definido nos parágrafos seguintes.',
+                        'Automatically sets 0 cm indent right after H1–H6 while preserving indent on subsequent paragraphs.'
+                      )}
                     </div>
                   </div>
                 </label>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div>
-                    <label className="block font-medium mb-1">Parág. Antes (pt)</label>
+                    <label className="block font-medium mb-1">{pick('Parág. Antes (pt)', 'Para. Before (pt)')}</label>
                     <input
                       type="number"
                       min={0}
@@ -589,7 +634,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-medium mb-1">Parág. Depois (pt)</label>
+                    <label className="block font-medium mb-1">{pick('Parág. Depois (pt)', 'Para. After (pt)')}</label>
                     <input
                       type="number"
                       min={0}
@@ -604,7 +649,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-medium mb-1">H1 Antes / Depois (pt)</label>
+                    <label className="block font-medium mb-1">{pick('H1 Antes / Depois (pt)', 'H1 Before / After (pt)')}</label>
                     <div className="flex items-center gap-1">
                       <input
                         type="number"
@@ -631,7 +676,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                     </div>
                   </div>
                   <div>
-                    <label className="block font-medium mb-1">H2 Antes / Depois (pt)</label>
+                    <label className="block font-medium mb-1">{pick('H2 Antes / Depois (pt)', 'H2 Before / After (pt)')}</label>
                     <div className="flex items-center gap-1">
                       <input
                         type="number"
@@ -661,7 +706,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="block font-medium mb-1">Recuo de Citação Longa (cm)</label>
+                    <label className="block font-medium mb-1">{pick('Recuo de Citação Longa (cm)', 'Block Quote Indent (cm)')}</label>
                     <input
                       type="number"
                       min={0.5}
@@ -676,7 +721,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-medium mb-1">Entrelinha da Citação Longa</label>
+                    <label className="block font-medium mb-1">{pick('Entrelinha da Citação Longa', 'Block Quote Line Spacing')}</label>
                     <input
                       type="number"
                       min={0.9}
@@ -702,7 +747,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="font-medium">Tracking óptico do corpo (em)</label>
+                      <label className="font-medium">{pick('Tracking óptico do corpo (em)', 'Body optical tracking (em)')}</label>
                       <span className="font-code text-[11px] text-[var(--accent-ink)]">
                         {draft.bodyLetterSpacingEm ?? 0} em
                       </span>
@@ -719,13 +764,16 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                       className="w-full accent-[var(--accent-ink)] cursor-pointer"
                     />
                     <p className="text-[10px] text-[var(--text-subtle)] mt-0.5">
-                      Ajuste fino de espaçamento entre caracteres exportado para Word em twips exatos.
+                      {pick(
+                        'Ajuste fino de espaçamento entre caracteres exportado para Word em twips exatos.',
+                        'Fine character spacing adjustment exported to Word in exact twips.'
+                      )}
                     </p>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="font-medium">Tracking de títulos (em)</label>
+                      <label className="font-medium">{pick('Tracking de títulos (em)', 'Heading tracking (em)')}</label>
                       <span className="font-code text-[11px] text-[var(--accent-ink)]">
                         {draft.headingLetterSpacingEm ?? 0} em
                       </span>
@@ -742,14 +790,17 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                       className="w-full accent-[var(--accent-ink)] cursor-pointer"
                     />
                     <p className="text-[10px] text-[var(--text-subtle)] mt-0.5">
-                      Ideal entre +0.02 e +0.06 em para títulos em maiúsculas (ABNT).
+                      {pick(
+                        'Ideal entre +0.02 e +0.06 em para títulos em maiúsculas (ABNT).',
+                        'Ideal between +0.02 and +0.06 em for uppercase headings (ABNT).'
+                      )}
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-medium mb-1">Estilo de algarismos OpenType</label>
+                    <label className="block font-medium mb-1">{pick('Estilo de algarismos OpenType', 'OpenType figure style')}</label>
                     <select
                       value={draft.numeralStyle ?? 'normal'}
                       onChange={(e) =>
@@ -758,17 +809,17 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                       className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
                       style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                     >
-                      <option value="normal">Normal da fonte</option>
-                      <option value="tabular">Tabulares (alinhamento exato em quadros e tabelas)</option>
-                      <option value="oldstyle">Elzevirianos / Texto corrido (harmonia em prosa)</option>
+                      <option value="normal">{pick('Normal da fonte', 'Font default')}</option>
+                      <option value="tabular">{pick('Tabulares (alinhamento exato em quadros e tabelas)', 'Tabular (exact alignment in tables)')}</option>
+                      <option value="oldstyle">{pick('Elzevirianos / Texto corrido (harmonia em prosa)', 'Old-style / Running prose')}</option>
                     </select>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="font-medium">Medida óptima da linha (caracteres)</label>
+                      <label className="font-medium">{pick('Medida óptima da linha (caracteres)', 'Optimal line measure (chars)')}</label>
                       <span className="font-code text-[11px] text-[var(--text-muted)]">
-                        {draft.measureMaxCh && draft.measureMaxCh > 0 ? `${draft.measureMaxCh} ch` : 'Largura total'}
+                        {draft.measureMaxCh && draft.measureMaxCh > 0 ? `${draft.measureMaxCh} ch` : pick('Largura total', 'Full width')}
                       </span>
                     </div>
                     <input
@@ -784,7 +835,10 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                       className="w-full accent-[var(--accent-ink)] cursor-pointer"
                     />
                     <p className="text-[10px] text-[var(--text-subtle)] mt-0.5">
-                      0 = usa a largura da folha A4; 60–75 ch segue o padrão editorial de leitura.
+                      {pick(
+                        '0 = usa a largura da folha A4; 60–75 ch segue o padrão editorial de leitura.',
+                        '0 = uses full A4 width; 60–75 ch follows editorial readability guidelines.'
+                      )}
                     </p>
                   </div>
                 </div>
@@ -801,9 +855,9 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                       className="mt-0.5"
                     />
                     <div>
-                      <div className="font-medium">Hifenização automática (PT)</div>
+                      <div className="font-medium">{pick('Hifenização automática (PT)', 'Automatic hyphenation')}</div>
                       <div className="text-[10px] text-[var(--text-subtle)]">
-                        Elimina os «rios brancos» largos em texto justificado.
+                        {pick('Elimina os «rios brancos» largos em texto justificado.', 'Prevents wide whitespace gaps in justified text.')}
                       </div>
                     </div>
                   </label>
@@ -819,9 +873,9 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                       className="mt-0.5"
                     />
                     <div>
-                      <div className="font-medium">Equilíbrio anti-viúva (pretty)</div>
+                      <div className="font-medium">{pick('Equilíbrio anti-viúva (pretty)', 'Anti-widow line balance (pretty)')}</div>
                       <div className="text-[10px] text-[var(--text-subtle)]">
-                        Evita palavras isoladas na última linha de cada parágrafo.
+                        {pick('Evita palavras isoladas na última linha de cada parágrafo.', 'Avoids single orphan words on the final line of a paragraph.')}
                       </div>
                     </div>
                   </label>
@@ -838,9 +892,12 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                     className="mt-0.5"
                   />
                   <div>
-                    <div className="font-medium">Capitular editorial no início de capítulo (H1)</div>
+                    <div className="font-medium">{pick('Capitular editorial no início de capítulo (H1)', 'Editorial drop cap at chapter start (H1)')}</div>
                     <div className="text-[10px] text-[var(--text-subtle)]">
-                      Destaca a primeira letra do parágrafo inaugural após Título 1 ao estilo editorial clássico.
+                      {pick(
+                        'Destaca a primeira letra do parágrafo inaugural após Título 1 ao estilo editorial clássico.',
+                        'Highlights the first letter of the opening paragraph after Heading 1 in classic editorial style.'
+                      )}
                     </div>
                   </div>
                 </label>
@@ -849,7 +906,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
 
             {/* Live Typography & Paragraph Geometry Preview */}
             <div
-              lang="pt"
+              lang={pick('pt', 'en')}
               className="p-4 rounded-lg border bg-white text-slate-900 shadow-inner space-y-1"
               style={{
                 borderColor: 'var(--border-hairline)',
@@ -865,10 +922,10 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
               }}
             >
               <div className="text-[10px] font-sans uppercase tracking-wider text-slate-400 mb-2">
-                Pré-visualização ({draft.fontFamily} · entrelinha {draft.lineSpacing} · {draft.defaultTextAlign === 'left' ? 'Esquerda' : 'Justificado'})
+                {pick('Pré-visualização', 'Preview')} ({draft.fontFamily} · {pick('entrelinha', 'line spacing')} {draft.lineSpacing} · {draft.defaultTextAlign === 'left' ? pick('Esquerda', 'Left') : pick('Justificado', 'Justified')})
               </div>
               <div style={{ fontSize: `${draft.coverTitlePt}pt`, fontWeight: 700, textAlign: 'center' }}>
-                Título da Capa Académica ({draft.coverTitlePt} pt)
+                {pick('Título da Capa Académica', 'Academic Cover Title')} ({draft.coverTitlePt} pt)
               </div>
               <div
                 style={{
@@ -882,7 +939,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                   borderBottom: draft.h1BorderBottom ? '1px solid #cbd5e1' : 'none',
                 }}
               >
-                1. Introdução — Título 1 ({draft.h1Pt} pt)
+                {pick(`1. Introdução — Título 1 (${draft.h1Pt} pt)`, `1. Introduction — Heading 1 (${draft.h1Pt} pt)`)}
               </div>
               <p
                 style={{
@@ -896,10 +953,18 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                   marginBottom: `${draft.paragraphSpaceAfterPt ?? 0}pt`,
                 }}
               >
-                Primeiro parágrafo imediatamente após o título (corpo {draft.bodyPt} pt):{' '}
-                {draft.firstParaNoIndentAfterHeading
-                  ? 'sem avanço inicial por regra editorial.'
-                  : `com avanço de ${draft.firstLineIndentCm ?? 0} cm.`}
+                {pick(
+                  `Primeiro parágrafo imediatamente após o título (corpo ${draft.bodyPt} pt): ${
+                    draft.firstParaNoIndentAfterHeading
+                      ? 'sem avanço inicial por regra editorial.'
+                      : `com avanço de ${draft.firstLineIndentCm ?? 0} cm.`
+                  }`,
+                  `First paragraph immediately following the heading (body ${draft.bodyPt} pt): ${
+                    draft.firstParaNoIndentAfterHeading
+                      ? 'no initial indent per editorial rule.'
+                      : `with ${draft.firstLineIndentCm ?? 0} cm indent.`
+                  }`
+                )}
               </p>
               <p
                 style={{
@@ -911,8 +976,10 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                   marginBottom: `${draft.paragraphSpaceAfterPt ?? 0}pt`,
                 }}
               >
-                Segundo parágrafo consecutivo com avanço de {draft.firstLineIndentCm ?? 0} cm, tracking de{' '}
-                {draft.bodyLetterSpacingEm ?? 0} em e algarismos exemplificativos 2026 / 1450.
+                {pick(
+                  `Segundo parágrafo consecutivo com avanço de ${draft.firstLineIndentCm ?? 0} cm, tracking de ${draft.bodyLetterSpacingEm ?? 0} em e algarismos exemplificativos 2026 / 1450.`,
+                  `Second consecutive paragraph with ${draft.firstLineIndentCm ?? 0} cm indent, ${draft.bodyLetterSpacingEm ?? 0} em tracking, and sample numerals 2026 / 1450.`
+                )}
               </p>
               <div
                 style={{
@@ -923,7 +990,10 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
                   marginTop: '6px',
                 }}
               >
-                Citação direta com mais de três linhas ({draft.longQuotePt} pt, recuo {draft.longQuoteIndentCm ?? 4} cm).
+                {pick(
+                  `Citação direta com mais de três linhas (${draft.longQuotePt} pt, recuo ${draft.longQuoteIndentCm ?? 4} cm).`,
+                  `Direct block quotation over three lines (${draft.longQuotePt} pt, indent ${draft.longQuoteIndentCm ?? 4} cm).`
+                )}
               </div>
             </div>
           </div>
@@ -939,8 +1009,14 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
         >
           <span className="text-[11px] text-[var(--text-muted)]">
             {draft.isBuiltIn && isDirtyVsSource
-              ? 'Estilo base modificado: será guardado automaticamente como novo estilo personalizado.'
-              : 'Estilos guardados ficam disponíveis imediatamente na barra de formatação.'}
+              ? pick(
+                  'Estilo base modificado: será guardado automaticamente como novo estilo personalizado.',
+                  'Base style modified: it will be saved automatically as a new custom style.'
+                )
+              : pick(
+                  'Estilos guardados ficam disponíveis imediatamente na barra de formatação.',
+                  'Saved styles become immediately available in the formatting toolbar.'
+                )}
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -949,7 +1025,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
               className="px-3 py-1.5 rounded border text-xs cursor-pointer hover:bg-[var(--bg-surface)]"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
-              Cancelar
+              {pick('Cancelar', 'Cancel')}
             </button>
             <button
               type="button"
@@ -958,7 +1034,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
               style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
             >
               <Save className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-              Guardar como Novo Estilo
+              {pick('Guardar como Novo Estilo', 'Save as New Style')}
             </button>
             <button
               type="button"
@@ -967,7 +1043,7 @@ export const AcademicStyleModal: React.FC<AcademicStyleModalProps> = ({
               style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
             >
               <Check className="w-3.5 h-3.5" />
-              Guardar &amp; Aplicar ao Documento
+              {pick('Guardar & Aplicar ao Documento', 'Save & Apply to Document')}
             </button>
           </div>
         </div>

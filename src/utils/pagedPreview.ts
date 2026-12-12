@@ -1,9 +1,10 @@
 import type {
+  AcademicMeta,
   InstitutionProfile,
   PageNumberPosition,
-  PreTextualNumbering,
   RunningHeadMode,
 } from '../types/editor';
+import type { DocumentIndices } from './academicEngine';
 
 export const CM_TO_PX = 96 / 2.54; // ~37.7953 px/cm at 96 DPI
 
@@ -18,6 +19,11 @@ export interface PaperDimensionsPx {
   contentHeightPx: number;
 }
 
+export interface PageFootnoteItem {
+  index: number;
+  note: string;
+}
+
 export interface PagedBlock {
   id: string;
   html: string;
@@ -26,12 +32,24 @@ export interface PagedBlock {
   forceNewPageBefore: boolean;
   keepWithNext: boolean;
   estimatedHeightPx: number;
+  sourceBlockIndex?: number;
+  headingIndex?: number;
+  figureId?: string;
+  tableId?: string;
+  footnotes?: PageFootnoteItem[];
 }
 
 export interface PaginatedBodyPage {
-  bodyPageIndex: number; // 0-based within body pages
+  bodyPageIndex: number; // 0-based within body/pre-textual pages
   blocks: PagedBlock[];
   usedHeightPx: number;
+  footnotes: PageFootnoteItem[];
+}
+
+export interface PaginateOptions {
+  widowOrphanControl?: boolean;
+  allowIntraBlockSplit?: boolean;
+  lineHeightPx?: number;
 }
 
 export interface PageSheetNumbering {
@@ -41,6 +59,39 @@ export interface PageSheetNumbering {
   runningHeadLabel: string;
   numberPosition: PageNumberPosition;
 }
+
+export interface PagedDocumentLabels {
+  references: string;
+  abstract: string;
+  keywords: string;
+  toc: string;
+  listOfFigures: string;
+  listOfTables: string;
+  figurePrefix: string;
+  tablePrefix: string;
+}
+
+export const DEFAULT_PAGED_LABELS_PT: PagedDocumentLabels = {
+  references: 'Referências',
+  abstract: 'Resumo',
+  keywords: 'Palavras-chave',
+  toc: 'Sumário Automático',
+  listOfFigures: 'Lista de Figuras',
+  listOfTables: 'Lista de Tabelas',
+  figurePrefix: 'Figura',
+  tablePrefix: 'Tabela',
+};
+
+export const DEFAULT_PAGED_LABELS_EN: PagedDocumentLabels = {
+  references: 'References',
+  abstract: 'Abstract',
+  keywords: 'Keywords',
+  toc: 'Table of Contents',
+  listOfFigures: 'List of Figures',
+  listOfTables: 'List of Tables',
+  figurePrefix: 'Figure',
+  tablePrefix: 'Table',
+};
 
 export function getPaperDimensionsPx(profile: InstitutionProfile): PaperDimensionsPx {
   const isLetter = profile.page.size === 'Letter';
@@ -55,7 +106,6 @@ export function getPaperDimensionsPx(profile: InstitutionProfile): PaperDimensio
   const marginLeftPx = Math.round(Math.max(1.2, profile.page.marginLeftCm) * CM_TO_PX);
   const marginRightPx = Math.round(Math.max(1.2, profile.page.marginRightCm) * CM_TO_PX);
 
-  // Reserve ~38px inside the printable frame for running header / bottom page number spacing
   const headerFooterAllowancePx = 40;
   const contentWidthPx = Math.max(320, paperWidthPx - marginLeftPx - marginRightPx);
   const contentHeightPx = Math.max(
@@ -92,6 +142,54 @@ const VOID_TAGS = new Set([
   'wbr',
 ]);
 
+function decodeHtmlAttr(val: string): string {
+  return val
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+export function escapeHtml(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function extractFootnotesFromHtml(html: string): PageFootnoteItem[] {
+  const out: PageFootnoteItem[] = [];
+  if (!html) return out;
+  const rx = /<sup\b([^>]*)data-type=["']footnote["']([^>]*)>([\s\S]*?)<\/sup>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = rx.exec(html)) !== null) {
+    const attrs = `${m[1]} ${m[2]}`;
+    const noteMatch = /\bdata-note=["']([^"']*)["']/i.exec(attrs);
+    const idxMatch = /\bdata-index=["']([^"']*)["']/i.exec(attrs);
+    const idxNum = idxMatch ? Number(idxMatch[1]) : out.length + 1;
+    const noteText = noteMatch ? decodeHtmlAttr(noteMatch[1]).trim() : stripTags(m[3]);
+    if (noteText) {
+      out.push({
+        index: Number.isFinite(idxNum) && idxNum > 0 ? idxNum : out.length + 1,
+        note: noteText,
+      });
+    }
+  }
+  return out;
+}
+
+export function estimateFootnoteFooterHeightPx(footnotes: PageFootnoteItem[]): number {
+  if (!footnotes || footnotes.length === 0) return 0;
+  let h = 16; // top separator border + padding
+  for (const fn of footnotes) {
+    const lines = Math.max(1, Math.ceil((fn.note.length + 6) / 78));
+    h += lines * 16 + 4;
+  }
+  return h;
+}
+
 /**
  * Splits top-level HTML elements cleanly without requiring a browser DOM,
  * keeping nested structures (tables, lists, blockquotes, figures) intact.
@@ -105,7 +203,6 @@ export function extractTopLevelHtmlBlocks(html: string): { tagName: string; html
   const len = src.length;
 
   while (i < len) {
-    // Skip leading whitespace
     while (i < len && /\s/.test(src[i])) i += 1;
     if (i >= len) break;
 
@@ -119,7 +216,6 @@ export function extractTopLevelHtmlBlocks(html: string): { tagName: string; html
       continue;
     }
 
-    // Handle HTML comments
     if (src.startsWith('<!--', i)) {
       const endComment = src.indexOf('-->', i + 4);
       i = endComment === -1 ? len : endComment + 3;
@@ -143,11 +239,9 @@ export function extractTopLevelHtmlBlocks(html: string): { tagName: string; html
       continue;
     }
 
-    // Walk nested tags of the same or other names until matching closing tag
     let depth = 1;
-    let cursor = openTagEnd;
     const tagScanRx = new RegExp(`<(\\/)?${tagLower}(?:\\s[^>]*)?>`, 'gi');
-    tagScanRx.lastIndex = cursor;
+    tagScanRx.lastIndex = openTagEnd;
 
     let closeEnd = len;
     let m: RegExpExecArray | null;
@@ -225,6 +319,12 @@ export function estimateBlockHeightPx(
   return Math.round(textLines * linePx + 16);
 }
 
+function getAttrFromTag(openTagHtml: string, attrName: string): string | undefined {
+  const rx = new RegExp(`\\b${attrName}=(["'])([\\s\\S]*?)\\1`, 'i');
+  const m = rx.exec(openTagHtml);
+  return m ? decodeHtmlAttr(m[2]) : undefined;
+}
+
 export interface BuildPagedBlocksOptions {
   bodyHtml: string;
   bibliographyEntriesHtml?: string[];
@@ -246,15 +346,49 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
   const lineSpacing = profile.typography.lineSpacing || 1.5;
   const rawBlocks = extractTopLevelHtmlBlocks(bodyHtml);
 
+  let tocHeadingIdx = 0;
+  let figCounter = 0;
+  let tblCounter = 0;
+
   const blocks: PagedBlock[] = rawBlocks.map((blk, index) => {
     const isBreak =
-      blk.tagName === 'HR' &&
+      (blk.tagName === 'HR' || blk.tagName === 'DIV') &&
       (/data-type=["']page-break["']/i.test(blk.html) ||
         /class=["'][^"']*page-break-marker[^"']*["']/i.test(blk.html));
 
     const isHeading = /^H[1-6]$/.test(blk.tagName);
     const forceNewPageBefore =
       Boolean(profile.headings.primarySectionNewPage) && blk.tagName === 'H1' && index > 0;
+
+    let headingIndex: number | undefined;
+    if (/^H[1-3]$/.test(blk.tagName) && stripTags(blk.html)) {
+      headingIndex = tocHeadingIdx;
+      tocHeadingIdx += 1;
+    }
+
+    let figureId: string | undefined;
+    if (blk.tagName === 'FIGURE' || /data-type=["']chart-figure["']/i.test(blk.html)) {
+      figCounter += 1;
+      figureId = getAttrFromTag(blk.html, 'data-figure-id');
+      if (!figureId) {
+        const specRaw = getAttrFromTag(blk.html, 'data-spec');
+        if (specRaw) {
+          try {
+            const parsed = JSON.parse(specRaw) as { figureId?: string };
+            if (parsed.figureId) figureId = parsed.figureId;
+          } catch {
+            // ignore
+          }
+        }
+      }
+      if (!figureId) figureId = `fig-${figCounter}`;
+    }
+
+    let tableId: string | undefined;
+    if (blk.tagName === 'TABLE') {
+      tblCounter += 1;
+      tableId = getAttrFromTag(blk.html, 'data-table-id') || `tbl-${tblCounter}`;
+    }
 
     return {
       id: `blk-${index}`,
@@ -270,6 +404,11 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
         fontSizePt,
         lineSpacing
       ),
+      sourceBlockIndex: index,
+      headingIndex,
+      figureId,
+      tableId,
+      footnotes: extractFootnotesFromHtml(blk.html),
     };
   });
 
@@ -283,6 +422,7 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
       forceNewPageBefore: false,
       keepWithNext: true,
       estimatedHeightPx: 62,
+      footnotes: [],
     });
 
     bibliographyEntriesHtml.forEach((entryHtml, idx) => {
@@ -301,6 +441,7 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
           fontSizePt,
           lineSpacing
         ),
+        footnotes: [],
       });
     });
   }
@@ -308,15 +449,515 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
   return blocks;
 }
 
+/**
+ * Tokenizes inline HTML so splitting never slices mid-tag or breaks inline atoms
+ * like citations, equations, or footnote superscripts.
+ */
+function tokenizeInlineHtml(innerHtml: string): string[] {
+  const tokens: string[] = [];
+  let i = 0;
+  const len = innerHtml.length;
+
+  while (i < len) {
+    if (innerHtml[i] === '<') {
+      const openM = /^<([a-zA-Z0-9-]+)([^>]*)>/i.exec(innerHtml.slice(i));
+      if (!openM) {
+        tokens.push(innerHtml[i]);
+        i += 1;
+        continue;
+      }
+      const tag = openM[1].toLowerCase();
+      const openEnd = i + openM[0].length;
+      if (openM[0].endsWith('/>') || VOID_TAGS.has(tag)) {
+        tokens.push(innerHtml.slice(i, openEnd));
+        i = openEnd;
+        continue;
+      }
+      let depth = 1;
+      const rx = new RegExp(`<(\\/)?${tag}(?:\\s[^>]*)?>`, 'gi');
+      rx.lastIndex = openEnd;
+      let closeEnd = len;
+      let m: RegExpExecArray | null;
+      while ((m = rx.exec(innerHtml)) !== null) {
+        if (m[1]) {
+          depth -= 1;
+          if (depth === 0) {
+            closeEnd = m.index + m[0].length;
+            break;
+          }
+        } else if (!m[0].endsWith('/>')) {
+          depth += 1;
+        }
+      }
+      tokens.push(innerHtml.slice(i, closeEnd));
+      i = closeEnd;
+      continue;
+    }
+
+    // Read text until next '<' and split into word+whitespace tokens
+    const nextLt = innerHtml.indexOf('<', i);
+    const textSlice = nextLt === -1 ? innerHtml.slice(i) : innerHtml.slice(i, nextLt);
+    const wordMatches = textSlice.match(/\S+\s*|\s+/g);
+    if (wordMatches) {
+      for (const w of wordMatches) tokens.push(w);
+    }
+    i = nextLt === -1 ? len : nextLt;
+  }
+
+  return tokens;
+}
+
+function splitParagraphBlock(
+  block: PagedBlock,
+  totalHeightPx: number,
+  availableHeightPx: number,
+  widowOrphanControl: boolean,
+  lineHeightPx: number
+): [PagedBlock, PagedBlock] | null {
+  if (block.tagName !== 'P') return null;
+  if (/data-spec=|<img\b|<svg\b/i.test(block.html)) return null;
+
+  const wrapMatch = /^<p([^>]*)>([\s\S]*)<\/p>$/i.exec(block.html.trim());
+  if (!wrapMatch) return null;
+
+  const rawAttrs = wrapMatch[1] || '';
+  const inner = wrapMatch[2] || '';
+  const plainLen = stripTags(inner).length;
+  if (plainLen < 90) return null;
+
+  const estimatedLines = Math.max(1, Math.round(Math.max(totalHeightPx - 14, lineHeightPx) / lineHeightPx));
+  const minLines = widowOrphanControl ? 2 : 1;
+  if (estimatedLines < minLines * 2) return null;
+
+  const usableH = Math.max(0, availableHeightPx - 14);
+  const fitLines = Math.floor(usableH / lineHeightPx);
+  if (fitLines < minLines || estimatedLines - fitLines < minLines) return null;
+
+  const tokens = tokenizeInlineHtml(inner);
+  if (tokens.length < 8) return null;
+
+  const tokenTextLens = tokens.map((t) => Math.max(1, stripTags(t).length || 1));
+  const totalTextLen = tokenTextLens.reduce((s, n) => s + n, 0);
+  const targetRatio = Math.min(0.85, Math.max(0.15, fitLines / estimatedLines));
+  const targetChars = totalTextLen * targetRatio;
+
+  let acc = 0;
+  let splitIdx = 0;
+  for (let idx = 0; idx < tokens.length; idx += 1) {
+    acc += tokenTextLens[idx];
+    if (acc >= targetChars) {
+      splitIdx = idx + 1;
+      break;
+    }
+  }
+
+  // Clamp so neither half is tiny
+  splitIdx = Math.max(3, Math.min(tokens.length - 3, splitIdx));
+
+  // Prefer sentence ending near splitIdx (within +-18% window)
+  const windowRadius = Math.max(2, Math.floor(tokens.length * 0.14));
+  let bestSentenceIdx = -1;
+  let bestDist = Infinity;
+  for (
+    let idx = Math.max(3, splitIdx - windowRadius);
+    idx <= Math.min(tokens.length - 3, splitIdx + windowRadius);
+    idx += 1
+  ) {
+    const plain = stripTags(tokens[idx - 1]);
+    if (/[.!?]$/.test(plain)) {
+      const d = Math.abs(idx - splitIdx);
+      if (d < bestDist) {
+        bestDist = d;
+        bestSentenceIdx = idx;
+      }
+    }
+  }
+  if (bestSentenceIdx !== -1) splitIdx = bestSentenceIdx;
+
+  const firstInner = tokens.slice(0, splitIdx).join('').trimEnd();
+  const restInner = tokens.slice(splitIdx).join('').trimStart();
+  if (!stripTags(firstInner) || !stripTags(restInner)) return null;
+
+  const firstRatio = splitIdx / tokens.length;
+  const firstHeight = Math.max(minLines * lineHeightPx + 10, Math.round(totalHeightPx * firstRatio));
+  const restHeight = Math.max(minLines * lineHeightPx + 10, totalHeightPx - firstHeight);
+
+  const contAttrs = /data-split-cont=/i.test(rawAttrs)
+    ? rawAttrs
+    : `${rawAttrs} data-split-cont="true" data-first-indent="0" style="text-indent: 0;"`;
+
+  const firstHtml = `<p${rawAttrs}>${firstInner}</p>`;
+  const restHtml = `<p${contAttrs}>${restInner}</p>`;
+
+  const firstBlock: PagedBlock = {
+    ...block,
+    id: `${block.id}__p1`,
+    html: firstHtml,
+    estimatedHeightPx: firstHeight,
+    footnotes: extractFootnotesFromHtml(firstHtml),
+  };
+
+  const restBlock: PagedBlock = {
+    ...block,
+    id: `${block.id}__p2`,
+    html: restHtml,
+    estimatedHeightPx: restHeight,
+    forceNewPageBefore: false,
+    keepWithNext: false,
+    footnotes: extractFootnotesFromHtml(restHtml),
+  };
+
+  return [firstBlock, restBlock];
+}
+
+function splitBlockquoteBlock(
+  block: PagedBlock,
+  totalHeightPx: number,
+  availableHeightPx: number,
+  widowOrphanControl: boolean,
+  lineHeightPx: number
+): [PagedBlock, PagedBlock] | null {
+  if (block.tagName !== 'BLOCKQUOTE') return null;
+  const wrapMatch = /^<blockquote([^>]*)>([\s\S]*)<\/blockquote>$/i.exec(block.html.trim());
+  if (!wrapMatch) return null;
+  const attrs = wrapMatch[1] || '';
+  const inner = wrapMatch[2] || '';
+
+  const innerBlocks = extractTopLevelHtmlBlocks(inner);
+  if (innerBlocks.length === 1 && innerBlocks[0].tagName === 'P') {
+    const fakePara: PagedBlock = {
+      ...block,
+      tagName: 'P',
+      html: innerBlocks[0].html,
+    };
+    const split = splitParagraphBlock(
+      fakePara,
+      totalHeightPx,
+      availableHeightPx,
+      widowOrphanControl,
+      lineHeightPx
+    );
+    if (!split) return null;
+    const [a, b] = split;
+    return [
+      {
+        ...a,
+        tagName: 'BLOCKQUOTE',
+        html: `<blockquote${attrs}>${a.html}</blockquote>`,
+      },
+      {
+        ...b,
+        tagName: 'BLOCKQUOTE',
+        html: `<blockquote${attrs}>${b.html}</blockquote>`,
+      },
+    ];
+  }
+
+  if (innerBlocks.length >= 2) {
+    const itemWeights = innerBlocks.map((b) => Math.max(1, stripTags(b.html).length));
+    const totalW = itemWeights.reduce((s, w) => s + w, 0);
+    let accH = 16;
+    let cut = 0;
+    for (let i = 0; i < innerBlocks.length; i += 1) {
+      const estH = (itemWeights[i] / totalW) * Math.max(32, totalHeightPx - 16);
+      if (accH + estH <= availableHeightPx) {
+        accH += estH;
+        cut = i + 1;
+      } else {
+        break;
+      }
+    }
+    if (cut < 1 || cut >= innerBlocks.length) return null;
+    const firstHtml = `<blockquote${attrs}>${innerBlocks
+      .slice(0, cut)
+      .map((b) => b.html)
+      .join('')}</blockquote>`;
+    const restHtml = `<blockquote${attrs}>${innerBlocks
+      .slice(cut)
+      .map((b) => b.html)
+      .join('')}</blockquote>`;
+    return [
+      {
+        ...block,
+        id: `${block.id}__q1`,
+        html: firstHtml,
+        estimatedHeightPx: Math.round(accH),
+        footnotes: extractFootnotesFromHtml(firstHtml),
+      },
+      {
+        ...block,
+        id: `${block.id}__q2`,
+        html: restHtml,
+        estimatedHeightPx: Math.max(36, totalHeightPx - Math.round(accH)),
+        forceNewPageBefore: false,
+        footnotes: extractFootnotesFromHtml(restHtml),
+      },
+    ];
+  }
+
+  return null;
+}
+
+function splitListBlock(
+  block: PagedBlock,
+  totalHeightPx: number,
+  availableHeightPx: number,
+  widowOrphanControl: boolean
+): [PagedBlock, PagedBlock] | null {
+  if (block.tagName !== 'UL' && block.tagName !== 'OL') return null;
+  const tagLower = block.tagName.toLowerCase();
+  const listRx = new RegExp(`^<${tagLower}([^>]*)>([\\s\\S]*)<\\/${tagLower}>$`, 'i');
+  const m = listRx.exec(block.html.trim());
+  if (!m) return null;
+
+  const rawAttrs = m[1] || '';
+  const inner = m[2] || '';
+  const items = extractTopLevelHtmlBlocks(inner).filter((b) => b.tagName === 'LI');
+  const minItems = widowOrphanControl && items.length >= 4 ? 2 : 1;
+  if (items.length < minItems * 2) return null;
+
+  const weights = items.map((it) => Math.max(20, stripTags(it.html).length));
+  const totalW = weights.reduce((s, w) => s + w, 0);
+  const bodyH = Math.max(24, totalHeightPx - 14);
+
+  let accH = 14;
+  let splitCount = 0;
+  for (let i = 0; i < items.length; i += 1) {
+    const itemH = (weights[i] / totalW) * bodyH;
+    if (accH + itemH <= availableHeightPx) {
+      accH += itemH;
+      splitCount = i + 1;
+    } else {
+      break;
+    }
+  }
+
+  if (splitCount > items.length - minItems && totalHeightPx > availableHeightPx && items.length >= minItems * 2) {
+    splitCount = items.length - minItems;
+  }
+
+  if (splitCount < minItems || items.length - splitCount < minItems) return null;
+
+  const existingStartStr = getAttrFromTag(`<${tagLower}${rawAttrs}>`, 'start');
+  const existingStart = existingStartStr ? Number(existingStartStr) : 1;
+  const baseStart = Number.isFinite(existingStart) && existingStart > 0 ? existingStart : 1;
+
+  let restAttrs = rawAttrs.replace(/\s*\bstart=(["'])[^"']*\1/gi, '');
+  if (tagLower === 'ol') {
+    restAttrs = `${restAttrs} start="${baseStart + splitCount}"`;
+  }
+
+  const firstHtml = `<${tagLower}${rawAttrs}>${items
+    .slice(0, splitCount)
+    .map((x) => x.html)
+    .join('')}</${tagLower}>`;
+  const restHtml = `<${tagLower}${restAttrs}>${items
+    .slice(splitCount)
+    .map((x) => x.html)
+    .join('')}</${tagLower}>`;
+
+  return [
+    {
+      ...block,
+      id: `${block.id}__l1`,
+      html: firstHtml,
+      estimatedHeightPx: Math.round(accH),
+      footnotes: extractFootnotesFromHtml(firstHtml),
+    },
+    {
+      ...block,
+      id: `${block.id}__l2`,
+      html: restHtml,
+      estimatedHeightPx: Math.max(36, totalHeightPx - Math.round(accH)),
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      footnotes: extractFootnotesFromHtml(restHtml),
+    },
+  ];
+}
+
+function splitTableBlock(
+  block: PagedBlock,
+  totalHeightPx: number,
+  availableHeightPx: number,
+  widowOrphanControl: boolean
+): [PagedBlock, PagedBlock] | null {
+  if (block.tagName !== 'TABLE') return null;
+  const tableMatch = /^<table([^>]*)>([\s\S]*)<\/table>$/i.exec(block.html.trim());
+  if (!tableMatch) return null;
+
+  const rawAttrs = tableMatch[1] || '';
+  const inner = tableMatch[2] || '';
+  const children = extractTopLevelHtmlBlocks(inner);
+
+  const captionBlk = children.find((c) => c.tagName === 'CAPTION');
+  const theadBlk = children.find((c) => c.tagName === 'THEAD');
+  const tbodyBlks = children.filter((c) => c.tagName === 'TBODY');
+  const directRows = children.filter((c) => c.tagName === 'TR');
+
+  let headerHtml = '';
+  let bodyRows: { tagName: string; html: string }[] = [];
+
+  if (theadBlk) {
+    headerHtml = theadBlk.html;
+    if (tbodyBlks.length > 0) {
+      bodyRows = tbodyBlks.flatMap((tb) => {
+        const tbInner = /^<tbody[^>]*>([\s\S]*)<\/tbody>$/i.exec(tb.html.trim())?.[1] || '';
+        return extractTopLevelHtmlBlocks(tbInner).filter((r) => r.tagName === 'TR');
+      });
+    } else {
+      bodyRows = directRows;
+    }
+  } else if (tbodyBlks.length > 0) {
+    const allRows = tbodyBlks.flatMap((tb) => {
+      const tbInner = /^<tbody[^>]*>([\s\S]*)<\/tbody>$/i.exec(tb.html.trim())?.[1] || '';
+      return extractTopLevelHtmlBlocks(tbInner).filter((r) => r.tagName === 'TR');
+    });
+    if (allRows.length > 0 && /<th\b/i.test(allRows[0].html)) {
+      headerHtml = `<thead>${allRows[0].html}</thead>`;
+      bodyRows = allRows.slice(1);
+    } else {
+      bodyRows = allRows;
+    }
+  } else if (directRows.length > 0) {
+    if (/<th\b/i.test(directRows[0].html)) {
+      headerHtml = `<thead>${directRows[0].html}</thead>`;
+      bodyRows = directRows.slice(1);
+    } else {
+      bodyRows = directRows;
+    }
+  }
+
+  const minRows = widowOrphanControl && bodyRows.length >= 4 ? 2 : 1;
+  if (bodyRows.length < minRows * 2) return null;
+
+  const headerRowsCount = headerHtml ? (headerHtml.match(/<tr\b/gi)?.length || 1) : 0;
+  const totalRowsCount = Math.max(1, headerRowsCount + bodyRows.length);
+  const captionPad = captionBlk || /data-caption=/i.test(rawAttrs) ? 24 : 8;
+  const rowsAreaPx = Math.max(24, totalHeightPx - captionPad);
+  const rowUnitPx = rowsAreaPx / totalRowsCount;
+  const headerOverheadPx = captionPad + headerRowsCount * rowUnitPx;
+  const bodyAreaPx = Math.max(20, rowsAreaPx - headerRowsCount * rowUnitPx);
+
+  const rowWeights = bodyRows.map((r) => Math.max(24, stripTags(r.html).length + 12));
+  const totalRowWeight = rowWeights.reduce((s, w) => s + w, 0);
+
+  let accH = headerOverheadPx;
+  let fitRows = 0;
+  for (let i = 0; i < bodyRows.length; i += 1) {
+    const estRowH = (rowWeights[i] / totalRowWeight) * bodyAreaPx;
+    if (accH + estRowH <= availableHeightPx) {
+      accH += estRowH;
+      fitRows = i + 1;
+    } else {
+      break;
+    }
+  }
+
+  if (fitRows > bodyRows.length - minRows && totalHeightPx > availableHeightPx && bodyRows.length >= minRows * 2) {
+    fitRows = bodyRows.length - minRows;
+    accH =
+      headerOverheadPx +
+      bodyRows
+        .slice(0, fitRows)
+        .reduce((s, _, idx) => s + (rowWeights[idx] / totalRowWeight) * bodyAreaPx, 0);
+  }
+
+  if (fitRows < minRows || bodyRows.length - fitRows < minRows) return null;
+
+  // On continuation slice: strip data-caption & add paged-table-cont so CSS counter-increment: tblc isn't duplicated
+  let contAttrs = rawAttrs
+    .replace(/\s*\bdata-caption=(["'])[^"']*\1/gi, '')
+    .replace(/\s*\bdata-table-id=(["'])[^"']*\1/gi, '');
+  if (/\bclass=(["'])([^"']*)\1/i.test(contAttrs)) {
+    contAttrs = contAttrs.replace(/\bclass=(["'])([^"']*)\1/i, 'class="$2 paged-table-cont"');
+  } else {
+    contAttrs = `${contAttrs} class="paged-table-cont"`;
+  }
+
+  const firstHtml = `<table${rawAttrs}>${captionBlk ? captionBlk.html : ''}${headerHtml}<tbody>${bodyRows
+    .slice(0, fitRows)
+    .map((r) => r.html)
+    .join('')}</tbody></table>`;
+  const restHtml = `<table${contAttrs}>${headerHtml}<tbody>${bodyRows
+    .slice(fitRows)
+    .map((r) => r.html)
+    .join('')}</tbody></table>`;
+
+  return [
+    {
+      ...block,
+      id: `${block.id}__t1`,
+      html: firstHtml,
+      estimatedHeightPx: Math.round(accH),
+      footnotes: extractFootnotesFromHtml(firstHtml),
+    },
+    {
+      ...block,
+      id: `${block.id}__t2`,
+      html: restHtml,
+      estimatedHeightPx: Math.max(48, Math.round(totalHeightPx - accH + headerRowsCount * rowUnitPx)),
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      tableId: undefined,
+      footnotes: extractFootnotesFromHtml(restHtml),
+    },
+  ];
+}
+
+export function splitOversizedBlock(
+  block: PagedBlock,
+  totalHeightPx: number,
+  availableHeightPx: number,
+  options: PaginateOptions = {}
+): [PagedBlock, PagedBlock] | null {
+  if (options.allowIntraBlockSplit === false) return null;
+  const widowOrphan = options.widowOrphanControl ?? true;
+  const linePx = Math.max(14, options.lineHeightPx ?? 24);
+
+  if (block.tagName === 'P') {
+    return splitParagraphBlock(block, totalHeightPx, availableHeightPx, widowOrphan, linePx);
+  }
+  if (block.tagName === 'BLOCKQUOTE') {
+    return splitBlockquoteBlock(block, totalHeightPx, availableHeightPx, widowOrphan, linePx);
+  }
+  if (block.tagName === 'UL' || block.tagName === 'OL') {
+    return splitListBlock(block, totalHeightPx, availableHeightPx, widowOrphan);
+  }
+  if (block.tagName === 'TABLE') {
+    return splitTableBlock(block, totalHeightPx, availableHeightPx, widowOrphan);
+  }
+  return null;
+}
+
+function mergePageFootnotes(
+  existing: PageFootnoteItem[],
+  incoming: PageFootnoteItem[]
+): PageFootnoteItem[] {
+  if (incoming.length === 0) return existing;
+  const seen = new Set(existing.map((f) => `${f.index}:${f.note}`));
+  const next = [...existing];
+  for (const fn of incoming) {
+    const key = `${fn.index}:${fn.note}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      next.push(fn);
+    }
+  }
+  return next;
+}
+
 export function paginateBlocksToPages(
   blocks: PagedBlock[],
   maxContentHeightPx: number,
-  measuredHeights?: Record<string, number>
+  measuredHeights?: Record<string, number>,
+  options: PaginateOptions = {}
 ): PaginatedBodyPage[] {
   const safeMaxH = Math.max(240, maxContentHeightPx);
   const pages: PaginatedBodyPage[] = [];
   let currentBlocks: PagedBlock[] = [];
   let currentHeight = 0;
+  let currentFootnotes: PageFootnoteItem[] = [];
 
   const getH = (block: PagedBlock) => {
     const measured = measuredHeights?.[block.id];
@@ -331,13 +972,20 @@ export function paginateBlocksToPages(
       bodyPageIndex: pages.length,
       blocks: currentBlocks,
       usedHeightPx: currentHeight,
+      footnotes: currentFootnotes,
     });
     currentBlocks = [];
     currentHeight = 0;
+    currentFootnotes = [];
   };
 
-  for (let i = 0; i < blocks.length; i += 1) {
-    const block = blocks[i];
+  const queue: PagedBlock[] = [...blocks];
+  let safetyCounter = 0;
+  const maxIterations = Math.max(100, blocks.length * 16);
+
+  while (queue.length > 0 && safetyCounter < maxIterations) {
+    safetyCounter += 1;
+    const block = queue.shift()!;
 
     if (block.isPageBreak) {
       pushPage();
@@ -345,27 +993,69 @@ export function paginateBlocksToPages(
     }
 
     const blockH = getH(block);
+    const blockFootnotes = block.footnotes ?? extractFootnotesFromHtml(block.html);
 
     if (block.forceNewPageBefore && currentBlocks.length > 0) {
       pushPage();
     }
 
-    // Keep heading glued to at least a portion (~72px) of its following block
     let effectiveRequiredH = blockH;
-    if (block.keepWithNext && i + 1 < blocks.length) {
-      const nextBlock = blocks[i + 1];
+    if (block.keepWithNext && queue.length > 0) {
+      const nextBlock = queue[0];
       if (!nextBlock.isPageBreak) {
         const nextPreviewH = Math.min(getH(nextBlock), 72);
         effectiveRequiredH = blockH + nextPreviewH;
       }
     }
 
-    if (currentBlocks.length > 0 && currentHeight + effectiveRequiredH > safeMaxH) {
+    const combinedFootnotes = mergePageFootnotes(currentFootnotes, blockFootnotes);
+    const footerReserveH = estimateFootnoteFooterHeightPx(combinedFootnotes);
+    const availableWithFooter = safeMaxH - currentHeight - footerReserveH;
+
+    // Case 1: Block doesn't fit on current page (with blocks already on it)
+    if (currentBlocks.length > 0 && effectiveRequiredH > availableWithFooter) {
+      // Try intra-block split when keepWithNext is false and there is meaningful space left
+      if (!block.keepWithNext && availableWithFooter >= 56) {
+        const split = splitOversizedBlock(block, blockH, availableWithFooter, options);
+        if (split) {
+          const [firstPart, restPart] = split;
+          currentBlocks.push(firstPart);
+          currentHeight += firstPart.estimatedHeightPx;
+          currentFootnotes = mergePageFootnotes(
+            currentFootnotes,
+            firstPart.footnotes ?? extractFootnotesFromHtml(firstPart.html)
+          );
+          pushPage();
+          queue.unshift(restPart);
+          continue;
+        }
+      }
       pushPage();
+      queue.unshift(block);
+      continue;
+    }
+
+    // Case 2: Block is taller than an ENTIRE empty page — must split it so content isn't clipped!
+    const emptyPageAvail = safeMaxH - estimateFootnoteFooterHeightPx(blockFootnotes);
+    if (currentBlocks.length === 0 && blockH > emptyPageAvail && !block.keepWithNext) {
+      const split = splitOversizedBlock(block, blockH, emptyPageAvail, options);
+      if (split) {
+        const [firstPart, restPart] = split;
+        currentBlocks.push(firstPart);
+        currentHeight += firstPart.estimatedHeightPx;
+        currentFootnotes = mergePageFootnotes(
+          currentFootnotes,
+          firstPart.footnotes ?? extractFootnotesFromHtml(firstPart.html)
+        );
+        pushPage();
+        queue.unshift(restPart);
+        continue;
+      }
     }
 
     currentBlocks.push(block);
     currentHeight += blockH;
+    currentFootnotes = combinedFootnotes;
   }
 
   if (currentBlocks.length > 0 || pages.length === 0) {
@@ -373,6 +1063,173 @@ export function paginateBlocksToPages(
   }
 
   return pages;
+}
+
+export interface DocumentPageMaps {
+  tocPageMap: Record<number, string>;
+  figurePageMap: Record<string, string>;
+  tablePageMap: Record<string, string>;
+  sourceBlockToBodyPageIdx: Record<number, number>;
+}
+
+export function computeDocumentPageMaps(params: {
+  bodyPages: PaginatedBodyPage[];
+  bodySheetNumberings: PageSheetNumbering[];
+}): DocumentPageMaps {
+  const { bodyPages, bodySheetNumberings } = params;
+  const tocPageMap: Record<number, string> = {};
+  const figurePageMap: Record<string, string> = {};
+  const tablePageMap: Record<string, string> = {};
+  const sourceBlockToBodyPageIdx: Record<number, number> = {};
+
+  bodyPages.forEach((page, pIdx) => {
+    const pageLabel = bodySheetNumberings[pIdx]?.pageNumberLabel || String(pIdx + 1);
+    page.blocks.forEach((blk) => {
+      if (typeof blk.headingIndex === 'number' && tocPageMap[blk.headingIndex] === undefined) {
+        tocPageMap[blk.headingIndex] = pageLabel;
+      }
+      if (blk.figureId && figurePageMap[blk.figureId] === undefined) {
+        figurePageMap[blk.figureId] = pageLabel;
+      }
+      if (blk.tableId && tablePageMap[blk.tableId] === undefined) {
+        tablePageMap[blk.tableId] = pageLabel;
+      }
+      if (
+        typeof blk.sourceBlockIndex === 'number' &&
+        sourceBlockToBodyPageIdx[blk.sourceBlockIndex] === undefined
+      ) {
+        sourceBlockToBodyPageIdx[blk.sourceBlockIndex] = pIdx;
+      }
+    });
+  });
+
+  return { tocPageMap, figurePageMap, tablePageMap, sourceBlockToBodyPageIdx };
+}
+
+export function buildPreTextualBlocks(params: {
+  profile: InstitutionProfile;
+  academicMeta: AcademicMeta;
+  indices: DocumentIndices;
+  pageMaps: DocumentPageMaps;
+  labels: PagedDocumentLabels;
+  contentWidthPx: number;
+}): PagedBlock[] {
+  const { profile, academicMeta, indices, pageMaps, labels, contentWidthPx } = params;
+  const fontSizePt = profile.typography.fontSizePt || 12;
+  const lineSpacing = profile.typography.lineSpacing || 1.5;
+  const blocks: PagedBlock[] = [];
+
+  if (profile.cover.includeAbstract && academicMeta.abstractPt) {
+    const kwHtml =
+      academicMeta.keywords.length > 0
+        ? `<p style="margin-top: 8pt; text-indent: 0;"><strong>${escapeHtml(labels.keywords)}:</strong> ${escapeHtml(academicMeta.keywords.join('; '))}.</p>`
+        : '';
+    const html = `<div><h2 class="font-bold text-center mb-2">${escapeHtml(labels.abstract)}</h2><p class="text-justify" style="text-indent: 0;">${escapeHtml(academicMeta.abstractPt)}</p>${kwHtml}</div>`;
+    blocks.push({
+      id: 'pre-abstract',
+      tagName: 'DIV',
+      html,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      estimatedHeightPx: estimateBlockHeightPx('P', html, contentWidthPx, fontSizePt, lineSpacing) + 28,
+      footnotes: [],
+    });
+  }
+
+  if (profile.cover.includeToc && indices.toc.length > 0) {
+    blocks.push({
+      id: 'pre-toc-heading',
+      tagName: 'H2',
+      html: `<h2 class="font-bold text-center mb-2">${escapeHtml(labels.toc)}</h2>`,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: true,
+      estimatedHeightPx: 42,
+      footnotes: [],
+    });
+
+    const listItems = indices.toc
+      .map((item, i) => {
+        const pg = pageMaps.tocPageMap[i] || '';
+        const pad = Math.max(0, (item.level - 1) * 16);
+        return `<li style="padding-left: ${pad}px;" data-toc-heading-index="${i}"><div class="paged-toc-row"><span class="paged-toc-title"><span class="font-semibold mr-2">${escapeHtml(item.numberLabel)}</span><span>${escapeHtml(item.title)}</span></span><span class="paged-toc-dots" aria-hidden="true"></span>${pg ? `<span class="paged-toc-page font-code">${escapeHtml(pg)}</span>` : ''}</div></li>`;
+      })
+      .join('');
+    const listHtml = `<ul class="paged-toc-list space-y-1 text-sm">${listItems}</ul>`;
+    blocks.push({
+      id: 'pre-toc-list',
+      tagName: 'UL',
+      html: listHtml,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      estimatedHeightPx: Math.max(40, indices.toc.length * 24 + 16),
+      footnotes: [],
+    });
+  }
+
+  if (profile.cover.includeListOfFigures && indices.figures.length > 0) {
+    blocks.push({
+      id: 'pre-fig-heading',
+      tagName: 'H3',
+      html: `<h3 class="font-bold text-sm mt-3 mb-1">${escapeHtml(labels.listOfFigures)}</h3>`,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: true,
+      estimatedHeightPx: 34,
+      footnotes: [],
+    });
+
+    const figItems = indices.figures
+      .map((f) => {
+        const pg = pageMaps.figurePageMap[f.id] || '';
+        return `<li data-toc-figure-id="${escapeHtml(f.id)}"><div class="paged-toc-row"><span class="paged-toc-title">${escapeHtml(labels.figurePrefix)} ${f.index} — ${escapeHtml(f.caption)}</span><span class="paged-toc-dots" aria-hidden="true"></span>${pg ? `<span class="paged-toc-page font-code">${escapeHtml(pg)}</span>` : ''}</div></li>`;
+      })
+      .join('');
+    blocks.push({
+      id: 'pre-fig-list',
+      tagName: 'UL',
+      html: `<ul class="paged-toc-list text-xs space-y-1">${figItems}</ul>`,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      estimatedHeightPx: Math.max(32, indices.figures.length * 22 + 14),
+      footnotes: [],
+    });
+  }
+
+  if (profile.cover.includeListOfTables && indices.tables.length > 0) {
+    blocks.push({
+      id: 'pre-tbl-heading',
+      tagName: 'H3',
+      html: `<h3 class="font-bold text-sm mt-3 mb-1">${escapeHtml(labels.listOfTables)}</h3>`,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: true,
+      estimatedHeightPx: 34,
+      footnotes: [],
+    });
+
+    const tblItems = indices.tables
+      .map((t) => {
+        const pg = pageMaps.tablePageMap[t.id] || '';
+        return `<li data-toc-table-id="${escapeHtml(t.id)}"><div class="paged-toc-row"><span class="paged-toc-title">${escapeHtml(labels.tablePrefix)} ${t.index} — ${escapeHtml(t.caption)}</span><span class="paged-toc-dots" aria-hidden="true"></span>${pg ? `<span class="paged-toc-page font-code">${escapeHtml(pg)}</span>` : ''}</div></li>`;
+      })
+      .join('');
+    blocks.push({
+      id: 'pre-tbl-list',
+      tagName: 'UL',
+      html: `<ul class="paged-toc-list text-xs space-y-1">${tblItems}</ul>`,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      estimatedHeightPx: Math.max(32, indices.tables.length * 22 + 14),
+      footnotes: [],
+    });
+  }
+
+  return blocks;
 }
 
 export function toRomanLower(num: number): string {
@@ -426,12 +1283,21 @@ export function resolveRunningHeadText(
 export function buildSheetNumbering(params: {
   hasCover: boolean;
   hasPreTextual: boolean;
+  preTextualPageCount?: number;
   bodyPageCount: number;
   profile: InstitutionProfile;
   shortTitle: string;
   docTitle: string;
 }): PageSheetNumbering[] {
-  const { hasCover, hasPreTextual, bodyPageCount, profile, shortTitle, docTitle } = params;
+  const {
+    hasCover,
+    hasPreTextual,
+    preTextualPageCount,
+    bodyPageCount,
+    profile,
+    shortTitle,
+    docTitle,
+  } = params;
   const {
     coverNumbered,
     preTextualNumbering,
@@ -462,7 +1328,14 @@ export function buildSheetNumbering(params: {
     sheetIdx += 1;
   }
 
-  if (hasPreTextual) {
+  const effectivePreCount =
+    typeof preTextualPageCount === 'number'
+      ? Math.max(0, preTextualPageCount)
+      : hasPreTextual
+      ? 1
+      : 0;
+
+  for (let p = 0; p < effectivePreCount; p += 1) {
     let label = '';
     if (preTextualNumbering === 'roman-lower') {
       label = toRomanLower(runningArabic);

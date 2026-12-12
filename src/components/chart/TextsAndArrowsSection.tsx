@@ -3,6 +3,7 @@ import { MoveUpRight, Type } from 'lucide-react';
 import type { ChartCustomTextItem, CustomArrowItem } from '../../types/editor';
 import { CustomArrowsControlsPanel } from './CustomArrowsControlsPanel';
 import { CustomTextsControlsPanel } from './CustomTextsControlsPanel';
+import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface TextsAndArrowsSectionProps {
   texts: ChartCustomTextItem[];
@@ -33,6 +34,7 @@ export const TextsAndArrowsSection: React.FC<TextsAndArrowsSectionProps> = ({
   inputStyle,
   surfaceInputStyle,
 }) => {
+  const { pick } = useUiLocale();
   const [internalMode, setInternalMode] = useState<'texts' | 'arrows'>('texts');
 
   const mode = activeSubMode ?? internalMode;
@@ -47,7 +49,7 @@ export const TextsAndArrowsSection: React.FC<TextsAndArrowsSectionProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="group"
-          aria-label="Alternar entre Textos e Setas"
+          aria-label={pick('Alternar entre Textos e Setas', 'Switch between Texts and Arrows')}
           className="inline-flex rounded border p-0.5 gap-0.5"
           style={{
             backgroundColor: 'var(--bg-elevated)',
@@ -65,7 +67,7 @@ export const TextsAndArrowsSection: React.FC<TextsAndArrowsSectionProps> = ({
             }}
           >
             <Type className="w-3.5 h-3.5" />
-            <span>Textos{texts.length > 0 ? ` (${texts.length})` : ''}</span>
+            <span>{pick('Textos', 'Texts')}{texts.length > 0 ? ` (${texts.length})` : ''}</span>
           </button>
           <button
             type="button"
@@ -78,7 +80,7 @@ export const TextsAndArrowsSection: React.FC<TextsAndArrowsSectionProps> = ({
             }}
           >
             <MoveUpRight className="w-3.5 h-3.5" />
-            <span>Setas{arrows.length > 0 ? ` (${arrows.length})` : ''}</span>
+            <span>{pick('Setas', 'Arrows')}{arrows.length > 0 ? ` (${arrows.length})` : ''}</span>
           </button>
         </div>
       </div>

@@ -305,6 +305,7 @@ export default function App() {
   );
 
   const [activeBlockTag, setActiveBlockTag] = useState('P');
+  const [activeBlockIndex, setActiveBlockIndex] = useState<number>(0);
   const [activeTextAlign, setActiveTextAlign] = useState<TextAlignMode>('left');
   const [activeFontSizePt, setActiveFontSizePt] = useState<number | null>(null);
   const [activeFontFamily, setActiveFontFamily] = useState<string | null>(null);
@@ -671,6 +672,7 @@ export default function App() {
 
   const handleSelectionContext = useCallback((ctx: SelectionContextPayload) => {
     setActiveBlockTag(ctx.activeBlockTag);
+    setActiveBlockIndex(ctx.activeBlockIndex);
     setActiveTextAlign(ctx.activeTextAlign);
     setActiveFontSizePt(ctx.activeFontSizePt);
     setActiveFontFamily(ctx.activeFontFamily);
@@ -2497,6 +2499,7 @@ export default function App() {
               setEquationModalState({ open: true, spec, editPos })
             }
             onEditChart={(spec, editPos) => setChartModalState({ open: true, spec, editPos })}
+            activeBlockIndex={activeBlockIndex}
             onCalculatedPageCount={setPagedSheetCount}
           />
         </div>

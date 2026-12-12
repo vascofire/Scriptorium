@@ -1711,8 +1711,10 @@ export interface VennFunctionAnalysis {
 export function analyzeVennFunctionRelation(
   rawDomain: string | undefined,
   rawCodomain: string | undefined,
-  pairs: VennFunctionPair[]
+  pairs: VennFunctionPair[],
+  locale: 'pt' | 'en' = 'pt'
 ): VennFunctionAnalysis {
+  const isEn = locale === 'en';
   const domain = parseSetElements(rawDomain);
   const codomain = parseSetElements(rawCodomain);
   const domSet = new Set(domain);
@@ -1745,27 +1747,41 @@ export function analyzeVennFunctionRelation(
     codomain.every((c) => (inMap.get(c)?.length || 0) >= 1);
   const isBijective = isInjective && isSurjective;
 
-  let classification = 'Relação entre conjuntos';
+  let classification = isEn ? 'Relation between sets' : 'Relação entre conjuntos';
   if (!isFunction) {
     const missing = domain.filter((d) => (outMap.get(d)?.length || 0) === 0);
     const multi = domain.filter((d) => (outMap.get(d)?.length || 0) > 1);
     if (multi.length > 0) {
-      classification = `Não é função (${multi[0]} tem ${outMap.get(multi[0])?.length} imagens)`;
+      classification = isEn
+        ? `Not a function (${multi[0]} has ${outMap.get(multi[0])?.length} images)`
+        : `Não é função (${multi[0]} tem ${outMap.get(multi[0])?.length} imagens)`;
     } else if (missing.length > 0) {
-      classification = `Não é função (${missing[0]} não tem imagem)`;
+      classification = isEn
+        ? `Not a function (${missing[0]} has no image)`
+        : `Não é função (${missing[0]} não tem imagem)`;
     } else {
-      classification = 'Não é função';
+      classification = isEn ? 'Not a function' : 'Não é função';
     }
   } else if (isBijective) {
-    classification = 'Função Bijetiva (injetiva e sobrejetiva)';
+    classification = isEn
+      ? 'Bijective Function (injective & surjective)'
+      : 'Função Bijetiva (injetiva e sobrejetiva)';
   } else if (isInjective) {
-    classification = 'Função Injetiva (não sobrejetiva)';
+    classification = isEn
+      ? 'Injective Function (not surjective)'
+      : 'Função Injetiva (não sobrejetiva)';
   } else if (isSurjective) {
-    classification = 'Função Sobrejetiva (não injetiva)';
+    classification = isEn
+      ? 'Surjective Function (not injective)'
+      : 'Função Sobrejetiva (não injetiva)';
   } else if (imageSet.length === 1 && domain.length > 1) {
-    classification = 'Função Constante (não injetiva)';
+    classification = isEn
+      ? 'Constant Function (not injective)'
+      : 'Função Constante (não injetiva)';
   } else {
-    classification = 'Função (não injetiva nem sobrejetiva)';
+    classification = isEn
+      ? 'Function (neither injective nor surjective)'
+      : 'Função (não injetiva nem sobrejetiva)';
   }
 
   return {

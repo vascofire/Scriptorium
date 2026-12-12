@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { BarChart3, Link2, RefreshCw, Table2, X } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import { extractDocumentIndices } from '../utils/academicEngine';
 
 interface CrossRefModalProps {
@@ -21,6 +22,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
   onInsertCrossRef,
   onSyncAllCrossRefs,
 }) => {
+  const { pick } = useUiLocale();
   const indices = useMemo(() => extractDocumentIndices(docHtml), [docHtml]);
   const hasAny = indices.figures.length > 0 || indices.tables.length > 0;
 
@@ -31,7 +33,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Inserir Referência Cruzada"
+      aria-label={pick('Inserir Referência Cruzada', 'Insert Cross-Reference')}
     >
       <div
         className="w-full max-w-lg rounded-xl border shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
@@ -48,13 +50,13 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
           <div className="flex items-center gap-2">
             <Link2 className="w-4 h-4 text-[var(--accent-ink)]" />
             <h2 className="font-editorial-display text-base font-semibold">
-              Inserir Referência Cruzada
+              {pick('Inserir Referência Cruzada', 'Insert Cross-Reference')}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar referências cruzadas"
+            aria-label={pick('Fechar referências cruzadas', 'Close cross-references')}
             className="p-1 rounded hover:bg-[var(--bg-surface)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -63,10 +65,17 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
 
         <div className="p-5 overflow-y-auto space-y-4 text-xs">
           <p className="text-[11px] text-[var(--text-muted)]">
-            Selecione uma figura ou tabela do documento para inserir uma remissão dinâmica (ex.:{' '}
-            <span className="font-semibold text-[var(--ok-ink)]">Figura 1</span> ou{' '}
-            <span className="font-semibold text-[var(--ok-ink)]">Tabela 1</span>). A numeração
-            atualiza-se automaticamente se a ordem mudar.
+            {pick(
+              'Selecione uma figura ou tabela do documento para inserir uma remissão dinâmica (ex.:',
+              'Select a figure or table in the document to insert a dynamic cross-reference (e.g.,'
+            )}{' '}
+            <span className="font-semibold text-[var(--ok-ink)]">{pick('Figura 1', 'Figure 1')}</span>{' '}
+            {pick('ou', 'or')}{' '}
+            <span className="font-semibold text-[var(--ok-ink)]">{pick('Tabela 1', 'Table 1')}</span>
+            {pick(
+              '). A numeração atualiza-se automaticamente se a ordem mudar.',
+              '). Numbering updates automatically if item order changes.'
+            )}
           </p>
 
           {!hasAny ? (
@@ -78,11 +87,16 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
               }}
             >
               <div className="font-semibold text-[var(--text-ink)]">
-                Nenhuma figura ou tabela encontrada no documento
+                {pick(
+                  'Nenhuma figura ou tabela encontrada no documento',
+                  'No figures or tables found in this document'
+                )}
               </div>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Insira primeiro uma figura gráfica (menu Ferramentas → Gráficos) ou uma tabela
-                (menu Ferramentas → Inserir tabela) para poder referenciá-la no texto.
+                {pick(
+                  'Insira primeiro uma figura gráfica (menu Ferramentas → Gráficos) ou uma tabela (menu Ferramentas → Inserir tabela) para poder referenciá-la no texto.',
+                  'Insert a chart figure (Tools → Charts) or a table (Tools → Insert table) first to cross-reference it here.'
+                )}
               </p>
             </div>
           ) : (
@@ -91,11 +105,11 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5 font-semibold text-[11px] text-[var(--text-subtle)] uppercase tracking-wide">
                     <BarChart3 className="w-3.5 h-3.5" />
-                    <span>Figuras ({indices.figures.length})</span>
+                    <span>{pick(`Figuras (${indices.figures.length})`, `Figures (${indices.figures.length})`)}</span>
                   </div>
                   <div className="space-y-1">
                     {indices.figures.map((fig) => {
-                      const label = `Figura ${fig.index}`;
+                      const label = pick(`Figura ${fig.index}`, `Figure ${fig.index}`);
                       return (
                         <button
                           key={`${fig.id}-${fig.index}`}
@@ -117,7 +131,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
                             </div>
                             {fig.source && (
                               <div className="text-[10.5px] text-[var(--text-subtle)] truncate">
-                                Fonte: {fig.source}
+                                {pick('Fonte:', 'Source:')} {fig.source}
                               </div>
                             )}
                           </div>
@@ -128,7 +142,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
                               color: 'var(--accent-ink)',
                             }}
                           >
-                            Inserir
+                            {pick('Inserir', 'Insert')}
                           </span>
                         </button>
                       );
@@ -141,11 +155,11 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5 font-semibold text-[11px] text-[var(--text-subtle)] uppercase tracking-wide">
                     <Table2 className="w-3.5 h-3.5" />
-                    <span>Tabelas ({indices.tables.length})</span>
+                    <span>{pick(`Tabelas (${indices.tables.length})`, `Tables (${indices.tables.length})`)}</span>
                   </div>
                   <div className="space-y-1">
                     {indices.tables.map((tbl) => {
-                      const label = `Tabela ${tbl.index}`;
+                      const label = pick(`Tabela ${tbl.index}`, `Table ${tbl.index}`);
                       return (
                         <button
                           key={`${tbl.id}-${tbl.index}`}
@@ -173,7 +187,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
                               color: 'var(--accent-ink)',
                             }}
                           >
-                            Inserir
+                            {pick('Inserir', 'Insert')}
                           </span>
                         </button>
                       );
@@ -197,7 +211,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
               style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
             >
               <RefreshCw className="w-3 h-3" />
-              <span>Atualizar referências</span>
+              <span>{pick('Atualizar referências', 'Refresh references')}</span>
             </button>
           ) : (
             <span />
@@ -208,7 +222,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
             className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
-            Fechar
+            {pick('Fechar', 'Close')}
           </button>
         </div>
       </div>

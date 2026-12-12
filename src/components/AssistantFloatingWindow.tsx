@@ -8,6 +8,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 
 interface WindowLayout {
   x: number;
@@ -70,9 +71,11 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
   open,
   onClose,
   onDockBack,
-  activeTabLabel = 'Planeador',
+  activeTabLabel,
   children,
 }) => {
+  const { pick } = useUiLocale();
+  const resolvedTabLabel = activeTabLabel ?? pick('Planeador', 'Planner');
   const [layout, setLayout] = useState<WindowLayout>(() => loadSavedLayout());
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -178,12 +181,12 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
         onClick={() => setLayout((prev) => ({ ...prev, isMinimized: false }))}
         role="button"
         tabIndex={0}
-        aria-label="Restaurar janela do Assistente"
-        title="Clique para restaurar a janela do Assistente independente"
+        aria-label={pick('Restaurar janela do Assistente', 'Restore Assistant window')}
+        title={pick('Clique para restaurar a janela do Assistente independente', 'Click to restore the standalone Assistant window')}
       >
         <Sparkles className="w-4 h-4 text-[var(--accent-ink)] animate-pulse" />
         <span className="text-xs font-semibold text-[var(--text-ink)]">
-          Assistente ({activeTabLabel})
+          {pick('Assistente', 'Assistant')} ({resolvedTabLabel})
         </span>
         <button
           type="button"
@@ -192,7 +195,7 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
             setLayout((prev) => ({ ...prev, isMinimized: false }));
           }}
           className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-surface)]"
-          title="Restaurar"
+          title={pick('Restaurar', 'Restore')}
         >
           <Maximize2 className="w-3.5 h-3.5" />
         </button>
@@ -203,7 +206,7 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
             onClose();
           }}
           className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--danger-ink)] hover:bg-[var(--bg-surface)]"
-          title="Fechar"
+          title={pick('Fechar', 'Close')}
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -237,7 +240,7 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
       className="flex flex-col rounded-xl overflow-hidden shadow-2xl border transition-shadow pointer-events-auto"
       style-extra="assistant-floating-window"
       role="dialog"
-      aria-label="Assistente Independente — Modo Planeador & Redação"
+      aria-label={pick('Assistente Independente — Modo Planeador & Redação', 'Standalone Assistant — Planner & Writing Mode')}
     >
       <div
         className="flex flex-col h-full w-full rounded-xl overflow-hidden"
@@ -267,7 +270,7 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
             <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
               <h2 className="text-xs font-bold text-[var(--text-ink)] truncate tracking-wide">
-                Assistente Independente — Planeador & Oficina de Redação
+                {pick('Assistente Independente — Planeador & Oficina de Redação', 'Standalone Assistant — Planner & Writing Studio')}
               </h2>
               <span
                 className="px-1.5 py-0.5 text-[10px] font-medium rounded-full shrink-0 max-sm:hidden"
@@ -276,7 +279,7 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
                   color: 'var(--accent-ink)',
                 }}
               >
-                Janela Própria
+                {pick('Janela Própria', 'Pop-out Window')}
               </span>
             </div>
           </div>
@@ -288,10 +291,10 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
               onClick={onDockBack}
               className="flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-surface)] cursor-pointer transition-colors"
               style={{ borderColor: 'var(--border-hairline)' }}
-              title="Fixar o Assistente de volta na barra lateral direita"
+              title={pick('Fixar o Assistente de volta na barra lateral direita', 'Dock the Assistant back into the right sidebar')}
             >
               <PanelRight className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Fixar na Lateral</span>
+              <span className="hidden sm:inline">{pick('Fixar na Lateral', 'Dock to Sidebar')}</span>
             </button>
 
             <div className="h-3.5 w-px mx-0.5" style={{ backgroundColor: 'var(--border-hairline)' }} />
@@ -300,8 +303,8 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
               type="button"
               onClick={() => setLayout((prev) => ({ ...prev, isMinimized: true }))}
               className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-surface)] cursor-pointer transition-colors"
-              title="Minimizar janela para o canto inferior"
-              aria-label="Minimizar janela"
+              title={pick('Minimizar janela para o canto inferior', 'Minimize window to bottom corner')}
+              aria-label={pick('Minimizar janela', 'Minimize window')}
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
@@ -312,10 +315,10 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
               className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-surface)] cursor-pointer transition-colors"
               title={
                 layout.isMaximized
-                  ? 'Restaurar tamanho da janela'
-                  : 'Maximizar janela (Espaço amplo para planear)'
+                  ? pick('Restaurar tamanho da janela', 'Restore window size')
+                  : pick('Maximizar janela (Espaço amplo para planear)', 'Maximize window (wide planning workspace)')
               }
-              aria-label={layout.isMaximized ? 'Restaurar janela' : 'Maximizar janela'}
+              aria-label={layout.isMaximized ? pick('Restaurar janela', 'Restore window') : pick('Maximizar janela', 'Maximize window')}
             >
               {layout.isMaximized ? (
                 <Minimize2 className="w-3.5 h-3.5" />
@@ -328,8 +331,8 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
               type="button"
               onClick={onClose}
               className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--danger-ink)] hover:bg-[var(--bg-surface)] cursor-pointer transition-colors"
-              title="Fechar janela do Assistente"
-              aria-label="Fechar janela"
+              title={pick('Fechar janela do Assistente', 'Close Assistant window')}
+              aria-label={pick('Fechar janela', 'Close window')}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -346,8 +349,8 @@ export const AssistantFloatingWindow: React.FC<AssistantFloatingWindowProps> = (
           <div
             onMouseDown={startResize}
             className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize flex items-center justify-center opacity-60 hover:opacity-100 z-10"
-            title="Arrastar para redimensionar a janela"
-            aria-label="Redimensionar janela"
+            title={pick('Arrastar para redimensionar a janela', 'Drag to resize window')}
+            aria-label={pick('Redimensionar janela', 'Resize window')}
           >
             <svg viewBox="0 0 10 10" className="w-2.5 h-2.5 text-[var(--text-subtle)] fill-current">
               <path d="M9 1 L1 9 M9 5 L5 9 M9 9 L9 9" stroke="currentColor" strokeWidth="1.2" />

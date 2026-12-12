@@ -67,6 +67,7 @@ import { ExportActionButtons } from './chart/ExportActionButtons';
 import { TextsAndArrowsSection } from './chart/TextsAndArrowsSection';
 import { EquationRibbon } from './equation/EquationRibbon';
 import { MathAstRenderer } from './equation/MathAstRenderer';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 
 interface EquationModalProps {
   open: boolean;
@@ -84,27 +85,27 @@ interface HistorySnapshot {
 const DEFAULT_EQUATION_LATEX = '\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i';
 
 const STRUCTURE_AUTOCOMPLETE = [
-  { cmd: '\\frac', label: 'a/b Fração' },
-  { cmd: '\\sqrt', label: '√x Raiz quadrada' },
-  { cmd: '\\nroot', label: 'ⁿ√x Raiz de índice n' },
-  { cmd: '\\sum', label: '∑ Somatório' },
-  { cmd: '\\int', label: '∫ Integral' },
-  { cmd: '\\iint', label: '∬ Integral dupla' },
-  { cmd: '\\iiint', label: '∭ Integral tripla' },
-  { cmd: '\\prod', label: '∏ Produtório' },
-  { cmd: '\\lim', label: 'lim Limite' },
-  { cmd: '\\matrix', label: '[M] Matriz 2×2' },
-  { cmd: '\\cases', label: '{ Sistema de equações' },
-  { cmd: '\\sistema', label: '{ Sistema (caderno)' },
-  { cmd: '\\aligned', label: 'Alinhamento multi-linha' },
-  { cmd: '\\quad', label: '⇥ Espaço largo (\\quad)' },
-  { cmd: '\\qquad', label: '⇥⇥ Espaço duplo (\\qquad)' },
-  { cmd: '\\vec', label: 'v⃗ Vetor' },
-  { cmd: '\\hat', label: 'x̂ Chapéu' },
-  { cmd: '\\bar', label: 'x̄ Barra / Média' },
-  { cmd: '\\mathbf', label: 'v Negrito (Vetor)' },
-  { cmd: '\\binom', label: 'Binómio (n k)' },
-  { cmd: '\\text', label: 'Texto normal' },
+  { cmd: '\\frac', pt: 'a/b Fração', en: 'a/b Fraction' },
+  { cmd: '\\sqrt', pt: '√x Raiz quadrada', en: '√x Square root' },
+  { cmd: '\\nroot', pt: 'ⁿ√x Raiz de índice n', en: 'ⁿ√x n-th root' },
+  { cmd: '\\sum', pt: '∑ Somatório', en: '∑ Summation' },
+  { cmd: '\\int', pt: '∫ Integral', en: '∫ Integral' },
+  { cmd: '\\iint', pt: '∬ Integral dupla', en: '∬ Double integral' },
+  { cmd: '\\iiint', pt: '∭ Integral tripla', en: '∭ Triple integral' },
+  { cmd: '\\prod', pt: '∏ Produtório', en: '∏ Product' },
+  { cmd: '\\lim', pt: 'lim Limite', en: 'lim Limit' },
+  { cmd: '\\matrix', pt: '[M] Matriz 2×2', en: '[M] 2×2 Matrix' },
+  { cmd: '\\cases', pt: '{ Sistema de equações', en: '{ System of equations' },
+  { cmd: '\\sistema', pt: '{ Sistema (caderno)', en: '{ System (notebook)' },
+  { cmd: '\\aligned', pt: 'Alinhamento multi-linha', en: 'Multi-line alignment' },
+  { cmd: '\\quad', pt: '⇥ Espaço largo (\\quad)', en: '⇥ Wide space (\\quad)' },
+  { cmd: '\\qquad', pt: '⇥⇥ Espaço duplo (\\qquad)', en: '⇥⇥ Double space (\\qquad)' },
+  { cmd: '\\vec', pt: 'v⃗ Vetor', en: 'v⃗ Vector' },
+  { cmd: '\\hat', pt: 'x̂ Chapéu', en: 'x̂ Hat' },
+  { cmd: '\\bar', pt: 'x̄ Barra / Média', en: 'x̄ Bar / Mean' },
+  { cmd: '\\mathbf', pt: 'v Negrito (Vetor)', en: 'v Bold (Vector)' },
+  { cmd: '\\binom', pt: 'Binómio (n k)', en: 'Binomial (n k)' },
+  { cmd: '\\text', pt: 'Texto normal', en: 'Plain text' },
 ];
 
 function getInitialCursorForAst(parsed: MathRow): AstCursor {
@@ -124,6 +125,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
   onClose,
   onInsert,
 }) => {
+  const { pick, isEn, uiLocale } = useUiLocale();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const initialLatex = initialSpec?.latex || DEFAULT_EQUATION_LATEX;
 
@@ -305,7 +307,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
 
   const matrixContext = useMemo(() => getActiveMatrixContext(ast, cursor), [ast, cursor]);
   const commandHint = useMemo(() => extractPrecedingCommandHint(ast, cursor), [ast, cursor]);
-  const breadcrumb = useMemo(() => getCursorBreadcrumb(ast, cursor), [ast, cursor]);
+  const breadcrumb = useMemo(() => getCursorBreadcrumb(ast, cursor, uiLocale), [ast, cursor, uiLocale]);
   const nextEmptyCursor = useMemo(() => findNextEmptySlotCursor(ast, cursor), [ast, cursor]);
   const hasSelection = !!(selection && selection.start !== selection.end);
 
@@ -315,7 +317,8 @@ export const EquationModal: React.FC<EquationModalProps> = ({
     const out: { cmd: string; preview: string; label: string }[] = [];
     for (const st of STRUCTURE_AUTOCOMPLETE) {
       if (st.cmd.toLowerCase().startsWith(q)) {
-        out.push({ cmd: st.cmd, preview: st.label.split(' ')[0], label: st.label });
+        const lbl = isEn ? st.en : st.pt;
+        out.push({ cmd: st.cmd, preview: lbl.split(' ')[0], label: lbl });
       }
     }
     for (const sym of MATH_SYMBOLS) {
@@ -326,11 +329,11 @@ export const EquationModal: React.FC<EquationModalProps> = ({
     for (const fn of KNOWN_FUNCTIONS) {
       const fCmd = `\\${fn}`;
       if (fCmd.toLowerCase().startsWith(q)) {
-        out.push({ cmd: fCmd, preview: fn, label: `Função ${fn}` });
+        out.push({ cmd: fCmd, preview: fn, label: isEn ? `Function ${fn}` : `Função ${fn}` });
       }
     }
     return out.slice(0, 6);
-  }, [commandHint]);
+  }, [commandHint, isEn]);
 
   if (!open) return null;
 
@@ -632,18 +635,18 @@ export const EquationModal: React.FC<EquationModalProps> = ({
   };
 
   const quickBarStructures: { label: string; title: string; spec: StructureInsertSpec }[] = [
-    { label: 'a/b', title: 'Fração empilhada (/)', spec: { kind: 'frac' } },
-    { label: 'xⁿ', title: 'Expoente (^)', spec: { kind: 'script', mode: 'sup' } },
-    { label: 'xₙ', title: 'Subscrito (_)', spec: { kind: 'script', mode: 'sub' } },
-    { label: '√x', title: 'Raiz quadrada', spec: { kind: 'sqrt', hasIndex: false } },
-    { label: '( )', title: 'Parênteses adaptáveis', spec: { kind: 'delim', pair: 'paren' } },
-    { label: '|x|', title: 'Valor absoluto', spec: { kind: 'delim', pair: 'abs' } },
-    { label: '{ Sis.', title: 'Sistema de 2 equações (caderno)', spec: { kind: 'matrix', env: 'cases', rows: 2, cols: 1 } },
-    { label: '∑', title: 'Somatório com limites', spec: { kind: 'nary', op: 'sum', withLimits: true } },
-    { label: '∫', title: 'Integral definida', spec: { kind: 'nary', op: 'int', withLimits: true } },
-    { label: '[M]', title: 'Matriz 2×2', spec: { kind: 'matrix', env: 'pmatrix', rows: 2, cols: 2 } },
-    { label: 'x̄', title: 'Média / Barra superior', spec: { kind: 'accent', accent: 'bar' } },
-    { label: '␣', title: 'Inserir espaço horizontal (Espaço)', spec: { kind: 'space', spaceKind: 'space' } },
+    { label: 'a/b', title: pick('Fração empilhada (/)', 'Stacked fraction (/)'), spec: { kind: 'frac' } },
+    { label: 'xⁿ', title: pick('Expoente (^)', 'Superscript (^)'), spec: { kind: 'script', mode: 'sup' } },
+    { label: 'xₙ', title: pick('Subscrito (_)', 'Subscript (_)'), spec: { kind: 'script', mode: 'sub' } },
+    { label: '√x', title: pick('Raiz quadrada', 'Square root'), spec: { kind: 'sqrt', hasIndex: false } },
+    { label: '( )', title: pick('Parênteses adaptáveis', 'Adaptive parentheses'), spec: { kind: 'delim', pair: 'paren' } },
+    { label: '|x|', title: pick('Valor absoluto', 'Absolute value'), spec: { kind: 'delim', pair: 'abs' } },
+    { label: pick('{ Sis.', '{ Sys.'), title: pick('Sistema de 2 equações (caderno)', '2-equation system (notebook)'), spec: { kind: 'matrix', env: 'cases', rows: 2, cols: 1 } },
+    { label: '∑', title: pick('Somatório com limites', 'Summation with limits'), spec: { kind: 'nary', op: 'sum', withLimits: true } },
+    { label: '∫', title: pick('Integral definida', 'Definite integral'), spec: { kind: 'nary', op: 'int', withLimits: true } },
+    { label: '[M]', title: pick('Matriz 2×2', '2×2 Matrix'), spec: { kind: 'matrix', env: 'pmatrix', rows: 2, cols: 2 } },
+    { label: 'x̄', title: pick('Média / Barra superior', 'Mean / Overbar'), spec: { kind: 'accent', accent: 'bar' } },
+    { label: '␣', title: pick('Inserir espaço horizontal (Espaço)', 'Insert horizontal space (Space)'), spec: { kind: 'space', spaceKind: 'space' } },
   ];
 
   return (
@@ -651,7 +654,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Editor Visual de Equações"
+      aria-label={pick('Editor Visual de Equações', 'Visual Equation Editor')}
     >
       <div
         className="w-full max-w-5xl rounded-xl border shadow-2xl overflow-hidden flex flex-col max-h-[95vh]"
@@ -672,7 +675,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <Sigma className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
             <h2 className="font-editorial-display text-sm sm:text-base font-semibold truncate">
-              Editor Visual de Equações
+              {pick('Editor Visual de Equações', 'Visual Equation Editor')}
             </h2>
           </div>
 
@@ -688,13 +691,13 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             >
               {ommlStatus.supported && !hasAnnotations && <Check className="w-3 h-3" />}
               {ommlStatus.supported && !hasAnnotations
-                ? 'OMML nativo editável no Word (.DOCX)'
-                : 'Imagem vetorial/PNG no Word (.DOCX)'}
+                ? pick('OMML nativo editável no Word (.DOCX)', 'Native editable OMML in Word (.DOCX)')
+                : pick('Imagem vetorial/PNG no Word (.DOCX)', 'Vector/PNG image in Word (.DOCX)')}
             </span>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fechar editor de equações"
+              aria-label={pick('Fechar editor de equações', 'Close equation editor')}
               className="p-1 rounded hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
@@ -721,8 +724,8 @@ export const EquationModal: React.FC<EquationModalProps> = ({
           <div className="space-y-2">
             {/* Slot Breadcrumb & Click-Friendly Navigation Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <nav aria-label="Localização na equação" className="flex items-center flex-wrap gap-1 min-w-0">
-                <span className="text-[var(--text-subtle)] mr-0.5">Posição:</span>
+              <nav aria-label={pick('Localização na equação', 'Location in equation')} className="flex items-center flex-wrap gap-1 min-w-0">
+                <span className="text-[var(--text-subtle)] mr-0.5">{pick('Posição:', 'Position:')}</span>
                 {breadcrumb.map((item, idx) => {
                   const isLast = idx === breadcrumb.length - 1;
                   return (
@@ -752,7 +755,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  title="Ir para o espaço anterior (Shift+Tab)"
+                  title={pick('Ir para o espaço anterior (Shift+Tab)', 'Go to previous slot (Shift+Tab)')}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     setSelection(null);
@@ -766,11 +769,11 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   }}
                 >
                   <ArrowLeft className="w-3 h-3" />
-                  <span>Anterior</span>
+                  <span>{pick('Anterior', 'Previous')}</span>
                 </button>
                 <button
                   type="button"
-                  title="Avançar para o próximo espaço (Tab)"
+                  title={pick('Avançar para o próximo espaço (Tab)', 'Move to next slot (Tab)')}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     setSelection(null);
@@ -783,13 +786,13 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     borderColor: 'var(--border-hairline)',
                   }}
                 >
-                  <span>Seguinte</span>
+                  <span>{pick('Seguinte', 'Next')}</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
                 {nextEmptyCursor && (
                   <button
                     type="button"
-                    title="Saltar diretamente para o próximo quadrado vazio"
+                    title={pick('Saltar diretamente para o próximo quadrado vazio', 'Jump directly to next empty slot')}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       setSelection(null);
@@ -804,13 +807,13 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     }}
                   >
                     <SquareDashed className="w-3 h-3" />
-                    <span>Próx. vazio</span>
+                    <span>{pick('Próx. vazio', 'Next empty')}</span>
                   </button>
                 )}
                 {cursor.path.length > 0 && (
                   <button
                     type="button"
-                    title="Sair da estrutura atual para continuar a fórmula (Enter)"
+                    title={pick('Sair da estrutura atual para continuar a fórmula (Enter)', 'Exit current structure to continue formula (Enter)')}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       setSelection(null);
@@ -824,7 +827,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     }}
                   >
                     <CornerUpRight className="w-3 h-3" />
-                    <span>Sair</span>
+                    <span>{pick('Sair', 'Exit')}</span>
                   </button>
                 )}
               </div>
@@ -857,7 +860,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 onPaste={handleCanvasPaste}
                 onFocus={() => setCanvasFocused(true)}
                 onBlur={() => setCanvasFocused(false)}
-                aria-label="Campo de digitação visual da equação"
+                aria-label={pick('Campo de digitação visual da equação', 'Visual equation typing field')}
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="off"
@@ -906,7 +909,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5">
                 <span className="text-[11px] font-medium text-[var(--text-subtle)] shrink-0 mr-1">
-                  Blocos rápidos:
+                  {pick('Blocos rápidos:', 'Quick blocks:')}
                 </span>
                 {quickBarStructures.map((qb) => (
                   <button
@@ -928,12 +931,12 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               </div>
 
               <span className="text-[11px] text-[var(--text-subtle)]">
-                Atalhos: <code className="font-mono">/</code> fração ·{' '}
-                <code className="font-mono">^</code> expoente ·{' '}
-                <code className="font-mono">_</code> índice ·{' '}
-                <code className="font-mono">Espaço</code> espaço ·{' '}
-                <code className="font-mono">Enter</code> nova equação ·{' '}
-                <code className="font-mono">Shift+Enter</code> sair
+                {pick('Atalhos:', 'Shortcuts:')} <code className="font-mono">/</code> {pick('fração', 'fraction')} ·{' '}
+                <code className="font-mono">^</code> {pick('expoente', 'exponent')} ·{' '}
+                <code className="font-mono">_</code> {pick('índice', 'subscript')} ·{' '}
+                <code className="font-mono">{pick('Espaço', 'Space')}</code> {pick('espaço', 'space')} ·{' '}
+                <code className="font-mono">Enter</code> {pick('nova equação', 'new equation')} ·{' '}
+                <code className="font-mono">Shift+Enter</code> {pick('sair', 'exit')}
               </span>
             </div>
 
@@ -947,7 +950,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 }}
               >
                 <span className="font-semibold text-[var(--accent-ink)] mr-1">
-                  Envolver seleção:
+                  {pick('Envolver seleção:', 'Wrap selection:')}
                 </span>
                 <button
                   type="button"
@@ -955,7 +958,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   onClick={() => handleInsertStructure({ kind: 'frac' })}
                   className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
                 >
-                  Fração (a/b)
+                  {pick('Fração (a/b)', 'Fraction (a/b)')}
                 </button>
                 <button
                   type="button"
@@ -963,7 +966,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   onClick={() => handleInsertStructure({ kind: 'delim', pair: 'paren' })}
                   className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
                 >
-                  Parênteses ( )
+                  {pick('Parênteses ( )', 'Parentheses ( )')}
                 </button>
                 <button
                   type="button"
@@ -971,7 +974,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   onClick={() => handleInsertStructure({ kind: 'sqrt', hasIndex: false })}
                   className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
                 >
-                  Raiz √
+                  {pick('Raiz √', 'Root √')}
                 </button>
                 <button
                   type="button"
@@ -979,7 +982,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   onClick={() => handleInsertStructure({ kind: 'script', mode: 'sup' })}
                   className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
                 >
-                  Base de expoente
+                  {pick('Base de expoente', 'Exponent base')}
                 </button>
                 <button
                   type="button"
@@ -987,7 +990,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   onClick={() => handleInsertStructure({ kind: 'accent', accent: 'mathbf' })}
                   className="px-2 py-0.5 rounded border bg-white text-slate-900 border-slate-200 hover:border-blue-500 cursor-pointer"
                 >
-                  Negrito Vetor
+                  {pick('Negrito Vetor', 'Bold Vector')}
                 </button>
               </div>
             )}
@@ -1002,7 +1005,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 }}
               >
                 <span className="text-[var(--text-subtle)] font-medium mr-1">
-                  Completar comando (<kbd className="font-mono">Espaço</kbd> ou <kbd className="font-mono">Tab</kbd>):
+                  {pick('Completar comando', 'Complete command')} (<kbd className="font-mono">{pick('Espaço', 'Space')}</kbd> {pick('ou', 'or')} <kbd className="font-mono">Tab</kbd>):
                 </span>
                 {matchingHints.map((h) => (
                   <button
@@ -1035,18 +1038,18 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 <span className="font-semibold text-[var(--accent-ink)]">
                   {matrixContext.env === 'cases'
                     ? matrixContext.colCount === 1
-                      ? 'Sistema de Equações'
-                      : 'Sistema por Partes'
+                      ? pick('Sistema de Equações', 'System of Equations')
+                      : pick('Sistema por Partes', 'Piecewise System')
                     : matrixContext.env === 'aligned'
-                    ? 'Alinhamento'
-                    : 'Matriz'}{' '}
+                    ? pick('Alinhamento', 'Alignment')
+                    : pick('Matriz', 'Matrix')}{' '}
                   ({matrixContext.rowCount}×{matrixContext.colCount}) · L{matrixContext.activeRow + 1}
                   {matrixContext.colCount > 1 ? `C${matrixContext.activeCol + 1}` : ''}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    aria-label="Adicionar linha à matriz"
+                    aria-label={pick('Adicionar linha à matriz', 'Add row to matrix')}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       const res = mutateActiveMatrix(ast, cursor, matrixContext, 'add-row');
@@ -1057,11 +1060,11 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   >
                     <Rows className="w-3 h-3" />
                     <Plus className="w-3 h-3" />{' '}
-                    {matrixContext.env === 'cases' ? 'Equação' : 'Linha'}
+                    {matrixContext.env === 'cases' ? pick('Equação', 'Equation') : pick('Linha', 'Row')}
                   </button>
                   <button
                     type="button"
-                    aria-label="Remover linha da matriz"
+                    aria-label={pick('Remover linha da matriz', 'Remove row from matrix')}
                     disabled={matrixContext.rowCount <= 1}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
@@ -1072,15 +1075,15 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer bg-white text-slate-900 border-slate-200 disabled:opacity-40"
                   >
                     <Minus className="w-3 h-3" />{' '}
-                    {matrixContext.env === 'cases' ? 'Equação' : 'Linha'}
+                    {matrixContext.env === 'cases' ? pick('Equação', 'Equation') : pick('Linha', 'Row')}
                   </button>
                   {matrixContext.env === 'cases' || matrixContext.env === 'aligned' ? (
                     <button
                       type="button"
                       aria-label={
                         matrixContext.colCount === 1
-                          ? 'Adicionar coluna de condição'
-                          : 'Voltar a 1 coluna (sistema de caderno)'
+                          ? pick('Adicionar coluna de condição', 'Add condition column')
+                          : pick('Voltar a 1 coluna (sistema de caderno)', 'Return to 1 column (notebook system)')
                       }
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
@@ -1096,13 +1099,15 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                       className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer bg-white text-slate-900 border-slate-200 hover:border-blue-500"
                     >
                       <Columns className="w-3 h-3" />
-                      {matrixContext.colCount === 1 ? '+ Condição (2 col.)' : '1 Coluna (Caderno)'}
+                      {matrixContext.colCount === 1
+                        ? pick('+ Condição (2 col.)', '+ Condition (2 cols)')
+                        : pick('1 Coluna (Caderno)', '1 Column (Notebook)')}
                     </button>
                   ) : (
                     <>
                       <button
                         type="button"
-                        aria-label="Adicionar coluna à matriz"
+                        aria-label={pick('Adicionar coluna à matriz', 'Add column to matrix')}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
                           const res = mutateActiveMatrix(ast, cursor, matrixContext, 'add-col');
@@ -1112,11 +1117,11 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                         className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer bg-white text-slate-900 border-slate-200 hover:border-blue-500"
                       >
                         <Columns className="w-3 h-3" />
-                        <Plus className="w-3 h-3" /> Coluna
+                        <Plus className="w-3 h-3" /> {pick('Coluna', 'Column')}
                       </button>
                       <button
                         type="button"
-                        aria-label="Remover coluna da matriz"
+                        aria-label={pick('Remover coluna da matriz', 'Remove column from matrix')}
                         disabled={matrixContext.colCount <= 1}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
@@ -1126,13 +1131,13 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                         }}
                         className="px-2 py-1 rounded border flex items-center gap-1 cursor-pointer bg-white text-slate-900 border-slate-200 disabled:opacity-40"
                       >
-                        <Minus className="w-3 h-3" /> Coluna
+                        <Minus className="w-3 h-3" /> {pick('Coluna', 'Column')}
                       </button>
                     </>
                   )}
                   <select
                     value={matrixContext.env}
-                    aria-label="Alterar delimitador da matriz"
+                    aria-label={pick('Alterar delimitador da matriz', 'Change matrix delimiter')}
                     onChange={(e) => {
                       const res = mutateActiveMatrix(ast, cursor, matrixContext, {
                         env: e.target.value as MatrixEnvKind,
@@ -1142,13 +1147,13 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     }}
                     className="px-2 py-1 rounded border bg-white text-slate-900 border-slate-200"
                   >
-                    <option value="cases">{'{ Sistema'}</option>
-                    <option value="aligned">Alinhamento</option>
+                    <option value="cases">{pick('{ Sistema', '{ System')}</option>
+                    <option value="aligned">{pick('Alinhamento', 'Aligned')}</option>
                     <option value="pmatrix">( )</option>
                     <option value="bmatrix">[ ]</option>
                     <option value="vmatrix">| |</option>
                     <option value="Bmatrix">{'{ }'}</option>
-                    <option value="matrix">Sem borda</option>
+                    <option value="matrix">{pick('Sem borda', 'No border')}</option>
                   </select>
                 </div>
               </div>
@@ -1167,10 +1172,10 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <label className="font-semibold text-xs" htmlFor="equation-raw-latex">
-                  Tradução LaTeX
+                  {pick('Tradução LaTeX', 'LaTeX Translation')}
                 </label>
                 <span className="text-[11px] text-[var(--text-subtle)]">
-                  (sincronizada em tempo real nos dois sentidos)
+                  {pick('(sincronizada em tempo real nos dois sentidos)', '(synced live in both directions)')}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -1178,7 +1183,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   <span className="text-[11px] text-[var(--danger-ink)]">{rendered.error}</span>
                 ) : (
                   <span className="text-[11px] font-medium" style={{ color: 'var(--ok-ink, #047857)' }}>
-                    Sintaxe válida
+                    {pick('Sintaxe válida', 'Valid syntax')}
                   </span>
                 )}
                 <button
@@ -1192,7 +1197,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   }}
                 >
                   {copiedLatex ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                  <span>{copiedLatex ? 'Copiado' : 'Copiar LaTeX'}</span>
+                  <span>{copiedLatex ? pick('Copiado', 'Copied') : pick('Copiar LaTeX', 'Copy LaTeX')}</span>
                 </button>
                 <button
                   type="button"
@@ -1206,7 +1211,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   }}
                 >
                   <Eye className="w-3 h-3" />
-                  <span>{showMathJaxPreview ? 'Ocultar SVG' : 'Pré-visualizar SVG'}</span>
+                  <span>{showMathJaxPreview ? pick('Ocultar SVG', 'Hide SVG') : pick('Pré-visualizar SVG', 'Preview SVG')}</span>
                 </button>
               </div>
             </div>
@@ -1216,7 +1221,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               rows={2}
               value={effectiveLatex}
               onChange={(e) => handleRawLatexChange(e.target.value)}
-              placeholder="Escreva ou cole código LaTeX diretamente aqui..."
+              placeholder={pick('Escreva ou cole código LaTeX diretamente aqui...', 'Type or paste LaTeX code directly here...')}
               className="w-full p-2 rounded border font-code text-xs leading-relaxed"
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -1227,7 +1232,9 @@ export const EquationModal: React.FC<EquationModalProps> = ({
 
             {showMathJaxPreview && (
               <div className="flex items-center gap-3 pt-1">
-                <span className="text-[11px] text-[var(--text-subtle)] shrink-0">Saída tipográfica (MathJax):</span>
+                <span className="text-[11px] text-[var(--text-subtle)] shrink-0">
+                  {pick('Saída tipográfica (MathJax):', 'Typeset output (MathJax):')}
+                </span>
                 <div
                   className="flex-1 px-3 py-2 rounded border bg-white flex justify-center overflow-x-auto"
                   style={{ borderColor: 'var(--border-hairline)' }}
@@ -1257,7 +1264,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <MoveUpRight className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
                 <span className="font-semibold text-xs text-[var(--text-ink)] whitespace-nowrap">
-                  Textos e Setas
+                  {pick('Textos e Setas', 'Texts & Arrows')}
                 </span>
                 {(customTexts.length > 0 || customArrows.length > 0) && (
                   <span
@@ -1271,11 +1278,11 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   </span>
                 )}
                 <span className="text-[11px] text-[var(--text-subtle)] truncate hidden sm:inline">
-                  Indicações visuais, textos livres e setas retas/curvas
+                  {pick('Indicações visuais, textos livres e setas retas/curvas', 'Visual callouts, free text, and straight/curved arrows')}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent-ink)] font-medium shrink-0">
-                <span>{textsSectionOpen ? 'Recolher' : 'Abrir'}</span>
+                <span>{textsSectionOpen ? pick('Recolher', 'Collapse') : pick('Abrir', 'Open')}</span>
                 {textsSectionOpen ? (
                   <ChevronUp className="w-3.5 h-3.5" />
                 ) : (
@@ -1321,10 +1328,10 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
                     <div className="flex items-center justify-between gap-2 mb-2 text-[11px] text-slate-600">
                       <span className="font-semibold text-slate-800">
-                        Pré-visualização anotada da equação
+                        {pick('Pré-visualização anotada da equação', 'Annotated equation preview')}
                       </span>
                       <span>
-                        Arraste textos e setas diretamente sobre a folha
+                        {pick('Arraste textos e setas diretamente sobre a folha', 'Drag texts and arrows directly onto the sheet')}
                       </span>
                     </div>
                     <div
@@ -1334,7 +1341,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     >
                       <img
                         src={compositePreview.dataUrl}
-                        alt={effectiveLatex || 'Equação anotada'}
+                        alt={effectiveLatex || pick('Equação anotada', 'Annotated equation')}
                         data-testid="equation-annotated-preview-img"
                         draggable={false}
                         className="w-full h-auto block pointer-events-none"
@@ -1421,7 +1428,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                                 onPointerCancel={() => {
                                   eqDragRef.current = null;
                                 }}
-                                title="Arraste para mover a seta na equação"
+                                title={pick('Arraste para mover a seta na equação', 'Drag to move arrow on equation')}
                                 style={{
                                   left: `${leftPct}%`,
                                   top: `${topPct}%`,
@@ -1439,7 +1446,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                                 {isSel && arrowAppearance.showPoint && (
                                   <div
                                     data-testid="eq-canvas-arrow-rotate-handle"
-                                    title="Arraste para rodar a seta"
+                                    title={pick('Arraste para rodar a seta', 'Drag to rotate arrow')}
                                     onPointerDown={(e) => {
                                       if (e.button !== 0) return;
                                       e.stopPropagation();
@@ -1582,7 +1589,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                                 onPointerCancel={() => {
                                   eqDragRef.current = null;
                                 }}
-                                title="Arraste para mover o texto na equação"
+                                title={pick('Arraste para mover o texto na equação', 'Drag to move text on equation')}
                                 style={{
                                   left: `${leftPct}%`,
                                   top: `${topPct}%`,
@@ -1599,7 +1606,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                                 {isSel && textAppearance.showPoint && (
                                   <div
                                     data-testid="eq-canvas-rotate-handle"
-                                    title="Arraste para rodar o texto"
+                                    title={pick('Arraste para rodar o texto', 'Drag to rotate text')}
                                     onPointerDown={(e) => {
                                       if (e.button !== 0) return;
                                       e.stopPropagation();
@@ -1678,7 +1685,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
             <div className="sm:col-span-4">
               <label className="block font-medium mb-1" htmlFor="equation-display-mode">
-                Modo de Exibição
+                {pick('Modo de Exibição', 'Display Mode')}
               </label>
               <select
                 id="equation-display-mode"
@@ -1691,19 +1698,19 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   color: 'var(--text-ink)',
                 }}
               >
-                <option value="block">Bloco Centrado (Display)</option>
-                <option value="inline">Em Linha no Parágrafo (Inline)</option>
+                <option value="block">{pick('Bloco Centrado (Display)', 'Centered Block (Display)')}</option>
+                <option value="inline">{pick('Em Linha no Parágrafo (Inline)', 'Inline in Paragraph')}</option>
               </select>
             </div>
 
             <div className="sm:col-span-5">
               <label className="block font-medium mb-1" htmlFor="equation-fraction-size">
-                Tamanho das frações (numerador e denominador)
+                {pick('Tamanho das frações (numerador e denominador)', 'Fraction size (numerator and denominator)')}
               </label>
               <div
                 id="equation-fraction-size"
                 role="group"
-                aria-label="Tamanho das frações"
+                aria-label={pick('Tamanho das frações', 'Fraction size')}
                 className="grid grid-cols-2 rounded border p-0.5 gap-0.5"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
@@ -1725,7 +1732,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     color: fractionSize === 'reduced' ? '#FFFFFF' : 'var(--text-ink)',
                   }}
                 >
-                  Tamanho reduzido
+                  {pick('Tamanho reduzido', 'Reduced size')}
                 </button>
                 <button
                   type="button"
@@ -1742,7 +1749,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     color: fractionSize === 'normal' ? '#FFFFFF' : 'var(--text-ink)',
                   }}
                 >
-                  Igual ao número solto
+                  {pick('Igual ao número solto', 'Same as body numbers')}
                 </button>
               </div>
             </div>
@@ -1751,7 +1758,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               {displayMode && (
                 <>
                   <label className="block font-medium mb-1" htmlFor="equation-number-label">
-                    Numeração (opcional)
+                    {pick('Numeração (opcional)', 'Numbering (optional)')}
                   </label>
                   <input
                     id="equation-number-label"
@@ -1781,7 +1788,9 @@ export const EquationModal: React.FC<EquationModalProps> = ({
           }}
         >
           <span className="text-[11px] text-[var(--text-subtle)] hidden lg:inline">
-            Dica: prima <kbd className="font-mono px-1 py-0.5 rounded border border-[var(--border-hairline)]">Ctrl+Enter</kbd> para inserir rapidamente
+            {pick('Dica: prima', 'Tip: press')}{' '}
+            <kbd className="font-mono px-1 py-0.5 rounded border border-[var(--border-hairline)]">Ctrl+Enter</kbd>{' '}
+            {pick('para inserir rapidamente', 'to insert quickly')}
           </span>
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             <ExportActionButtons
@@ -1799,7 +1808,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
-              Cancelar
+              {pick('Cancelar', 'Cancel')}
             </button>
             <button
               type="button"
@@ -1807,7 +1816,9 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: 'var(--accent-ink)' }}
             >
-              {initialSpec ? 'Atualizar Equação' : 'Inserir Equação no Texto'}
+              {initialSpec
+                ? pick('Atualizar Equação', 'Update Equation')
+                : pick('Inserir Equação no Texto', 'Insert Equation in Text')}
             </button>
           </div>
         </div>

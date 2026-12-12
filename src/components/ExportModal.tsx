@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import JSZip from 'jszip';
 import { CheckCircle2, FileArchive, FileCode2, FileDown, FileText, Printer, X } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import type { InstitutionProfile, ProjectConfig, ProjectWorkspace } from '../types/editor';
 import {
   downloadDocxBytes,
@@ -41,6 +42,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onClose,
   onExportSuccess,
 }) => {
+  const { pick } = useUiLocale();
   const [engine, setEngine] = useState<DocxEngineMode>('auto');
   const [compileAllSections, setCompileAllSections] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -73,7 +75,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       a.download = filename.replace(/\.tex$/i, '-latex.zip');
       a.click();
       URL.revokeObjectURL(url);
-      onExportSuccess(`Pacote LaTeX gerado (${filename} + referencias.bib)`);
+      onExportSuccess(
+        pick(
+          `Pacote LaTeX gerado (${filename} + referencias.bib)`,
+          `LaTeX bundle generated (${filename} + referencias.bib)`
+        )
+      );
       onClose();
     } finally {
       setExporting(false);
@@ -105,7 +112,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         engine,
       });
       downloadDocxBytes(res.bytes, res.filename);
-      onExportSuccess(`DOCX gerado (${res.note || res.engineUsed}): ${res.filename}`);
+      onExportSuccess(
+        pick(
+          `DOCX gerado (${res.note || res.engineUsed}): ${res.filename}`,
+          `DOCX generated (${res.note || res.engineUsed}): ${res.filename}`
+        )
+      );
       onClose();
     } finally {
       setExporting(false);
@@ -117,7 +129,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Exportar Documento Formatado (DOCX)"
+      aria-label={pick('Exportar Documento Formatado (DOCX)', 'Export Formatted Document (DOCX)')}
     >
       <div
         className="w-full max-w-2xl rounded-xl border shadow-2xl overflow-hidden flex flex-col"
@@ -134,13 +146,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <div className="flex items-center gap-2">
             <FileDown className="w-4 h-4 text-[var(--accent-ink)]" />
             <h2 className="font-editorial-display text-base font-semibold">
-              Exportar Documento Word (.DOCX)
+              {pick('Exportar Documento Word (.DOCX)', 'Export Word Document (.DOCX)')}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar exportação"
+            aria-label={pick('Fechar exportação', 'Close export')}
             className="p-1 rounded hover:bg-[var(--bg-surface)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -155,10 +167,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           >
             <div className="font-semibold text-sm">{profile.name}</div>
             <div className="text-[var(--text-muted)]">
-              Papel {profile.page.size} · Margens {profile.page.marginTopCm}/{profile.page.marginLeftCm}/{profile.page.marginBottomCm}/{profile.page.marginRightCm} cm · {profile.typography.fontFamily} {profile.typography.fontSizePt}pt · Entrelinha {profile.typography.lineSpacing}
+              {pick('Papel', 'Paper')} {profile.page.size} · {pick('Margens', 'Margins')} {profile.page.marginTopCm}/{profile.page.marginLeftCm}/{profile.page.marginBottomCm}/{profile.page.marginRightCm} cm · {profile.typography.fontFamily} {profile.typography.fontSizePt}pt · {pick('Entrelinha', 'Line spacing')} {profile.typography.lineSpacing}
             </div>
             <div className="text-[var(--text-muted)]">
-              Paginação: {profile.pagination.numberPosition} · Pré-textuais: {profile.pagination.preTextualNumbering} · Capa {profile.cover.enabled ? 'ativada (com insígnias configuradas)' : 'desativada'}
+              {pick('Paginação:', 'Pagination:')} {profile.pagination.numberPosition} · {pick('Pré-textuais:', 'Front matter:')} {profile.pagination.preTextualNumbering} · {pick('Capa', 'Cover')} {profile.cover.enabled ? pick('ativada (com insígnias configuradas)', 'enabled (with configured insignias)') : pick('desativada', 'disabled')}
             </div>
           </div>
 
@@ -178,10 +190,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               />
               <div>
                 <div className="font-semibold text-[var(--accent-ink)]">
-                  Compilar projeto completo ({activeWorkspace.sections.length} secções)
+                  {pick(
+                    `Compilar projeto completo (${activeWorkspace.sections.length} secções)`,
+                    `Compile full project (${activeWorkspace.sections.length} sections)`
+                  )}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)]">
-                  Une todas as secções ordenadas de “{activeWorkspace.name}” num único manuscrito .DOCX.
+                  {pick(
+                    `Une todas as secções ordenadas de “${activeWorkspace.name}” num único manuscrito .DOCX.`,
+                    `Merges all ordered sections of “${activeWorkspace.name}” into a single .DOCX manuscript.`
+                  )}
                 </div>
               </div>
             </label>
@@ -189,7 +207,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {/* Seletor de motor (100% offline, no navegador) */}
           <div className="space-y-2">
-            <div className="font-semibold">Motor de geração DOCX (offline)</div>
+            <div className="font-semibold">
+              {pick('Motor de geração DOCX (offline)', 'DOCX generation engine (offline)')}
+            </div>
 
             <label
               className="flex items-start gap-2.5 p-2.5 rounded border cursor-pointer"
@@ -206,9 +226,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 className="mt-0.5"
               />
               <div>
-                <div className="font-medium">Automático (Recomendado)</div>
+                <div className="font-medium">{pick('Automático (Recomendado)', 'Automatic (Recommended)')}</div>
                 <div className="text-[11px] text-[var(--text-muted)]">
-                  Gera o DOCX diretamente no navegador, sem rede nem servidor: usa o modelo .docx do perfil quando existir e o construtor OpenXML nos restantes casos.
+                  {pick(
+                    'Gera o DOCX diretamente no navegador, sem rede nem servidor: usa o modelo .docx do perfil quando existir e o construtor OpenXML nos restantes casos.',
+                    'Builds the DOCX directly in the browser without network or server: uses the profile .docx template when present and the OpenXML AST builder otherwise.'
+                  )}
                 </div>
               </div>
             </label>
@@ -228,9 +251,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 className="mt-0.5"
               />
               <div>
-                <div className="font-medium">Opção TS 1 · OpenXML AST Builder (Offline no Navegador)</div>
+                <div className="font-medium">
+                  {pick('Opção TS 1 · OpenXML AST Builder (Offline no Navegador)', 'Option TS 1 · OpenXML AST Builder (Browser Offline)')}
+                </div>
                 <div className="text-[11px] text-[var(--text-muted)]">
-                  Constrói secções separadas (Capa/Insígnias, Pré-textuais com Sumário/Resumo, Corpo numerado, Equações/Gráficos em PNG e Referências com recuo deslocado).
+                  {pick(
+                    'Constrói secções separadas (Capa/Insígnias, Pré-textuais com Sumário/Resumo, Corpo numerado, Equações/Gráficos em PNG e Referências com recuo deslocado).',
+                    'Builds separate sections (Cover/Insignias, Front Matter with TOC/Abstract, numbered Body, PNG Equations/Charts, and hanging-indent References).'
+                  )}
                 </div>
               </div>
             </label>
@@ -250,9 +278,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 className="mt-0.5"
               />
               <div>
-                <div className="font-medium">Opção TS 2 · Template OOXML Patcher (JSZip)</div>
+                <div className="font-medium">
+                  {pick('Opção TS 2 · Template OOXML Patcher (JSZip)', 'Option TS 2 · OOXML Template Patcher (JSZip)')}
+                </div>
                 <div className="text-[11px] text-[var(--text-muted)]">
-                  Injeta texto e variáveis no seu template institucional .docx (ou gera pacote OOXML enriquecido com propriedades do perfil).
+                  {pick(
+                    'Injeta texto e variáveis no seu template institucional .docx (ou gera pacote OOXML enriquecido com propriedades do perfil).',
+                    'Injects content and placeholders into your institutional .docx template (or produces an OOXML package enriched with profile properties).'
+                  )}
                 </div>
               </div>
             </label>
@@ -261,7 +294,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <div className="flex items-center gap-2 text-[11px] text-[var(--text-subtle)]">
             <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0" />
             <span>
-              Exportação direta para Word (.DOCX), LaTeX (abnTeX2 / article + .bib), Projeto .ZIP e Impressão/PDF.
+              {pick(
+                'Exportação direta para Word (.DOCX), LaTeX (abnTeX2 / article + .bib), Projeto .ZIP e Impressão/PDF.',
+                'Direct export to Word (.DOCX), LaTeX (abnTeX2 / article + .bib), Project .ZIP, and Print/PDF.'
+              )}
             </span>
           </div>
         </div>
@@ -272,7 +308,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-[var(--text-subtle)] flex items-center gap-1">
-              <FileText className="w-3.5 h-3.5" /> {citations.length} referência(s) na biblioteca
+              <FileText className="w-3.5 h-3.5" />{' '}
+              {pick(`${citations.length} referência(s) na biblioteca`, `${citations.length} reference(s) in library`)}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {onPrint && (
@@ -287,7 +324,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
                 >
                   <Printer className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                  <span>Imprimir / PDF</span>
+                  <span>{pick('Imprimir / PDF', 'Print / PDF')}</span>
                 </button>
               )}
               <button
@@ -298,7 +335,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
               >
                 <FileCode2 className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                <span>Exportar LaTeX (.tex + .bib)</span>
+                <span>{pick('Exportar LaTeX (.tex + .bib)', 'Export LaTeX (.tex + .bib)')}</span>
               </button>
               {activeWorkspace && onExportProjectZip && (
                 <button
@@ -312,7 +349,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
                 >
                   <FileArchive className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                  <span>Projeto .ZIP</span>
+                  <span>{pick('Projeto .ZIP', 'Project .ZIP')}</span>
                 </button>
               )}
             </div>
@@ -324,7 +361,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
-              Cancelar
+              {pick('Cancelar', 'Cancel')}
             </button>
             <button
               type="button"
@@ -333,7 +370,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
               style={{ backgroundColor: 'var(--accent-ink)' }}
             >
-              {exporting ? 'A gerar DOCX…' : 'Transferir .DOCX'}
+              {exporting
+                ? pick('A gerar DOCX…', 'Generating DOCX…')
+                : pick('Transferir .DOCX', 'Download .DOCX')}
             </button>
           </div>
         </div>

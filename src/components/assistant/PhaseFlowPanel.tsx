@@ -14,6 +14,7 @@ import { CARS_MOVES, PHASE_WRITING_FLOWS } from '../../data/academicCatalog';
 import type { AcademicPhaseId, ProjectConfig } from '../../types/editor';
 import { detectActiveAcademicPhase, evaluatePhaseReadiness } from '../../utils/academicEngine';
 import { SourceTag } from '../SourceTag';
+import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface PhaseFlowPanelProps {
   config: ProjectConfig;
@@ -34,6 +35,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
   onInsertHtml,
   onJumpToCompass,
 }) => {
+  const { pick } = useUiLocale();
   const detectedPhase = useMemo(
     () => detectActiveAcademicPhase(precedingHeading, headings),
     [precedingHeading, headings]
@@ -86,10 +88,10 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
       >
         <div className="min-w-0">
           <div className="text-[10.5px] text-[var(--text-subtle)]">
-            Fase detetada no cursor
+            {pick('Fase detetada no cursor', 'Phase detected at cursor')}
           </div>
           <div className="font-semibold text-[var(--text-ink)] truncate">
-            {PHASE_WRITING_FLOWS.find((p) => p.id === detectedPhase)?.shortTitle || 'Introdução'}
+            {PHASE_WRITING_FLOWS.find((p) => p.id === detectedPhase)?.shortTitle || pick('Introdução', 'Introduction')}
             {precedingHeading ? ` · “${precedingHeading}”` : ''}
           </div>
         </div>
@@ -111,7 +113,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
           }}
         >
           <RefreshCw className="w-3 h-3" aria-hidden="true" />
-          <span>{autoSyncCursor ? 'Sincronizado' : 'Sincronizar cursor'}</span>
+          <span>{autoSyncCursor ? pick('Sincronizado', 'Synced') : pick('Sincronizar cursor', 'Sync cursor')}</span>
         </button>
       </div>
 
@@ -119,7 +121,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
       <div
         className={expanded ? 'grid grid-cols-6 gap-1.5' : 'grid grid-cols-2 gap-1.5'}
         role="tablist"
-        aria-label="Fases do trabalho académico"
+        aria-label={pick('Fases do trabalho académico', 'Academic work phases')}
       >
         {PHASE_WRITING_FLOWS.map((p) => {
           const isSelected = p.id === phase.id;
@@ -181,7 +183,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold text-[var(--text-ink)] inline-flex items-center gap-1">
               <Compass className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
-              <span>Âncora da Bússola</span>
+              <span>{pick('Âncora da Bússola', 'Compass Anchor')}</span>
             </span>
             {onJumpToCompass && (
               <button
@@ -189,7 +191,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
                 onClick={onJumpToCompass}
                 className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
-                Editar Bússola →
+                {pick('Editar Bússola →', 'Edit Compass →')}
               </button>
             )}
           </div>
@@ -212,7 +214,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
       >
         <div className="flex items-center justify-between gap-2">
           <h4 className="font-semibold text-[11px] text-[var(--text-ink)]">
-            Movimentos essenciais da fase
+            {pick('Movimentos essenciais da fase', 'Essential moves for this phase')}
           </h4>
           <span className="font-code text-[10px] text-[var(--text-subtle)]">
             {completedMovesCount}/{phase.essentialMoves.length}
@@ -258,7 +260,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
             }}
           >
             <summary className="px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-ink)] cursor-pointer">
-              Detalhe do Modelo CARS (Swales · 3 Movimentos)
+              {pick('Detalhe do Modelo CARS (Swales · 3 Movimentos)', 'CARS Model Detail (Swales · 3 Moves)')}
             </summary>
             <div
               className="px-2.5 pb-2.5 pt-2 space-y-2 border-t"
@@ -285,7 +287,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
       >
         <div>
           <h4 className="font-semibold text-[11px] text-[var(--text-subtle)] mb-1">
-            Verbos recomendados nesta fase (clique para inserir)
+            {pick('Verbos recomendados nesta fase (clique para inserir)', 'Recommended verbs for this phase (click to insert)')}
           </h4>
           <div className="flex flex-wrap gap-1">
             {phase.recommendedVerbs.map((verb) => (
@@ -308,7 +310,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
 
         <div className="space-y-1.5">
           <h4 className="font-semibold text-[11px] text-[var(--text-subtle)]">
-            Arranques guiados (inserir no cursor)
+            {pick('Arranques guiados (inserir no cursor)', 'Guided sentence starters (insert at cursor)')}
           </h4>
           {phase.starters.map((st, idx) => (
             <button
@@ -344,7 +346,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
         <div className="space-y-1">
           <h4 className="font-semibold text-[11px] text-[var(--warn-ink)] flex items-center gap-1">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Erros comuns a evitar</span>
+            <span>{pick('Erros comuns a evitar', 'Common pitfalls to avoid')}</span>
           </h4>
           <ul className="space-y-1 text-[11px] text-[var(--text-muted)]">
             {phase.avoidPitfalls.map((pitfall, idx) => (
@@ -362,19 +364,19 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
         >
           <HelpCircle className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <span className="font-semibold text-[var(--text-ink)] block">Teste de fecho:</span>
+            <span className="font-semibold text-[var(--text-ink)] block">{pick('Teste de fecho:', 'Closing check:')}</span>
             <span className="text-[var(--text-muted)]">{phase.diagnosticQuestion}</span>
           </div>
         </div>
 
         <div className="text-[10px] text-[var(--text-subtle)] flex items-center justify-between gap-2 pt-0.5">
           <span>
-            <SourceTag src={phase.sourceRef} prefix="Fonte: " />
+            <SourceTag src={phase.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
           </span>
           {completedMovesCount === phase.essentialMoves.length && (
             <span className="inline-flex items-center gap-1 font-semibold text-[var(--ok-ink)]">
               <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-              <span>Fase revista</span>
+              <span>{pick('Fase revista', 'Phase reviewed')}</span>
             </span>
           )}
         </div>
@@ -394,7 +396,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
           }}
         >
           <ArrowLeft className="w-3 h-3" aria-hidden="true" />
-          <span>Fase anterior</span>
+          <span>{pick('Fase anterior', 'Previous phase')}</span>
         </button>
         <button
           type="button"
@@ -407,7 +409,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
             color: 'var(--text-ink)',
           }}
         >
-          <span>Próxima fase</span>
+          <span>{pick('Próxima fase', 'Next phase')}</span>
           <ArrowRight className="w-3 h-3" aria-hidden="true" />
         </button>
       </div>
