@@ -6,6 +6,7 @@ const VALID_WORK_MODES: readonly WorkModeId[] = [
   'monografia',
   'dissertacao',
   'tese',
+  'tese-artigos',
   'projeto-pesquisa',
   'livre',
 ];

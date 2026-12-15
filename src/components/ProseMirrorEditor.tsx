@@ -34,6 +34,7 @@ import {
   filterCitationMentions,
   formatCitationChipDisplay,
   formatInlineCitation,
+  normalizeCitationLocator,
 } from '../utils/citations';
 import {
   CitationChipPopover,
@@ -451,8 +452,10 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       to: number;
       top: number;
       left: number;
+      inDirectQuote?: boolean;
     } | null>(null);
     const [mentionActiveIndex, setMentionActiveIndex] = useState(0);
+    const [mentionLocator, setMentionLocator] = useState('');
     const [activeCitationChip, setActiveCitationChip] =
       useState<ActiveCitationChipTarget | null>(null);
     const dismissedMentionKeyRef = useRef<string | null>(null);
@@ -671,7 +674,18 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           }
           dismissedMentionKeyRef.current = null;
           const coords = view.coordsAtPos(selection.from);
-          const estimatedHeight = 290;
+          const strippedBefore = beforeWithAtoms.slice(
+            0,
+            Math.max(0, beforeWithAtoms.length - trigger.triggerLength)
+          );
+          const quoteCharsOpen =
+            (strippedBefore.match(/"/g)?.length || 0) % 2 === 1 ||
+            (strippedBefore.match(/“/g)?.length || 0) > (strippedBefore.match(/”/g)?.length || 0) ||
+            (strippedBefore.match(/«/g)?.length || 0) > (strippedBefore.match(/»/g)?.length || 0);
+          const rightAfterQuote = /["”»][.,;:\s(\[]*$/.test(strippedBefore);
+          const inDirectQuote =
+            activeBlockTag === 'BLOCKQUOTE' || quoteCharsOpen || rightAfterQuote;
+          const estimatedHeight = inDirectQuote ? 350 : 325;
           const flipUp =
             coords.bottom + 8 + estimatedHeight > window.innerHeight && coords.top > estimatedHeight;
           const topPos = flipUp
@@ -682,10 +696,14 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             from: fromPos,
             to: selection.from,
             top: topPos,
-            left: Math.max(16, Math.min(coords.left, window.innerWidth - 352)),
+            left: Math.max(16, Math.min(coords.left, window.innerWidth - 368)),
+            inDirectQuote,
           };
           setMentionState((prev) => {
-            if (!prev || prev.from !== nextState.from || prev.query !== nextState.query) {
+            if (!prev) {
+              setMentionLocator('');
+              setMentionActiveIndex(0);
+            } else if (prev.from !== nextState.from || prev.query !== nextState.query) {
               setMentionActiveIndex(0);
             }
             return nextState;
@@ -695,6 +713,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       }
       dismissedMentionKeyRef.current = null;
       setMentionState(null);
+      setMentionLocator('');
     };
 
     useEffect(() => {
@@ -1898,16 +1917,17 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       insertCitation: ({ ref: cslRef, style, mode, locator, numericIndex, replaceRange }) => {
         const view = viewRef.current;
         if (!view) return;
+        const normalizedLoc = normalizeCitationLocator(locator);
         const displayText = formatInlineCitation(cslRef, {
           style,
           mode,
-          locator,
+          locator: normalizedLoc || undefined,
           numericIndex: numericIndex ?? 1,
         });
         const node = scriptoriumSchema.nodes.citation.create({
           citeKey: cslRef.citeKey,
           mode,
-          locator: locator || '',
+          locator: normalizedLoc,
           displayText,
         });
         if (
@@ -1923,6 +1943,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           view.dispatch(view.state.tr.replaceSelectionWith(node).insertText(' '));
         }
         setMentionState(null);
+        setMentionLocator('');
         view.focus();
       },
       renameCitationKey: (oldKey: string, newKey: string) => {
@@ -2291,15 +2312,17 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       const view = viewRef.current;
       if (!view || !mentionState) return;
       const numericIndex = computeDocNumericIndex(refItem.citeKey);
+      const normalizedLoc = normalizeCitationLocator(mentionLocator);
       const displayText = formatInlineCitation(refItem, {
         style: citationStyle,
         mode,
+        locator: normalizedLoc || undefined,
         numericIndex,
       });
       const node = scriptoriumSchema.nodes.citation.create({
         citeKey: refItem.citeKey,
         mode,
-        locator: '',
+        locator: normalizedLoc,
         displayText,
       });
       const tr = view.state.tr
@@ -2307,6 +2330,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         .insertText(' ');
       view.dispatch(tr);
       setMentionState(null);
+      setMentionLocator('');
       view.focus();
     };
 
@@ -2315,11 +2339,13 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         dismissedMentionKeyRef.current = `${mentionState.from}:${mentionState.query}`;
       }
       setMentionState(null);
+      setMentionLocator('');
     };
 
     const openCitationManagerFromMention = () => {
       const current = mentionState;
       setMentionState(null);
+      setMentionLocator('');
       if (current) {
         dismissedMentionKeyRef.current = `${current.from}:${current.query}`;
       }
@@ -2380,16 +2406,90 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               </span>
             </div>
 
+            <div
+              className="px-2.5 py-1.5 border-b space-y-1"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              {mentionState.inDirectQuote && (
+                <div
+                  className="text-[10.5px] font-medium px-1.5 py-0.5 rounded border"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--accent-ink) 8%, transparent)',
+                    borderColor: 'color-mix(in srgb, var(--accent-ink) 28%, transparent)',
+                    color: 'var(--accent-ink)',
+                  }}
+                >
+                  {pick(
+                    'Citação direta detetada — indique a(s) página(s)',
+                    'Direct quote detected — add page number(s)'
+                  )}
+                </div>
+              )}
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor="mention-locator-input"
+                  className="text-[10.5px] font-medium text-[var(--text-subtle)] shrink-0"
+                >
+                  {pick('Pág(s).:', 'Page(s):')}
+                </label>
+                <input
+                  id="mention-locator-input"
+                  type="text"
+                  value={mentionLocator}
+                  onChange={(e) => setMentionLocator(e.target.value)}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      dismissMentionPopover();
+                      viewRef.current?.focus();
+                    } else if (e.key === 'Enter' && matchingCitations.length > 0) {
+                      e.preventDefault();
+                      const chosen = matchingCitations[safeMentionIndex] || matchingCitations[0];
+                      if (chosen) pickMentionCitation(chosen, 'parenthetical');
+                    } else if (e.key === 'ArrowDown' && matchingCitations.length > 0) {
+                      e.preventDefault();
+                      setMentionActiveIndex((prev) => (prev + 1) % matchingCitations.length);
+                    } else if (e.key === 'ArrowUp' && matchingCitations.length > 0) {
+                      e.preventDefault();
+                      setMentionActiveIndex(
+                        (prev) => (prev - 1 + matchingCitations.length) % matchingCitations.length
+                      );
+                    }
+                  }}
+                  placeholder={pick('ex.: 42, 42–45, cap. 3', 'e.g. 42, 42–45, ch. 3')}
+                  className="flex-1 min-w-0 px-2 py-1 rounded border text-[11px] outline-none focus:border-[var(--accent-ink)]"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-ink)',
+                  }}
+                />
+              </div>
+            </div>
+
             {matchingCitations.length > 0 ? (
               <div className="max-h-56 overflow-y-auto">
                 {matchingCitations.map((c, idx) => {
                   const isHighlighted = idx === safeMentionIndex;
                   const authorLabel =
                     c.authors[0]?.family || c.authors[0]?.literal || pick('Autor', 'Author');
+                  const normLoc = normalizeCitationLocator(mentionLocator) || undefined;
+                  const docIdx = computeDocNumericIndex(c.citeKey);
+                  const parentheticalPreview = formatInlineCitation(c, {
+                    style: citationStyle,
+                    mode: 'parenthetical',
+                    locator: normLoc,
+                    numericIndex: docIdx,
+                  });
                   const narrativePreview = formatInlineCitation(c, {
                     style: citationStyle,
                     mode: 'narrative',
-                    numericIndex: computeDocNumericIndex(c.citeKey),
+                    locator: normLoc,
+                    numericIndex: docIdx,
                   });
                   return (
                     <div
@@ -2412,10 +2512,10 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                         className="flex-1 min-w-0 text-left cursor-pointer"
                       >
                         <div className="font-medium text-[var(--accent-ink)] truncate">
-                          @{c.citeKey} · {authorLabel} ({c.issuedYear || 's.d.'})
+                          {parentheticalPreview} · @{c.citeKey}
                         </div>
                         <div className="truncate text-[11px] text-[var(--text-muted)]">
-                          {c.title}
+                          {authorLabel} ({c.issuedYear || 's.d.'}) — {c.title}
                         </div>
                       </button>
                       <button
@@ -2490,12 +2590,13 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 setActiveCitationChip(null);
                 return;
               }
+              const normalizedLoc = normalizeCitationLocator(locator);
               const citeKey = String(node.attrs.citeKey || '');
               const numericIndex = computeDocNumericIndex(citeKey);
               const nextDisplay = formatCitationChipDisplay({
                 citeKey,
                 mode,
-                locator,
+                locator: normalizedLoc,
                 citations,
                 style: citationStyle,
                 numericIndex,
@@ -2504,7 +2605,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 view.state.tr.setNodeMarkup(pos, undefined, {
                   ...node.attrs,
                   mode,
-                  locator,
+                  locator: normalizedLoc,
                   displayText: nextDisplay,
                 })
               );

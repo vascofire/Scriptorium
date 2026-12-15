@@ -52,31 +52,33 @@ export const DEFAULT_META = (): DocumentMeta => {
   const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   return {
     layout: 'post',
-    title: 'Os desafios da vida urbana contemporânea',
-    subtitle: 'Uma análise argumentativa sobre mobilidade, convivência e qualidade de vida nas grandes cidades',
+    title: 'Mobilidade e coesão nas metrópoles',
+    subtitle: 'Monografia sobre planeamento urbano, transporte coletivo e desigualdade socioespacial',
     date: dateStr,
     image: '',
     caption: '',
-    tags: ['Sociedade', 'Urbanismo'],
+    tags: ['Urbanismo', 'Mobilidade Urbana', 'Políticas Públicas'],
     comments: true,
     author: '',
     author_bio: '',
-    category: 'Dissertação',
+    category: 'Monografia',
     output: 'free',
-    mode: 'web',
+    mode: 'monografia',
   };
 };
 
-export const INITIAL_SAMPLE_HTML = `<h1>Os desafios da vida urbana contemporânea</h1>
-<p>É evidente que as grandes metrópoles oferecem oportunidades profissionais e culturais ímpares, porém seus habitantes enfrentam diariamente sérios entraves que comprometem a qualidade de vida, pois a mobilidade urbana tornou-se lenta e desgastante, a desigualdade socioespacial acentua o contraste entre o centro e a periferia e, além do mais, o ritmo acelerado dificulta a construção de vínculos humanos duradouros.</p>
-<h2>A questão da mobilidade e do tempo perdido</h2>
-<p>Em primeiro lugar, constatamos que o congestionamento contínuo das vias públicas consome horas preciosas da jornada diária dos cidadãos. Embora o transporte coletivo deva ser a prioridade administrativa, a carência de investimentos contínuos leva muitas pessoas a dependerem de veículos individuais, agravando a poluição atmosférica e o estresse coletivo.</p>
-<h2>Desigualdade urbana e acesso aos serviços</h2>
-<p>Além disso, observa-se um nítido contraste entre as regiões centrais, dotadas de infraestrutura completa, e os bairros periféricos, onde frequentemente faltam saneamento, áreas de lazer e atendimento médico adequado. Essa assimetria demonstra que o crescimento desordenado das cidades acentua a exclusão social.</p>
-<h2>Relações humanas na era da velocidade</h2>
-<p>Outro fator relevante reside no modo como as pessoas se relacionam no ambiente metropolitano. Pressionados por metas constantes e longos deslocamentos, os moradores dispõem de pouco tempo para o convívio familiar e comunitário, o que reforça o isolamento mesmo em meio às multidões.</p>
-<h2>Considerações finais</h2>
-<p>Em virtude dos fatos mencionados, verificamos que tornar as cidades mais humanas exige planeamento integrado e políticas públicas consistentes. É desejo de todos nós que os investimentos em transporte, habitação e espaços de convivência transformem as metrópoles em ambientes mais justos e habitáveis para as próximas gerações.</p>`;
+export const INITIAL_SAMPLE_HTML = `<h1>Mobilidade e coesão nas metrópoles</h1>
+<h2>1. Introdução</h2>
+<p>É evidente que as grandes metrópoles oferecem oportunidades profissionais ímpares, porém enfrentam entraves na mobilidade e na coesão territorial, pois os deslocamentos tornaram-se lentos, a desigualdade socioespacial acentua o contraste entre o centro e a periferia e, além do mais, o ritmo acelerado dificulta vínculos humanos duradouros <span data-type="citation" data-cite-key="ascher2010" data-mode="parenthetical" data-locator="">(Ascher, 2010)</span>.</p>
+<h2>2. Enquadramento Teórico</h2>
+<p>Em primeiro lugar, constatamos que o congestionamento contínuo das vias públicas compromete a qualidade da vida urbana. Segundo <span data-type="citation" data-cite-key="gehl2013" data-mode="narrative" data-locator="p. 21">Gehl (2013, p. 21)</span>, "a cidade viva exige prioridade efetiva para os deslocamentos ativos e para os espaços públicos de encontro", reforçando a necessidade de planeamento centrado nas pessoas.</p>
+<h2>3. Metodologia</h2>
+<p>Além disso, esta monografia adota uma revisão bibliográfica comparativa sobre infraestruturas de transporte coletivo e equipamentos urbanos em áreas centrais e periféricas, analisando indicadores de acessibilidade e segregação territorial descritos na literatura contemporânea <span data-type="citation" data-cite-key="harvey2014" data-mode="parenthetical" data-locator="">(Harvey et al., 2022)</span>.</p>
+<h2>4. Apresentação e Discussão dos Resultados</h2>
+<p>Outro fator relevante reside no nítido contraste entre regiões centrais equipadas e bairros periféricos com carência de saneamento, transporte e convívio comunitário <span data-type="citation" data-cite-key="harvey2014" data-mode="parenthetical" data-locator="p. 54">(Harvey et al., 2022, p. 54)</span>. Essa assimetria demonstra que o crescimento desordenado das cidades agrava o isolamento social mesmo em meio às multidões.</p>
+<h2>5. Conclusão</h2>
+<p>Em virtude dos fatos mencionados, verificamos que tornar as cidades mais humanas exige planeamento integrado de mobilidade e políticas públicas consistentes. Conclui-se que investimentos contínuos em transporte coletivo, habitação e espaços de convivência reduzem a desigualdade urbana e promovem metrópoles mais justas para as próximas gerações.</p>
+<h2>Referências</h2>`;
 
 export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
   {

@@ -29,6 +29,7 @@ export interface NewDocumentCreationRequest {
   category: string;
   useGuidedStructure: boolean;
   launchTarget: DocumentLaunchTarget;
+  createAsMultiFileProject?: boolean;
 }
 
 interface NewDocumentModalProps {
@@ -124,9 +125,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
 
   const [filter, setFilter] = useState<GalleryFilter>('todos');
   const [search, setSearch] = useState('');
-  const [selectedKey, setSelectedKey] = useState<string>('mode:web');
+  const [selectedKey, setSelectedKey] = useState<string>('mode:monografia');
   const [docTitle, setDocTitle] = useState('');
   const [useGuidedStructure, setUseGuidedStructure] = useState(true);
+  const [createAsMultiFileProject, setCreateAsMultiFileProject] = useState(true);
   const [launchTarget, setLaunchTarget] = useState<DocumentLaunchTarget>('edit');
   const [savedBeforeCreate, setSavedBeforeCreate] = useState(false);
 
@@ -135,13 +137,14 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
     const initialKey =
       presetKey && galleryItems.some((item) => item.key === presetKey)
         ? presetKey
-        : 'mode:web';
+        : 'mode:monografia';
     const item = galleryItems.find((g) => g.key === initialKey) || galleryItems[0];
     setFilter('todos');
     setSearch('');
     setSelectedKey(item.key);
     setDocTitle('');
     setUseGuidedStructure(item.modeId !== 'livre');
+    setCreateAsMultiFileProject(item.modeId === 'tese-artigos');
     setLaunchTarget(item.defaultLaunch);
     setSavedBeforeCreate(false);
   }, [open, presetKey, galleryItems]);
@@ -171,6 +174,19 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
     });
   }, [galleryItems, filter, search]);
 
+  const academicCount = useMemo(
+    () => galleryItems.filter((item) => item.isAcademic).length,
+    [galleryItems]
+  );
+  const editorialCount = useMemo(
+    () => galleryItems.filter((item) => !item.isAcademic && item.kind !== 'template').length,
+    [galleryItems]
+  );
+  const templateCount = useMemo(
+    () => galleryItems.filter((item) => item.kind === 'template').length,
+    [galleryItems]
+  );
+
   if (!open) return null;
 
   const selectedItem =
@@ -180,6 +196,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
     setSelectedKey(item.key);
     setLaunchTarget(item.defaultLaunch);
     setUseGuidedStructure(item.modeId !== 'livre');
+    setCreateAsMultiFileProject(item.modeId === 'tese-artigos');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -197,6 +214,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
           ? false
           : useGuidedStructure,
       launchTarget,
+      createAsMultiFileProject:
+        selectedItem.kind === 'mode' && selectedItem.modeId === 'tese-artigos'
+          ? createAsMultiFileProject
+          : false,
     });
   };
 
@@ -310,9 +331,9 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
             {(
               [
                 { id: 'todos', label: pick('Todos os modelos', 'All templates') },
-                { id: 'academicos', label: pick('Académicos (5)', 'Academic (5)') },
-                { id: 'editorial', label: pick('Website & Livre (2)', 'Website & Freeform (2)') },
-                { id: 'modelos', label: pick('Artigos Prontos (7)', 'Ready Articles (7)') },
+                { id: 'academicos', label: pick(`Académicos (${academicCount})`, `Academic (${academicCount})`) },
+                { id: 'editorial', label: pick(`Website & Livre (${editorialCount})`, `Website & Freeform (${editorialCount})`) },
+                { id: 'modelos', label: pick(`Artigos Prontos (${templateCount})`, `Ready Articles (${templateCount})`) },
               ] as { id: GalleryFilter; label: string }[]
             ).map((tab) => (
               <button
@@ -534,8 +555,46 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                 </p>
               </div>
 
-              {/* Initial Page Content Choice (for Mode cards other than Livre) */}
-              {selectedItem.kind === 'mode' && selectedItem.modeId !== 'livre' && (
+              {/* Thesis by Articles: Multi-file Compilation Workspace Toggle */}
+              {selectedItem.kind === 'mode' && selectedItem.modeId === 'tese-artigos' && (
+                <label
+                  className="flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer"
+                  style={{
+                    backgroundColor: createAsMultiFileProject
+                      ? 'var(--accent-soft)'
+                      : 'var(--bg-elevated)',
+                    borderColor: createAsMultiFileProject
+                      ? 'var(--accent-ink)'
+                      : 'var(--border-hairline)',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={createAsMultiFileProject}
+                    onChange={(e) => setCreateAsMultiFileProject(e.target.checked)}
+                    className="mt-0.5 accent-[var(--accent-ink)]"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[var(--accent-ink)]">
+                      {pick(
+                        'Criar como projeto multi-ficheiro (capítulos/artigos integrados)',
+                        'Create as multi-file project (integrated article chapters)'
+                      )}
+                    </div>
+                    <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                      {pick(
+                        'Organiza 6 ficheiros separados (Introdução Geral, Artigos 1–3 IMRaD, Discussão Integrada e Conclusões) com compilação única ou exportação isolada por artigo.',
+                        'Sets up 6 separate files (General Intro, IMRaD Articles 1–3, Integrated Discussion, Conclusions) for full thesis compilation or standalone article export.'
+                      )}
+                    </p>
+                  </div>
+                </label>
+              )}
+
+              {/* Initial Page Content Choice (for Mode cards other than Livre and multi-file tese-artigos) */}
+              {selectedItem.kind === 'mode' &&
+                selectedItem.modeId !== 'livre' &&
+                !(selectedItem.modeId === 'tese-artigos' && createAsMultiFileProject) && (
                 <div className="space-y-1.5">
                   <div className="text-xs font-semibold text-[var(--text-ink)]">
                     {pick('Conteúdo inicial da folha', 'Initial page content')}

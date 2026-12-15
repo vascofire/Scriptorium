@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BookMarked, Check, Pencil, Trash2, X } from 'lucide-react';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 import type { CitationStyleId, CslReference } from '../types/editor';
-import { formatCitationChipDisplay } from '../utils/citations';
+import { formatCitationChipDisplay, normalizeCitationLocator } from '../utils/citations';
 
 export interface ActiveCitationChipTarget {
   pos: number;
@@ -89,7 +89,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
     onApply({
       pos: target.pos,
       mode,
-      locator: locator.trim(),
+      locator: normalizeCitationLocator(locator),
     });
   };
 
@@ -198,7 +198,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
             type="text"
             value={locator}
             onChange={(e) => setLocator(e.target.value)}
-            placeholder={pick('ex.: p. 12, pp. 45–48, cap. 3', 'e.g. p. 12, pp. 45–48, ch. 3')}
+            placeholder={pick('ex.: 42, 42–45, cap. 3', 'e.g. 42, 42–45, ch. 3')}
             className="w-full px-2.5 py-1.5 rounded border text-xs outline-none focus:border-[var(--accent-ink)]"
             style={{
               backgroundColor: 'var(--bg-elevated)',

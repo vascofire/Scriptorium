@@ -161,6 +161,7 @@ interface RightAssistantProps {
   onUpdateCitation?: (ref: import('../types/editor').CslReference) => void;
   onEditCitation?: (ref: import('../types/editor').CslReference) => void;
   onDeleteCitation?: (id: string) => void;
+  onDeduplicateCitations?: () => void;
   currentWordCount?: number;
   onAddReadingNote: (note: import('../types/editor').ReadingNoteCard) => void;
   onDeleteReadingNote: (id: string) => void;
@@ -217,6 +218,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   onUpdateCitation,
   onEditCitation,
   onDeleteCitation,
+  onDeduplicateCitations,
   currentWordCount = 0,
   onAddReadingNote,
   onDeleteReadingNote,
@@ -1931,6 +1933,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             onUpdateCitation={onUpdateCitation}
             onEditCitation={onEditCitation}
             onDeleteCitation={onDeleteCitation}
+            onDeduplicateCitations={onDeduplicateCitations}
             onInsertHtml={onInsertHtml}
             onAddNote={onAddReadingNote}
             onDeleteNote={onDeleteReadingNote}

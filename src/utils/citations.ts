@@ -100,21 +100,47 @@ function formatAuthorsInline(
   return `${getSurname(authors[0], upper)} et al.`;
 }
 
+export function normalizeCitationLocator(raw?: string): string {
+  const clean = (raw || '').trim();
+  if (!clean) return '';
+
+  if (/^(cap\.|sec\.|secc?\.|§|f\.|fls?\.|par\.|fig\.|tab\.|n\.|v\.|vol\.)/i.test(clean)) {
+    return clean;
+  }
+
+  const stripped = clean.replace(/^(?:pp?|p[áa]gs?)\.?\s*/i, '').trim();
+  if (!stripped) return '';
+
+  const rangeMatch = stripped.match(/^([ivxlcdm\d]+)\s*(?:-|–|—|\ba\b)\s*([ivxlcdm\d]+)$/i);
+  if (rangeMatch) {
+    return `pp. ${rangeMatch[1]}–${rangeMatch[2]}`;
+  }
+  if (/^[ivxlcdm\d]+\s*(?:,|;)\s*[ivxlcdm\d]+(?:\s*(?:,|;|-|–)\s*[ivxlcdm\d]+)*$/i.test(stripped)) {
+    return `pp. ${stripped.replace(/\s*,\s*/g, ', ')}`;
+  }
+
+  if (/^(?:\d+|[ivxlcdm]+)$/i.test(stripped)) {
+    return `p. ${stripped}`;
+  }
+
+  return clean;
+}
+
 export function formatInlineCitation(
   ref: CslReference,
   opts: FormatCitationOptions
 ): string {
   const { style, mode, locator, numericIndex = 1, suppressAuthor, apudAuthor, firstMention = true } = opts;
   const year = ref.issuedYear || 's.d.';
-  const loc = (locator || '').trim();
+  const loc = normalizeCitationLocator(locator);
 
   if (style === 'vancouver') {
-    const base = `(${numericIndex})`;
+    const base = loc ? `(${numericIndex}, ${loc})` : `(${numericIndex})`;
     if (mode === 'narrative') {
       const surname = formatAuthorsInline(ref.authors, 'apa-7', 'narrative', firstMention);
       return `${surname} ${base}`;
     }
-    return loc ? `(${numericIndex}, ${loc})` : base;
+    return base;
   }
 
   if (style === 'ieee') {
@@ -126,7 +152,7 @@ export function formatInlineCitation(
   const apudPart = apudAuthor ? ` apud ${apudAuthor}` : '';
 
   if (style === 'mla') {
-    const cleanLoc = loc.replace(/^p\.\s*/i, '');
+    const cleanLoc = loc.replace(/^pp?\.\s*/i, '');
     if (mode === 'narrative') {
       return cleanLoc ? `${authorText} (${cleanLoc})` : `${authorText}`;
     }
@@ -135,7 +161,7 @@ export function formatInlineCitation(
   }
 
   if (style === 'chicago') {
-    const cleanLoc = loc.replace(/^p\.\s*/i, '');
+    const cleanLoc = loc.replace(/^pp?\.\s*/i, '');
     if (mode === 'narrative') {
       return cleanLoc ? `${authorText} (${year}, ${cleanLoc})` : `${authorText} (${year})`;
     }
@@ -144,7 +170,7 @@ export function formatInlineCitation(
   }
 
   if (style === 'np-405') {
-    const cleanLoc = loc.replace(/^p\.\s*/i, '');
+    const cleanLoc = loc.replace(/^pp?\.\s*/i, '');
     if (mode === 'narrative') {
       return cleanLoc ? `${authorText} (${year}: ${cleanLoc})` : `${authorText} (${year})`;
     }
@@ -153,20 +179,14 @@ export function formatInlineCitation(
   }
 
   // APA 7, APA 6, ABNT 2023, NP ISO 690:2024, Harvard
-  const formattedLoc = loc
-    ? /^p\.|^pp\.|^cap\.|^sec\./i.test(loc)
-      ? loc
-      : `p. ${loc}`
-    : '';
-
   if (mode === 'narrative') {
-    return formattedLoc ? `${authorText} (${year}, ${formattedLoc})` : `${authorText} (${year})`;
+    return loc ? `${authorText} (${year}, ${loc})` : `${authorText} (${year})`;
   }
   if (suppressAuthor) {
-    return formattedLoc ? `(${year}, ${formattedLoc})` : `(${year})`;
+    return loc ? `(${year}, ${loc})` : `(${year})`;
   }
-  return formattedLoc
-    ? `(${authorText}${apudPart}, ${year}, ${formattedLoc})`
+  return loc
+    ? `(${authorText}${apudPart}, ${year}, ${loc})`
     : `(${authorText}${apudPart}, ${year})`;
 }
 
@@ -763,7 +783,106 @@ export function validateCitations(
     });
   }
 
+  const missingPageDirectQuotes = findDirectQuotesMissingPages(docHtml);
+  missingPageDirectQuotes.forEach((entry, idx) => {
+    issues.push({
+      id: `cite-direct-no-page-${entry.citeKey}-${idx}`,
+      severity: 'warning',
+      citeKey: entry.citeKey,
+      title:
+        entry.kind === 'long'
+          ? `Citação longa sem página: @${entry.citeKey}`
+          : `Citação direta sem página: @${entry.citeKey}`,
+      detail:
+        'Citações diretas (curtas entre aspas ou longas em bloco recuado) exigem indicação de página ou intervalo (ex.: p. 42 ou pp. 42–45). Clique na citação no texto para adicionar.',
+    });
+  });
+
+  const dupGroups = findLibraryDuplicateGroups(library);
+  dupGroups.forEach((group) => {
+    group.duplicates.forEach((dup) => {
+      issues.push({
+        id: `cite-dup-${dup.ref.id}`,
+        severity: 'warning',
+        citeKey: dup.ref.citeKey,
+        title: `Referência duplicada: @${dup.ref.citeKey} (= @${group.primary.citeKey})`,
+        detail:
+          dup.reason === 'doi'
+            ? 'Mesmo DOI encontrado em dois registos da biblioteca. Pode fundi-los automaticamente sem perder citações no texto.'
+            : dup.reason === 'isbn'
+            ? 'Mesmo ISBN encontrado em dois registos da biblioteca. Pode fundi-los automaticamente sem perder citações no texto.'
+            : 'Título e autor/ano equivalentes encontrados em dois registos da biblioteca. Pode fundi-los automaticamente.',
+      });
+    });
+  });
+
   return issues;
+}
+
+export function findDirectQuotesMissingPages(
+  docHtml: string
+): Array<{ citeKey: string; kind: 'short' | 'long' }> {
+  const results: Array<{ citeKey: string; kind: 'short' | 'long' }> = [];
+  const seen = new Set<string>();
+  const citeSpanRx = /<span\b([^>]*\bdata-type=["']citation["'][^>]*)>[\s\S]*?<\/span>/gi;
+
+  const parseCiteAttrs = (attrs: string): { citeKey: string; hasLocator: boolean } | null => {
+    const keyMatch = attrs.match(/\bdata-cite-key=["']([^"']+)["']/i);
+    if (!keyMatch) return null;
+    const locMatch = attrs.match(/\bdata-locator=["']([^"']*)["']/i);
+    return {
+      citeKey: keyMatch[1],
+      hasLocator: Boolean(locMatch && locMatch[1].trim().length > 0),
+    };
+  };
+
+  // 1) Blockquotes (long direct quotations)
+  const blockquoteRx = /<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi;
+  let bqMatch: RegExpExecArray | null;
+  while ((bqMatch = blockquoteRx.exec(docHtml)) !== null) {
+    const body = bqMatch[1];
+    let spanMatch: RegExpExecArray | null;
+    citeSpanRx.lastIndex = 0;
+    while ((spanMatch = citeSpanRx.exec(body)) !== null) {
+      const parsed = parseCiteAttrs(spanMatch[1]);
+      if (parsed && !parsed.hasLocator) {
+        const dedupKey = `long:${parsed.citeKey}`;
+        if (!seen.has(dedupKey)) {
+          seen.add(dedupKey);
+          results.push({ citeKey: parsed.citeKey, kind: 'long' });
+        }
+      }
+    }
+  }
+
+  // 2) Short direct quotes inside quotation marks outside blockquotes
+  const withoutBlockquotes = docHtml.replace(/<blockquote\b[^>]*>[\s\S]*?<\/blockquote>/gi, ' ');
+  const tokenized = withoutBlockquotes
+    .replace(citeSpanRx, (_m, attrs: string) => {
+      const parsed = parseCiteAttrs(attrs);
+      if (!parsed) return ' ';
+      return ` __CITE(${parsed.citeKey}|${parsed.hasLocator ? 1 : 0})__ `;
+    })
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&ldquo;/g, '“')
+    .replace(/&rdquo;/g, '”')
+    .replace(/&laquo;/g, '«')
+    .replace(/&raquo;/g, '»');
+
+  const quoteWithCiteRx =
+    /(?:"[^"\n]{8,}"|“[^”\n]{8,}”|«[^»\n]{8,}»)\s*[.,;:]?\s*__CITE\(([a-zA-Z0-9_:-]+)\|0\)__/g;
+  let qMatch: RegExpExecArray | null;
+  while ((qMatch = quoteWithCiteRx.exec(tokenized)) !== null) {
+    const citeKey = qMatch[1];
+    const dedupKey = `short:${citeKey}`;
+    if (!seen.has(dedupKey)) {
+      seen.add(dedupKey);
+      results.push({ citeKey, kind: 'short' });
+    }
+  }
+
+  return results;
 }
 
 // ============================================================================
@@ -1825,7 +1944,7 @@ export function formatCitationChipDisplay(params: {
   numericIndex?: number;
 }): string {
   const { citeKey, mode, locator, citations, style, numericIndex = 1 } = params;
-  const cleanLoc = (locator || '').trim();
+  const cleanLoc = normalizeCitationLocator(locator);
   const ref = citations.find((c) => c.citeKey === citeKey);
   if (!ref) {
     return cleanLoc ? `(@${citeKey}, ${cleanLoc})` : `(@${citeKey})`;
@@ -1836,4 +1955,271 @@ export function formatCitationChipDisplay(params: {
     locator: cleanLoc || undefined,
     numericIndex,
   });
+}
+
+export type DuplicateMatchReason = 'doi' | 'isbn' | 'title-author-year' | 'title-only';
+
+export function normalizeDoiForCompare(doi?: string): string {
+  return (doi || '')
+    .trim()
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '')
+    .replace(/^doi:\s*/i, '')
+    .trim()
+    .toLowerCase();
+}
+
+export function normalizeIsbnForCompare(isbn?: string): string {
+  return (isbn || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+}
+
+export function normalizeTitleForCompare(title?: string): string {
+  return (title || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function getFirstAuthorSurnameForCompare(ref: Partial<CslReference>): string {
+  const first = ref.authors?.[0];
+  if (!first) return '';
+  const raw = first.family || first.literal || '';
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function findDuplicateReference(
+  candidate: Partial<CslReference>,
+  library: CslReference[],
+  excludeId?: string
+): { existing: CslReference; reason: DuplicateMatchReason } | null {
+  const candDoi = normalizeDoiForCompare(candidate.doi);
+  if (candDoi) {
+    for (const existing of library) {
+      if (excludeId && existing.id === excludeId) continue;
+      const exDoi = normalizeDoiForCompare(existing.doi);
+      if (exDoi && exDoi === candDoi) {
+        return { existing, reason: 'doi' };
+      }
+    }
+  }
+
+  const candIsbn = normalizeIsbnForCompare(candidate.isbn);
+  if (candIsbn.length >= 10) {
+    for (const existing of library) {
+      if (excludeId && existing.id === excludeId) continue;
+      const exIsbn = normalizeIsbnForCompare(existing.isbn);
+      if (exIsbn.length >= 10 && exIsbn === candIsbn) {
+        return { existing, reason: 'isbn' };
+      }
+    }
+  }
+
+  const candTitle = normalizeTitleForCompare(candidate.title);
+  if (candTitle.length >= 8) {
+    const candYear = (candidate.issuedYear || '').trim();
+    const candAuthor = getFirstAuthorSurnameForCompare(candidate);
+    for (const existing of library) {
+      if (excludeId && existing.id === excludeId) continue;
+      const exTitle = normalizeTitleForCompare(existing.title);
+      if (!exTitle || exTitle !== candTitle) continue;
+      const exYear = (existing.issuedYear || '').trim();
+      const exAuthor = getFirstAuthorSurnameForCompare(existing);
+      const authorMatches = Boolean(candAuthor && exAuthor && candAuthor === exAuthor);
+      const yearMatches = Boolean(candYear && exYear && candYear === exYear);
+      if (authorMatches || yearMatches) {
+        return { existing, reason: 'title-author-year' };
+      }
+      if (candTitle.length >= 25 && (!candAuthor || !exAuthor || !candYear || !exYear)) {
+        return { existing, reason: 'title-only' };
+      }
+    }
+  }
+
+  return null;
+}
+
+export function mergeReferenceMetadata(
+  existing: CslReference,
+  incoming: CslReference
+): { merged: CslReference; changed: boolean } {
+  let changed = false;
+  const pickField = (cur?: string, next?: string): string | undefined => {
+    const c = (cur || '').trim();
+    const n = (next || '').trim();
+    if (!c && n) {
+      changed = true;
+      return n;
+    }
+    return cur;
+  };
+
+  const mergedAuthors =
+    existing.authors && existing.authors.length > 0
+      ? existing.authors
+      : incoming.authors || [];
+  if ((existing.authors?.length || 0) === 0 && mergedAuthors.length > 0) {
+    changed = true;
+  }
+
+  const mergedYear =
+    existing.issuedYear && existing.issuedYear !== 's.d.'
+      ? existing.issuedYear
+      : incoming.issuedYear || existing.issuedYear || 's.d.';
+  if (mergedYear !== existing.issuedYear) {
+    changed = true;
+  }
+
+  const merged: CslReference = {
+    ...existing,
+    authors: mergedAuthors,
+    issuedYear: mergedYear,
+    containerTitle: pickField(existing.containerTitle, incoming.containerTitle),
+    editors: pickField(existing.editors, incoming.editors),
+    publisher: pickField(existing.publisher, incoming.publisher),
+    publisherPlace: pickField(existing.publisherPlace, incoming.publisherPlace),
+    edition: pickField(existing.edition, incoming.edition),
+    section: pickField(existing.section, incoming.section),
+    volume: pickField(existing.volume, incoming.volume),
+    issue: pickField(existing.issue, incoming.issue),
+    pages: pickField(existing.pages, incoming.pages),
+    doi: pickField(existing.doi, incoming.doi),
+    isbn: pickField(existing.isbn, incoming.isbn),
+    url: pickField(existing.url, incoming.url),
+    accessedDate: pickField(existing.accessedDate, incoming.accessedDate),
+  };
+
+  return { merged, changed };
+}
+
+export function deduplicateIncomingReferences(
+  incoming: CslReference[],
+  existingLibrary: CslReference[]
+): {
+  added: CslReference[];
+  updatedExisting: CslReference[];
+  skippedDuplicates: Array<{
+    incoming: CslReference;
+    existing: CslReference;
+    reason: DuplicateMatchReason;
+  }>;
+} {
+  const running = [...existingLibrary];
+  const updatedById = new Map<string, CslReference>();
+  const addedIds = new Set<string>();
+  const skippedDuplicates: Array<{
+    incoming: CslReference;
+    existing: CslReference;
+    reason: DuplicateMatchReason;
+  }> = [];
+
+  for (const item of incoming) {
+    const match = findDuplicateReference(item, running);
+    if (match) {
+      const targetIdx = running.findIndex((r) => r.id === match.existing.id);
+      const currentTarget = targetIdx >= 0 ? running[targetIdx] : match.existing;
+      const { merged, changed } = mergeReferenceMetadata(currentTarget, item);
+      if (changed && targetIdx >= 0) {
+        running[targetIdx] = merged;
+        if (existingLibrary.some((r) => r.id === merged.id)) {
+          updatedById.set(merged.id, merged);
+        }
+      }
+      skippedDuplicates.push({
+        incoming: item,
+        existing: merged,
+        reason: match.reason,
+      });
+      continue;
+    }
+
+    const uniqueKey = ensureUniqueCiteKey(item.citeKey, running);
+    const prepared: CslReference =
+      uniqueKey === item.citeKey ? item : { ...item, citeKey: uniqueKey };
+    running.push(prepared);
+    addedIds.add(prepared.id);
+  }
+
+  return {
+    added: running.filter((r) => addedIds.has(r.id)),
+    updatedExisting: Array.from(updatedById.values()),
+    skippedDuplicates,
+  };
+}
+
+export function findLibraryDuplicateGroups(
+  library: CslReference[]
+): Array<{
+  primary: CslReference;
+  duplicates: Array<{ ref: CslReference; reason: DuplicateMatchReason }>;
+}> {
+  const primaries: CslReference[] = [];
+  const groupMap = new Map<
+    string,
+    { primary: CslReference; duplicates: Array<{ ref: CslReference; reason: DuplicateMatchReason }> }
+  >();
+
+  for (const item of library) {
+    const match = findDuplicateReference(item, primaries);
+    if (match) {
+      const group = groupMap.get(match.existing.id);
+      if (group) {
+        group.duplicates.push({ ref: item, reason: match.reason });
+      }
+    } else {
+      primaries.push(item);
+      groupMap.set(item.id, { primary: item, duplicates: [] });
+    }
+  }
+
+  return Array.from(groupMap.values()).filter((g) => g.duplicates.length > 0);
+}
+
+export function mergeLibraryDuplicates(
+  library: CslReference[],
+  docHtml = ''
+): {
+  library: CslReference[];
+  mergedCount: number;
+  keyRenames: Array<{ from: string; to: string }>;
+} {
+  const citedSet = new Set(extractCitedKeysFromHtml(docHtml));
+  // Prefer keeping items that are already cited in the document as primary
+  const orderedCandidates = [...library].sort((a, b) => {
+    const aCited = citedSet.has(a.citeKey) ? 0 : 1;
+    const bCited = citedSet.has(b.citeKey) ? 0 : 1;
+    return aCited - bCited;
+  });
+
+  const kept: CslReference[] = [];
+  const keyRenames: Array<{ from: string; to: string }> = [];
+  let mergedCount = 0;
+
+  for (const item of orderedCandidates) {
+    const match = findDuplicateReference(item, kept);
+    if (match) {
+      const idx = kept.findIndex((r) => r.id === match.existing.id);
+      if (idx >= 0) {
+        const { merged } = mergeReferenceMetadata(kept[idx], item);
+        kept[idx] = merged;
+        if (item.citeKey !== merged.citeKey) {
+          keyRenames.push({ from: item.citeKey, to: merged.citeKey });
+        }
+        mergedCount += 1;
+      }
+    } else {
+      kept.push(item);
+    }
+  }
+
+  return {
+    library: kept,
+    mergedCount,
+    keyRenames,
+  };
 }

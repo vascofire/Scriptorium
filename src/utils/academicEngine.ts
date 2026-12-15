@@ -428,6 +428,46 @@ export function buildAcademicSkeletonHtml(params: {
     return parts.join('\n');
   }
 
+  if (modeId === 'tese-artigos') {
+    parts.push(`<h2>1. Introdução Geral e Fio Condutor</h2>`);
+    parts.push(
+      `<p><strong>[Movimento 1 CARS — Território]</strong> Enquadre o problema macro da tese: ${compass.problem || '[descreva o problema científico transversal aos artigos]'}</p>`
+    );
+    parts.push(
+      `<p><strong>[Movimento 2 CARS — Lacuna e Pergunta Integradora]</strong> Permanece em aberto: ${compass.researchQuestion || '[formule a questão central que articula os estudos empíricos]'}</p>`
+    );
+    parts.push(
+      `<p><strong>[Movimento 3 CARS — Arquitetura da Compilação]</strong> Esta tese por artigos visa ${compass.generalObjective || '[definir objetivo geral]'}, organizando-se em estudos complementares submetidos ou publicados em periódicos com revisão por pares.</p>`
+    );
+
+    [1, 2].forEach((n) => {
+      parts.push(`<h2>${n + 1}. Artigo ${n} — Estudo Empírico ${n === 1 ? 'I' : 'II'}</h2>`);
+      parts.push(`<p><em>[Nota editorial: estado de submissão, periódico alvo, coautoria e DOI]</em></p>`);
+      parts.push(`<h3>Resumo</h3>`);
+      parts.push(`<p>[Síntese estruturada de objetivos, método, resultados e conclusão do Artigo ${n}.]</p>`);
+      parts.push(`<h3>Introdução</h3>`);
+      parts.push(`<p>[Delimite o objetivo específico e a lacuna própria deste manuscrito.]</p>`);
+      parts.push(`<h3>Métodos (${methodDef.name})</h3>`);
+      parts.push(`<p>[Desenho, amostra, instrumentos e análise segundo ${methodDef.reportingGuidelineName}.]</p>`);
+      parts.push(`<h3>Resultados</h3>`);
+      parts.push(`<p>[Achados empíricos principais com tabelas, figuras e intervalos de confiança.]</p>`);
+      parts.push(`<h3>Discussão</h3>`);
+      parts.push(`<p>[Interpretação crítica, confronto com a literatura e limitações do Artigo ${n}.]</p>`);
+    });
+
+    parts.push(`<h2>4. Discussão Geral Integrada</h2>`);
+    parts.push(
+      `<p>[Articule os achados convergentes e divergentes entre o Artigo 1 e o Artigo 2, confrontando a hipótese integradora (${compass.hypothesis || 'se aplicável'}) e implicações teóricas/práticas.]</p>`
+    );
+    parts.push(`<h2>5. Conclusões Finais</h2>`);
+    parts.push(
+      `<p>[Responda de forma sintética à questão central da tese e apresente contributos originais e agenda de investigação futura.]</p>`
+    );
+    parts.push(`<h2>Referências</h2>`);
+    parts.push(`<p>[Referências consolidadas de toda a compilação segundo a norma selecionada.]</p>`);
+    return parts.join('\n');
+  }
+
   // Academic modes: guided CARS introduction + methodology recommended sections + discussion + conclusion
   parts.push(`<h2>1. Introdução</h2>`);
   parts.push(
@@ -672,14 +712,19 @@ export function auditNormCompliance(params: {
       );
 
     modeDef.requiredSections.forEach((sec) => {
-      const token = sec
+      const normalizedSec = sec
         .toLowerCase()
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .split(/\s+/)[0];
-      if (token && !plainHeadings.some((h) => h.includes(token))) {
+        .replace(/[\u0300-\u036f]/g, '');
+      const token = normalizedSec.split(/\s+/)[0];
+      const hasSection =
+        modeId === 'tese-artigos' && normalizedSec.startsWith('artigo')
+          ? plainHeadings.filter((h) => /(?:artigo|estudo|manuscrito|paper)/.test(h)).length >=
+            (normalizedSec.includes('2') ? 2 : 1)
+          : Boolean(token && plainHeadings.some((h) => h.includes(token)));
+      if (token && !hasSection) {
         items.push({
-          id: `norm-sec-${token}`,
+          id: `norm-sec-${normalizedSec.replace(/[^a-z0-9]+/g, '-')}`,
           severity: 'warning',
           title: `Secção esperada em ${modeDef.shortName} ausente: "${sec}"`,
           detail: `Considere inserir a secção "${sec}" para cumprir a estrutura típica deste género académico.`,

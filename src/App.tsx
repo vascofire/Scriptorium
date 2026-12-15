@@ -62,16 +62,22 @@ import type {
   ProjectWorkspace,
   ReadingNoteCard,
   SchemeId,
+  ArticleChapterMeta,
   StoredFileEntry,
   TextAlignMode,
   ThemeMode,
   TwentyQTargetId,
   VersionSnapshot,
   ViewMode,
+  WorkspaceSectionRole,
   WritingAnalysisReport,
   WritingStyleId,
 } from './types/editor';
-import { extractCitedKeysFromHtml } from './utils/citations';
+import {
+  deduplicateIncomingReferences,
+  extractCitedKeysFromHtml,
+  mergeLibraryDuplicates,
+} from './utils/citations';
 import { createDefaultChartSpec } from './utils/chartSvg';
 import { importDocxArrayBufferToHtml } from './utils/docxImport';
 import {
@@ -92,6 +98,7 @@ import {
 import { mergeOrthographyIssues } from './utils/orthography';
 import { countOccurrencesInRoot, extractCleanRootText, extractOutlineFromRoot, getHeadingLevel } from './utils/outline';
 import {
+  addArticleChapterToWorkspace,
   addSectionToWorkspace,
   applyAcademicStyleToProfile,
   applyApaPaperSizeOverride,
@@ -123,6 +130,7 @@ import {
   saveProjectConfig,
   saveProjectWorkspaces,
   saveReadingNotes,
+  updateSectionArticleMetadata,
 } from './utils/projectStorage';
 import {
   type AutosaveDraft,
@@ -183,6 +191,10 @@ export default function App() {
   const [filterCat, setFilterCat] = useState('Todas');
 
   const workspaceHydratingRef = useRef(false);
+  const [leftSidebarNavRequest, setLeftSidebarNavRequest] = useState<{
+    tab: 'outline' | 'files' | 'projects';
+    signal: number;
+  }>({ tab: 'outline', signal: 0 });
 
   // Multi-file Project Workspaces (v4)
   const [workspaces, setWorkspaces] = useState<ProjectWorkspace[]>(() => loadProjectWorkspaces());
@@ -928,8 +940,24 @@ export default function App() {
   );
 
   const handleCreateWorkspace = useCallback(
-    ({ name, templateMode }: { name: string; templateMode: 'current' | 'academic' }) => {
+    ({
+      name,
+      templateMode,
+    }: {
+      name: string;
+      templateMode: 'current' | 'academic' | 'tese-artigos';
+    }) => {
       const flushed = flushActiveWorkspaceSection();
+      const targetConfig: ProjectConfig =
+        templateMode === 'tese-artigos'
+          ? {
+              ...projectConfig,
+              mode: 'tese-artigos',
+              profileId: 'apa-7-professional',
+              academicStyleId: resolveDefaultStyleIdForProfile('apa-7-professional'),
+            }
+          : projectConfig;
+
       const initialSections =
         templateMode === 'current'
           ? [
@@ -942,7 +970,7 @@ export default function App() {
 
       const created = createAcademicProjectWorkspace({
         name,
-        projectConfig,
+        projectConfig: targetConfig,
         initialSections,
         citations,
         readingNotes,
@@ -954,10 +982,15 @@ export default function App() {
       setWorkspaces(nextList);
       workspaceHydratingRef.current = true;
       setActiveWorkspaceId(created.id);
+      if (templateMode === 'tese-artigos') {
+        setProjectConfig(targetConfig);
+        setActiveStyleId('toulmin');
+      }
       const firstSec = created.sections[0];
       const wsMeta: DocumentMeta = {
         ...DEFAULT_META(),
         title: firstSec.title,
+        category: templateMode === 'tese-artigos' ? 'Tese por Artigos' : DEFAULT_META().category,
         mode: created.projectConfig.mode,
       };
       setMeta(wsMeta);
@@ -1060,6 +1093,82 @@ export default function App() {
       showToast(pickUi(`Secção adicionada: ${newSection.filename}`, `Section added: ${newSection.filename}`));
     },
     [activeWorkspace, flushActiveWorkspaceSection, loadIntoEditor, meta, pickUi, showToast]
+  );
+
+  const handleAddArticleChapter = useCallback(
+    (title: string) => {
+      if (!activeWorkspace) return;
+      const flushed = flushActiveWorkspaceSection();
+      const target = flushed.find((w) => w.id === activeWorkspace.id);
+      if (!target) return;
+      const { workspace: updated, newSection } = addArticleChapterToWorkspace(target, title);
+      setWorkspaces(flushed.map((w) => (w.id === updated.id ? updated : w)));
+      const nextMeta: DocumentMeta = {
+        ...meta,
+        title: newSection.title,
+        mode: updated.projectConfig.mode,
+      };
+      setMeta(nextMeta);
+      loadIntoEditor(markdownToHtml(newSection.content), nextMeta, false);
+      showToast(
+        pickUi(
+          `Capítulo-artigo adicionado: ${newSection.filename}`,
+          `Article chapter added: ${newSection.filename}`
+        )
+      );
+    },
+    [activeWorkspace, flushActiveWorkspaceSection, loadIntoEditor, meta, pickUi, showToast]
+  );
+
+  const handleImportFileAsArticleChapter = useCallback(
+    (file: StoredFileEntry) => {
+      if (!activeWorkspace) return;
+      const flushed = flushActiveWorkspaceSection();
+      const target = flushed.find((w) => w.id === activeWorkspace.id);
+      if (!target) return;
+      const parsed = parseFrontMatter(file.content || '', DEFAULT_META());
+      const importedTitle = parsed.meta.title?.trim() || file.title || file.name.replace(/\.md$/i, '');
+      const cleanBody = parsed.body.trim() || `# ${importedTitle}\n\n`;
+      const { workspace: updated, newSection } = addArticleChapterToWorkspace(
+        target,
+        importedTitle,
+        {
+          publicationStatus: 'em-preparacao',
+          includeArticleNotice: true,
+        },
+        cleanBody
+      );
+      setWorkspaces(flushed.map((w) => (w.id === updated.id ? updated : w)));
+      const nextMeta: DocumentMeta = {
+        ...meta,
+        title: newSection.title,
+        mode: updated.projectConfig.mode,
+      };
+      setMeta(nextMeta);
+      loadIntoEditor(markdownToHtml(newSection.content), nextMeta, false);
+      showToast(
+        pickUi(
+          `Documento importado como artigo: ${newSection.title}`,
+          `Document imported as article: ${newSection.title}`
+        )
+      );
+    },
+    [activeWorkspace, flushActiveWorkspaceSection, loadIntoEditor, meta, pickUi, showToast]
+  );
+
+  const handleUpdateWorkspaceSectionMeta = useCallback(
+    (
+      sectionId: string,
+      patch: { sectionRole?: WorkspaceSectionRole; articleMeta?: ArticleChapterMeta }
+    ) => {
+      if (!activeWorkspace) return;
+      setWorkspaces((prev) =>
+        prev.map((w) =>
+          w.id === activeWorkspace.id ? updateSectionArticleMetadata(w, sectionId, patch) : w
+        )
+      );
+    },
+    [activeWorkspace]
   );
 
   const handleRenameWorkspaceSection = useCallback(
@@ -1196,14 +1305,46 @@ export default function App() {
   const handleAddReferences = useCallback(
     (newRefs: CslReference[]) => {
       setCitations((prev) => {
-        const existingKeys = new Set(prev.map((c) => c.citeKey));
-        const toAdd = newRefs.filter((r) => !existingKeys.has(r.citeKey));
-        if (toAdd.length === 0) return prev;
-        return [...toAdd, ...prev];
+        const res = deduplicateIncomingReferences(newRefs, prev);
+        if (res.added.length === 0 && res.updatedExisting.length === 0) return prev;
+        const updatedMap = new Map(res.updatedExisting.map((r) => [r.id, r]));
+        const nextPrev = prev.map((c) => updatedMap.get(c.id) || c);
+        return [...res.added, ...nextPrev];
       });
     },
     []
   );
+
+  const handleDeduplicateCitations = useCallback(() => {
+    const result = mergeLibraryDuplicates(citations, docHtml);
+    if (result.mergedCount === 0) {
+      showToast(
+        pickUi(
+          'Nenhuma referência duplicada encontrada na biblioteca.',
+          'No duplicate references found in library.'
+        )
+      );
+      return;
+    }
+    setCitations(result.library);
+    if (result.keyRenames.length > 0) {
+      for (const { from, to } of result.keyRenames) {
+        pmRef.current?.renameCitationKey(from, to);
+      }
+      setReadingNotes((notes) =>
+        notes.map((n) => {
+          const hit = result.keyRenames.find((r) => r.from === n.citeKey);
+          return hit ? { ...n, citeKey: hit.to } : n;
+        })
+      );
+    }
+    showToast(
+      pickUi(
+        `${result.mergedCount} referência(s) duplicada(s) consolidada(s) na biblioteca`,
+        `${result.mergedCount} duplicate reference(s) consolidated in library`
+      )
+    );
+  }, [citations, docHtml, pickUi, showToast]);
 
   const handleUpdateCitation = useCallback(
     (updatedRef: CslReference) => {
@@ -1344,15 +1485,77 @@ export default function App() {
         initialHtml = `<h1>${escapeHeadingHtml(h1Title)}</h1><p>${pickUi('Comece aqui a sua redação…', 'Start writing here…')}</p>`;
       }
 
-      setProjectConfig((prev) => ({
-        ...prev,
+      const nextConfig: ProjectConfig = {
+        ...projectConfig,
         mode: req.modeId,
         profileId: defaultProfile.id,
         academicStyleId:
-          prev.academicStyleId || resolveDefaultStyleIdForProfile(defaultProfile.id),
+          projectConfig.academicStyleId || resolveDefaultStyleIdForProfile(defaultProfile.id),
         citationStyle: defaultProfile.defaultCitationStyle,
         compass: freshCompass,
-      }));
+      };
+
+      if (req.createAsMultiFileProject && req.modeId === 'tese-artigos') {
+        const flushed = flushActiveWorkspaceSection();
+        const thesisName = req.title.trim() || modeDef.name;
+        const created = createAcademicProjectWorkspace({
+          name: thesisName,
+          projectConfig: nextConfig,
+          citations,
+          readingNotes,
+          checkedChecklistIds,
+          checklistSectionLinks,
+        });
+        setWorkspaces([created, ...flushed]);
+        workspaceHydratingRef.current = true;
+        setActiveWorkspaceId(created.id);
+        setProjectConfig(nextConfig);
+        setActiveStyleId(modeDef.defaultStyleId);
+        const firstSec = created.sections[0];
+        const wsMeta: DocumentMeta = {
+          ...freshMeta,
+          title: firstSec.title,
+        };
+        setMeta(wsMeta);
+        setCurrentFile(null);
+        setDirty(false);
+        setSaveStatus('saved');
+        clearDraftStorage();
+        setPendingDraft(null);
+        loadIntoEditor(markdownToHtml(firstSec.content), wsMeta, false);
+        setNewDocModalOpen(false);
+        setLeftOpen(true);
+        setLeftSidebarNavRequest((prev) => ({ tab: 'projects', signal: prev.signal + 1 }));
+        queueMicrotask(() => {
+          workspaceHydratingRef.current = false;
+        });
+
+        if (req.launchTarget === 'plan') {
+          setRightOpen(true);
+          setAssistantTab('planejar');
+          setPlanningSubTab('bussola');
+          setAssistantExpanded(true);
+          setZenMode(false);
+          setView('editor');
+        } else {
+          setAssistantExpanded(false);
+          setZenMode(false);
+          setView('editor');
+        }
+        showToast(
+          pickUi(
+            `Tese por Artigos "${created.name}" criada (${created.sections.length} capítulos)`,
+            `Article-Based Thesis "${created.name}" created (${created.sections.length} chapters)`
+          )
+        );
+        return;
+      }
+
+      if (activeWorkspaceId) {
+        setActiveWorkspaceId(null);
+      }
+
+      setProjectConfig(nextConfig);
       setActiveStyleId(modeDef.defaultStyleId);
       setMeta(freshMeta);
       setCurrentFile(null);
@@ -1389,11 +1592,17 @@ export default function App() {
       }
     },
     [
+      activeWorkspaceId,
+      checkedChecklistIds,
+      checklistSectionLinks,
+      citations,
       customProfiles,
       editorSettings.defaultOutputFormat,
+      flushActiveWorkspaceSection,
       loadIntoEditor,
       pickUi,
-      projectConfig.methodology,
+      projectConfig,
+      readingNotes,
       showToast,
     ]
   );
@@ -2409,6 +2618,8 @@ export default function App() {
             <div className="h-full shrink-0 max-lg:fixed max-lg:left-0 max-lg:top-24 max-lg:bottom-8 max-lg:z-40 max-lg:shadow-2xl">
               <LeftSidebar
                 width={leftW}
+                requestedTab={leftSidebarNavRequest.tab}
+                tabSignal={leftSidebarNavRequest.signal}
                 outline={outline}
                 selectedNodeIndex={selectedNodeIndex}
                 onSelectRoot={() => setSelectedNodeIndex(null)}
@@ -2449,10 +2660,14 @@ export default function App() {
                 onDeleteWorkspace={handleDeleteWorkspace}
                 onSelectWorkspaceSection={handleSelectWorkspaceSection}
                 onAddWorkspaceSection={handleAddWorkspaceSection}
+                onAddArticleChapter={handleAddArticleChapter}
+                onImportFileAsArticleChapter={handleImportFileAsArticleChapter}
+                onUpdateWorkspaceSectionMeta={handleUpdateWorkspaceSectionMeta}
                 onRenameWorkspaceSection={handleRenameWorkspaceSection}
                 onMoveWorkspaceSection={handleMoveWorkspaceSection}
                 onDeleteWorkspaceSection={handleDeleteWorkspaceSection}
                 onExportProjectZip={handleExportProjectZip}
+                onOpenExportModal={() => setExportModalOpen(true)}
               />
             </div>
             <div
@@ -2656,6 +2871,7 @@ export default function App() {
             onUpdateCitation={handleUpdateCitation}
             onEditCitation={handleEditCitationFromPanel}
             onDeleteCitation={handleDeleteCitation}
+            onDeduplicateCitations={handleDeduplicateCitations}
             currentWordCount={stats.words}
             onAddReadingNote={(note) => {
               setReadingNotes((prev) => [note, ...prev]);
@@ -3039,6 +3255,7 @@ export default function App() {
         onAddReferences={handleAddReferences}
         onUpdateReference={handleUpdateCitation}
         onDeleteReference={handleDeleteCitation}
+        onDeduplicateReferences={handleDeduplicateCitations}
         onChangeStyle={(style: CitationStyleId) =>
           setProjectConfig((p) => ({ ...p, citationStyle: style }))
         }

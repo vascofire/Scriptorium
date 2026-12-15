@@ -185,11 +185,13 @@ export function generateLatexDocument(params: LatexExportParams): {
     } else if (tag === 'pre') {
       bodyBlocks.push(`\\begin{verbatim}\n${el.textContent || ''}\n\\end{verbatim}`);
     } else if (tag === 'hr') {
-      if (el.getAttribute('data-page-break') === 'true') {
+      if (el.getAttribute('data-page-break') === 'true' || el.getAttribute('data-type') === 'page-break') {
         bodyBlocks.push('\\newpage');
       } else {
         bodyBlocks.push('\\hrulefill');
       }
+    } else if (tag === 'div' && el.getAttribute('data-type') === 'page-break') {
+      bodyBlocks.push('\\newpage');
     } else if (tag === 'table') {
       tblCounter += 1;
       bodyBlocks.push(tableElementToTex(el, tblCounter));

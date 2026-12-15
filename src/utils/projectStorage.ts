@@ -8,6 +8,8 @@ import {
 } from '../data/academicCatalog';
 import type {
   AcademicStylePreset,
+  ArticleChapterMeta,
+  ArticlePublicationStatus,
   ChecklistSectionLinkMap,
   CslReference,
   InstitutionProfile,
@@ -16,6 +18,7 @@ import type {
   ProjectWorkspace,
   ReadingNoteCard,
   SessionGoalState,
+  WorkspaceSectionRole,
 } from '../types/editor';
 import { generateBibtexFromLibrary } from './latexExport';
 import { markdownToHtml } from './markdown';
@@ -453,6 +456,8 @@ export async function buildProjectBundleZipBytes(
           order: s.order,
           title: s.title,
           filename: s.filename,
+          sectionRole: s.sectionRole,
+          articleMeta: s.articleMeta,
         })),
         checkedChecklistIds: workspace.checkedChecklistIds,
         checklistSectionLinks: workspace.checklistSectionLinks,
@@ -502,10 +507,166 @@ function normalizeSectionOrder(sections: ProjectSectionFile[]): ProjectSectionFi
   });
 }
 
+export const ARTICLE_PUBLICATION_STATUS_LABELS: Record<
+  ArticlePublicationStatus,
+  { pt: string; en: string }
+> = {
+  'em-preparacao': { pt: 'Em preparação', en: 'In preparation' },
+  submetido: { pt: 'Submetido', en: 'Submitted' },
+  revisao: { pt: 'Em revisão por pares', en: 'Under peer review' },
+  aceite: { pt: 'Aceite para publicação', en: 'Accepted' },
+  publicado: { pt: 'Publicado', en: 'Published' },
+};
+
+export function buildArticleChapterScaffoldMarkdown(
+  articleIndex: number,
+  title: string,
+  articleMeta?: ArticleChapterMeta
+): string {
+  const cleanTitle = title.trim() || `Artigo ${articleIndex}`;
+  const heading = /^(?:artigo|estudo|cap[ií]tulo|paper|study)/i.test(cleanTitle)
+    ? cleanTitle
+    : `Artigo ${articleIndex} — ${cleanTitle}`;
+  const statusLabel =
+    ARTICLE_PUBLICATION_STATUS_LABELS[articleMeta?.publicationStatus || 'em-preparacao'].pt;
+  const journalHint = articleMeta?.journalTarget?.trim()
+    ? ` (${articleMeta.journalTarget.trim()})`
+    : '';
+  return [
+    `# ${heading}`,
+    '',
+    `## Resumo`,
+    '',
+    `Apresente aqui o resumo estruturado deste manuscrito (${statusLabel}${journalHint}): objetivo, metodologia, resultados principais e conclusões.`,
+    '',
+    `## 1. Introdução`,
+    '',
+    `Contextualize o problema específico tratado neste artigo, a lacuna empírica/teórica e os objetivos do estudo.`,
+    '',
+    `## 2. Métodos`,
+    '',
+    `Descreva o desenho metodológico, participantes/amostra, instrumentos, variáveis e procedimentos de análise.`,
+    '',
+    `## 3. Resultados`,
+    '',
+    `Apresente os dados e resultados empíricos principais com apoio de tabelas, figuras e métricas estatísticas ou qualitativas.`,
+    '',
+    `## 4. Discussão`,
+    '',
+    `Interprete os achados à luz da literatura existente, identifique limitações e destaque contributos do estudo.`,
+    '',
+  ].join('\n');
+}
+
+function buildDefaultArticleThesisSeedSections(): {
+  title: string;
+  content: string;
+  sectionRole: WorkspaceSectionRole;
+  articleMeta?: ArticleChapterMeta;
+}[] {
+  return [
+    {
+      title: 'Introdução Geral e Problemática',
+      sectionRole: 'front-chapter',
+      content: [
+        '# Introdução Geral e Problemática',
+        '',
+        '## 1. Enquadramento e Problema de Investigação',
+        '',
+        'Apresente o problema científico transversal que articula todos os capítulos-artigos desta tese.',
+        '',
+        '## 2. Pergunta Integradora e Objetivos da Compilação',
+        '',
+        'Explicite a questão central de investigação e de que modo cada estudo empírico responde a um objetivo específico.',
+        '',
+        '## 3. Arquitetura da Tese por Artigos',
+        '',
+        'Sumarize a sequência lógica entre o Artigo 1, o Artigo 2 e o Artigo 3.',
+        '',
+      ].join('\n'),
+    },
+    {
+      title: 'Artigo 1 — Estudo Empírico I',
+      sectionRole: 'article',
+      articleMeta: {
+        publicationStatus: 'publicado',
+        journalTarget: 'Revista Científica de Referência',
+        doi: '',
+        coAuthorsNote: 'Autor Principal (75%), Orientador/Coautor (25%)',
+        includeArticleNotice: true,
+      },
+      content: buildArticleChapterScaffoldMarkdown(1, 'Estudo Empírico I', {
+        publicationStatus: 'publicado',
+        journalTarget: 'Revista Científica de Referência',
+      }),
+    },
+    {
+      title: 'Artigo 2 — Estudo Empírico II',
+      sectionRole: 'article',
+      articleMeta: {
+        publicationStatus: 'submetido',
+        journalTarget: 'International Journal of Research',
+        doi: '',
+        coAuthorsNote: 'Autor Principal (80%), Orientador/Coautor (20%)',
+        includeArticleNotice: true,
+      },
+      content: buildArticleChapterScaffoldMarkdown(2, 'Estudo Empírico II', {
+        publicationStatus: 'submetido',
+        journalTarget: 'International Journal of Research',
+      }),
+    },
+    {
+      title: 'Artigo 3 — Estudo Complementar',
+      sectionRole: 'article',
+      articleMeta: {
+        publicationStatus: 'em-preparacao',
+        journalTarget: '',
+        doi: '',
+        coAuthorsNote: '',
+        includeArticleNotice: true,
+      },
+      content: buildArticleChapterScaffoldMarkdown(3, 'Estudo Complementar', {
+        publicationStatus: 'em-preparacao',
+      }),
+    },
+    {
+      title: 'Discussão Geral Integrada',
+      sectionRole: 'synthesis-chapter',
+      content: [
+        '# Discussão Geral Integrada',
+        '',
+        '## 1. Síntese Cruzada entre os Estudos',
+        '',
+        'Compare convergências, divergências e avanços incrementais produzidos pelo conjunto dos artigos incluídos.',
+        '',
+        '## 2. Implicações Teóricas, Metodológicas e Práticas',
+        '',
+        'Discuta o impacto global para a área e as limitações transversais da tese.',
+        '',
+      ].join('\n'),
+    },
+    {
+      title: 'Conclusões Finais',
+      sectionRole: 'synthesis-chapter',
+      content: [
+        '# Conclusões Finais',
+        '',
+        'Responda diretamente à pergunta integradora da tese, sintetize os contributos originais de cada artigo e aponte recomendações para investigação futura.',
+        '',
+      ].join('\n'),
+    },
+  ];
+}
+
 export function createAcademicProjectWorkspace(params: {
   name: string;
   projectConfig: ProjectConfig;
-  initialSections?: { title: string; content?: string }[];
+  initialSections?: {
+    title: string;
+    content?: string;
+    sectionRole?: WorkspaceSectionRole;
+    articleMeta?: ArticleChapterMeta;
+  }[];
   citations: CslReference[];
   readingNotes: ReadingNoteCard[];
   checkedChecklistIds?: Record<string, boolean>;
@@ -514,9 +675,18 @@ export function createAcademicProjectWorkspace(params: {
   const now = Date.now();
   const modeDef =
     DEFAULT_WORK_MODES.find((m) => m.id === params.projectConfig.mode) || DEFAULT_WORK_MODES[0];
-  const rawList: { title: string; content?: string }[] =
+
+  const isThesisByArticles = params.projectConfig.mode === 'tese-artigos';
+  const rawList: {
+    title: string;
+    content?: string;
+    sectionRole?: WorkspaceSectionRole;
+    articleMeta?: ArticleChapterMeta;
+  }[] =
     params.initialSections && params.initialSections.length > 0
       ? params.initialSections
+      : isThesisByArticles
+      ? buildDefaultArticleThesisSeedSections()
       : (modeDef.requiredSections.length > 0
           ? modeDef.requiredSections
           : ['Introdução', 'Desenvolvimento', 'Conclusão']
@@ -535,6 +705,8 @@ export function createAcademicProjectWorkspace(params: {
             ? item.content
             : `# ${cleanTitle}\n\nEscreva aqui o conteúdo de "${cleanTitle}"…\n`,
         updatedAt: now,
+        ...(item.sectionRole ? { sectionRole: item.sectionRole } : {}),
+        ...(item.articleMeta ? { articleMeta: { ...item.articleMeta } } : {}),
       };
     })
   );
@@ -557,7 +729,11 @@ export function createAcademicProjectWorkspace(params: {
 export function addSectionToWorkspace(
   workspace: ProjectWorkspace,
   title: string,
-  content?: string
+  content?: string,
+  options?: {
+    sectionRole?: WorkspaceSectionRole;
+    articleMeta?: ArticleChapterMeta;
+  }
 ): { workspace: ProjectWorkspace; newSection: ProjectSectionFile } {
   const now = Date.now();
   const cleanTitle = title.trim() || `Nova secção ${workspace.sections.length + 1}`;
@@ -568,6 +744,8 @@ export function addSectionToWorkspace(
     filename: '',
     content: content !== undefined ? content : `# ${cleanTitle}\n\n`,
     updatedAt: now,
+    ...(options?.sectionRole ? { sectionRole: options.sectionRole } : {}),
+    ...(options?.articleMeta ? { articleMeta: { ...options.articleMeta } } : {}),
   };
   const nextSections = normalizeSectionOrder([...workspace.sections, rawNew]);
   const created = nextSections[nextSections.length - 1];
@@ -578,6 +756,99 @@ export function addSectionToWorkspace(
       sections: nextSections,
     },
     newSection: created,
+  };
+}
+
+export function addArticleChapterToWorkspace(
+  workspace: ProjectWorkspace,
+  title: string,
+  articleMeta?: ArticleChapterMeta,
+  customMarkdownContent?: string
+): { workspace: ProjectWorkspace; newSection: ProjectSectionFile } {
+  const existingArticlesCount = workspace.sections.filter(
+    (s) => s.sectionRole === 'article' || /^(?:artigo|estudo|paper)\b/i.test(s.title)
+  ).length;
+  const nextOrdinal = existingArticlesCount + 1;
+  const cleanTitle = title.trim() || `Artigo ${nextOrdinal} — Novo Estudo`;
+  const normalizedTitle = /^(?:artigo|estudo|cap[ií]tulo|paper)/i.test(cleanTitle)
+    ? cleanTitle
+    : `Artigo ${nextOrdinal} — ${cleanTitle}`;
+  const mergedMeta: ArticleChapterMeta = {
+    publicationStatus: 'em-preparacao',
+    includeArticleNotice: true,
+    ...articleMeta,
+  };
+  const body =
+    customMarkdownContent !== undefined && customMarkdownContent.trim().length > 0
+      ? customMarkdownContent
+      : buildArticleChapterScaffoldMarkdown(nextOrdinal, normalizedTitle, mergedMeta);
+
+  // Insert before synthesis chapters (Discussão Geral / Conclusões) when present so thesis order stays logical
+  const ordered = [...workspace.sections].sort((a, b) => a.order - b.order);
+  const firstSynthesisIdx = ordered.findIndex(
+    (s) =>
+      s.sectionRole === 'synthesis-chapter' ||
+      /^(?:discuss[aã]o\s+geral|conclus[oõ]es)/i.test(s.title.trim())
+  );
+
+  const now = Date.now();
+  const rawNew: ProjectSectionFile = {
+    id: `sec-${now}-${Math.random().toString(36).slice(2, 6)}`,
+    order: ordered.length + 1,
+    title: normalizedTitle,
+    filename: '',
+    content: body,
+    updatedAt: now,
+    sectionRole: 'article',
+    articleMeta: mergedMeta,
+  };
+
+  if (firstSynthesisIdx >= 0) {
+    ordered.splice(firstSynthesisIdx, 0, rawNew);
+  } else {
+    ordered.push(rawNew);
+  }
+
+  const nextSections = normalizeSectionOrder(ordered);
+  const created = nextSections.find((s) => s.id === rawNew.id) || nextSections[nextSections.length - 1];
+  return {
+    workspace: {
+      ...workspace,
+      updatedAt: now,
+      activeSectionId: created.id,
+      sections: nextSections,
+    },
+    newSection: created,
+  };
+}
+
+export function updateSectionArticleMetadata(
+  workspace: ProjectWorkspace,
+  sectionId: string,
+  patch: {
+    sectionRole?: WorkspaceSectionRole;
+    articleMeta?: ArticleChapterMeta;
+  }
+): ProjectWorkspace {
+  const now = Date.now();
+  const nextSections = workspace.sections.map((s) => {
+    if (s.id !== sectionId) return s;
+    const nextRole = patch.sectionRole ?? s.sectionRole;
+    const nextMeta =
+      patch.articleMeta !== undefined
+        ? { ...(s.articleMeta || {}), ...patch.articleMeta }
+        : s.articleMeta;
+    return {
+      ...s,
+      updatedAt: now,
+      ...(nextRole ? { sectionRole: nextRole } : {}),
+      ...(nextMeta ? { articleMeta: nextMeta } : {}),
+    };
+  });
+  return {
+    ...workspace,
+    updatedAt: now,
+    sections: nextSections,
   };
 }
 
@@ -639,12 +910,78 @@ export function deleteSectionFromWorkspace(
   };
 }
 
-export function compileWorkspaceMarkdown(workspace: ProjectWorkspace): string {
-  return [...workspace.sections]
+export function formatArticleThesisStatusBannerMd(
+  section: ProjectSectionFile,
+  articleOrdinal: number
+): string {
+  const meta = section.articleMeta;
+  if (!meta || meta.includeArticleNotice === false) return '';
+  const statusLabel =
+    ARTICLE_PUBLICATION_STATUS_LABELS[meta.publicationStatus || 'em-preparacao'].pt;
+  const parts: string[] = [
+    `**Capítulo-Artigo ${articleOrdinal} integrado na Tese**`,
+    `**Estado:** ${statusLabel}`,
+  ];
+  if (meta.journalTarget?.trim()) parts.push(`**Periódico:** ${meta.journalTarget.trim()}`);
+  if (meta.doi?.trim()) parts.push(`**DOI:** ${meta.doi.trim()}`);
+  if (meta.coAuthorsNote?.trim()) parts.push(`**Coautoria:** ${meta.coAuthorsNote.trim()}`);
+  return `> ${parts.join(' · ')}`;
+}
+
+export function compileWorkspaceSections(params: {
+  workspace: ProjectWorkspace;
+  includeSectionIds?: string[];
+  insertPageBreaks?: boolean;
+  includeArticleNotices?: boolean;
+}): { markdown: string; html: string; includedCount: number } {
+  const { workspace, includeSectionIds, insertPageBreaks = false, includeArticleNotices = true } = params;
+  const allowedIds = includeSectionIds ? new Set(includeSectionIds) : null;
+  const ordered = [...workspace.sections]
     .sort((a, b) => a.order - b.order)
-    .map((s) => s.content.trim())
-    .filter(Boolean)
-    .join('\n\n');
+    .filter((s) => (!allowedIds || allowedIds.has(s.id)) && (s.content || '').trim().length > 0);
+
+  let articleCounter = 0;
+  const chunks = ordered.map((sec) => {
+    const rawContent = sec.content.trim();
+    const isArticle = sec.sectionRole === 'article' || Boolean(sec.articleMeta);
+    if (!isArticle) return rawContent;
+    articleCounter += 1;
+    if (!includeArticleNotices) return rawContent;
+    const banner = formatArticleThesisStatusBannerMd(sec, articleCounter);
+    if (!banner) return rawContent;
+    const lines = rawContent.split('\n');
+    const firstHeadingIdx = lines.findIndex((l) => /^#\s+/.test(l.trim()));
+    if (firstHeadingIdx >= 0) {
+      return [
+        ...lines.slice(0, firstHeadingIdx + 1),
+        '',
+        banner,
+        '',
+        ...lines.slice(firstHeadingIdx + 1),
+      ]
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+    return `${banner}\n\n${rawContent}`;
+  });
+
+  const separator = insertPageBreaks ? '\n\n<!-- pagebreak -->\n\n' : '\n\n';
+  const markdown = chunks.join(separator);
+  const html = markdownToHtml(markdown || '<p><br></p>');
+  return {
+    markdown,
+    html,
+    includedCount: ordered.length,
+  };
+}
+
+export function compileWorkspaceMarkdown(workspace: ProjectWorkspace): string {
+  return compileWorkspaceSections({
+    workspace,
+    insertPageBreaks: false,
+    includeArticleNotices: workspace.projectConfig.mode === 'tese-artigos',
+  }).markdown;
 }
 
 export function compileWorkspaceHtml(workspace: ProjectWorkspace): string {
@@ -659,5 +996,92 @@ export function getWorkspaceWordCount(workspace: ProjectWorkspace): number {
     return acc + clean.split(/\s+/).filter(Boolean).length;
   }, 0);
 }
+
+export interface ArticleThesisCompilationSummary {
+  totalSections: number;
+  totalWords: number;
+  frontCount: number;
+  articleCount: number;
+  synthesisCount: number;
+  statusCounts: Record<ArticlePublicationStatus, number>;
+  warnings: string[];
+}
+
+export function summarizeArticleThesisCompilation(
+  workspace: ProjectWorkspace
+): ArticleThesisCompilationSummary {
+  const statusCounts: Record<ArticlePublicationStatus, number> = {
+    'em-preparacao': 0,
+    submetido: 0,
+    revisao: 0,
+    aceite: 0,
+    publicado: 0,
+  };
+  let frontCount = 0;
+  let articleCount = 0;
+  let synthesisCount = 0;
+  const warnings: string[] = [];
+
+  const ordered = [...workspace.sections].sort((a, b) => a.order - b.order);
+  ordered.forEach((sec) => {
+    const role =
+      sec.sectionRole ||
+      (/^(?:artigo|estudo|paper)/i.test(sec.title.trim())
+        ? 'article'
+        : /^(?:discuss[aã]o\s+geral|conclus)/i.test(sec.title.trim())
+        ? 'synthesis-chapter'
+        : 'front-chapter');
+
+    const words = (sec.content || '')
+      .replace(/[#*_`>\[\]()!|-]/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+
+    if (words < 15) {
+      warnings.push(`"${sec.title}" tem pouco conteúdo desenvolvido (${words} palavras).`);
+    }
+
+    if (role === 'article') {
+      articleCount += 1;
+      const st = sec.articleMeta?.publicationStatus || 'em-preparacao';
+      statusCounts[st] += 1;
+      const lower = (sec.content || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (!/metod/.test(lower) || !/resultad/.test(lower)) {
+        warnings.push(
+          `"${sec.title}" ainda não contém subsecções IMRaD completas (Métodos e Resultados).`
+        );
+      }
+    } else if (role === 'synthesis-chapter') {
+      synthesisCount += 1;
+    } else {
+      frontCount += 1;
+    }
+  });
+
+  if (articleCount < 2) {
+    warnings.push('Uma tese por artigos requer habitualmente pelo menos 2 capítulos-artigos.');
+  }
+  if (frontCount === 0) {
+    warnings.push('Falta capítulo de Introdução Geral articulando o fio condutor dos artigos.');
+  }
+  if (synthesisCount === 0) {
+    warnings.push('Falta Discussão Geral / Conclusões Finais integrando os estudos.');
+  }
+
+  return {
+    totalSections: ordered.length,
+    totalWords: getWorkspaceWordCount(workspace),
+    frontCount,
+    articleCount,
+    synthesisCount,
+    statusCounts,
+    warnings,
+  };
+}
+
 
 

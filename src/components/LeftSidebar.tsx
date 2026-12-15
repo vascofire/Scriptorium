@@ -1,14 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  BookOpen,
   ChevronDown,
   ChevronRight,
   Copy,
   Download,
   FileArchive,
+  FileDown,
+  FilePlus2,
   FileText,
   FolderKanban,
   FolderOpen,
@@ -19,11 +23,24 @@ import {
   Upload,
 } from 'lucide-react';
 import { useUiLocale } from '../contexts/UiLocaleContext';
-import type { OutlineNode, ProjectWorkspace, StoredFileEntry } from '../types/editor';
-import { getWorkspaceWordCount } from '../utils/projectStorage';
+import type {
+  ArticleChapterMeta,
+  ArticlePublicationStatus,
+  OutlineNode,
+  ProjectWorkspace,
+  StoredFileEntry,
+  WorkspaceSectionRole,
+} from '../types/editor';
+import {
+  ARTICLE_PUBLICATION_STATUS_LABELS,
+  getWorkspaceWordCount,
+  summarizeArticleThesisCompilation,
+} from '../utils/projectStorage';
 
 interface LeftSidebarProps {
   width: number;
+  requestedTab?: 'outline' | 'files' | 'projects';
+  tabSignal?: number;
   outline: OutlineNode[];
   selectedNodeIndex: number | null;
   onSelectRoot: () => void;
@@ -54,18 +71,30 @@ interface LeftSidebarProps {
   workspaces?: ProjectWorkspace[];
   activeWorkspaceId?: string | null;
   onSelectWorkspace?: (workspaceId: string | null) => void;
-  onCreateWorkspace?: (opts: { name: string; templateMode: 'current' | 'academic' }) => void;
+  onCreateWorkspace?: (opts: {
+    name: string;
+    templateMode: 'current' | 'academic' | 'tese-artigos';
+  }) => void;
   onDeleteWorkspace?: (workspaceId: string) => void;
   onSelectWorkspaceSection?: (sectionId: string) => void;
   onAddWorkspaceSection?: (title: string) => void;
+  onAddArticleChapter?: (title: string) => void;
+  onImportFileAsArticleChapter?: (file: StoredFileEntry) => void;
+  onUpdateWorkspaceSectionMeta?: (
+    sectionId: string,
+    patch: { sectionRole?: WorkspaceSectionRole; articleMeta?: ArticleChapterMeta }
+  ) => void;
   onRenameWorkspaceSection?: (sectionId: string, newTitle: string) => void;
   onMoveWorkspaceSection?: (sectionId: string, dir: 'up' | 'down') => void;
   onDeleteWorkspaceSection?: (sectionId: string) => void;
   onExportProjectZip?: () => void;
+  onOpenExportModal?: () => void;
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   width,
+  requestedTab,
+  tabSignal,
   outline,
   selectedNodeIndex,
   onSelectRoot,
@@ -100,10 +129,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onDeleteWorkspace,
   onSelectWorkspaceSection,
   onAddWorkspaceSection,
+  onAddArticleChapter,
+  onImportFileAsArticleChapter,
+  onUpdateWorkspaceSectionMeta,
   onRenameWorkspaceSection,
   onMoveWorkspaceSection,
   onDeleteWorkspaceSection,
   onExportProjectZip,
+  onOpenExportModal,
 }) => {
   const { pick, t, uiLocale } = useUiLocale();
   const dateLocale = uiLocale === 'en' ? 'en-US' : 'pt-PT';
@@ -111,10 +144,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const [docExpanded, setDocExpanded] = useState(true);
   const [collapsedHeadings, setCollapsedHeadings] = useState<Record<string, boolean>>({});
   const [newProjectName, setNewProjectName] = useState('');
-  const [newProjectMode, setNewProjectMode] = useState<'academic' | 'current'>('academic');
+  const [newProjectMode, setNewProjectMode] = useState<'academic' | 'tese-artigos' | 'current'>('academic');
   const [newSectionTitle, setNewSectionTitle] = useState('');
+  const [newArticleTitle, setNewArticleTitle] = useState('');
+  const [importSourceFileId, setImportSourceFileId] = useState('');
   const [editingSecId, setEditingSecId] = useState<string | null>(null);
   const [editingSecTitle, setEditingSecTitle] = useState('');
+
+  useEffect(() => {
+    if (requestedTab && tabSignal) {
+      setActiveTab(requestedTab);
+    }
+  }, [requestedTab, tabSignal]);
 
   const activeWorkspace = useMemo(
     () => workspaces.find((w) => w.id === activeWorkspaceId) || null,
@@ -132,6 +173,34 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const activeWorkspaceWords = useMemo(
     () => (activeWorkspace ? getWorkspaceWordCount(activeWorkspace) : 0),
     [activeWorkspace]
+  );
+
+  const isArticleThesisWorkspace = useMemo(
+    () =>
+      Boolean(
+        activeWorkspace &&
+          (activeWorkspace.projectConfig.mode === 'tese-artigos' ||
+            activeWorkspace.sections.some((s) => s.sectionRole === 'article'))
+      ),
+    [activeWorkspace]
+  );
+
+  const thesisSummary = useMemo(
+    () =>
+      activeWorkspace && isArticleThesisWorkspace
+        ? summarizeArticleThesisCompilation(activeWorkspace)
+        : null,
+    [activeWorkspace, isArticleThesisWorkspace]
+  );
+
+  const activeWorkspaceSection = useMemo(
+    () =>
+      activeWorkspace
+        ? orderedSections.find((s) => s.id === activeWorkspace.activeSectionId) ||
+          orderedSections[0] ||
+          null
+        : null,
+    [activeWorkspace, orderedSections]
   );
 
   const selectedOutlineNode = useMemo(
@@ -780,7 +849,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     color: 'var(--text-ink)',
                   }}
                 />
-                <div className="flex items-center gap-2 text-[10.5px] text-[var(--text-muted)]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] text-[var(--text-muted)]">
                   <label className="flex items-center gap-1 cursor-pointer">
                     <input
                       type="radio"
@@ -789,6 +858,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       onChange={() => setNewProjectMode('academic')}
                     />
                     <span>{pick('Secções do modo', 'Mode sections')}</span>
+                  </label>
+                  <label className="flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="newProjMode"
+                      checked={newProjectMode === 'tese-artigos'}
+                      onChange={() => setNewProjectMode('tese-artigos')}
+                    />
+                    <span>{pick('Tese por Artigos', 'Paper Thesis')}</span>
                   </label>
                   <label className="flex items-center gap-1 cursor-pointer">
                     <input
@@ -846,16 +924,31 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {onOpenExportModal && (
+                      <button
+                        type="button"
+                        onClick={onOpenExportModal}
+                        className="flex-1 px-2 py-1 rounded text-[11px] font-semibold text-white flex items-center justify-center gap-1 cursor-pointer hover:opacity-90"
+                        style={{ backgroundColor: 'var(--accent-ink)' }}
+                      >
+                        <FileDown className="w-3.5 h-3.5" />
+                        <span>
+                          {isArticleThesisWorkspace
+                            ? pick('Compilar / Exportar', 'Compile / Export')
+                            : pick('Exportar DOCX/LaTeX', 'Export DOCX/LaTeX')}
+                        </span>
+                      </button>
+                    )}
                     {onExportProjectZip && (
                       <button
                         type="button"
                         onClick={onExportProjectZip}
-                        className="flex-1 px-2 py-1 rounded border text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
+                        className="px-2 py-1 rounded border text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
                         style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
                       >
                         <FileArchive className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                        <span>{pick('Exportar .ZIP', 'Export .ZIP')}</span>
+                        <span>.ZIP</span>
                       </button>
                     )}
                     {onDeleteWorkspace && (
@@ -873,9 +966,138 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   </div>
                 </div>
 
+                {/* Thesis by Articles Compilation Summary Card */}
+                {isArticleThesisWorkspace && thesisSummary && (
+                  <div
+                    className="p-2.5 rounded border space-y-2"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[var(--accent-ink)] flex items-center gap-1">
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>{pick('Compilação: Tese por Artigos', 'Compilation: Paper Thesis')}</span>
+                      </span>
+                      <span className="font-code text-[10px] text-[var(--text-subtle)]">
+                        {thesisSummary.articleCount} {pick('art.', 'art.')} · {thesisSummary.frontCount + thesisSummary.synthesisCount} {pick('cap.', 'ch.')}
+                      </span>
+                    </div>
+
+                    <div className="text-[10.5px] text-[var(--text-muted)] leading-relaxed">
+                      {pick('Publicado', 'Published')}: <strong>{thesisSummary.statusCounts.publicado}</strong> ·{' '}
+                      {pick('Aceite', 'Accepted')}: <strong>{thesisSummary.statusCounts.aceite}</strong> ·{' '}
+                      {pick('Submetido', 'Submitted')}: <strong>{thesisSummary.statusCounts.submetido + thesisSummary.statusCounts.revisao}</strong> ·{' '}
+                      {pick('Rascunho', 'Draft')}: <strong>{thesisSummary.statusCounts['em-preparacao']}</strong>
+                    </div>
+
+                    {thesisSummary.warnings.length > 0 && (
+                      <div
+                        className="p-1.5 rounded border text-[10.5px] space-y-0.5"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--warn-ink)',
+                        }}
+                      >
+                        <div className="font-semibold flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3 shrink-0" />
+                          <span>{pick('Checklist da compilação', 'Compilation checklist')}</span>
+                        </div>
+                        {thesisSummary.warnings.slice(0, 2).map((w, i) => (
+                          <div key={i} className="text-[10px] text-[var(--text-muted)] leading-snug">
+                            • {w}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Quick Add Article (IMRaD) & Import from Library */}
+                    {onAddArticleChapter && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const clean = newArticleTitle.trim();
+                          onAddArticleChapter(clean);
+                          setNewArticleTitle('');
+                        }}
+                        className="flex items-center gap-1 pt-0.5"
+                      >
+                        <input
+                          type="text"
+                          value={newArticleTitle}
+                          onChange={(e) => setNewArticleTitle(e.target.value)}
+                          placeholder={pick('Novo artigo (título IMRaD)…', 'New article (IMRaD title)…')}
+                          className="flex-1 min-w-0 px-2 py-1 rounded border text-[11px]"
+                          style={{
+                            backgroundColor: 'var(--bg-elevated)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-ink)',
+                          }}
+                        />
+                        <button
+                          type="submit"
+                          aria-label={pick('Adicionar capítulo-artigo IMRaD', 'Add IMRaD article chapter')}
+                          className="px-2 py-1 rounded text-[11px] font-semibold text-white flex items-center gap-1 shrink-0 cursor-pointer hover:opacity-90"
+                          style={{ backgroundColor: 'var(--accent-ink)' }}
+                        >
+                          <FilePlus2 className="w-3 h-3" />
+                          <span>{pick('+ Artigo', '+ Article')}</span>
+                        </button>
+                      </form>
+                    )}
+
+                    {onImportFileAsArticleChapter && files.length > 0 && (
+                      <div className="flex items-center gap-1">
+                        <select
+                          aria-label={pick('Importar documento da biblioteca como artigo', 'Import library file as article')}
+                          value={importSourceFileId}
+                          onChange={(e) => setImportSourceFileId(e.target.value)}
+                          className="flex-1 min-w-0 px-1.5 py-1 rounded border text-[10.5px]"
+                          style={{
+                            backgroundColor: 'var(--bg-elevated)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-ink)',
+                          }}
+                        >
+                          <option value="">
+                            {pick('Importar documento como artigo…', 'Import document as article…')}
+                          </option>
+                          {files.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.title || f.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!importSourceFileId}
+                          onClick={() => {
+                            const found = files.find((f) => f.id === importSourceFileId);
+                            if (found) {
+                              onImportFileAsArticleChapter(found);
+                              setImportSourceFileId('');
+                            }
+                          }}
+                          className="px-2 py-1 rounded border text-[10.5px] font-medium disabled:opacity-40 cursor-pointer hover:bg-[var(--bg-elevated)] shrink-0"
+                          style={{
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--text-ink)',
+                          }}
+                        >
+                          {pick('Inserir', 'Insert')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <div className="px-1 text-[11px] font-semibold text-[var(--text-subtle)] uppercase tracking-wide">
-                    {pick('Secções do Projeto', 'Project Sections')}
+                    {isArticleThesisWorkspace
+                      ? pick('Capítulos & Artigos da Tese', 'Thesis Chapters & Articles')
+                      : pick('Secções do Projeto', 'Project Sections')}
                   </div>
                   {orderedSections.map((sec, idx) => {
                     const isActive = sec.id === activeWorkspace.activeSectionId;
@@ -885,6 +1107,22 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       .split(/\s+/)
                       .filter(Boolean).length;
                     const isEditing = editingSecId === sec.id;
+                    const statusKey = sec.articleMeta?.publicationStatus;
+                    const roleTag =
+                      sec.sectionRole === 'article'
+                        ? `${pick('Artigo', 'Article')}${
+                            statusKey
+                              ? ` · ${
+                                  ARTICLE_PUBLICATION_STATUS_LABELS[statusKey]?.[uiLocale] ||
+                                  statusKey
+                                }`
+                              : ''
+                          }`
+                        : sec.sectionRole === 'synthesis-chapter'
+                        ? pick('Síntese final', 'Synthesis')
+                        : sec.sectionRole === 'front-chapter'
+                        ? pick('Enquadramento', 'Intro chapter')
+                        : null;
                     return (
                       <div
                         key={sec.id}
@@ -932,6 +1170,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                               <div className="font-code text-[10px] text-[var(--text-subtle)] truncate">
                                 {sec.filename} · {secWords} {pick('pal.', 'words')}
                               </div>
+                              {roleTag && (
+                                <div className="text-[10px] font-medium text-[var(--accent-ink)] truncate mt-0.5">
+                                  {roleTag}
+                                  {sec.articleMeta?.journalTarget
+                                    ? ` · ${sec.articleMeta.journalTarget}`
+                                    : ''}
+                                </div>
+                              )}
                             </button>
                             <div className="flex items-center gap-0.5 opacity-75 group-hover:opacity-100 shrink-0">
                               <button
@@ -983,6 +1229,193 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     );
                   })}
                 </div>
+
+                {/* Article Chapter Metadata Editor for Active Section */}
+                {isArticleThesisWorkspace &&
+                  activeWorkspaceSection &&
+                  onUpdateWorkspaceSectionMeta && (
+                    <div
+                      className="p-2.5 rounded border space-y-2"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="text-[11px] font-semibold text-[var(--text-ink)] truncate">
+                        {pick('Ficha do capítulo ativo', 'Active chapter metadata')}
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="secRoleSelect"
+                          className="block text-[10px] font-medium text-[var(--text-muted)]"
+                        >
+                          {pick('Papel na compilação', 'Role in compilation')}
+                        </label>
+                        <select
+                          id="secRoleSelect"
+                          value={activeWorkspaceSection.sectionRole || 'front-chapter'}
+                          onChange={(e) =>
+                            onUpdateWorkspaceSectionMeta(activeWorkspaceSection.id, {
+                              sectionRole: e.target.value as WorkspaceSectionRole,
+                            })
+                          }
+                          className="w-full px-2 py-1 rounded border text-[11px]"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-ink)',
+                          }}
+                        >
+                          <option value="front-chapter">
+                            {pick('Introdução / Enquadramento', 'Introduction / Framing')}
+                          </option>
+                          <option value="article">
+                            {pick('Capítulo-Artigo (IMRaD)', 'Article Chapter (IMRaD)')}
+                          </option>
+                          <option value="synthesis-chapter">
+                            {pick('Discussão Geral / Conclusão', 'General Discussion / Conclusion')}
+                          </option>
+                        </select>
+                      </div>
+
+                      {activeWorkspaceSection.sectionRole === 'article' && (
+                        <div className="space-y-1.5 pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+                          <div>
+                            <label
+                              htmlFor="articleStatusSelect"
+                              className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5"
+                            >
+                              {pick('Estado editorial', 'Editorial status')}
+                            </label>
+                            <select
+                              id="articleStatusSelect"
+                              value={activeWorkspaceSection.articleMeta?.publicationStatus || 'em-preparacao'}
+                              onChange={(e) =>
+                                onUpdateWorkspaceSectionMeta(activeWorkspaceSection.id, {
+                                  articleMeta: {
+                                    publicationStatus: e.target.value as ArticlePublicationStatus,
+                                  },
+                                })
+                              }
+                              className="w-full px-2 py-1 rounded border text-[11px]"
+                              style={{
+                                backgroundColor: 'var(--bg-surface)',
+                                borderColor: 'var(--border-hairline)',
+                                color: 'var(--text-ink)',
+                              }}
+                            >
+                              {(
+                                Object.keys(ARTICLE_PUBLICATION_STATUS_LABELS) as ArticlePublicationStatus[]
+                              ).map((st) => (
+                                <option key={st} value={st}>
+                                  {ARTICLE_PUBLICATION_STATUS_LABELS[st][uiLocale]}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="articleJournalInput"
+                              className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5"
+                            >
+                              {pick('Periódico / Conferência', 'Journal / Venue')}
+                            </label>
+                            <input
+                              id="articleJournalInput"
+                              type="text"
+                              value={activeWorkspaceSection.articleMeta?.journalTarget || ''}
+                              onChange={(e) =>
+                                onUpdateWorkspaceSectionMeta(activeWorkspaceSection.id, {
+                                  articleMeta: { journalTarget: e.target.value },
+                                })
+                              }
+                              placeholder={pick('Ex.: Urban Studies', 'E.g., Urban Studies')}
+                              className="w-full px-2 py-1 rounded border text-[11px]"
+                              style={{
+                                backgroundColor: 'var(--bg-surface)',
+                                borderColor: 'var(--border-hairline)',
+                                color: 'var(--text-ink)',
+                              }}
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <div>
+                              <label
+                                htmlFor="articleDoiInput"
+                                className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5"
+                              >
+                                DOI
+                              </label>
+                              <input
+                                id="articleDoiInput"
+                                type="text"
+                                value={activeWorkspaceSection.articleMeta?.doi || ''}
+                                onChange={(e) =>
+                                  onUpdateWorkspaceSectionMeta(activeWorkspaceSection.id, {
+                                    articleMeta: { doi: e.target.value },
+                                  })
+                                }
+                                placeholder="10.xxxx/..."
+                                className="w-full px-2 py-1 rounded border text-[11px]"
+                                style={{
+                                  backgroundColor: 'var(--bg-surface)',
+                                  borderColor: 'var(--border-hairline)',
+                                  color: 'var(--text-ink)',
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor="articleCoauthorsInput"
+                                className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5"
+                              >
+                                {pick('Coautoria', 'Co-authors')}
+                              </label>
+                              <input
+                                id="articleCoauthorsInput"
+                                type="text"
+                                value={activeWorkspaceSection.articleMeta?.coAuthorsNote || ''}
+                                onChange={(e) =>
+                                  onUpdateWorkspaceSectionMeta(activeWorkspaceSection.id, {
+                                    articleMeta: { coAuthorsNote: e.target.value },
+                                  })
+                                }
+                                placeholder={pick('Autor 75%, Orient. 25%', 'Lead 75%, Advisor 25%')}
+                                className="w-full px-2 py-1 rounded border text-[11px]"
+                                style={{
+                                  backgroundColor: 'var(--bg-surface)',
+                                  borderColor: 'var(--border-hairline)',
+                                  color: 'var(--text-ink)',
+                                }}
+                              />
+                            </div>
+                          </div>
+
+                          <label className="flex items-center gap-1.5 text-[10.5px] text-[var(--text-muted)] cursor-pointer pt-0.5">
+                            <input
+                              type="checkbox"
+                              checked={activeWorkspaceSection.articleMeta?.includeArticleNotice !== false}
+                              onChange={(e) =>
+                                onUpdateWorkspaceSectionMeta(activeWorkspaceSection.id, {
+                                  articleMeta: { includeArticleNotice: e.target.checked },
+                                })
+                              }
+                              className="accent-[var(--accent-ink)]"
+                            />
+                            <span>
+                              {pick(
+                                'Mostrar nota editorial ao compilar tese',
+                                'Show editorial notice in compiled thesis'
+                              )}
+                            </span>
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 {onAddWorkspaceSection && (
                   <form

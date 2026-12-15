@@ -20,8 +20,10 @@ import type {
 import {
   computeCitationOrderIndexMap,
   extractCitedKeysFromHtml,
+  findLibraryDuplicateGroups,
   formatBibliographyEntryHtml,
   formatInlineCitation,
+  normalizeCitationLocator,
   sortBibliography,
   validateCitations,
   verifyDoiStatusAndRetraction,
@@ -44,6 +46,7 @@ interface CitationsNotesPanelProps {
   onUpdateCitation?: (ref: CslReference) => void;
   onEditCitation?: (ref: CslReference) => void;
   onDeleteCitation?: (id: string) => void;
+  onDeduplicateCitations?: () => void;
   onInsertHtml: (html: string) => void;
   onAddNote: (note: ReadingNoteCard) => void;
   onDeleteNote: (id: string) => void;
@@ -60,6 +63,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   onUpdateCitation,
   onEditCitation,
   onDeleteCitation,
+  onDeduplicateCitations,
   onInsertHtml,
   onAddNote,
   onDeleteNote,
@@ -74,6 +78,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   const [noteComment, setNoteComment] = useState('');
   const [doiChecking, setDoiChecking] = useState(false);
   const [doiAuditSummary, setDoiAuditSummary] = useState<string | null>(null);
+  const [quickLocators, setQuickLocators] = useState<Record<string, string>>({});
 
   const styleMeta = CITATION_STYLES_META.find((s) => s.id === citationStyle) || CITATION_STYLES_META[0];
   const citedOrderKeys = useMemo(() => extractCitedKeysFromHtml(docHtml), [docHtml]);
@@ -82,6 +87,14 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
     [citedOrderKeys]
   );
   const auditIssues = useMemo(() => validateCitations(docHtml, citations), [docHtml, citations]);
+  const duplicateCount = useMemo(
+    () =>
+      findLibraryDuplicateGroups(citations).reduce(
+        (acc, grp) => acc + grp.duplicates.length,
+        0
+      ),
+    [citations]
+  );
   const sortedRefs = useMemo(
     () => sortBibliography(citations, citationStyle, citedOrderKeys),
     [citations, citationStyle, citedOrderKeys]
@@ -151,19 +164,22 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
 
   const handleInsertNoteIntoDoc = (note: ReadingNoteCard) => {
     const ref = citations.find((c) => c.citeKey === note.citeKey);
+    const normalizedLoc = normalizeCitationLocator(note.page);
     const citeLabel = ref
       ? formatInlineCitation(ref, {
           style: citationStyle,
           mode: 'parenthetical',
-          locator: note.page ? `p. ${note.page}` : undefined,
+          locator: normalizedLoc || undefined,
           numericIndex:
             numericIndexMap.get(ref.citeKey) || numericIndexMap.size + 1,
         })
+      : normalizedLoc
+      ? `(@${note.citeKey}, ${normalizedLoc})`
       : `(@${note.citeKey})`;
     const html =
       note.kind === 'citacao-direta' && note.quoteText.split(/\s+/).length >= 40
-        ? `<blockquote class="long-quote"><p>${note.quoteText} <span data-type="citation" data-cite-key="${note.citeKey}" data-mode="parenthetical" data-locator="${note.page || ''}">${citeLabel}</span></p></blockquote>`
-        : `<p>${note.kind === 'citacao-direta' ? `"${note.quoteText}"` : note.quoteText} <span data-type="citation" data-cite-key="${note.citeKey}" data-mode="parenthetical" data-locator="${note.page || ''}">${citeLabel}</span>${note.comment ? ` ${note.comment}` : ''}</p>`;
+        ? `<blockquote class="long-quote"><p>${note.quoteText} <span data-type="citation" data-cite-key="${note.citeKey}" data-mode="parenthetical" data-locator="${normalizedLoc}">${citeLabel}</span></p></blockquote>`
+        : `<p>${note.kind === 'citacao-direta' ? `"${note.quoteText}"` : note.quoteText} <span data-type="citation" data-cite-key="${note.citeKey}" data-mode="parenthetical" data-locator="${normalizedLoc}">${citeLabel}</span>${note.comment ? ` ${note.comment}` : ''}</p>`;
     onInsertHtml(html);
   };
 
@@ -272,7 +288,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
           )}
 
           {auditIssues.length > 0 && (
-            <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 space-y-1">
+            <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 space-y-1.5">
               <div className="font-semibold flex items-center gap-1 text-[11px]">
                 <AlertCircle className="w-3.5 h-3.5" /> {pick('Auditoria de Citações', 'Citation Audit')} ({auditIssues.length})
               </div>
@@ -281,6 +297,18 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   • {iss.title}
                 </div>
               ))}
+              {duplicateCount > 0 && onDeduplicateCitations && (
+                <button
+                  type="button"
+                  onClick={onDeduplicateCitations}
+                  className="mt-1 px-2.5 py-1 rounded border border-amber-400 bg-white text-amber-950 font-semibold text-[11px] cursor-pointer hover:bg-amber-100"
+                >
+                  {pick(
+                    `Consolidar ${duplicateCount} duplicado(s)`,
+                    `Consolidate ${duplicateCount} duplicate(s)`
+                  )}
+                </button>
+              )}
             </div>
           )}
 
@@ -332,10 +360,42 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                     </div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <input
+                        type="text"
+                        value={quickLocators[ref.id] || ''}
+                        onChange={(e) =>
+                          setQuickLocators((prev) => ({ ...prev, [ref.id]: e.target.value }))
+                        }
+                        aria-label={pick(
+                          `Página ou intervalo para @${ref.citeKey}`,
+                          `Page or range for @${ref.citeKey}`
+                        )}
+                        placeholder={pick('p. / pp.', 'p. / pp.')}
+                        title={pick(
+                          'Opcional: página (ex.: 42) ou intervalo (ex.: 42–45)',
+                          'Optional: page (e.g. 42) or range (e.g. 42–45)'
+                        )}
+                        className="w-16 px-1.5 py-0.5 rounded border text-[11px] outline-none focus:border-[var(--accent-ink)]"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--text-ink)',
+                        }}
+                      />
                       <button
                         type="button"
-                        onClick={() => onInsertCitation({ ref, mode: 'parenthetical' })}
+                        onClick={() => {
+                          const loc = normalizeCitationLocator(quickLocators[ref.id]);
+                          onInsertCitation({
+                            ref,
+                            mode: 'parenthetical',
+                            locator: loc || undefined,
+                          });
+                          if (quickLocators[ref.id]) {
+                            setQuickLocators((prev) => ({ ...prev, [ref.id]: '' }));
+                          }
+                        }}
                         className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
                         style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                       >
@@ -343,7 +403,17 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onInsertCitation({ ref, mode: 'narrative' })}
+                        onClick={() => {
+                          const loc = normalizeCitationLocator(quickLocators[ref.id]);
+                          onInsertCitation({
+                            ref,
+                            mode: 'narrative',
+                            locator: loc || undefined,
+                          });
+                          if (quickLocators[ref.id]) {
+                            setQuickLocators((prev) => ({ ...prev, [ref.id]: '' }));
+                          }
+                        }}
                         className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
                         style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                       >
@@ -465,8 +535,9 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   type="text"
                   value={notePage}
                   onChange={(e) => setNotePage(e.target.value)}
-                  placeholder="p."
-                  className="w-12 p-1.5 rounded border text-xs"
+                  aria-label={pick('Página ou intervalo da ficha', 'Reading note page or range')}
+                  placeholder={noteKind === 'citacao-direta' ? 'p. 42 / 42–45' : 'p. / pp.'}
+                  className="w-20 p-1.5 rounded border text-xs"
                   style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                 />
               </div>

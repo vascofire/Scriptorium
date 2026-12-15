@@ -2,14 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeCitationOrderIndexMap,
+  deduplicateIncomingReferences,
   detectAndParseBibContent,
   extractCitationMentionTrigger,
   filterCitationMentions,
+  findDirectQuotesMissingPages,
+  findDuplicateReference,
+  findLibraryDuplicateGroups,
   formatCitationChipDisplay,
+  formatInlineCitation,
   mapOrcidWorksToCsl,
+  mergeLibraryDuplicates,
+  normalizeCitationLocator,
+  normalizeDoiForCompare,
   normalizeOrcidId,
+  normalizeTitleForCompare,
   parseCslJson,
   parseZoteroSpecifier,
+  validateCitations,
 } from './citations';
 import { INITIAL_SAMPLE_CITATIONS } from '../data/academicCatalog';
 
@@ -225,5 +235,161 @@ test('computeCitationOrderIndexMap and formatCitationChipDisplay handle style sw
       style: 'apa-7',
     }),
     '(@desconhecida2025, cap. 2)'
+  );
+});
+
+test('normalizeCitationLocator handles single pages, page ranges, and non-page locators across styles', () => {
+  assert.equal(normalizeCitationLocator('42'), 'p. 42');
+  assert.equal(normalizeCitationLocator('p.42'), 'p. 42');
+  assert.equal(normalizeCitationLocator('42-45'), 'pp. 42–45');
+  assert.equal(normalizeCitationLocator('p. 42-45'), 'pp. 42–45');
+  assert.equal(normalizeCitationLocator('42 a 45'), 'pp. 42–45');
+  assert.equal(normalizeCitationLocator('cap. 3'), 'cap. 3');
+  assert.equal(normalizeCitationLocator('  '), '');
+
+  const gehl = INITIAL_SAMPLE_CITATIONS.find((c) => c.citeKey === 'gehl2013')!;
+  assert.equal(
+    formatInlineCitation(gehl, { style: 'apa-7', mode: 'parenthetical', locator: '42-45' }),
+    '(Gehl, 2013, pp. 42–45)'
+  );
+  assert.equal(
+    formatInlineCitation(gehl, { style: 'mla', mode: 'parenthetical', locator: '42-45' }),
+    '(Gehl 42–45)'
+  );
+  assert.equal(
+    formatInlineCitation(gehl, {
+      style: 'vancouver',
+      mode: 'narrative',
+      locator: '42-45',
+      numericIndex: 1,
+    }),
+    'Gehl (1, pp. 42–45)'
+  );
+});
+
+test('findDirectQuotesMissingPages and validateCitations warn on direct and long quotes missing pages', () => {
+  const html = [
+    '<p>Segundo um estudo clássico, "a cidade viva exige escala humana" <span data-type="citation" data-cite-key="gehl2013" data-mode="parenthetical" data-locator="">(Gehl, 2013)</span>.</p>',
+    '<blockquote class="long-quote"><p>Citação longa com mais de quarenta palavras sem página atribuída <span data-type="citation" data-cite-key="ascher2010" data-mode="parenthetical" data-locator="">(Ascher, 2010)</span>.</p></blockquote>',
+    '<blockquote class="long-quote"><p>Citação longa correta com página atribuída <span data-type="citation" data-cite-key="harvey2014" data-mode="parenthetical" data-locator="pp. 45–46">(Harvey et al., 2014, pp. 45–46)</span>.</p></blockquote>',
+    '<p>Paráfrase normal sem necessidade de página <span data-type="citation" data-cite-key="harvey2014" data-mode="parenthetical" data-locator="">(Harvey et al., 2014)</span>.</p>',
+  ].join('\n');
+
+  const missing = findDirectQuotesMissingPages(html);
+  assert.deepEqual(missing, [
+    { citeKey: 'ascher2010', kind: 'long' },
+    { citeKey: 'gehl2013', kind: 'short' },
+  ]);
+
+  const issues = validateCitations(html, INITIAL_SAMPLE_CITATIONS);
+  assert.ok(issues.some((i) => i.citeKey === 'gehl2013' && i.title.includes('Citação direta sem página')));
+  assert.ok(issues.some((i) => i.citeKey === 'ascher2010' && i.title.includes('Citação longa sem página')));
+  assert.ok(!issues.some((i) => i.citeKey === 'harvey2014' && i.id.startsWith('cite-direct-no-page-')));
+});
+
+test('reference deduplication detects DOI, ISBN, and normalized titles and consolidates metadata', () => {
+  assert.equal(normalizeDoiForCompare('https://doi.org/10.1000/URB.2022.018 '), '10.1000/urb.2022.018');
+  assert.equal(
+    normalizeTitleForCompare('Direito à Cidade e Desigualdade Socioespacial Contemporânea!'),
+    'direito a cidade e desigualdade socioespacial contemporanea'
+  );
+
+  const dupByDoi = findDuplicateReference(
+    {
+      id: 'new-doi',
+      citeKey: 'harvey_dup',
+      type: 'article-journal',
+      title: 'Título diferente da base',
+      authors: [{ family: 'Harvey', given: 'D.' }],
+      issuedYear: '2022',
+      doi: 'https://doi.org/10.1000/URB.2022.018',
+    },
+    INITIAL_SAMPLE_CITATIONS
+  );
+  assert.equal(dupByDoi?.existing.citeKey, 'harvey2014');
+  assert.equal(dupByDoi?.reason, 'doi');
+
+  const dupByTitle = findDuplicateReference(
+    {
+      id: 'new-title',
+      citeKey: 'gehl_dup',
+      type: 'book',
+      title: 'Cidades para pessoas',
+      authors: [{ family: 'Gehl', given: 'Jan' }],
+      issuedYear: '2013',
+      isbn: '978-85-273-0953-0',
+    },
+    INITIAL_SAMPLE_CITATIONS
+  );
+  assert.equal(dupByTitle?.existing.citeKey, 'gehl2013');
+  assert.equal(dupByTitle?.reason, 'title-author-year');
+
+  const batchResult = deduplicateIncomingReferences(
+    [
+      {
+        id: 'inc-1',
+        citeKey: 'gehl_import',
+        type: 'book',
+        title: 'Cidades para pessoas',
+        authors: [{ family: 'Gehl', given: 'Jan' }],
+        issuedYear: '2013',
+        isbn: '978-85-273-0953-0',
+        url: 'https://exemplo.org/gehl',
+        addedAt: 999,
+      },
+      {
+        id: 'inc-2',
+        citeKey: 'jacobs1961',
+        type: 'book',
+        title: 'Morte e Vida de Grandes Cidades',
+        authors: [{ family: 'Jacobs', given: 'Jane' }],
+        issuedYear: '1961',
+        addedAt: 1000,
+      },
+      {
+        id: 'inc-3',
+        citeKey: 'jacobs1961_copy',
+        type: 'book',
+        title: 'Morte e vida de grandes cidades',
+        authors: [{ family: 'Jacobs', given: 'J.' }],
+        issuedYear: '1961',
+        publisher: 'WMF Martins Fontes',
+        addedAt: 1001,
+      },
+    ],
+    INITIAL_SAMPLE_CITATIONS
+  );
+  assert.equal(batchResult.added.length, 1);
+  assert.equal(batchResult.added[0].citeKey, 'jacobs1961');
+  assert.equal(batchResult.added[0].publisher, 'WMF Martins Fontes');
+  assert.equal(batchResult.skippedDuplicates.length, 2);
+  assert.equal(batchResult.updatedExisting.length, 1);
+  assert.equal(batchResult.updatedExisting[0].isbn, '978-85-273-0953-0');
+});
+
+test('findLibraryDuplicateGroups and mergeLibraryDuplicates consolidate duplicates preserving cited keys', () => {
+  const withDupes = [
+    ...INITIAL_SAMPLE_CITATIONS,
+    {
+      ...INITIAL_SAMPLE_CITATIONS[0],
+      id: 'dup-gehl',
+      citeKey: 'gehl2013a',
+      url: 'https://editora.example/gehl',
+    },
+  ];
+  const groups = findLibraryDuplicateGroups(withDupes);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].duplicates[0].ref.citeKey, 'gehl2013a');
+
+  const merged = mergeLibraryDuplicates(
+    withDupes,
+    '<p>Texto cita <span data-type="citation" data-cite-key="gehl2013a">(Gehl, 2013)</span>.</p>'
+  );
+  assert.equal(merged.mergedCount, 1);
+  assert.equal(merged.library.length, INITIAL_SAMPLE_CITATIONS.length);
+  assert.deepEqual(merged.keyRenames, [{ from: 'gehl2013', to: 'gehl2013a' }]);
+  assert.equal(
+    merged.library.find((r) => r.citeKey === 'gehl2013a')?.url,
+    'https://editora.example/gehl'
   );
 });

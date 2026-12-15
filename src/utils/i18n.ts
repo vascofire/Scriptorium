@@ -304,6 +304,11 @@ const WORK_MODE_LABELS_EN: Record<string, { name: string; shortName: string; des
     shortName: 'PhD Thesis',
     description: 'Original scientific contribution defending a central thesis with empirical chapters and epistemological rigor.',
   },
+  'tese-artigos': {
+    name: 'Article-Based Thesis (Compilation)',
+    shortName: 'Paper Thesis',
+    description: 'Doctoral compilation integrating General Introduction, standalone IMRaD article chapters, Integrated Discussion, and Final Conclusions.',
+  },
   'projeto-pesquisa': {
     name: 'Research Proposal',
     shortName: 'Proposal',

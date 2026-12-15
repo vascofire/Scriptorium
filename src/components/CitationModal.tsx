@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   BookMarked,
   Check,
   CloudDownload,
@@ -20,6 +21,7 @@ import {
 } from '../data/academicCatalog';
 import type { CitationStyleId, CslAuthor, CslItemType, CslReference } from '../types/editor';
 import {
+  deduplicateIncomingReferences,
   detectAndParseBibContent,
   ensureUniqueCiteKey,
   exportBibTeX,
@@ -30,9 +32,13 @@ import {
   fetchOrcidWorks,
   fetchPubMedByPmid,
   fetchZoteroLibrary,
+  findDuplicateReference,
+  findLibraryDuplicateGroups,
   formatBibliographyEntryText,
   formatInlineCitation,
   makeCiteKey,
+  mergeReferenceMetadata,
+  normalizeCitationLocator,
 } from '../utils/citations';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 
@@ -52,6 +58,7 @@ interface CitationModalProps {
   onAddReferences: (refs: CslReference[]) => void;
   onUpdateReference?: (ref: CslReference) => void;
   onDeleteReference?: (id: string) => void;
+  onDeduplicateReferences?: () => void;
   onChangeStyle: (style: CitationStyleId) => void;
 }
 
@@ -96,6 +103,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
   onAddReferences,
   onUpdateReference,
   onDeleteReference,
+  onDeduplicateReferences,
   onChangeStyle,
 }) => {
   const { pick } = useUiLocale();
@@ -241,6 +249,47 @@ export const CitationModal: React.FC<CitationModalProps> = ({
     return Array.from(groups.entries());
   }, []);
 
+  const libraryDuplicateGroups = useMemo(
+    () => findLibraryDuplicateGroups(citations),
+    [citations]
+  );
+  const totalLibraryDuplicates = useMemo(
+    () => libraryDuplicateGroups.reduce((acc, g) => acc + g.duplicates.length, 0),
+    [libraryDuplicateGroups]
+  );
+
+  const manualDuplicateMatch = useMemo(() => {
+    if (editingRefId) return null;
+    if (!mTitle.trim() && !mDoi.trim() && !mIsbn.trim()) return null;
+    return findDuplicateReference(
+      {
+        title: mTitle.trim(),
+        authors: parseAuthorsFromInput(mAuthors),
+        issuedYear: mYear.trim(),
+        doi: mDoi.trim() || undefined,
+        isbn: mIsbn.trim() || undefined,
+      },
+      citations
+    );
+  }, [editingRefId, mTitle, mAuthors, mYear, mDoi, mIsbn, citations]);
+
+  const previewDuplicatesMap = useMemo(() => {
+    const map = new Map<
+      string,
+      { existing: CslReference; reason: 'doi' | 'isbn' | 'title-author-year' | 'title-only' }
+    >();
+    const seenInBatch: CslReference[] = [...citations];
+    for (const item of cloudPreviewRefs) {
+      const hit = findDuplicateReference(item, seenInBatch);
+      if (hit) {
+        map.set(item.id, hit);
+      } else {
+        seenInBatch.push(item);
+      }
+    }
+    return map;
+  }, [cloudPreviewRefs, citations]);
+
   if (!open) return null;
 
   const handleCloseModal = () => {
@@ -295,6 +344,19 @@ export const CitationModal: React.FC<CitationModalProps> = ({
     if (editingRefId && onUpdateReference) {
       onUpdateReference(builtRef);
       setStatusMsg(pick(`Referência "@${builtRef.citeKey}" atualizada.`, `Reference "@${builtRef.citeKey}" updated.`));
+    } else if (manualDuplicateMatch) {
+      const { merged, changed } = mergeReferenceMetadata(manualDuplicateMatch.existing, builtRef);
+      if (changed && onUpdateReference) {
+        onUpdateReference(merged);
+      } else {
+        onAddReferences([builtRef]);
+      }
+      setStatusMsg(
+        pick(
+          `Duplicado evitado: metadados consolidados em "@${manualDuplicateMatch.existing.citeKey}" (${manualDuplicateMatch.reason === 'doi' ? 'mesmo DOI' : manualDuplicateMatch.reason === 'isbn' ? 'mesmo ISBN' : 'título equivalente'}).`,
+          `Duplicate avoided: metadata consolidated into "@${manualDuplicateMatch.existing.citeKey}".`
+        )
+      );
     } else {
       onAddReferences([builtRef]);
       setStatusMsg(pick(`Referência "@${builtRef.citeKey}" adicionada à biblioteca.`, `Reference "@${builtRef.citeKey}" added to library.`));
@@ -341,13 +403,28 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
     setLookupLoading(false);
     if (ref) {
-      const uniqueRef: CslReference = {
-        ...ref,
-        citeKey: ensureUniqueCiteKey(ref.citeKey, citations),
-      };
-      onAddReferences([uniqueRef]);
+      const dedupRes = deduplicateIncomingReferences([ref], citations);
       setLookupInput('');
-      setStatusMsg(pick(`Importada via ${sourceLabel}: @${uniqueRef.citeKey}`, `Imported via ${sourceLabel}: @${uniqueRef.citeKey}`));
+      if (dedupRes.added.length > 0) {
+        onAddReferences(dedupRes.added);
+        setStatusMsg(
+          pick(
+            `Importada via ${sourceLabel}: @${dedupRes.added[0].citeKey}`,
+            `Imported via ${sourceLabel}: @${dedupRes.added[0].citeKey}`
+          )
+        );
+      } else if (dedupRes.skippedDuplicates.length > 0) {
+        const hit = dedupRes.skippedDuplicates[0];
+        if (dedupRes.updatedExisting.length > 0) {
+          onAddReferences([ref]);
+        }
+        setStatusMsg(
+          pick(
+            `Já presente na biblioteca como @${hit.existing.citeKey} — duplicado evitado${dedupRes.updatedExisting.length > 0 ? ' e metadados completados' : ''}.`,
+            `Already in library as @${hit.existing.citeKey} — duplicate skipped${dedupRes.updatedExisting.length > 0 ? ' and metadata enriched' : ''}.`
+          )
+        );
+      }
       setTab('inserir');
     } else {
       setStatusMsg(pick(
@@ -360,8 +437,15 @@ export const CitationModal: React.FC<CitationModalProps> = ({
   const populatePreviewRefs = (refs: CslReference[], sourceName: string) => {
     setCloudPreviewRefs(refs);
     const sel: Record<string, boolean> = {};
+    const seenBatch: CslReference[] = [...citations];
     refs.forEach((r) => {
-      sel[r.id] = true;
+      const hit = findDuplicateReference(r, seenBatch);
+      if (hit) {
+        sel[r.id] = false;
+      } else {
+        sel[r.id] = true;
+        seenBatch.push(r);
+      }
     });
     setCloudSelectedIds(sel);
     setCloudPreviewSource(sourceName);
@@ -410,18 +494,23 @@ export const CitationModal: React.FC<CitationModalProps> = ({
   const handleImportSelectedPreview = () => {
     const chosen = cloudPreviewRefs.filter((r) => cloudSelectedIds[r.id]);
     if (chosen.length === 0) return;
-    const running = [...citations];
-    const deduped = chosen.map((item) => {
-      const key = ensureUniqueCiteKey(item.citeKey, running);
-      const withKey = { ...item, citeKey: key };
-      running.push(withKey);
-      return withKey;
-    });
-    onAddReferences(deduped);
+    const dedupRes = deduplicateIncomingReferences(chosen, citations);
+    onAddReferences(chosen);
     setCloudPreviewRefs([]);
     setCloudSelectedIds({});
     setCloudPreviewSource(null);
-    setStatusMsg(pick(`${deduped.length} referência(s) importada(s) para a biblioteca!`, `${deduped.length} reference(s) imported into library!`));
+    const skippedCount = dedupRes.skippedDuplicates.length;
+    setStatusMsg(
+      skippedCount > 0
+        ? pick(
+            `${dedupRes.added.length} referência(s) importada(s); ${skippedCount} duplicado(s) consolidado(s) automaticamente.`,
+            `${dedupRes.added.length} reference(s) imported; ${skippedCount} duplicate(s) automatically consolidated.`
+          )
+        : pick(
+            `${dedupRes.added.length} referência(s) importada(s) para a biblioteca!`,
+            `${dedupRes.added.length} reference(s) imported into library!`
+          )
+    );
     setTab('inserir');
   };
 
@@ -441,16 +530,21 @@ export const CitationModal: React.FC<CitationModalProps> = ({
     if (!raw) return;
     const detected = detectAndParseBibContent(raw);
     if (detected.refs.length > 0) {
-      const running = [...citations];
-      const deduped = detected.refs.map((item) => {
-        const key = ensureUniqueCiteKey(item.citeKey, running);
-        const withKey = { ...item, citeKey: key };
-        running.push(withKey);
-        return withKey;
-      });
-      onAddReferences(deduped);
+      const dedupRes = deduplicateIncomingReferences(detected.refs, citations);
+      onAddReferences(detected.refs);
       setImportText('');
-      setStatusMsg(pick(`${deduped.length} referência(s) importada(s)!`, `${deduped.length} reference(s) imported!`));
+      const skippedCount = dedupRes.skippedDuplicates.length;
+      setStatusMsg(
+        skippedCount > 0
+          ? pick(
+              `${dedupRes.added.length} referência(s) importada(s); ${skippedCount} duplicado(s) ignorado(s)/consolidado(s).`,
+              `${dedupRes.added.length} reference(s) imported; ${skippedCount} duplicate(s) skipped/consolidated.`
+            )
+          : pick(
+              `${dedupRes.added.length} referência(s) importada(s)!`,
+              `${dedupRes.added.length} reference(s) imported!`
+            )
+      );
       setTab('inserir');
     } else {
       setStatusMsg(pick('Formato CSL-JSON, BibTeX ou RIS não reconhecido.', 'Unrecognized CSL-JSON, BibTeX, or RIS format.'));
@@ -641,12 +735,45 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     type="text"
                     value={locator}
                     onChange={(e) => setLocator(e.target.value)}
-                    placeholder={pick('Pág. (p. 45)', 'Page (p. 45)')}
+                    aria-label={pick('Página ou localizador', 'Page or locator')}
+                    placeholder={pick('Pág(s) (42, 42–45)', 'Page(s) (42, 42–45)')}
                     className="w-full p-2 rounded border"
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   />
                 </div>
               </div>
+
+              {totalLibraryDuplicates > 0 && onDeduplicateReferences && (
+                <div className="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[11.5px]">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {pick(
+                        `Foram detetadas ${totalLibraryDuplicates} referência(s) duplicada(s) na biblioteca (mesmo DOI, ISBN ou título).`,
+                        `Detected ${totalLibraryDuplicates} duplicate reference(s) in library (matching DOI, ISBN, or title).`
+                      )}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDeduplicateReferences();
+                      setStatusMsg(
+                        pick(
+                          `${totalLibraryDuplicates} referência(s) duplicada(s) consolidada(s) na biblioteca.`,
+                          `${totalLibraryDuplicates} duplicate reference(s) consolidated in library.`
+                        )
+                      );
+                    }}
+                    className="px-2.5 py-1 rounded border border-amber-400 bg-white text-amber-950 font-semibold text-[11px] cursor-pointer hover:bg-amber-100"
+                  >
+                    {pick(
+                      `Consolidar duplicados (${totalLibraryDuplicates})`,
+                      `Consolidate duplicates (${totalLibraryDuplicates})`
+                    )}
+                  </button>
+                </div>
+              )}
 
               {filtered.length === 0 ? (
                 <div
@@ -660,6 +787,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                   {filtered.map((ref, idx) => {
                     const itemMeta = getCslItemTypeMeta(ref.type);
                     const isConfirming = confirmDeleteId === ref.id;
+                    const normalizedLoc = normalizeCitationLocator(locator);
                     return (
                       <div
                         key={ref.id}
@@ -673,7 +801,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                                 {formatInlineCitation(ref, {
                                   style: activeStyle,
                                   mode: citeMode,
-                                  locator,
+                                  locator: normalizedLoc || undefined,
                                   numericIndex: idx + 1,
                                 })}
                               </span>
@@ -703,7 +831,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                                 onInsertCitation({
                                   ref,
                                   mode: citeMode,
-                                  locator: locator.trim() || undefined,
+                                  locator: normalizedLoc || undefined,
                                 });
                                 handleCloseModal();
                               }}
@@ -803,6 +931,30 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     className="text-[11px] underline cursor-pointer"
                   >
                     {pick('Cancelar edição', 'Cancel editing')}
+                  </button>
+                </div>
+              )}
+
+              {!editingRefId && manualDuplicateMatch && (
+                <div className="sm:col-span-2 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[11.5px]">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {pick(
+                        `Possível duplicado de @${manualDuplicateMatch.existing.citeKey} (${manualDuplicateMatch.reason === 'doi' ? 'mesmo DOI' : manualDuplicateMatch.reason === 'isbn' ? 'mesmo ISBN' : 'mesmo título'}). Ao guardar, os metadados serão consolidados sem duplicar.`,
+                        `Possible duplicate of @${manualDuplicateMatch.existing.citeKey} (${manualDuplicateMatch.reason}). Saving will consolidate metadata without duplicating.`
+                      )}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => populateFormForEdit(manualDuplicateMatch.existing)}
+                    className="px-2 py-1 rounded border border-amber-400 bg-white text-amber-950 font-semibold text-[11px] cursor-pointer hover:bg-amber-100"
+                  >
+                    {pick(
+                      `Editar @${manualDuplicateMatch.existing.citeKey}`,
+                      `Edit @${manualDuplicateMatch.existing.citeKey}`
+                    )}
                   </button>
                 </div>
               )}
@@ -1251,6 +1403,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                   <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
                     {cloudPreviewRefs.map((ref) => {
                       const checked = Boolean(cloudSelectedIds[ref.id]);
+                      const dupHit = previewDuplicatesMap.get(ref.id);
                       return (
                         <label
                           key={ref.id}
@@ -1272,8 +1425,18 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                             className="mt-0.5 accent-[var(--accent-ink)]"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="font-medium text-[var(--text-ink)] truncate">
-                              {ref.title}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-medium text-[var(--text-ink)] truncate">
+                                {ref.title}
+                              </span>
+                              {dupHit && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-semibold shrink-0">
+                                  {pick(
+                                    `Duplicado de @${dupHit.existing.citeKey} (${dupHit.reason === 'doi' ? 'DOI' : dupHit.reason === 'isbn' ? 'ISBN' : 'Título'})`,
+                                    `Duplicate of @${dupHit.existing.citeKey}`
+                                  )}
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-[var(--text-muted)]">
                               @{ref.citeKey} · {ref.issuedYear}

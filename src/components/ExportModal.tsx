@@ -9,7 +9,7 @@ import {
   type DocxEngineMode,
 } from '../utils/docxExport';
 import { generateLatexDocument } from '../utils/latexExport';
-import { compileWorkspaceHtml, compileWorkspaceMarkdown } from '../utils/projectStorage';
+import { compileWorkspaceSections } from '../utils/projectStorage';
 
 interface ExportModalProps {
   open: boolean;
@@ -45,17 +45,76 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const { pick } = useUiLocale();
   const [engine, setEngine] = useState<DocxEngineMode>('auto');
   const [compileAllSections, setCompileAllSections] = useState(true);
+  const isArticleThesis = Boolean(
+    activeWorkspace &&
+      (activeWorkspace.projectConfig.mode === 'tese-artigos' ||
+        activeWorkspace.sections.some((s) => s.sectionRole === 'article'))
+  );
+  const [insertPageBreaks, setInsertPageBreaks] = useState(isArticleThesis);
+  const [includeArticleNotices, setIncludeArticleNotices] = useState(true);
   const [exporting, setExporting] = useState(false);
 
+  React.useEffect(() => {
+    if (!open) return;
+    setInsertPageBreaks(isArticleThesis);
+    setIncludeArticleNotices(true);
+  }, [open, isArticleThesis]);
+
   if (!open) return null;
+
+  const activeSection = activeWorkspace
+    ? activeWorkspace.sections.find((s) => s.id === activeWorkspace.activeSectionId) ||
+      activeWorkspace.sections[0] ||
+      null
+    : null;
+  const activeIsStandaloneArticle = Boolean(
+    activeWorkspace && !compileAllSections && activeSection?.sectionRole === 'article'
+  );
+
+  const resolveCompiledInputs = () => {
+    if (!activeWorkspace) {
+      return {
+        effectiveTitle: title,
+        effectiveHtml: docHtml,
+        effectiveMd: markdownDocument,
+        effectiveModeId: config.mode,
+      };
+    }
+    if (compileAllSections) {
+      const compiled = compileWorkspaceSections({
+        workspace: activeWorkspace,
+        insertPageBreaks,
+        includeArticleNotices: isArticleThesis ? includeArticleNotices : false,
+      });
+      return {
+        effectiveTitle: activeWorkspace.name,
+        effectiveHtml: compiled.html,
+        effectiveMd: compiled.markdown,
+        effectiveModeId: activeWorkspace.projectConfig.mode,
+      };
+    }
+    const singleCompiled = activeSection
+      ? compileWorkspaceSections({
+          workspace: activeWorkspace,
+          includeSectionIds: [activeSection.id],
+          insertPageBreaks: false,
+          includeArticleNotices: false,
+        })
+      : null;
+    return {
+      effectiveTitle: activeSection?.title || title,
+      effectiveHtml: docHtml || singleCompiled?.html || '',
+      effectiveMd: markdownDocument || singleCompiled?.markdown || '',
+      effectiveModeId: activeIsStandaloneArticle
+        ? ('artigo-cientifico' as const)
+        : activeWorkspace.projectConfig.mode,
+    };
+  };
 
   const handleExportLatex = async () => {
     setExporting(true);
     try {
-      const useCompiled = Boolean(activeWorkspace && compileAllSections);
-      const effectiveTitle = useCompiled && activeWorkspace ? activeWorkspace.name : title;
-      const effectiveHtml =
-        useCompiled && activeWorkspace ? compileWorkspaceHtml(activeWorkspace) : docHtml;
+      const { effectiveTitle, effectiveHtml } = resolveCompiledInputs();
       const { tex, bibtex, filename } = generateLatexDocument({
         title: effectiveTitle,
         author,
@@ -90,14 +149,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleExportDocx = async () => {
     setExporting(true);
     try {
-      const useCompiled = Boolean(activeWorkspace && compileAllSections);
-      const effectiveTitle = useCompiled && activeWorkspace ? activeWorkspace.name : title;
-      const effectiveHtml =
-        useCompiled && activeWorkspace ? compileWorkspaceHtml(activeWorkspace) : docHtml;
-      const effectiveMd =
-        useCompiled && activeWorkspace
-          ? compileWorkspaceMarkdown(activeWorkspace)
-          : markdownDocument;
+      const { effectiveTitle, effectiveHtml, effectiveMd, effectiveModeId } =
+        resolveCompiledInputs();
 
       const res = await exportDocxHybrid({
         title: effectiveTitle,
@@ -106,7 +159,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         markdownDocument: effectiveMd,
         profile,
         meta: config.academicMeta,
-        modeId: config.mode,
+        modeId: effectiveModeId,
         citationStyle: config.citationStyle,
         citations,
         engine,
@@ -175,34 +228,105 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           {activeWorkspace && (
-            <label
-              className="flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer"
+            <div
+              className="p-3 rounded-lg border space-y-2"
               style={{
-                backgroundColor: 'var(--accent-soft)',
+                backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--accent-ink)',
               }}
             >
-              <input
-                type="checkbox"
-                checked={compileAllSections}
-                onChange={(e) => setCompileAllSections(e.target.checked)}
-                className="accent-[var(--accent-ink)]"
-              />
-              <div>
-                <div className="font-semibold text-[var(--accent-ink)]">
-                  {pick(
-                    `Compilar projeto completo (${activeWorkspace.sections.length} secções)`,
-                    `Compile full project (${activeWorkspace.sections.length} sections)`
-                  )}
-                </div>
-                <div className="text-[11px] text-[var(--text-muted)]">
-                  {pick(
-                    `Une todas as secções ordenadas de “${activeWorkspace.name}” num único manuscrito .DOCX.`,
-                    `Merges all ordered sections of “${activeWorkspace.name}” into a single .DOCX manuscript.`
-                  )}
-                </div>
+              <div className="font-semibold text-xs text-[var(--accent-ink)]">
+                {isArticleThesis
+                  ? pick(
+                      `Compilação de Tese por Artigos (${activeWorkspace.sections.length} capítulos)`,
+                      `Article-Based Thesis Compilation (${activeWorkspace.sections.length} chapters)`
+                    )
+                  : pick(
+                      `Âmbito do Projeto Multi-Ficheiro (${activeWorkspace.sections.length} secções)`,
+                      `Multi-File Project Scope (${activeWorkspace.sections.length} sections)`
+                    )}
               </div>
-            </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCompileAllSections(true)}
+                  aria-pressed={compileAllSections}
+                  className={`p-2 rounded border text-left cursor-pointer transition-colors ${
+                    compileAllSections
+                      ? 'border-[var(--accent-ink)] bg-[var(--accent-soft)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
+                  }`}
+                >
+                  <div className="font-semibold text-[11.5px] text-[var(--text-ink)]">
+                    {isArticleThesis
+                      ? pick('Tese Completa Compilada', 'Compiled Full Thesis')
+                      : pick('Compilar projeto completo', 'Compile full project')}
+                  </div>
+                  <div className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+                    {pick(
+                      `Une todos os ${activeWorkspace.sections.length} capítulos por ordem.`,
+                      `Merges all ${activeWorkspace.sections.length} ordered chapters.`
+                    )}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCompileAllSections(false)}
+                  aria-pressed={!compileAllSections}
+                  className={`p-2 rounded border text-left cursor-pointer transition-colors ${
+                    !compileAllSections
+                      ? 'border-[var(--accent-ink)] bg-[var(--accent-soft)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
+                  }`}
+                >
+                  <div className="font-semibold text-[11.5px] text-[var(--text-ink)]">
+                    {activeSection?.sectionRole === 'article'
+                      ? pick('Artigo Isolado (IMRaD)', 'Standalone Article (IMRaD)')
+                      : pick('Apenas secção ativa', 'Active section only')}
+                  </div>
+                  <div className="text-[10.5px] text-[var(--text-muted)] mt-0.5 truncate">
+                    {activeSection?.title || title}
+                  </div>
+                </button>
+              </div>
+
+              {compileAllSections && (
+                <div className="pt-1 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px]">
+                  <label className="flex items-center gap-1.5 cursor-pointer text-[var(--text-ink)]">
+                    <input
+                      type="checkbox"
+                      checked={insertPageBreaks}
+                      onChange={(e) => setInsertPageBreaks(e.target.checked)}
+                      className="accent-[var(--accent-ink)]"
+                    />
+                    <span>
+                      {pick(
+                        'Quebra de página entre capítulos/artigos',
+                        'Page break between chapters/articles'
+                      )}
+                    </span>
+                  </label>
+                  {isArticleThesis && (
+                    <label className="flex items-center gap-1.5 cursor-pointer text-[var(--text-ink)]">
+                      <input
+                        type="checkbox"
+                        checked={includeArticleNotices}
+                        onChange={(e) => setIncludeArticleNotices(e.target.checked)}
+                        className="accent-[var(--accent-ink)]"
+                      />
+                      <span>
+                        {pick(
+                          'Incluir nota editorial (periódico/DOI/coautoria)',
+                          'Include editorial status note (journal/DOI/co-authors)'
+                        )}
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           {/* Seletor de motor (100% offline, no navegador) */}

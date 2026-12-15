@@ -51,6 +51,7 @@ test('analyzeDissertation recognizes well-structured Causa & Consequência essay
 });
 
 import {
+  DEFAULT_META,
   DISSERTATION_SCHEMES,
   INITIAL_SAMPLE_HTML,
   TWENTY_Q_TARGETS,
@@ -106,7 +107,7 @@ test('INITIAL_SAMPLE_HTML classifies as Esquema 1 with healthy cohesion and zero
   );
   const headingMatch = INITIAL_SAMPLE_HTML.match(/<h1>([\s\S]*?)<\/h1>/);
   const report = analyzeDissertation({
-    metaTitle: 'Os desafios da vida urbana contemporânea',
+    metaTitle: DEFAULT_META().title,
     headingTitle: headingMatch ? headingMatch[1] : '',
     paragraphs,
   });

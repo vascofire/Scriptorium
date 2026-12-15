@@ -290,6 +290,7 @@ export type WorkModeId =
   | 'monografia'
   | 'dissertacao'
   | 'tese'
+  | 'tese-artigos'
   | 'projeto-pesquisa'
   | 'livre';
 
@@ -1114,6 +1115,23 @@ export interface ReportingChecklistEvaluation {
   completionPct: number;
 }
 
+export type WorkspaceSectionRole = 'front-chapter' | 'article' | 'synthesis-chapter';
+
+export type ArticlePublicationStatus =
+  | 'em-preparacao'
+  | 'submetido'
+  | 'revisao'
+  | 'aceite'
+  | 'publicado';
+
+export interface ArticleChapterMeta {
+  journalTarget?: string;
+  publicationStatus?: ArticlePublicationStatus;
+  doi?: string;
+  coAuthorsNote?: string;
+  includeArticleNotice?: boolean;
+}
+
 export interface ProjectSectionFile {
   id: string;
   order: number;
@@ -1121,6 +1139,8 @@ export interface ProjectSectionFile {
   filename: string;
   content: string;
   updatedAt: number;
+  sectionRole?: WorkspaceSectionRole;
+  articleMeta?: ArticleChapterMeta;
 }
 
 export interface ProjectWorkspace {

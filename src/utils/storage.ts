@@ -80,12 +80,13 @@ export async function seedInitialLibraryIfEmpty(): Promise<StoredFileEntry[]> {
   const existing = await listLocalFiles();
   if (existing.length > 0) return existing;
 
+  const baseDefaultMeta = DEFAULT_META();
   const sample1Meta: DocumentMeta = {
-    ...DEFAULT_META(),
-    title: 'Os desafios da vida urbana contemporânea',
-    category: 'Dissertação',
-    tags: ['Sociedade', 'Urbanismo'],
-    mode: 'web',
+    ...baseDefaultMeta,
+    title: baseDefaultMeta.title,
+    category: 'Monografia',
+    tags: ['Urbanismo', 'Mobilidade Urbana', 'Políticas Públicas'],
+    mode: 'monografia',
   };
   const sample1Content = buildFullMarkdownDocument(
     sample1Meta,
@@ -152,8 +153,8 @@ export async function seedInitialLibraryIfEmpty(): Promise<StoredFileEntry[]> {
   const entries: StoredFileEntry[] = [
     {
       id: 'local-1',
-      name: 'os-desafios-da-vida-urbana-contemporanea.md',
-      path: 'os-desafios-da-vida-urbana-contemporanea.md',
+      name: 'mobilidade-e-coesao-nas-metropoles.md',
+      path: 'mobilidade-e-coesao-nas-metropoles.md',
       category: sample1Meta.category,
       title: sample1Meta.title,
       createdAt: now - 2 * 86_400_000,

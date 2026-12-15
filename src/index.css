@@ -427,6 +427,7 @@ body,
   border-radius: 6px;
   font-size: 11px;
   line-height: 0;
+  text-indent: 0;
   user-select: none;
   cursor: grab;
 }
@@ -602,9 +603,11 @@ body,
   margin-bottom: 0;
 }
 
-.pm-citation-chip {
+.pm-citation-chip,
+[data-type="citation"] {
   display: inline-flex;
   align-items: center;
+  text-indent: 0;
   padding: 0 6px;
   margin: 0 2px;
   border-radius: 4px;
@@ -618,9 +621,11 @@ body,
   cursor: pointer;
 }
 
-.pm-crossref-chip {
+.pm-crossref-chip,
+[data-type="cross-ref"] {
   display: inline-flex;
   align-items: center;
+  text-indent: 0;
   padding: 0 6px;
   margin: 0 2px;
   border-radius: 4px;
@@ -647,9 +652,11 @@ body,
   color: var(--text-ink);
 }
 
-.pm-footnote-chip {
+.pm-footnote-chip,
+sup[data-type="footnote"] {
   display: inline-flex;
   align-items: center;
+  text-indent: 0;
   padding: 0 4px;
   margin: 0 1px;
   border-radius: 3px;
@@ -665,6 +672,7 @@ body,
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
+  text-indent: 0;
   padding: 2px 5px;
   margin: 0 2px;
   border-radius: 4px;
