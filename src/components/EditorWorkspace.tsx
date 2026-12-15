@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, FileCode2, Replace, Search, X } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Eye, FileCode2, Replace, Search, X } from 'lucide-react';
 import type {
   AcademicStylePreset,
   ChartBuilderSpec,
@@ -29,9 +29,11 @@ import {
   computeDocumentPageMaps,
   DEFAULT_PAGED_LABELS_EN,
   DEFAULT_PAGED_LABELS_PT,
+  extractTopLevelHtmlBlocks,
   getPaperDimensionsPx,
   paginateBlocksToPages,
 } from '../utils/pagedPreview';
+import { analyzeDocumentSectionStructure } from '../utils/sectionBreakPolicy';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 import {
   ProseMirrorEditor,
@@ -51,6 +53,9 @@ interface EditorWorkspaceProps {
   editorSettings: EditorSettings;
   numberedSections: boolean;
   focusMode: boolean;
+  isolatedRange?: { start: number; end: number } | null;
+  isolatedSectionTitle?: string | null;
+  onExitIsolation?: () => void;
   meta: DocumentMeta;
   projectConfig: ProjectConfig;
   activeProfile: InstitutionProfile;
@@ -92,6 +97,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   editorSettings,
   numberedSections,
   focusMode,
+  isolatedRange = null,
+  isolatedSectionTitle = null,
+  onExitIsolation,
   meta,
   projectConfig,
   activeProfile,
@@ -175,6 +183,11 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       '--acad-h1-weight': h.h1Bold ? '700' : '600',
       '--acad-h1-transform': h.h1Uppercase ? 'uppercase' : 'none',
       '--acad-h1-align': h.h1Centered ? 'center' : 'left',
+      '--acad-unnumbered-h1-align': activeProfile.standardFamily.startsWith('abnt')
+        ? 'center'
+        : h.h1Centered
+        ? 'center'
+        : 'left',
       '--acad-h1-border': h.h1BorderBottom ? '1px solid var(--border-strong)' : 'none',
       '--acad-h1-before-pt': `${h.h1SpaceBeforePt ?? 12}pt`,
       '--acad-h1-after-pt': `${h.h1SpaceAfterPt ?? 6}pt`,
@@ -185,10 +198,31 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const acadExtraClasses = isAcademicMode
     ? `academic-styled ${
         activeProfile.typography.firstParaNoIndentAfterHeading ? 'acad-first-no-indent' : ''
-      } ${activeProfile.typography.dropCapFirstParagraph ? 'acad-dropcap' : ''}`
+      } ${activeProfile.typography.dropCapFirstParagraph ? 'acad-dropcap' : ''} ${
+        activeProfile.headings.primarySectionNewPage ? 'acad-primary-newpage' : ''
+      }`
+    : activeProfile.headings.primarySectionNewPage
+    ? 'acad-primary-newpage'
     : '';
 
   const syncedPreviewHtml = useMemo(() => syncCrossReferenceLabels(docHtml), [docHtml]);
+  const sectionPrintMeta = useMemo(() => {
+    const rawBlocks = extractTopLevelHtmlBlocks(syncedPreviewHtml);
+    const descriptors = rawBlocks.map((blk) => ({
+      tagName: blk.tagName,
+      text: blk.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+      isPageBreak:
+        (blk.tagName === 'HR' || blk.tagName === 'DIV') &&
+        (/data-type=["']page-break["']/i.test(blk.html) ||
+          /class=["'][^"']*page-break-marker[^"']*["']/i.test(blk.html)),
+    }));
+    const plan = analyzeDocumentSectionStructure(descriptors);
+    const firstH2Idx = descriptors.findIndex((b) => b.tagName === 'H2');
+    return {
+      primaryLevel: plan.primaryHeadingLevel,
+      breakFirstH2: firstH2Idx !== -1 && plan.breakHeadingIndices.has(firstH2Idx),
+    };
+  }, [syncedPreviewHtml]);
   const indices = useMemo(() => extractDocumentIndices(syncedPreviewHtml), [syncedPreviewHtml]);
   const sortedRefs = useMemo(() => {
     const cited = extractCitedKeysFromHtml(docHtml);
@@ -261,6 +295,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         referencesHeading: pagedLabels.references,
         contentWidthPx: paperDims.contentWidthPx,
         profile: activeProfile,
+        shouldAutoNumberSections:
+          numberedSections || (isAcademicMode && activeProfile.headings.numberedSections),
+        omitDocumentTitle: activeProfile.cover.enabled,
       }),
     [
       syncedPreviewHtml,
@@ -268,6 +305,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       pagedLabels.references,
       paperDims.contentWidthPx,
       activeProfile,
+      numberedSections,
+      isAcademicMode,
     ]
   );
 
@@ -631,99 +670,155 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
         {/* WYSIWYG A4 ProseMirror Area */}
         <div
-          className={`flex-1 min-w-0 overflow-y-auto ${
-            view === 'split' ? 'px-3 sm:px-5 py-4 h-1/2 md:h-auto' : 'px-4 sm:px-8 py-6'
-          } ${view === 'preview' ? 'hidden' : 'block'}`}
+          className={`flex-1 min-w-0 flex flex-col overflow-hidden ${
+            view === 'split' ? 'h-1/2 md:h-auto' : ''
+          } ${view === 'preview' ? 'hidden' : ''}`}
         >
-          {/* Quiet unboxed metadata & profile strip above paper */}
-          <div className="max-w-[794px] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)]">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span>{meta.category || pick('Geral', 'General')}</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {activeProfile.shortName} ({activeProfile.page.size})
-              </span>
-              {isAcademicMode && activeAcademicStyle && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="truncate max-w-[220px]" title={activeAcademicStyle.description}>
-                    {activeAcademicStyle.name}
+          {/* Section Isolation Banner (always pinned above scroll area, unmistakable from Cursor Focus Mode) */}
+          {isolatedSectionTitle && onExitIsolation && (
+            <div className="shrink-0 px-4 sm:px-8 pt-3 print:hidden">
+              <div
+                data-testid="section-isolation-banner"
+                className="max-w-[794px] mx-auto px-3.5 py-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs"
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  borderColor: 'color-mix(in srgb, var(--accent-ink) 38%, transparent)',
+                }}
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span
+                    className="p-1.5 rounded-md shrink-0 mt-0.5"
+                    style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
+                  >
+                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   </span>
-                </>
-              )}
-              <span aria-hidden="true">·</span>
-              <span>
-                {projectConfig.orthography === 'ao90'
-                  ? 'pt-PT · AO90'
-                  : pick('pt-PT · Pré-AO90', 'pt-PT · Pre-AO90')}
-              </span>
-              {meta.tags.length > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="truncate max-w-[200px]">{meta.tags.join(', ')}</span>
-                </>
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              {isAcademicMode && onOpenAcademicStyleModal && (
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[var(--text-ink)] truncate">
+                      {pick('Secção isolada:', 'Isolated section:')} {isolatedSectionTitle}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {pick(
+                        'Apenas esta secção está visível no editor. O documento completo, a estrutura à esquerda e a exportação permanecem intactos.',
+                        'Only this section is shown in the editor. The full document, left outline, and exports remain intact.'
+                      )}
+                    </div>
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={onOpenAcademicStyleModal}
-                  className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                  data-testid="exit-section-isolation-btn"
+                  onClick={onExitIsolation}
+                  className="px-2.5 py-1.5 rounded font-semibold cursor-pointer shrink-0 border"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--accent-ink)',
+                    color: 'var(--accent-ink)',
+                  }}
                 >
-                  {pick('Estilos & Fontes', 'Styles & Fonts')}
+                  {pick('Mostrar documento completo', 'Show full document')}
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={onOpenProfileModal}
-                className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
-              >
-                {pick('Capa & Perfil', 'Cover & Profile')}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenMetadata}
-                className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
-              >
-                {pick('Editar metadados', 'Edit metadata')}
-              </button>
+              </div>
             </div>
-          </div>
+          )}
 
           <div
-            lang={uiLocale === 'en' ? 'en' : 'pt'}
-            style={
-              {
-                zoom: zoomRatio,
-                '--editor-font-family': resolveFontFamilyCss(editorSettings.editorFontFamily),
-                '--editor-font-size': `${editorSettings.editorFontSizePx}px`,
-                '--editor-line-height': String(editorSettings.editorLineHeight),
-                '--editor-max-width': `${editorSettings.editorMaxWidthPx}px`,
-                ...academicCssVars,
-              } as React.CSSProperties
-            }
+            className={`flex-1 min-h-0 overflow-y-auto ${
+              view === 'split' ? 'px-3 sm:px-5 py-4' : 'px-4 sm:px-8 py-6'
+            }`}
           >
-            <ProseMirrorEditor
-              ref={pmRef}
-              initialHtml={initialHtml}
-              focusMode={focusMode}
-              spellcheckEnabled={editorSettings.spellcheckEnabled}
-              inlineIssueHighlights={editorSettings.inlineIssueHighlights}
-              issues={issues}
-              citations={citations}
-              citationStyle={projectConfig.citationStyle}
-              onDocChange={onDocChange}
-              onSelectionContext={onSelectionContext}
-              onContextMenu={onEditorContextMenu}
-              onEditEquation={onEditEquation}
-              onEditChart={onEditChart}
-              onOpenCitationModal={onOpenCitationModal}
-              onEditCitationRef={onEditCitationRef}
-              className={`editor-page ${acadExtraClasses} ${
-                numberedSections ? 'numbered' : ''
-              } ${focusMode ? 'focus-mode' : ''} ${view === 'split' ? 'split-view' : ''}`}
-            />
+            {/* Quiet unboxed metadata & profile strip above paper */}
+            <div className="max-w-[794px] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)] print:hidden">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span>{meta.category || pick('Geral', 'General')}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {activeProfile.shortName} ({activeProfile.page.size})
+                </span>
+                {isAcademicMode && activeAcademicStyle && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate max-w-[220px]" title={activeAcademicStyle.description}>
+                      {activeAcademicStyle.name}
+                    </span>
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
+                <span>
+                  {projectConfig.orthography === 'ao90'
+                    ? 'pt-PT · AO90'
+                    : pick('pt-PT · Pré-AO90', 'pt-PT · Pre-AO90')}
+                </span>
+                {meta.tags.length > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate max-w-[200px]">{meta.tags.join(', ')}</span>
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                {isAcademicMode && onOpenAcademicStyleModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenAcademicStyleModal}
+                    className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    {pick('Estilos & Fontes', 'Styles & Fonts')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenProfileModal}
+                  className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  {pick('Capa & Perfil', 'Cover & Profile')}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenMetadata}
+                  className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  {pick('Editar metadados', 'Edit metadata')}
+                </button>
+              </div>
+            </div>
+
+            <div
+              lang={uiLocale === 'en' ? 'en' : 'pt'}
+              data-primary-level={sectionPrintMeta.primaryLevel}
+              data-break-first-h2={sectionPrintMeta.breakFirstH2 ? 'true' : 'false'}
+              style={
+                {
+                  zoom: zoomRatio,
+                  '--editor-font-family': resolveFontFamilyCss(editorSettings.editorFontFamily),
+                  '--editor-font-size': `${editorSettings.editorFontSizePx}px`,
+                  '--editor-line-height': String(editorSettings.editorLineHeight),
+                  '--editor-max-width': `${editorSettings.editorMaxWidthPx}px`,
+                  ...academicCssVars,
+                } as React.CSSProperties
+              }
+            >
+              <ProseMirrorEditor
+                ref={pmRef}
+                initialHtml={initialHtml}
+                focusMode={focusMode}
+                isolatedRange={isolatedRange}
+                spellcheckEnabled={editorSettings.spellcheckEnabled}
+                inlineIssueHighlights={editorSettings.inlineIssueHighlights}
+                issues={issues}
+                citations={citations}
+                citationStyle={projectConfig.citationStyle}
+                onDocChange={onDocChange}
+                onSelectionContext={onSelectionContext}
+                onContextMenu={onEditorContextMenu}
+                onEditEquation={onEditEquation}
+                onEditChart={onEditChart}
+                onOpenCitationModal={onOpenCitationModal}
+                onEditCitationRef={onEditCitationRef}
+                className={`editor-page ${acadExtraClasses} ${
+                  numberedSections ? 'numbered' : ''
+                } ${focusMode ? 'focus-mode' : ''} ${view === 'split' ? 'split-view' : ''}`}
+              />
+            </div>
           </div>
         </div>
 
@@ -742,7 +837,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             }}
           >
             <div
-              className="flex items-center justify-between px-4 py-2 border-b text-xs shrink-0"
+              className="flex items-center justify-between px-4 py-2 border-b text-xs shrink-0 print:hidden"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -821,7 +916,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               <div className="flex-1 flex flex-col min-h-0">
                 {/* Page Navigator Strip */}
                 <div
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 border-b text-[11px] shrink-0"
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 border-b text-[11px] shrink-0 print:hidden"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-hairline)',
@@ -963,9 +1058,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   className="flex-1 overflow-y-auto overflow-x-auto p-5"
                 >
                   <div
-                    className={`space-y-6 mx-auto prose-paged-document ${
-                      numberedSections ? 'numbered' : ''
-                    }`}
+                    className="space-y-6 mx-auto prose-paged-document"
                     style={{
                       width: `${paperDims.paperWidthPx}px`,
                       zoom: effectivePaperZoom,

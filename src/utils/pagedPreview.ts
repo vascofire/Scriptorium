@@ -5,6 +5,12 @@ import type {
   RunningHeadMode,
 } from '../types/editor';
 import type { DocumentIndices } from './academicEngine';
+import {
+  analyzeDocumentSectionStructure,
+  getHeadingLevelFromTag,
+  isUnnumberedAcademicHeading,
+  resolveEffectiveHeadingLevel,
+} from './sectionBreakPolicy';
 
 export const CM_TO_PX = 96 / 2.54; // ~37.7953 px/cm at 96 DPI
 
@@ -331,6 +337,35 @@ export interface BuildPagedBlocksOptions {
   referencesHeading?: string;
   contentWidthPx: number;
   profile: InstitutionProfile;
+  shouldAutoNumberSections?: boolean;
+  omitDocumentTitle?: boolean;
+}
+
+function formatNormalizedHeadingHtml(
+  rawHtml: string,
+  rawLvl: number,
+  effLvl: number,
+  numPrefix: string,
+  stripManualPrefix: boolean,
+  isUnnumbered: boolean
+): string {
+  const rx = new RegExp(`^<h${rawLvl}([^>]*)>([\\s\\S]*)<\\/h${rawLvl}>$`, 'i');
+  const m = rx.exec(rawHtml.trim());
+  if (!m) return rawHtml;
+  let attrs = m[1] || '';
+  let inner = m[2] || '';
+
+  if (stripManualPrefix) {
+    inner = inner.replace(
+      /^((?:\s*<[^>]+>)*)\s*(?:\d+(?:\.\d+)+[.)]?|\d+[.)]|\d+\s+[-–—])\s*/,
+      '$1'
+    );
+  }
+  if (isUnnumbered && !/\bdata-unnumbered=/i.test(attrs)) {
+    attrs = `${attrs} data-unnumbered="true"`;
+  }
+  const prefixHtml = numPrefix ? `<span class="paged-sec-num">${escapeHtml(numPrefix)}</span>` : '';
+  return `<h${effLvl}${attrs}>${prefixHtml}${inner}</h${effLvl}>`;
 }
 
 export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[] {
@@ -342,28 +377,97 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
     profile,
   } = options;
 
+  const autoNumber =
+    options.shouldAutoNumberSections ?? Boolean(profile.headings.numberedSections);
+  const omitTitle = options.omitDocumentTitle ?? Boolean(profile.cover.enabled);
+  const isAbnt =
+    profile.standardFamily === 'abnt2024' || profile.standardFamily === 'abnt2011';
+
   const fontSizePt = profile.typography.fontSizePt || 12;
   const lineSpacing = profile.typography.lineSpacing || 1.5;
   const rawBlocks = extractTopLevelHtmlBlocks(bodyHtml);
-
-  let tocHeadingIdx = 0;
-  let figCounter = 0;
-  let tblCounter = 0;
-
-  const blocks: PagedBlock[] = rawBlocks.map((blk, index) => {
+  const blockDescriptors = rawBlocks.map((blk) => {
     const isBreak =
       (blk.tagName === 'HR' || blk.tagName === 'DIV') &&
       (/data-type=["']page-break["']/i.test(blk.html) ||
         /class=["'][^"']*page-break-marker[^"']*["']/i.test(blk.html));
+    return {
+      tagName: blk.tagName,
+      text: stripTags(blk.html),
+      isPageBreak: isBreak,
+    };
+  });
+  const sectionPlan = analyzeDocumentSectionStructure(blockDescriptors);
+  const hasGeneratedBibliography = bibliographyEntriesHtml.length > 0;
 
-    const isHeading = /^H[1-6]$/.test(blk.tagName);
+  const counters = [0, 0, 0, 0, 0, 0];
+  let tocHeadingIdx = 0;
+  let pendingRefHeadingIdx: number | undefined;
+  let figCounter = 0;
+  let tblCounter = 0;
+
+  const blocks: PagedBlock[] = [];
+  rawBlocks.forEach((blk, index) => {
+    if (omitTitle && index === sectionPlan.documentTitleBlockIndex) {
+      return;
+    }
+
+    const rawLvl = getHeadingLevelFromTag(blk.tagName);
+    if (hasGeneratedBibliography && sectionPlan.trailingPlaceholderRefIndices.has(index)) {
+      if (
+        rawLvl !== null &&
+        resolveEffectiveHeadingLevel(rawLvl, sectionPlan.primaryHeadingLevel) <= 3 &&
+        stripTags(blk.html) &&
+        pendingRefHeadingIdx === undefined
+      ) {
+        pendingRefHeadingIdx = tocHeadingIdx;
+        tocHeadingIdx += 1;
+      }
+      return;
+    }
+
+    const isBreak = Boolean(blockDescriptors[index].isPageBreak);
+    const isHeading = rawLvl !== null;
     const forceNewPageBefore =
-      Boolean(profile.headings.primarySectionNewPage) && blk.tagName === 'H1' && index > 0;
+      (Boolean(profile.headings.primarySectionNewPage) &&
+        sectionPlan.breakHeadingIndices.has(index)) ||
+      (sectionPlan.referencesHeadingIndices.has(index) && blocks.length > 0);
 
+    let effectiveTagName = blk.tagName;
+    let effectiveHtml = blk.html;
     let headingIndex: number | undefined;
-    if (/^H[1-3]$/.test(blk.tagName) && stripTags(blk.html)) {
-      headingIndex = tocHeadingIdx;
-      tocHeadingIdx += 1;
+
+    if (rawLvl !== null) {
+      const effLvl = resolveEffectiveHeadingLevel(rawLvl, sectionPlan.primaryHeadingLevel);
+      effectiveTagName = `H${effLvl}`;
+      const plainTxt = stripTags(blk.html);
+      const isUnnumbered =
+        index === sectionPlan.documentTitleBlockIndex ||
+        sectionPlan.referencesHeadingIndices.has(index) ||
+        isUnnumberedAcademicHeading(plainTxt);
+
+      let numPrefix = '';
+      if (autoNumber && !isUnnumbered) {
+        const cIdx = Math.max(0, Math.min(5, effLvl - 1));
+        counters[cIdx] += 1;
+        for (let k = cIdx + 1; k < 6; k += 1) counters[k] = 0;
+        const numStr = counters.slice(0, cIdx + 1).join('.');
+        numPrefix = isAbnt || effLvl > 1 ? `${numStr} ` : `${numStr}. `;
+      }
+
+      effectiveHtml = formatNormalizedHeadingHtml(
+        blk.html,
+        rawLvl,
+        effLvl,
+        numPrefix,
+        autoNumber || isUnnumbered,
+        isUnnumbered
+      );
+
+      if (effLvl <= 3 && plainTxt) {
+        headingIndex = tocHeadingIdx;
+        tocHeadingIdx += 1;
+      }
     }
 
     let figureId: string | undefined;
@@ -390,16 +494,16 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
       tableId = getAttrFromTag(blk.html, 'data-table-id') || `tbl-${tblCounter}`;
     }
 
-    return {
+    blocks.push({
       id: `blk-${index}`,
-      html: blk.html,
-      tagName: blk.tagName,
+      html: effectiveHtml,
+      tagName: effectiveTagName,
       isPageBreak: isBreak,
       forceNewPageBefore,
       keepWithNext: Boolean(profile.pagination.keepHeadingsWithNext) && isHeading,
       estimatedHeightPx: estimateBlockHeightPx(
-        blk.tagName,
-        blk.html,
+        effectiveTagName,
+        effectiveHtml,
         contentWidthPx,
         fontSizePt,
         lineSpacing
@@ -408,19 +512,20 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
       headingIndex,
       figureId,
       tableId,
-      footnotes: extractFootnotesFromHtml(blk.html),
-    };
+      footnotes: extractFootnotesFromHtml(effectiveHtml),
+    });
   });
 
   if (bibliographyEntriesHtml.length > 0) {
-    const refHeadingHtml = `<h2 class="font-bold mb-3 pt-4 border-t border-slate-300">${referencesHeading}</h2>`;
+    const refHeadingHtml = `<h1 class="font-bold mb-3" data-unnumbered="true">${escapeHtml(referencesHeading)}</h1>`;
     blocks.push({
       id: 'ref-heading',
       html: refHeadingHtml,
-      tagName: 'H2',
+      tagName: 'H1',
       isPageBreak: false,
-      forceNewPageBefore: false,
+      forceNewPageBefore: blocks.length > 0,
       keepWithNext: true,
+      headingIndex: pendingRefHeadingIdx,
       estimatedHeightPx: 62,
       footnotes: [],
     });
@@ -1130,7 +1235,21 @@ export function buildPreTextualBlocks(params: {
       tagName: 'DIV',
       html,
       isPageBreak: false,
-      forceNewPageBefore: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: false,
+      estimatedHeightPx: estimateBlockHeightPx('P', html, contentWidthPx, fontSizePt, lineSpacing) + 28,
+      footnotes: [],
+    });
+  }
+
+  if (profile.cover.includeAbstract && academicMeta.abstractEn) {
+    const html = `<div><h2 class="font-bold text-center mb-2">Abstract</h2><p class="text-justify" style="text-indent: 0;">${escapeHtml(academicMeta.abstractEn)}</p></div>`;
+    blocks.push({
+      id: 'pre-abstract-en',
+      tagName: 'DIV',
+      html,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
       keepWithNext: false,
       estimatedHeightPx: estimateBlockHeightPx('P', html, contentWidthPx, fontSizePt, lineSpacing) + 28,
       footnotes: [],
@@ -1143,7 +1262,7 @@ export function buildPreTextualBlocks(params: {
       tagName: 'H2',
       html: `<h2 class="font-bold text-center mb-2">${escapeHtml(labels.toc)}</h2>`,
       isPageBreak: false,
-      forceNewPageBefore: false,
+      forceNewPageBefore: blocks.length > 0,
       keepWithNext: true,
       estimatedHeightPx: 42,
       footnotes: [],
@@ -1153,7 +1272,10 @@ export function buildPreTextualBlocks(params: {
       .map((item, i) => {
         const pg = pageMaps.tocPageMap[i] || '';
         const pad = Math.max(0, (item.level - 1) * 16);
-        return `<li style="padding-left: ${pad}px;" data-toc-heading-index="${i}"><div class="paged-toc-row"><span class="paged-toc-title"><span class="font-semibold mr-2">${escapeHtml(item.numberLabel)}</span><span>${escapeHtml(item.title)}</span></span><span class="paged-toc-dots" aria-hidden="true"></span>${pg ? `<span class="paged-toc-page font-code">${escapeHtml(pg)}</span>` : ''}</div></li>`;
+        const numSpan = item.numberLabel
+          ? `<span class="font-semibold mr-2">${escapeHtml(item.numberLabel)}</span>`
+          : '';
+        return `<li style="padding-left: ${pad}px;" data-toc-heading-index="${i}"><div class="paged-toc-row"><span class="paged-toc-title">${numSpan}<span>${escapeHtml(item.title)}</span></span><span class="paged-toc-dots" aria-hidden="true"></span>${pg ? `<span class="paged-toc-page font-code">${escapeHtml(pg)}</span>` : ''}</div></li>`;
       })
       .join('');
     const listHtml = `<ul class="paged-toc-list space-y-1 text-sm">${listItems}</ul>`;
@@ -1173,9 +1295,9 @@ export function buildPreTextualBlocks(params: {
     blocks.push({
       id: 'pre-fig-heading',
       tagName: 'H3',
-      html: `<h3 class="font-bold text-sm mt-3 mb-1">${escapeHtml(labels.listOfFigures)}</h3>`,
+      html: `<h3 class="font-bold text-center text-sm mt-3 mb-2">${escapeHtml(labels.listOfFigures)}</h3>`,
       isPageBreak: false,
-      forceNewPageBefore: false,
+      forceNewPageBefore: blocks.length > 0,
       keepWithNext: true,
       estimatedHeightPx: 34,
       footnotes: [],
@@ -1203,9 +1325,9 @@ export function buildPreTextualBlocks(params: {
     blocks.push({
       id: 'pre-tbl-heading',
       tagName: 'H3',
-      html: `<h3 class="font-bold text-sm mt-3 mb-1">${escapeHtml(labels.listOfTables)}</h3>`,
+      html: `<h3 class="font-bold text-center text-sm mt-3 mb-2">${escapeHtml(labels.listOfTables)}</h3>`,
       isPageBreak: false,
-      forceNewPageBefore: false,
+      forceNewPageBefore: blocks.length > 0,
       keepWithNext: true,
       estimatedHeightPx: 34,
       footnotes: [],
@@ -1306,13 +1428,18 @@ export function buildSheetNumbering(params: {
     runningHeadMode,
   } = profile.pagination;
 
+  const coverCountsTowardNumbering =
+    coverNumbered || preTextualNumbering !== 'none';
+
   const sheets: PageSheetNumbering[] = [];
   let runningArabic = 1;
   let sheetIdx = 0;
 
   if (hasCover) {
     const label = coverNumbered ? String(runningArabic) : '';
-    runningArabic += 1;
+    if (coverCountsTowardNumbering) {
+      runningArabic += 1;
+    }
     sheets.push({
       sheetIndex: sheetIdx,
       kind: 'cover',

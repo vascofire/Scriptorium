@@ -6,6 +6,14 @@ import type {
   InstitutionProfile,
 } from '../types/editor';
 import { exportBibTeX } from './citations';
+import { extractDocumentIndices } from './academicEngine';
+import {
+  analyzeDocumentSectionStructure,
+  getHeadingLevelFromTag,
+  isUnnumberedAcademicHeading,
+  resolveEffectiveHeadingLevel,
+  stripLeadingSectionNumber,
+} from './sectionBreakPolicy';
 
 export interface LatexExportParams {
   title: string;
@@ -150,25 +158,82 @@ export function generateLatexDocument(params: LatexExportParams): {
   let figCounter = 0;
   let tblCounter = 0;
 
-  Array.from(root.children).forEach((el) => {
+  const childNodes = Array.from(root.children);
+  const childDescriptors = childNodes.map((child) => {
+    const tagName = child.tagName.toUpperCase();
+    const isPageBreak =
+      (tagName === 'DIV' || tagName === 'HR') &&
+      (child.getAttribute('data-type') === 'page-break' ||
+        child.getAttribute('data-page-break') === 'true' ||
+        child.classList?.contains('page-break-marker'));
+    return {
+      tagName,
+      text: (child.textContent || '').trim(),
+      isPageBreak,
+    };
+  });
+  const sectionPlan = analyzeDocumentSectionStructure(childDescriptors);
+  const hasBib = citations && citations.length > 0;
+
+  const docIndices = extractDocumentIndices(docHtml);
+
+  childNodes.forEach((el, elIdx) => {
+    if (profile.cover.enabled && elIdx === sectionPlan.documentTitleBlockIndex) {
+      return;
+    }
+    if (hasBib && sectionPlan.trailingPlaceholderRefIndices.has(elIdx)) {
+      return;
+    }
     const tag = el.tagName.toLowerCase();
-    if (tag === 'h1') {
-      const text = escTex((el.textContent || '').trim());
-      bodyBlocks.push(isAbnt ? `\\chapter{${text}}` : `\\section{${text}}`);
-    } else if (tag === 'h2') {
-      bodyBlocks.push(
-        isAbnt
-          ? `\\section{${escTex((el.textContent || '').trim())}}`
-          : `\\subsection{${escTex((el.textContent || '').trim())}}`
-      );
-    } else if (tag === 'h3') {
-      bodyBlocks.push(
-        isAbnt
-          ? `\\subsection{${escTex((el.textContent || '').trim())}}`
-          : `\\subsubsection{${escTex((el.textContent || '').trim())}}`
-      );
-    } else if (tag === 'h4' || tag === 'h5' || tag === 'h6') {
-      bodyBlocks.push(`\\paragraph{${escTex((el.textContent || '').trim())}}`);
+    const shouldBreak =
+      bodyBlocks.length > 0 &&
+      ((profile.headings.primarySectionNewPage && sectionPlan.breakHeadingIndices.has(elIdx)) ||
+        sectionPlan.referencesHeadingIndices.has(elIdx));
+
+    const rawLvl = getHeadingLevelFromTag(tag);
+    if (rawLvl !== null) {
+      const effLvl = resolveEffectiveHeadingLevel(rawLvl, sectionPlan.primaryHeadingLevel);
+      const rawTxt = (el.textContent || '').trim();
+      const isUnnumbered =
+        elIdx === sectionPlan.documentTitleBlockIndex ||
+        sectionPlan.referencesHeadingIndices.has(elIdx) ||
+        isUnnumberedAcademicHeading(rawTxt);
+      const cleanTxt = escTex(stripLeadingSectionNumber(rawTxt));
+
+      const needsClearpage = shouldBreak && (!isAbnt || effLvl > 1 || isUnnumbered);
+      if (needsClearpage) {
+        bodyBlocks.push('\\clearpage');
+      }
+
+      const cmd = isAbnt
+        ? effLvl === 1
+          ? isUnnumbered
+            ? '\\chapter*'
+            : '\\chapter'
+          : effLvl === 2
+          ? isUnnumbered
+            ? '\\section*'
+            : '\\section'
+          : effLvl === 3
+          ? isUnnumbered
+            ? '\\subsection*'
+            : '\\subsection'
+          : '\\subsubsection'
+        : effLvl === 1
+        ? isUnnumbered
+          ? '\\section*'
+          : '\\section'
+        : effLvl === 2
+        ? isUnnumbered
+          ? '\\subsection*'
+          : '\\subsection'
+        : effLvl === 3
+        ? isUnnumbered
+          ? '\\subsubsection*'
+          : '\\subsubsection'
+        : '\\paragraph';
+
+      bodyBlocks.push(`${cmd}{${cleanTxt}}`);
     } else if (tag === 'blockquote') {
       const inner = inlineNodeToTex(el).trim();
       bodyBlocks.push(
@@ -251,10 +316,23 @@ export function generateLatexDocument(params: LatexExportParams): {
         meta.institution ? `\\instituicao{${escTex(meta.institution)}}` : '',
         meta.advisor ? `\\orientador{${escTex(meta.advisor)}}` : '',
         '\\begin{document}',
-        '\\imprimircapa',
-        meta.abstractPt
+        profile.cover.enabled ? '\\imprimircapa' : '',
+        profile.cover.enabled && (profile.cover.includeCatalogCardSpace || profile.cover.includeApprovalSheet)
+          ? '\\imprimirfolhaderosto'
+          : '',
+        profile.cover.includeAbstract && meta.abstractPt
           ? `\\begin{resumo}\n${escTex(meta.abstractPt)}\n\n\\textbf{Palavras-chave:} ${keywordsTex}.\n\\end{resumo}`
           : '',
+        profile.cover.includeAbstract && meta.abstractEn
+          ? `\\begin{resumo}[Abstract]\n${escTex(meta.abstractEn)}\n\\end{resumo}`
+          : '',
+        profile.cover.includeListOfFigures && docIndices.figures.length > 0
+          ? '\\pdfbookmark[0]{\\listfigurename}{lof}\n\\listoffigures*\n\\cleardoublepage'
+          : '',
+        profile.cover.includeListOfTables && docIndices.tables.length > 0
+          ? '\\pdfbookmark[0]{\\listtablename}{lot}\n\\listoftables*\n\\cleardoublepage'
+          : '',
+        profile.cover.includeToc ? '\\pdfbookmark[0]{\\contentsname}{toc}\n\\tableofcontents*\n\\cleardoublepage' : '',
         '\\textual',
       ]
     : [
@@ -273,17 +351,19 @@ export function generateLatexDocument(params: LatexExportParams): {
         `\\date{${escTex(meta.year || '')}}`,
         '',
         '\\begin{document}',
-        '\\maketitle',
-        meta.abstractPt
+        profile.cover.enabled ? '\\maketitle' : '',
+        profile.cover.includeAbstract && meta.abstractPt
           ? `\\begin{abstract}\n${escTex(meta.abstractPt)}${keywordsTex ? `\n\n\\noindent\\textbf{Keywords / Palavras-chave:} ${keywordsTex}.` : ''}\n\\end{abstract}`
           : '',
+        profile.cover.includeToc ? '\\tableofcontents\n\\newpage' : '',
       ];
 
   const bibtex = generateBibtexFromLibrary(citations);
   const closing = [
     '',
-    '\\bibliographystyle{plain}',
-    '% \\bibliography{referencias}',
+    ...(hasBib ? ['\\clearpage'] : []),
+    isAbnt ? '\\bibliographystyle{abntex2-alf}' : '\\bibliographystyle{plain}',
+    hasBib ? '\\bibliography{referencias}' : '% \\bibliography{referencias}',
     '\\end{document}',
   ];
 

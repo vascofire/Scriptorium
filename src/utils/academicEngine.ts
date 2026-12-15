@@ -28,6 +28,13 @@ import type {
   WritingAnalysisReport,
 } from '../types/editor';
 import { validateCitations } from './citations';
+import {
+  analyzeDocumentSectionStructure,
+  getHeadingLevelFromTag,
+  isUnnumberedAcademicHeading,
+  resolveEffectiveHeadingLevel,
+  stripLeadingSectionNumber,
+} from './sectionBreakPolicy';
 
 export interface CompassDriftReport {
   overallScore: number;
@@ -301,15 +308,46 @@ export function extractDocumentIndices(docHtml: string): DocumentIndices {
   if (!root) return { toc, figures, tables, equations, footnotes };
 
   const counters = [0, 0, 0, 0, 0, 0];
-  root.querySelectorAll('h1, h2, h3').forEach((el) => {
-    const lvl = Number(el.tagName[1]);
-    counters[lvl - 1]++;
-    for (let i = lvl; i < 6; i++) counters[i] = 0;
-    const num = counters.slice(0, lvl).join('.');
-    const title = (el.textContent || '').trim();
-    if (title) {
-      toc.push({ level: lvl, title, numberLabel: num });
+  const topChildren = Array.from(root.children);
+  const descriptors = topChildren.map((child) => {
+    const tagName = child.tagName.toUpperCase();
+    const isPageBreak =
+      (tagName === 'DIV' || tagName === 'HR') &&
+      (child.getAttribute('data-type') === 'page-break' ||
+        child.getAttribute('data-page-break') === 'true' ||
+        child.classList?.contains('page-break-marker'));
+    return {
+      tagName,
+      text: (child.textContent || '').trim(),
+      isPageBreak,
+    };
+  });
+  const sectionPlan = analyzeDocumentSectionStructure(descriptors);
+
+  topChildren.forEach((el, idx) => {
+    const rawLvl = getHeadingLevelFromTag(el.tagName);
+    if (rawLvl === null) return;
+    if (idx === sectionPlan.documentTitleBlockIndex) return;
+
+    const effLvl = resolveEffectiveHeadingLevel(rawLvl, sectionPlan.primaryHeadingLevel);
+    if (effLvl > 3) return;
+
+    const rawTitle = (el.textContent || '').trim();
+    if (!rawTitle) return;
+
+    const isUnnumbered =
+      sectionPlan.referencesHeadingIndices.has(idx) || isUnnumberedAcademicHeading(rawTitle);
+    const cleanTitle = stripLeadingSectionNumber(rawTitle);
+
+    if (isUnnumbered) {
+      toc.push({ level: effLvl, title: cleanTitle, numberLabel: '' });
+      return;
     }
+
+    counters[effLvl - 1]++;
+    for (let i = effLvl; i < 6; i++) counters[i] = 0;
+    const num = counters.slice(0, effLvl).join('.');
+    toc.push({ level: effLvl, title: cleanTitle, numberLabel: num });
   });
 
   root.querySelectorAll('[data-type="chart-figure"], figure').forEach((el, idx) => {

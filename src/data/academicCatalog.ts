@@ -927,6 +927,7 @@ export const BUILT_IN_PROFILES: InstitutionProfile[] = [
       primarySectionNewPage: true,
       h1Centered: false,
       h1Bold: true,
+      h1Uppercase: true,
       levelLabel: 'seção',
     },
     pagination: {
@@ -987,6 +988,7 @@ export const BUILT_IN_PROFILES: InstitutionProfile[] = [
       primarySectionNewPage: true,
       h1Centered: false,
       h1Bold: true,
+      h1Uppercase: true,
       levelLabel: 'seção',
     },
     pagination: {

@@ -9,6 +9,7 @@ import {
   getSectionRange,
   moveSectionInArray,
   removeBlockOrSectionInArray,
+  resolveIsolatedSectionRange,
 } from './outline';
 
 test('extractCleanText ignores image resize UI chrome and inline SVG nodes', () => {
@@ -167,6 +168,64 @@ test('computeHierarchicalInsertPlan inserts items at end of selected hierarchy a
   assert.equal(computeHierarchicalInsertPlan(blocks, 1, 'title'), null);
   assert.equal(computeHierarchicalInsertPlan(blocks, 1, 'subtitle'), null);
   assert.equal(computeHierarchicalInsertPlan(blocks, 1, 'body'), null);
+});
+
+test('resolveIsolatedSectionRange isolates single section with subsections and tracks moved sections', () => {
+  const blocks = [
+    { tagName: 'H1', text: 'Título da Monografia' },
+    { tagName: 'H2', text: '1. Introdução' },
+    { tagName: 'P', text: 'Contextualização' },
+    { tagName: 'H3', text: '1.1 Objetivos' },
+    { tagName: 'P', text: 'Objetivo geral' },
+    { tagName: 'H2', text: '2. Metodologia' },
+    { tagName: 'P', text: 'Procedimentos' },
+  ];
+
+  // Isolate 1. Introdução: includes its body and H3 subsection, stops before 2. Metodologia
+  const introIso = resolveIsolatedSectionRange(blocks, {
+    headingIndex: 1,
+    tagName: 'H2',
+    text: '1. Introdução',
+  });
+  assert.deepEqual(introIso, {
+    start: 1,
+    end: 5,
+    headingIndex: 1,
+    tagName: 'H2',
+    text: '1. Introdução',
+  });
+
+  // Replacing target with a different section isolates exclusively the new one
+  const methodIso = resolveIsolatedSectionRange(blocks, {
+    headingIndex: 5,
+    tagName: 'H2',
+    text: '2. Metodologia',
+  });
+  assert.deepEqual(methodIso, {
+    start: 5,
+    end: 7,
+    headingIndex: 5,
+    tagName: 'H2',
+    text: '2. Metodologia',
+  });
+
+  // Moving sections updates resolved start/end range without losing isolation
+  const reordered = moveSectionInArray(blocks, 5, 'up');
+  const trackedAfterMove = resolveIsolatedSectionRange(reordered, {
+    headingIndex: 1,
+    tagName: 'H2',
+    text: '1. Introdução',
+  });
+  assert.deepEqual(trackedAfterMove, {
+    start: 3,
+    end: 7,
+    headingIndex: 3,
+    tagName: 'H2',
+    text: '1. Introdução',
+  });
+
+  // Null target disables isolation
+  assert.equal(resolveIsolatedSectionRange(blocks, null), null);
 });
 
 

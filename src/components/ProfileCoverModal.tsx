@@ -1114,7 +1114,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         })
                       }
                     />
-                    {pick('Iniciar cada Título Principal (H1) em nova página', 'Start each Major Heading (H1) on a new page')}
+                    {pick('Iniciar cada secção/capítulo principal em nova página', 'Start each major section/chapter on a new page')}
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input

@@ -256,6 +256,7 @@ export interface ProseMirrorController {
   insertPageBreak: () => void;
   replaceText: (query: string, replacement: string, all?: boolean) => number;
   scrollToBlockIndex: (index: number) => void;
+  focusBlockIndex: (index: number) => void;
   moveOutlineSection: (index: number, direction: 'up' | 'down') => boolean;
   moveOutlineBlock: (index: number, direction: 'up' | 'down') => boolean;
   changeOutlineHeadingLevel: (index: number, delta: -1 | 1) => boolean;
@@ -267,6 +268,7 @@ interface ProseMirrorEditorProps {
   initialHtml: string;
   className?: string;
   focusMode: boolean;
+  isolatedRange?: { start: number; end: number } | null;
   spellcheckEnabled?: boolean;
   inlineIssueHighlights?: boolean;
   issues: DiagnosticIssue[];
@@ -284,12 +286,17 @@ interface ProseMirrorEditorProps {
   onEditCitationRef?: (ref: CslReference) => void;
 }
 
-const decoPluginKey = new PluginKey<{ focusMode: boolean; issues: DiagnosticIssue[] }>('scriptorium-deco');
+const decoPluginKey = new PluginKey<{
+  focusMode: boolean;
+  issues: DiagnosticIssue[];
+  isolatedRange: { start: number; end: number } | null;
+}>('scriptorium-deco');
 
 function buildEditorDecorations(
   state: EditorState,
   focusMode: boolean,
-  issues: DiagnosticIssue[]
+  issues: DiagnosticIssue[],
+  isolatedRange: { start: number; end: number } | null
 ): DecorationSet {
   const decos: Decoration[] = [];
   let currentLevel = 1;
@@ -323,10 +330,22 @@ function buildEditorDecorations(
     }
   });
 
+  if (isolatedRange) {
+    topBlocks.forEach((b, idx) => {
+      if (idx < isolatedRange.start || idx >= isolatedRange.end) {
+        decos.push(
+          Decoration.node(b.pos, b.pos + b.size, {
+            class: 'pm-section-hidden',
+          })
+        );
+      }
+    });
+  }
+
   if (focusMode && topBlocks.length > 0) {
     const selPos = state.selection.from;
     let activeIdx = topBlocks.findIndex((b) => selPos >= b.pos && selPos <= b.pos + b.size);
-    if (activeIdx < 0) activeIdx = 0;
+    if (activeIdx < 0) activeIdx = isolatedRange ? isolatedRange.start : 0;
 
     let sectionStart = activeIdx;
     if (!topBlocks[activeIdx].isHeading) {
@@ -351,6 +370,9 @@ function buildEditorDecorations(
     }
 
     topBlocks.forEach((b, idx) => {
+      if (isolatedRange && (idx < isolatedRange.start || idx >= isolatedRange.end)) {
+        return;
+      }
       decos.push(
         Decoration.node(b.pos, b.pos + b.size, {
           class: activeIndices.has(idx) ? 'focus-active' : 'focus-dimmed',
@@ -398,6 +420,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       initialHtml,
       className = '',
       focusMode,
+      isolatedRange = null,
       spellcheckEnabled = true,
       inlineIssueHighlights = true,
       issues,
@@ -427,6 +450,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       citations,
       citationStyle,
       focusMode,
+      isolatedRange,
       issues: inlineIssueHighlights ? issues : [],
       pick,
       uiLocale,
@@ -441,6 +465,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       citations,
       citationStyle,
       focusMode,
+      isolatedRange,
       issues: inlineIssueHighlights ? issues : [],
       pick,
       uiLocale,
@@ -725,6 +750,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           init: () => ({
             focusMode: latestCallbacks.current.focusMode,
             issues: latestCallbacks.current.issues,
+            isolatedRange: latestCallbacks.current.isolatedRange ?? null,
           }),
           apply(tr, prev) {
             const meta = tr.getMeta(decoPluginKey);
@@ -737,7 +763,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             return buildEditorDecorations(
               state,
               ps?.focusMode ?? false,
-              ps?.issues ?? []
+              ps?.issues ?? [],
+              ps?.isolatedRange ?? null
             );
           },
         },
@@ -1382,7 +1409,9 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             const html = serializePmDocToHtml(nextState.doc);
             latestCallbacks.current.onDocChange(html);
           }
-          emitContext(view);
+          if (tr.docChanged || tr.selectionSet) {
+            emitContext(view);
+          }
         },
         handleKeyDown(_v, event) {
           const mk = mentionKeyboardRef.current;
@@ -1580,7 +1609,10 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Push decoration updates when focusMode, inlineIssueHighlights, or issues change
+    const isoStart = isolatedRange?.start ?? null;
+    const isoEnd = isolatedRange?.end ?? null;
+
+    // Push decoration updates when focusMode, inlineIssueHighlights, issues, or isolatedRange change
     useEffect(() => {
       const view = viewRef.current;
       if (!view) return;
@@ -1588,9 +1620,11 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         view.state.tr.setMeta(decoPluginKey, {
           focusMode,
           issues: inlineIssueHighlights ? issues : [],
+          isolatedRange:
+            isoStart !== null && isoEnd !== null ? { start: isoStart, end: isoEnd } : null,
         })
       );
-    }, [focusMode, inlineIssueHighlights, issues]);
+    }, [focusMode, inlineIssueHighlights, issues, isoStart, isoEnd]);
 
     // Sync browser spellcheck attribute
     useEffect(() => {
@@ -2266,6 +2300,29 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         const child = view.dom.children[index] as HTMLElement | undefined;
         if (child) {
           child.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          child.classList.add('outline-flash');
+          window.setTimeout(() => child.classList.remove('outline-flash'), 900);
+        }
+      },
+      focusBlockIndex: (index: number) => {
+        const view = viewRef.current;
+        if (!view) return;
+        let targetPos = -1;
+        let curIdx = 0;
+        view.state.doc.forEach((node, offset) => {
+          if (curIdx === index) {
+            targetPos = Math.min(view.state.doc.content.size, offset + (node.isAtom ? 0 : 1));
+          }
+          curIdx++;
+        });
+        if (targetPos >= 0) {
+          const sel = TextSelection.near(view.state.doc.resolve(targetPos));
+          view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+          view.focus();
+        }
+        const child = view.dom.children[index] as HTMLElement | undefined;
+        if (child) {
+          child.scrollIntoView({ behavior: 'smooth', block: 'start' });
           child.classList.add('outline-flash');
           window.setTimeout(() => child.classList.remove('outline-flash'), 900);
         }

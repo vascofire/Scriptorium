@@ -593,6 +593,11 @@ body,
   transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Section Isolation Mode: hide all blocks outside the chosen outline section */
+.editor-page .ProseMirror > *.pm-section-hidden {
+  display: none !important;
+}
+
 /* ProseMirror Host & Academic Nodes */
 .editor-page .ProseMirror {
   min-height: 860px;
@@ -851,6 +856,9 @@ sup[data-type="footnote"] {
   margin-bottom: var(--acad-h1-after-pt, 6pt);
   border-bottom: var(--acad-h1-border, none);
 }
+.prose-paged h1[data-unnumbered="true"] {
+  text-align: var(--acad-unnumbered-h1-align, var(--acad-h1-align, left));
+}
 .prose-paged h2 {
   font-size: var(--acad-h2-pt, 1.1em);
   margin-top: var(--acad-h2-before-pt, 10pt);
@@ -1060,5 +1068,68 @@ body.zen .zen-hide {
     padding: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
+  }
+
+  .editor-page .page-break-marker {
+    visibility: hidden !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  .editor-page h1,
+  .editor-page h2,
+  .editor-page h3,
+  .editor-page h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  [data-primary-level="1"] .editor-page.acad-primary-newpage .ProseMirror > h1:not(:first-child) {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  [data-primary-level="2"][data-break-first-h2="true"] .editor-page.acad-primary-newpage .ProseMirror > h2 {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  [data-primary-level="2"][data-break-first-h2="false"] .editor-page.acad-primary-newpage .ProseMirror > h2:not(:first-of-type) {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .editor-page.acad-primary-newpage .ProseMirror > .page-break-marker + h1,
+  .editor-page.acad-primary-newpage .ProseMirror > .page-break-marker + h2 {
+    break-before: auto !important;
+    page-break-before: auto !important;
+  }
+
+  .prose-paged-document {
+    zoom: 1 !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .prose-paged-document [data-paged-sheet] {
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .prose-paged-document [data-paged-sheet]:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .prose-paged-document .prose-paged .page-break-marker {
+    display: none !important;
   }
 }

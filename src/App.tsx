@@ -96,7 +96,15 @@ import {
   parseFrontMatter,
 } from './utils/markdown';
 import { mergeOrthographyIssues } from './utils/orthography';
-import { countOccurrencesInRoot, extractCleanRootText, extractOutlineFromRoot, getHeadingLevel } from './utils/outline';
+import {
+  countOccurrencesInRoot,
+  extractCleanRootText,
+  extractOutlineFromRoot,
+  getHeadingLevel,
+  type IsolatedSectionTarget,
+  resolveIsolatedSectionRange,
+} from './utils/outline';
+import { extractTopLevelHtmlBlocks } from './utils/pagedPreview';
 import {
   addArticleChapterToWorkspace,
   addSectionToWorkspace,
@@ -278,10 +286,20 @@ export default function App() {
       resolveActiveProfile(projectConfig.profileId, customProfiles),
       projectConfig.apaPaperSizeOverride
     );
-    return isAcademicMode ? applyAcademicStyleToProfile(base, activeAcademicStyle) : base;
+    const styled = isAcademicMode ? applyAcademicStyleToProfile(base, activeAcademicStyle) : base;
+    return typeof projectConfig.primarySectionNewPageOverride === 'boolean'
+      ? {
+          ...styled,
+          headings: {
+            ...styled.headings,
+            primarySectionNewPage: projectConfig.primarySectionNewPageOverride,
+          },
+        }
+      : styled;
   }, [
     projectConfig.profileId,
     projectConfig.apaPaperSizeOverride,
+    projectConfig.primarySectionNewPageOverride,
     customProfiles,
     isAcademicMode,
     activeAcademicStyle,
@@ -293,6 +311,7 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
   const [zoom, setZoom] = useState<number>(initialPrefs.zoom);
   const [focusMode, setFocusMode] = useState(false);
+  const [isolatedTarget, setIsolatedTarget] = useState<IsolatedSectionTarget | null>(null);
   const [zenMode, setZenMode] = useState(false);
   const [numberedSections, setNumberedSections] = useState(initialPrefs.numbered);
 
@@ -638,6 +657,7 @@ export default function App() {
     (html: string, activeMeta: DocumentMeta, markDirty = false) => {
       const normalized = html || '<p><br></p>';
       suppressNextDirtyRef.current = !markDirty;
+      setIsolatedTarget(null);
       setDocHtml(normalized);
       pmRef.current?.setHtml(normalized);
       syncFromHtml(normalized, activeMeta);
@@ -654,6 +674,23 @@ export default function App() {
     (nextHtml: string) => {
       setDocHtml(nextHtml);
       syncFromHtml(nextHtml, meta);
+      if (isolatedTarget) {
+        const blocks = extractTopLevelHtmlBlocks(nextHtml).map((b) => ({
+          tagName: b.tagName,
+          text: b.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+        }));
+        const resolved = resolveIsolatedSectionRange(blocks, isolatedTarget);
+        if (!resolved && activeBlockIndex === isolatedTarget.headingIndex) {
+          const curHeading = blocks[activeBlockIndex];
+          if (curHeading && getHeadingLevel(curHeading.tagName) !== null) {
+            setIsolatedTarget({
+              headingIndex: activeBlockIndex,
+              tagName: curHeading.tagName,
+              text: curHeading.text,
+            });
+          }
+        }
+      }
       if (suppressNextDirtyRef.current) {
         suppressNextDirtyRef.current = false;
         return;
@@ -683,7 +720,7 @@ export default function App() {
       setSaveStatus('draft');
       scheduleAutosave(meta, nextHtml);
     },
-    [activeSection, activeWorkspaceId, meta, scheduleAutosave, syncFromHtml]
+    [activeBlockIndex, activeSection, activeWorkspaceId, isolatedTarget, meta, scheduleAutosave, syncFromHtml]
   );
 
   const handleSelectionContext = useCallback((ctx: SelectionContextPayload) => {
@@ -955,6 +992,7 @@ export default function App() {
               mode: 'tese-artigos',
               profileId: 'apa-7-professional',
               academicStyleId: resolveDefaultStyleIdForProfile('apa-7-professional'),
+              primarySectionNewPageOverride: undefined,
             }
           : projectConfig;
 
@@ -1492,6 +1530,7 @@ export default function App() {
         academicStyleId:
           projectConfig.academicStyleId || resolveDefaultStyleIdForProfile(defaultProfile.id),
         citationStyle: defaultProfile.defaultCitationStyle,
+        primarySectionNewPageOverride: undefined,
         compass: freshCompass,
       };
 
@@ -1883,9 +1922,66 @@ export default function App() {
     showToast(pickUi(`Renomeado para ${cleanName}`, `Renamed to ${cleanName}`));
   };
 
+  const isolatedSectionInfo = useMemo(() => {
+    if (!isolatedTarget) return null;
+    const rawBlocks = extractTopLevelHtmlBlocks(docHtml).map((b) => ({
+      tagName: b.tagName,
+      text: b.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    }));
+    return resolveIsolatedSectionRange(rawBlocks, isolatedTarget);
+  }, [docHtml, isolatedTarget]);
+
+  const isolatedRangeMemo = useMemo(
+    () =>
+      isolatedSectionInfo
+        ? { start: isolatedSectionInfo.start, end: isolatedSectionInfo.end }
+        : null,
+    [isolatedSectionInfo?.start, isolatedSectionInfo?.end]
+  );
+
+  const handleToggleIsolateSection = useCallback(
+    (node: OutlineNode) => {
+      if (node.kind !== 'heading') return;
+      if (isolatedSectionInfo && isolatedSectionInfo.headingIndex === node.indexInParent) {
+        setIsolatedTarget(null);
+        showToast(pickUi('Documento completo restaurado no editor', 'Full document restored in editor'));
+        return;
+      }
+      setIsolatedTarget({
+        headingIndex: node.indexInParent,
+        tagName: node.tagName,
+        text: node.text,
+      });
+      if (view === 'preview') {
+        setView('editor');
+      }
+      setSelectedNodeIndex(node.indexInParent);
+      window.requestAnimationFrame(() => {
+        pmRef.current?.focusBlockIndex(node.indexInParent);
+      });
+      showToast(
+        pickUi(
+          `Secção isolada no editor: "${node.text}"`,
+          `Section isolated in editor: "${node.text}"`
+        )
+      );
+    },
+    [isolatedSectionInfo, pickUi, showToast, view]
+  );
+
   // Outline operations routed through ProseMirrorController
   const handleSelectOutlineNode = (node: OutlineNode) => {
     setSelectedNodeIndex(node.indexInParent);
+    if (
+      isolatedSectionInfo &&
+      (node.indexInParent < isolatedSectionInfo.start || node.indexInParent >= isolatedSectionInfo.end)
+    ) {
+      setIsolatedTarget(null);
+      window.requestAnimationFrame(() => {
+        pmRef.current?.scrollToBlockIndex(node.indexInParent);
+      });
+      return;
+    }
     pmRef.current?.scrollToBlockIndex(node.indexInParent);
   };
 
@@ -1911,11 +2007,17 @@ export default function App() {
 
   const handleConfirmDeleteOutline = (includeSectionChildren: boolean) => {
     if (!deleteConfirmNode) return;
+    const deletesIsolatedRoot =
+      isolatedSectionInfo &&
+      deleteConfirmNode.indexInParent === isolatedSectionInfo.headingIndex;
     const ok = pmRef.current?.removeOutlineNode(
       deleteConfirmNode.indexInParent,
       includeSectionChildren
     );
     if (ok) {
+      if (deletesIsolatedRoot) {
+        setIsolatedTarget(null);
+      }
       setSelectedNodeIndex(null);
       showToast(
         includeSectionChildren
@@ -1932,6 +2034,7 @@ export default function App() {
   // Assistant operations
   const handleJumpToParagraph = (paragraphIndex: number) => {
     if (view !== 'editor') setView('editor');
+    if (isolatedSectionInfo) setIsolatedTarget(null);
     const rootEl = pmRef.current?.getRootElement();
     if (!rootEl) return;
     const paras = Array.from(rootEl.querySelectorAll('p, blockquote')).filter(
@@ -1939,15 +2042,25 @@ export default function App() {
     );
     const target = paras[paragraphIndex] as HTMLElement | undefined;
     if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.classList.add('outline-flash');
-    window.setTimeout(() => target.classList.remove('outline-flash'), 900);
+    window.requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.add('outline-flash');
+      window.setTimeout(() => target.classList.remove('outline-flash'), 900);
+    });
   };
 
   const handleJumpToOutlineIndex = (indexInParent: number) => {
     if (view !== 'editor') setView('editor');
+    if (
+      isolatedSectionInfo &&
+      (indexInParent < isolatedSectionInfo.start || indexInParent >= isolatedSectionInfo.end)
+    ) {
+      setIsolatedTarget(null);
+    }
     setSelectedNodeIndex(indexInParent);
-    pmRef.current?.scrollToBlockIndex(indexInParent);
+    window.requestAnimationFrame(() => {
+      pmRef.current?.scrollToBlockIndex(indexInParent);
+    });
   };
 
   const handleApplyQuickFix = (find: string, replace: string) => {
@@ -2629,6 +2742,8 @@ export default function App() {
                 onChangeHeadingLevel={handleChangeHeadingLevel}
                 onDeleteOutlineNode={(node) => setDeleteConfirmNode(node)}
                 onOpenInsertItem={() => setInsertItemOpen(true)}
+                isolatedHeadingIndex={isolatedSectionInfo?.headingIndex ?? null}
+                onToggleIsolateSection={handleToggleIsolateSection}
                 numberedSections={numberedSections}
                 onToggleNumbered={(val) => {
                   setNumberedSections(val);
@@ -2693,6 +2808,12 @@ export default function App() {
             editorSettings={editorSettings}
             numberedSections={numberedSections}
             focusMode={focusMode}
+            isolatedRange={isolatedRangeMemo}
+            isolatedSectionTitle={isolatedSectionInfo?.text ?? null}
+            onExitIsolation={() => {
+              setIsolatedTarget(null);
+              showToast(pickUi('Documento completo restaurado no editor', 'Full document restored in editor'));
+            }}
             meta={meta}
             projectConfig={projectConfig}
             activeProfile={activeProfile}
@@ -3178,6 +3299,7 @@ export default function App() {
             ...p,
             profileId,
             citationStyle: prof.defaultCitationStyle,
+            primarySectionNewPageOverride: undefined,
           }));
           showToast(pickUi(`Perfil ativo: ${prof.shortName}`, `Active profile: ${prof.shortName}`));
         }}
@@ -3191,11 +3313,18 @@ export default function App() {
               ? prev.map((p) => (p.id === profile.id ? profile : p))
               : [...prev, profile];
           });
+          setProjectConfig((p) =>
+            p.profileId === profile.id ? { ...p, primarySectionNewPageOverride: undefined } : p
+          );
         }}
         onDeleteCustomProfile={(profileId) => {
           setCustomProfiles((prev) => prev.filter((p) => p.id !== profileId));
           if (projectConfig.profileId === profileId) {
-            setProjectConfig((p) => ({ ...p, profileId: 'apa-7-student' }));
+            setProjectConfig((p) => ({
+              ...p,
+              profileId: 'apa-7-student',
+              primarySectionNewPageOverride: undefined,
+            }));
           }
         }}
         onSaveAcademicMeta={(nextAcademicMeta: AcademicMeta) => {
@@ -3331,6 +3460,17 @@ export default function App() {
         config={projectConfig}
         citations={citations}
         activeWorkspace={activeWorkspace}
+        onChangePrimarySectionNewPage={(enabled) => {
+          setProjectConfig((p) => {
+            const baseProf = resolveActiveProfile(p.profileId, customProfiles);
+            const nextOverride =
+              enabled === baseProf.headings.primarySectionNewPage ? undefined : enabled;
+            return {
+              ...p,
+              primarySectionNewPageOverride: nextOverride,
+            };
+          });
+        }}
         onExportProjectZip={handleExportProjectZip}
         onPrint={() => window.print()}
         onClose={() => setExportModalOpen(false)}
@@ -3388,6 +3528,8 @@ export default function App() {
             orthography: next.orthography,
             mode: next.workMode,
             profileId: next.profileId,
+            primarySectionNewPageOverride:
+              next.profileId !== p.profileId ? undefined : p.primarySectionNewPageOverride,
             citationStyle: next.citationStyle,
             methodology: next.methodology,
             apaPaperSizeOverride: next.apaPaperSizeOverride,

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Eye,
   FileArchive,
   FileDown,
   FilePlus2,
@@ -50,6 +51,8 @@ interface LeftSidebarProps {
   onChangeHeadingLevel: (indexInParent: number, delta: -1 | 1) => void;
   onDeleteOutlineNode: (node: OutlineNode) => void;
   onOpenInsertItem: () => void;
+  isolatedHeadingIndex?: number | null;
+  onToggleIsolateSection?: (node: OutlineNode) => void;
   numberedSections: boolean;
   onToggleNumbered: (val: boolean) => void;
   files: StoredFileEntry[];
@@ -104,6 +107,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onChangeHeadingLevel,
   onDeleteOutlineNode,
   onOpenInsertItem,
+  isolatedHeadingIndex = null,
+  onToggleIsolateSection,
   numberedSections,
   onToggleNumbered,
   files,
@@ -487,9 +492,58 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         </button>
 
                         {/* Action controls per node */}
-                        <div className="flex items-center gap-0.5 opacity-75 group-hover:opacity-100 shrink-0">
+                        <div
+                          className={`flex items-center gap-0.5 shrink-0 ${
+                            node.kind === 'heading' && isolatedHeadingIndex === node.indexInParent
+                              ? 'opacity-100'
+                              : 'opacity-75 group-hover:opacity-100'
+                          }`}
+                        >
                           {node.kind === 'heading' ? (
                             <>
+                              {onToggleIsolateSection && (() => {
+                                const isIsolated = isolatedHeadingIndex === node.indexInParent;
+                                return (
+                                  <button
+                                    type="button"
+                                    data-testid={`isolate-section-btn-${node.indexInParent}`}
+                                    aria-pressed={isIsolated}
+                                    aria-label={
+                                      isIsolated
+                                        ? pick(
+                                            `Sair do isolamento de ${node.text}`,
+                                            `Exit isolation of ${node.text}`
+                                          )
+                                        : pick(
+                                            `Isolar apenas ${node.text} no editor`,
+                                            `Isolate only ${node.text} in editor`
+                                          )
+                                    }
+                                    title={
+                                      isIsolated
+                                        ? pick(
+                                            'Secção isolada no editor (clique para mostrar o documento inteiro)',
+                                            'Section isolated in editor (click to restore full document)'
+                                          )
+                                        : pick(
+                                            'Isolar apenas esta secção no editor (substitui qualquer isolamento ativo)',
+                                            'Isolate only this section in editor (replaces any active isolation)'
+                                          )
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onToggleIsolateSection(node);
+                                    }}
+                                    className={`p-0.5 rounded cursor-pointer transition-colors ${
+                                      isIsolated
+                                        ? 'bg-[var(--accent-ink)] text-white shadow-xs'
+                                        : 'text-[var(--text-subtle)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-canvas)]'
+                                    }`}
+                                  >
+                                    <Eye className="w-3 h-3" />
+                                  </button>
+                                );
+                              })()}
                               <button
                                 type="button"
                                 aria-label={pick(`Mover secção ${node.text} para cima`, `Move section ${node.text} up`)}

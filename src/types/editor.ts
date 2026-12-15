@@ -544,6 +544,7 @@ export interface ProjectConfig {
   orthography: OrthographyMode;
   uiLocale: UiLocale;
   apaPaperSizeOverride?: 'A4' | 'Letter';
+  primarySectionNewPageOverride?: boolean;
   academicMeta: AcademicMeta;
   compass: ProjectCompass;
 }

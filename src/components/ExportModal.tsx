@@ -21,6 +21,7 @@ interface ExportModalProps {
   config: ProjectConfig;
   citations: import('../types/editor').CslReference[];
   activeWorkspace?: ProjectWorkspace | null;
+  onChangePrimarySectionNewPage?: (enabled: boolean) => void;
   onExportProjectZip?: () => Promise<void> | void;
   onPrint?: () => void;
   onClose: () => void;
@@ -37,6 +38,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   config,
   citations,
   activeWorkspace = null,
+  onChangePrimarySectionNewPage,
   onExportProjectZip,
   onPrint,
   onClose,
@@ -52,15 +54,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   );
   const [insertPageBreaks, setInsertPageBreaks] = useState(isArticleThesis);
   const [includeArticleNotices, setIncludeArticleNotices] = useState(true);
+  const [primarySectionNewPage, setPrimarySectionNewPage] = useState(
+    profile.headings.primarySectionNewPage
+  );
   const [exporting, setExporting] = useState(false);
 
   React.useEffect(() => {
     if (!open) return;
     setInsertPageBreaks(isArticleThesis);
     setIncludeArticleNotices(true);
-  }, [open, isArticleThesis]);
+    setPrimarySectionNewPage(profile.headings.primarySectionNewPage);
+  }, [open, isArticleThesis, profile.headings.primarySectionNewPage]);
 
   if (!open) return null;
+
+  const effectiveProfile: InstitutionProfile = {
+    ...profile,
+    headings: {
+      ...profile.headings,
+      primarySectionNewPage,
+    },
+  };
 
   const activeSection = activeWorkspace
     ? activeWorkspace.sections.find((s) => s.id === activeWorkspace.activeSectionId) ||
@@ -119,7 +133,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         title: effectiveTitle,
         author,
         docHtml: effectiveHtml,
-        profile,
+        profile: effectiveProfile,
         meta: config.academicMeta,
         citationStyle: config.citationStyle,
         citations,
@@ -157,7 +171,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         author,
         docHtml: effectiveHtml,
         markdownDocument: effectiveMd,
-        profile,
+        profile: effectiveProfile,
         meta: config.academicMeta,
         modeId: effectiveModeId,
         citationStyle: config.citationStyle,
@@ -185,7 +199,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       aria-label={pick('Exportar Documento Formatado (DOCX)', 'Export Formatted Document (DOCX)')}
     >
       <div
-        className="w-full max-w-2xl rounded-xl border shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-2xl max-h-[90vh] rounded-xl border shadow-2xl overflow-hidden flex flex-col"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-strong)',
@@ -193,7 +207,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         }}
       >
         <div
-          className="flex items-center justify-between px-5 py-3.5 border-b"
+          className="flex items-center justify-between px-5 py-3.5 border-b shrink-0"
           style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
         >
           <div className="flex items-center gap-2">
@@ -212,7 +226,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 text-xs">
+        <div className="p-5 space-y-4 text-xs overflow-y-auto">
           {/* Active Profile Summary */}
           <div
             className="p-3.5 rounded-lg border space-y-1"
@@ -225,6 +239,42 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <div className="text-[var(--text-muted)]">
               {pick('Paginação:', 'Pagination:')} {profile.pagination.numberPosition} · {pick('Pré-textuais:', 'Front matter:')} {profile.pagination.preTextualNumbering} · {pick('Capa', 'Cover')} {profile.cover.enabled ? pick('ativada (com insígnias configuradas)', 'enabled (with configured insignias)') : pick('desativada', 'disabled')}
             </div>
+          </div>
+
+          {/* Primary section page-break control */}
+          <div
+            className="p-3 rounded-lg border space-y-1.5"
+            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+          >
+            <label className="flex items-center gap-2 font-medium cursor-pointer text-[var(--text-ink)]">
+              <input
+                type="checkbox"
+                checked={primarySectionNewPage}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setPrimarySectionNewPage(checked);
+                  onChangePrimarySectionNewPage?.(checked);
+                }}
+                className="accent-[var(--accent-ink)]"
+              />
+              <span>
+                {pick(
+                  'Iniciar secções principais em nova página (ex.: 1. Introdução, 2. Enquadramento, Conclusão…)',
+                  'Start major sections on a new page (e.g., 1. Introduction, 2. Literature Review, Conclusion…)'
+                )}
+              </span>
+            </label>
+            <p className="text-[11px] text-[var(--text-muted)] pl-5 leading-relaxed">
+              {profile.standardFamily.startsWith('apa')
+                ? pick(
+                    'A norma APA (7.ª/6.ª ed.) mantém as secções do corpo contínuas por padrão (quebrando apenas Capa, Resumo e Referências). Ative esta opção para iniciar cada capítulo ou secção principal em nova página no DOCX, LaTeX, Vista Paginada e Impressão/PDF.',
+                    'APA (7th/6th ed.) keeps body sections continuous by default (breaking only Cover, Abstract, and References). Enable this option to start each chapter or major section on a new page across DOCX, LaTeX, Paged View, and Print/PDF.'
+                  )
+                : pick(
+                    'Ativo por padrão na ABNT e NP ISO 690 para que cada capítulo ou secção principal comece em nova página (DOCX, LaTeX, Vista Paginada e Impressão/PDF). As Referências iniciam sempre em nova página.',
+                    'Enabled by default in ABNT and NP ISO 690 so every chapter or major section begins on a new page (DOCX, LaTeX, Paged View, and Print/PDF). References always start on a new page.'
+                  )}
+            </p>
           </div>
 
           {activeWorkspace && (

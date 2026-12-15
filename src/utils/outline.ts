@@ -543,3 +543,62 @@ export function replaceAllInTextNodes(
   }
   return count;
 }
+
+export interface IsolatedSectionTarget {
+  headingIndex: number;
+  tagName: string;
+  text: string;
+}
+
+export interface IsolatedSectionResolution {
+  start: number;
+  end: number;
+  headingIndex: number;
+  tagName: string;
+  text: string;
+}
+
+export function resolveIsolatedSectionRange<T extends { tagName: string; text?: string }>(
+  blocks: T[],
+  target: IsolatedSectionTarget | null
+): IsolatedSectionResolution | null {
+  if (!target || blocks.length === 0) return null;
+  const normTag = target.tagName.toUpperCase();
+  const normText = target.text.trim();
+
+  let resolvedIdx = -1;
+  const direct = blocks[target.headingIndex];
+  if (
+    direct &&
+    getHeadingLevel(direct.tagName) !== null &&
+    direct.tagName.toUpperCase() === normTag &&
+    (direct.text || '').trim() === normText
+  ) {
+    resolvedIdx = target.headingIndex;
+  } else {
+    resolvedIdx = blocks.findIndex(
+      (b) =>
+        getHeadingLevel(b.tagName) !== null &&
+        b.tagName.toUpperCase() === normTag &&
+        (b.text || '').trim() === normText
+    );
+    if (resolvedIdx === -1 && normText) {
+      resolvedIdx = blocks.findIndex(
+        (b) => getHeadingLevel(b.tagName) !== null && (b.text || '').trim() === normText
+      );
+    }
+  }
+
+  if (resolvedIdx < 0) return null;
+  const range = getSectionRange(blocks, resolvedIdx);
+  if (!range) return null;
+  const block = blocks[resolvedIdx];
+  return {
+    start: range.start,
+    end: range.end,
+    headingIndex: resolvedIdx,
+    tagName: block.tagName,
+    text: (block.text || '').trim() || normText,
+  };
+}
+

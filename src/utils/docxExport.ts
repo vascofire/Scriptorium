@@ -42,6 +42,12 @@ import {
 import { extractDocumentIndices } from './academicEngine';
 import { buildDocxMathFromLatex } from './mathOmml';
 import { svgStringToPngBytes } from './mathSvg';
+import {
+  analyzeDocumentSectionStructure,
+  isUnnumberedAcademicHeading,
+  resolveEffectiveHeadingLevel,
+  stripLeadingSectionNumber,
+} from './sectionBreakPolicy';
 
 export { buildDocxMathFromLatex };
 
@@ -523,6 +529,13 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     if (!numericOrderMap.has(k)) numericOrderMap.set(k, numSeq++);
   });
 
+  const preIndices = extractDocumentIndices(docHtml);
+  let preTextualEstimatedSheetCount = 0;
+  const coverCountsTowardNumbering =
+    profile.cover.enabled &&
+    isAcademic &&
+    (profile.pagination.coverNumbered || profile.pagination.preTextualNumbering !== 'none');
+
   const sections: ISectionOptions[] = [];
 
   // -------------------------------------------------------------------------
@@ -820,16 +833,97 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   }
 
   // -------------------------------------------------------------------------
-  // Section 2: Pre-textual pages (Abstract, Keywords, TOC, Lists)
+  // Section 2: Pre-textual pages (Folha de Rosto, Aprovação, Resumo, Abstract, TOC, Lists)
   // -------------------------------------------------------------------------
   if (
     isAcademic &&
-    (profile.cover.includeAbstract || profile.cover.includeToc || profile.cover.includeApprovalSheet)
+    (profile.cover.includeCatalogCardSpace ||
+      profile.cover.includeApprovalSheet ||
+      profile.cover.includeAbstract ||
+      profile.cover.includeToc ||
+      (profile.cover.includeListOfFigures && preIndices.figures.length > 0) ||
+      (profile.cover.includeListOfTables && preIndices.tables.length > 0))
   ) {
-    const preChildren: (Paragraph | TableOfContents)[] = [];
+    const preGroups: (Paragraph | TableOfContents)[][] = [];
+
+    if (profile.cover.includeCatalogCardSpace) {
+      const folhaDeRosto: Paragraph[] = [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 640 },
+          children: [
+            new TextRun({
+              text: author || 'Autor(a) do Trabalho',
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(profile.typography.fontSizePt),
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: cmToTwips(2.0), after: 540 },
+          children: [
+            new TextRun({
+              text: title || 'Título do Trabalho Académico',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(profile.typography.coverTitleSizePt ?? profile.typography.fontSizePt + 2),
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.JUSTIFIED,
+          indent: { left: cmToTwips(7.5) },
+          spacing: { after: 360, line: Math.round(1.15 * 240) },
+          children: [
+            new TextRun({
+              text: `${meta.course ? `${meta.course} — ` : ''}Trabalho académico apresentado à ${meta.institution || 'Instituição'}${meta.advisor ? `, sob orientação de ${meta.advisor}` : ''}.`,
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(Math.max(10, profile.typography.fontSizePt - 1)),
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: cmToTwips(2.2), after: 360 },
+          children: [
+            new TextRun({
+              text: [meta.city, meta.country, meta.year].filter(Boolean).join(' · '),
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(profile.typography.fontSizePt),
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          border: {
+            top: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 6 },
+            bottom: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 6 },
+            left: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 8 },
+            right: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 8 },
+          },
+          spacing: { before: cmToTwips(1.0), after: 120 },
+          children: [
+            new TextRun({
+              text: 'FICHA CATALOGRÁFICA (CIP)\n',
+              bold: true,
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(9),
+            }),
+            new TextRun({
+              text: `${author || 'Autor'}. ${title || 'Título do trabalho'} / ${author || 'Autor'}. — ${[meta.city, meta.year].filter(Boolean).join(', ')}. ${meta.institution || ''}.`,
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(9),
+            }),
+          ],
+        }),
+      ];
+      preGroups.push(folhaDeRosto);
+    }
 
     if (profile.cover.includeApprovalSheet) {
-      preChildren.push(
+      preGroups.push([
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { after: 360 },
@@ -838,7 +932,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
               text: 'FOLHA DE APROVAÇÃO',
               bold: true,
               font: profile.typography.headingFontFamily,
-                color: '000000',
+              color: '000000',
               size: ptToHalfPt(profile.typography.fontSizePt + 1),
             }),
           ],
@@ -865,21 +959,20 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             }),
           ],
         }),
-        new Paragraph({ children: [new PageBreak()] })
-      );
+      ]);
     }
 
     if (profile.cover.includeAbstract && meta.abstractPt) {
-      preChildren.push(
+      const resumoGroup: Paragraph[] = [
         new Paragraph({
-          alignment: profile.headings.h1Centered ? AlignmentType.CENTER : AlignmentType.LEFT,
+          alignment: AlignmentType.CENTER,
           spacing: { after: 200 },
           children: [
             new TextRun({
-              text: 'Resumo',
+              text: profile.headings.h1Uppercase ? 'RESUMO' : 'Resumo',
               bold: true,
               font: profile.typography.headingFontFamily,
-                color: '000000',
+              color: '000000',
               size: ptToHalfPt(profile.typography.fontSizePt),
             }),
           ],
@@ -897,10 +990,10 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
               size: ptToHalfPt(profile.typography.fontSizePt),
             }),
           ],
-        })
-      );
+        }),
+      ];
       if (meta.keywords.length > 0) {
-        preChildren.push(
+        resumoGroup.push(
           new Paragraph({
             spacing: { after: 300 },
             children: [
@@ -920,48 +1013,49 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           })
         );
       }
-      if (meta.abstractEn) {
-        preChildren.push(
-          new Paragraph({
-            alignment: profile.headings.h1Centered ? AlignmentType.CENTER : AlignmentType.LEFT,
-            spacing: { before: 240, after: 180 },
-            children: [
-              new TextRun({
-                text: 'Abstract',
-                bold: true,
-                font: profile.typography.headingFontFamily,
-                color: '000000',
-                size: ptToHalfPt(profile.typography.fontSizePt),
-              }),
-            ],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.JUSTIFIED,
-            spacing: { line: Math.round(profile.typography.lineSpacing * 240), after: 240 },
-            children: [
-              new TextRun({
-                text: meta.abstractEn,
-                font: profile.typography.fontFamily,
-                size: ptToHalfPt(profile.typography.fontSizePt),
-              }),
-            ],
-          })
-        );
-      }
-      preChildren.push(new Paragraph({ children: [new PageBreak()] }));
+      preGroups.push(resumoGroup);
     }
 
-    if (profile.cover.includeToc) {
-      preChildren.push(
+    if (profile.cover.includeAbstract && meta.abstractEn) {
+      preGroups.push([
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { after: 200 },
           children: [
             new TextRun({
-              text: 'Sumário / Índice Geral',
+              text: profile.headings.h1Uppercase ? 'ABSTRACT' : 'Abstract',
               bold: true,
               font: profile.typography.headingFontFamily,
-                color: '000000',
+              color: '000000',
+              size: ptToHalfPt(profile.typography.fontSizePt),
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.JUSTIFIED,
+          spacing: { line: Math.round(profile.typography.lineSpacing * 240), after: 240 },
+          children: [
+            new TextRun({
+              text: meta.abstractEn,
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(profile.typography.fontSizePt),
+            }),
+          ],
+        }),
+      ]);
+    }
+
+    if (profile.cover.includeToc) {
+      preGroups.push([
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'SUMÁRIO' : 'Sumário',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
               size: ptToHalfPt(profile.typography.fontSizePt + 1),
             }),
           ],
@@ -969,11 +1063,82 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         new TableOfContents('Sumário', {
           hyperlink: true,
           headingStyleRange: '1-3',
-        })
-      );
+        }),
+      ]);
     }
 
+    if (profile.cover.includeListOfFigures && preIndices.figures.length > 0) {
+      preGroups.push([
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'LISTA DE FIGURAS' : 'Lista de Figuras',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(profile.typography.fontSizePt + 1),
+            }),
+          ],
+        }),
+        ...preIndices.figures.map(
+          (fig) =>
+            new Paragraph({
+              spacing: { after: 80 },
+              children: [
+                new TextRun({
+                  text: `Figura ${fig.index} — ${fig.caption}`,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+        ),
+      ]);
+    }
+
+    if (profile.cover.includeListOfTables && preIndices.tables.length > 0) {
+      preGroups.push([
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'LISTA DE TABELAS' : 'Lista de Tabelas',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(profile.typography.fontSizePt + 1),
+            }),
+          ],
+        }),
+        ...preIndices.tables.map(
+          (tbl) =>
+            new Paragraph({
+              spacing: { after: 80 },
+              children: [
+                new TextRun({
+                  text: `Tabela ${tbl.index} — ${tbl.caption}`,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+        ),
+      ]);
+    }
+
+    const preChildren: (Paragraph | TableOfContents)[] = [];
+    preGroups.forEach((group, idx) => {
+      if (idx > 0) {
+        preChildren.push(new Paragraph({ children: [new PageBreak()] }));
+      }
+      preChildren.push(...group);
+    });
+
     if (preChildren.length > 0) {
+      preTextualEstimatedSheetCount = preGroups.length;
       const preHF = makeRunningHeaderFooter(profile, meta, title, 'pre');
       sections.push({
         properties: {
@@ -982,6 +1147,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             size: pageSizeTwips,
             margin: pageMargins,
             pageNumbers: {
+              start: coverCountsTowardNumbering ? 2 : 1,
               formatType:
                 profile.pagination.preTextualNumbering === 'roman-lower'
                   ? NumberFormat.LOWER_ROMAN
@@ -999,6 +1165,8 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   // -------------------------------------------------------------------------
   // Section 3: Main Body + Equations + Charts + References
   // -------------------------------------------------------------------------
+  const isAbnt =
+    profile.standardFamily === 'abnt2024' || profile.standardFamily === 'abnt2011';
   const bodyChildren: (Paragraph | Table)[] = [];
   const docDom =
     typeof DOMParser !== 'undefined'
@@ -1016,7 +1184,6 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     6: HeadingLevel.HEADING_6,
   };
 
-  const preIndices = extractDocumentIndices(docHtml);
   const crossRefMap = {
     fig: new Map(preIndices.figures.map((f) => [f.id, f.index])),
     tbl: new Map(preIndices.tables.map((t) => [t.id, t.index])),
@@ -1024,25 +1191,85 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   let figCounter = 0;
   let tblCounter = 0;
 
+  const citedUnique = Array.from(new Set(citedKeysOrder));
+  const refsToInclude =
+    citedUnique.length > 0
+      ? sortBibliography(
+          citedUnique.map((k) => libMap.get(k)).filter((x): x is CslReference => !!x),
+          citationStyle,
+          citedKeysOrder
+        )
+      : isAcademic
+      ? sortBibliography(citations, citationStyle, citedKeysOrder)
+      : [];
+  const hasGeneratedBibliography = refsToInclude.length > 0;
+
   if (root) {
     const childNodes = Array.from(root.children);
+    const childDescriptors = childNodes.map((child) => {
+      const tagName = child.tagName.toUpperCase();
+      const isPageBreak =
+        (tagName === 'DIV' || tagName === 'HR') &&
+        (child.getAttribute('data-type') === 'page-break' ||
+          child.getAttribute('data-page-break') === 'true' ||
+          child.classList?.contains('page-break-marker'));
+      return {
+        tagName,
+        text: (child.textContent || '').trim(),
+        isPageBreak,
+      };
+    });
+    const sectionPlan = analyzeDocumentSectionStructure(childDescriptors);
+
     let prevWasHeading = false;
-    for (const el of childNodes) {
+    for (let elIdx = 0; elIdx < childNodes.length; elIdx++) {
+      const el = childNodes[elIdx];
       const tag = el.tagName.toLowerCase();
 
+      if (profile.cover.enabled && isAcademic && elIdx === sectionPlan.documentTitleBlockIndex) {
+        continue;
+      }
+
+      if (hasGeneratedBibliography && sectionPlan.trailingPlaceholderRefIndices.has(elIdx)) {
+        continue;
+      }
+
+      if (childDescriptors[elIdx].isPageBreak) {
+        prevWasHeading = false;
+        bodyChildren.push(new Paragraph({ children: [new PageBreak()] }));
+        continue;
+      }
+
       if (/^h([1-6])$/.test(tag)) {
-        const lvl = Number(tag[1]);
+        const rawLvl = Number(tag[1]);
+        const lvl = resolveEffectiveHeadingLevel(rawLvl, sectionPlan.primaryHeadingLevel);
         const pAttrs = readElementPrecision(el);
-        counters[lvl - 1]++;
-        for (let k = lvl; k < 6; k++) counters[k] = 0;
-        const numPrefix = profile.headings.numberedSections
-          ? `${counters.slice(0, lvl).join('.')} `
-          : '';
-        const rawHeadingTxt = `${numPrefix}${(el.textContent || '').trim()}`;
+        const isDocTitleH1 = elIdx === sectionPlan.documentTitleBlockIndex;
+        const isRefHeading = sectionPlan.referencesHeadingIndices.has(elIdx);
+        const rawElText = (el.textContent || '').trim();
+        const isUnnumbered =
+          isDocTitleH1 || isRefHeading || isUnnumberedAcademicHeading(rawElText);
+
+        let numPrefix = '';
+        let headingBodyText = rawElText;
+        if (profile.headings.numberedSections && !isUnnumbered) {
+          headingBodyText = stripLeadingSectionNumber(rawElText);
+          const counterIdx = Math.max(0, Math.min(5, lvl - 1));
+          counters[counterIdx]++;
+          for (let k = counterIdx + 1; k < 6; k++) counters[k] = 0;
+          const numStr = counters.slice(0, counterIdx + 1).join('.');
+          numPrefix = isAbnt || lvl > 1 ? `${numStr} ` : `${numStr}. `;
+        } else if (isUnnumbered) {
+          headingBodyText = stripLeadingSectionNumber(rawElText);
+        }
+
+        const rawHeadingTxt = `${numPrefix}${headingBodyText}`;
         const txt = lvl === 1 && profile.headings.h1Uppercase ? rawHeadingTxt.toUpperCase() : rawHeadingTxt;
         const headingAlign =
           alignmentFromMode(pAttrs.textAlign) ??
-          (lvl === 1 && profile.headings.h1Centered ? AlignmentType.CENTER : AlignmentType.LEFT);
+          ((lvl === 1 && profile.headings.h1Centered) || (isAbnt && isUnnumbered)
+            ? AlignmentType.CENTER
+            : AlignmentType.LEFT);
         const headingSizePt =
           lvl === 1
             ? profile.typography.h1SizePt ?? profile.typography.fontSizePt + 2
@@ -1069,12 +1296,17 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           pAttrs.letterSpacingEm ?? profile.typography.headingLetterSpacingEm,
           headingSizePt
         );
+        const shouldBreakBeforeHeading =
+          bodyChildren.length > 0 &&
+          ((profile.headings.primarySectionNewPage &&
+            sectionPlan.breakHeadingIndices.has(elIdx)) ||
+            isRefHeading);
 
         bodyChildren.push(
           new Paragraph({
-            heading: headingMap[lvl],
+            heading: headingMap[lvl] ?? HeadingLevel.HEADING_1,
             keepNext: profile.pagination.keepHeadingsWithNext,
-            pageBreakBefore: lvl === 1 && profile.headings.primarySectionNewPage && bodyChildren.length > 0,
+            pageBreakBefore: shouldBreakBeforeHeading,
             alignment: headingAlign,
             ...(lvl === 1 && profile.headings.h1BorderBottom
               ? {
@@ -1520,18 +1752,6 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   }
 
   // Append formatted References section if citations exist
-  const citedUnique = Array.from(new Set(citedKeysOrder));
-  const refsToInclude =
-    citedUnique.length > 0
-      ? sortBibliography(
-          citedUnique.map((k) => libMap.get(k)).filter((x): x is CslReference => !!x),
-          citationStyle,
-          citedKeysOrder
-        )
-      : isAcademic
-      ? sortBibliography(citations, citationStyle, citedKeysOrder)
-      : [];
-
   if (refsToInclude.length > 0) {
     const refH1Pt = profile.typography.h1SizePt ?? profile.typography.fontSizePt + 1;
     bodyChildren.push(
@@ -1607,6 +1827,10 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     });
   }
 
+  const bodyStartPage = profile.pagination.bodyStartNumberAtOne
+    ? 1
+    : (coverCountsTowardNumbering ? 1 : 0) + preTextualEstimatedSheetCount + 1;
+
   const bodyHF = makeRunningHeaderFooter(profile, meta, title, 'body');
   sections.push({
     properties: {
@@ -1615,7 +1839,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         size: pageSizeTwips,
         margin: pageMargins,
         pageNumbers: {
-          ...(profile.pagination.bodyStartNumberAtOne ? { start: 1 } : {}),
+          start: bodyStartPage,
           formatType: NumberFormat.DECIMAL,
         },
       },

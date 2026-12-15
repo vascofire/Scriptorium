@@ -14,7 +14,7 @@ import {
 } from './pagedPreview';
 
 const apaProfile = BUILT_IN_PROFILES.find((p) => p.id === 'apa-7-student') || BUILT_IN_PROFILES[0];
-const abntProfile = BUILT_IN_PROFILES.find((p) => p.id === 'abnt-2023') || BUILT_IN_PROFILES[0];
+const abntProfile = BUILT_IN_PROFILES.find((p) => p.id === 'abnt-2024') || BUILT_IN_PROFILES[0];
 
 test('extractTopLevelHtmlBlocks splits paragraphs, headings, tables and page breaks intact', () => {
   const html = [
@@ -288,6 +288,23 @@ test('buildSheetNumbering formats cover, roman-lower pre-textual, and continuous
     ['', 'ii', '3', '4']
   );
 
+  // Under NBR 14724 default (coverNumbered: false, preTextualNumbering: 'none', bodyStartNumberAtOne: false):
+  // uncounted cover does NOT increment body page numbers (2 pre-textual sheets => body starts at 3)
+  const abntUncountedCoverSheets = buildSheetNumbering({
+    hasCover: true,
+    hasPreTextual: true,
+    preTextualPageCount: 2,
+    bodyPageCount: 2,
+    profile: abntProfile,
+    shortTitle: 'TESE',
+    docTitle: 'Título',
+  });
+
+  assert.deepEqual(
+    abntUncountedCoverSheets.map((s) => s.pageNumberLabel),
+    ['', '', '', '3', '4']
+  );
+
   const apaSheets = buildSheetNumbering({
     hasCover: true,
     hasPreTextual: false,
@@ -320,3 +337,4 @@ test('getPaperDimensionsPx returns valid A4 vs Letter dimensions', () => {
   assert.ok(letter.paperWidthPx > a4.paperWidthPx);
   assert.ok(a4.contentWidthPx > 320 && a4.contentHeightPx > 360);
 });
+

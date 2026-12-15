@@ -582,7 +582,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onToggleFocus}
           aria-pressed={focusMode}
           aria-label={p('Alternar modo foco', 'Toggle focus mode')}
-          title={p('Modo Foco (destaca apenas a secção do cursor)', 'Focus Mode (highlights only active section)')}
+          title={p(
+            'Modo Foco (atenua blocos fora do cursor; distinto do ícone Olho para isolar uma secção)',
+            'Focus Mode (dims blocks outside cursor; distinct from Outline Eye section isolation)'
+          )}
           className={`hidden xl:flex px-2 py-1.5 text-xs font-medium rounded border items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
             focusMode
               ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent-ink)]'
