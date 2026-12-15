@@ -1741,3 +1741,99 @@ export async function fetchBibUrlFeed(
   }
 }
 
+export interface CitationMentionTrigger {
+  query: string;
+  triggerLength: number;
+}
+
+const CITATION_MENTION_RX = /(?:^|[\s(\["'“‘\uFFFC])@([a-zA-Z0-9_.-]{0,32})$/;
+
+export function extractCitationMentionTrigger(
+  textBeforeCursor: string
+): CitationMentionTrigger | null {
+  if (!textBeforeCursor) return null;
+  const match = CITATION_MENTION_RX.exec(textBeforeCursor);
+  if (!match) return null;
+  const query = match[1] ?? '';
+  return {
+    query,
+    triggerLength: 1 + query.length,
+  };
+}
+
+export function filterCitationMentions(
+  citations: CslReference[],
+  query: string,
+  limit = 8
+): CslReference[] {
+  if (!citations.length || limit <= 0) return [];
+  const q = query.trim().toLowerCase();
+  if (!q) return citations.slice(0, limit);
+
+  const scored: Array<{ ref: CslReference; rank: number }> = [];
+  for (const c of citations) {
+    const keyLower = (c.citeKey || '').toLowerCase();
+    const authorFamilies = c.authors.map((a) => (a.family || a.literal || '').toLowerCase());
+    const fullAuthors = c.authors
+      .map((a) => `${a.family || ''} ${a.given || ''} ${a.literal || ''}`.toLowerCase())
+      .join(' ');
+    const titleLower = (c.title || '').toLowerCase();
+    const yearLower = (c.issuedYear || '').toLowerCase();
+    const containerLower = (c.containerTitle || '').toLowerCase();
+
+    let rank = -1;
+    if (keyLower.startsWith(q)) {
+      rank = 0;
+    } else if (authorFamilies.some((fam) => fam.startsWith(q))) {
+      rank = 1;
+    } else if (
+      keyLower.includes(q) ||
+      fullAuthors.includes(q) ||
+      titleLower.includes(q) ||
+      yearLower.includes(q) ||
+      containerLower.includes(q)
+    ) {
+      rank = 2;
+    }
+
+    if (rank >= 0) {
+      scored.push({ ref: c, rank });
+    }
+  }
+
+  scored.sort((a, b) => a.rank - b.rank);
+  return scored.slice(0, limit).map((item) => item.ref);
+}
+
+export function computeCitationOrderIndexMap(citeKeys: string[]): Map<string, number> {
+  const map = new Map<string, number>();
+  let nextIdx = 1;
+  for (const rawKey of citeKeys) {
+    const key = (rawKey || '').trim();
+    if (!key || map.has(key)) continue;
+    map.set(key, nextIdx++);
+  }
+  return map;
+}
+
+export function formatCitationChipDisplay(params: {
+  citeKey: string;
+  mode: 'parenthetical' | 'narrative';
+  locator?: string;
+  citations: CslReference[];
+  style: CitationStyleId;
+  numericIndex?: number;
+}): string {
+  const { citeKey, mode, locator, citations, style, numericIndex = 1 } = params;
+  const cleanLoc = (locator || '').trim();
+  const ref = citations.find((c) => c.citeKey === citeKey);
+  if (!ref) {
+    return cleanLoc ? `(@${citeKey}, ${cleanLoc})` : `(@${citeKey})`;
+  }
+  return formatInlineCitation(ref, {
+    style,
+    mode,
+    locator: cleanLoc || undefined,
+    numericIndex,
+  });
+}

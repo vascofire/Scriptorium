@@ -28,7 +28,17 @@ import type {
   ParagraphPrecisionProps,
   TextAlignMode,
 } from '../types/editor';
-import { formatInlineCitation } from '../utils/citations';
+import {
+  computeCitationOrderIndexMap,
+  extractCitationMentionTrigger,
+  filterCitationMentions,
+  formatCitationChipDisplay,
+  formatInlineCitation,
+} from '../utils/citations';
+import {
+  CitationChipPopover,
+  type ActiveCitationChipTarget,
+} from './CitationChipPopover';
 import { detectNextCaseTarget, transformTextForCaseTarget } from '../utils/editorZoom';
 import {
   changeHeadingLevelDOM,
@@ -228,7 +238,9 @@ export interface ProseMirrorController {
     mode: 'parenthetical' | 'narrative';
     locator?: string;
     numericIndex?: number;
+    replaceRange?: { from: number; to: number } | null;
   }) => void;
+  renameCitationKey: (oldKey: string, newKey: string) => number;
   insertFootnote: (note: string) => void;
   upsertEquation: (spec: EquationSpec, svgDataUrl: string, editPos?: number | null) => void;
   upsertChartFigure: (spec: ChartBuilderSpec, svgDataUrl: string, editPos?: number | null) => void;
@@ -264,6 +276,11 @@ interface ProseMirrorEditorProps {
   onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
   onEditEquation: (spec: EquationSpec, editPos: number) => void;
   onEditChart: (spec: ChartBuilderSpec, editPos: number) => void;
+  onOpenCitationModal?: (params?: {
+    query?: string;
+    replaceRange?: { from: number; to: number };
+  }) => void;
+  onEditCitationRef?: (ref: CslReference) => void;
 }
 
 const decoPluginKey = new PluginKey<{ focusMode: boolean; issues: DiagnosticIssue[] }>('scriptorium-deco');
@@ -390,6 +407,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       onContextMenu,
       onEditEquation,
       onEditChart,
+      onOpenCitationModal,
+      onEditCitationRef,
     },
     ref
   ) => {
@@ -402,6 +421,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       onSelectionContext,
       onEditEquation,
       onEditChart,
+      onOpenCitationModal,
+      onEditCitationRef,
       citations,
       citationStyle,
       focusMode,
@@ -414,6 +435,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       onSelectionContext,
       onEditEquation,
       onEditChart,
+      onOpenCitationModal,
+      onEditCitationRef,
       citations,
       citationStyle,
       focusMode,
@@ -429,6 +452,23 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       top: number;
       left: number;
     } | null>(null);
+    const [mentionActiveIndex, setMentionActiveIndex] = useState(0);
+    const [activeCitationChip, setActiveCitationChip] =
+      useState<ActiveCitationChipTarget | null>(null);
+    const dismissedMentionKeyRef = useRef<string | null>(null);
+    const mentionKeyboardRef = useRef<{
+      active: boolean;
+      matches: CslReference[];
+      activeIndex: number;
+      onSelect: (r: CslReference) => void;
+      onDismiss: () => void;
+    }>({
+      active: false,
+      matches: [],
+      activeIndex: 0,
+      onSelect: () => {},
+      onDismiss: () => {},
+    });
 
     const emitContext = (view: EditorView) => {
       const { state } = view;
@@ -619,23 +659,41 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         },
       });
 
-      // Check @citation trigger in current text before cursor
+      // Check @citation trigger in current text before cursor (atom-safe offsets)
       if (selection.empty && parent.isTextblock && parent.type.name !== 'code_block') {
-        const match = /(?:^|\s)@([a-zA-Z0-9_-]{1,24})$/.exec(textBeforeCursor);
-        if (match) {
+        const beforeWithAtoms = parent.textBetween(0, $from.parentOffset, undefined, '\uFFFC');
+        const trigger = extractCitationMentionTrigger(beforeWithAtoms);
+        if (trigger) {
+          const fromPos = selection.from - trigger.triggerLength;
+          const dismissKey = `${fromPos}:${trigger.query}`;
+          if (dismissedMentionKeyRef.current === dismissKey) {
+            return;
+          }
+          dismissedMentionKeyRef.current = null;
           const coords = view.coordsAtPos(selection.from);
-          const query = match[1];
-          const fromPos = selection.from - query.length - 1;
-          setMentionState({
-            query,
+          const estimatedHeight = 290;
+          const flipUp =
+            coords.bottom + 8 + estimatedHeight > window.innerHeight && coords.top > estimatedHeight;
+          const topPos = flipUp
+            ? Math.max(12, coords.top - estimatedHeight - 6)
+            : Math.min(window.innerHeight - 120, coords.bottom + 6);
+          const nextState = {
+            query: trigger.query,
             from: fromPos,
             to: selection.from,
-            top: coords.bottom + 6,
-            left: Math.max(16, Math.min(coords.left, window.innerWidth - 320)),
+            top: topPos,
+            left: Math.max(16, Math.min(coords.left, window.innerWidth - 352)),
+          };
+          setMentionState((prev) => {
+            if (!prev || prev.from !== nextState.from || prev.query !== nextState.query) {
+              setMentionActiveIndex(0);
+            }
+            return nextState;
           });
           return;
         }
       }
+      dismissedMentionKeyRef.current = null;
       setMentionState(null);
     };
 
@@ -1307,6 +1365,35 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           }
           emitContext(view);
         },
+        handleKeyDown(_v, event) {
+          const mk = mentionKeyboardRef.current;
+          if (!mk.active) return false;
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            mk.onDismiss();
+            return true;
+          }
+          if (mk.matches.length > 0) {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              setMentionActiveIndex((prev) => (prev + 1) % mk.matches.length);
+              return true;
+            }
+            if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              setMentionActiveIndex((prev) => (prev - 1 + mk.matches.length) % mk.matches.length);
+              return true;
+            }
+            if (event.key === 'Enter' || event.key === 'Tab') {
+              event.preventDefault();
+              const targetRef =
+                mk.matches[Math.min(mk.activeIndex, mk.matches.length - 1)] || mk.matches[0];
+              if (targetRef) mk.onSelect(targetRef);
+              return true;
+            }
+          }
+          return false;
+        },
         handleDOMEvents: {
           mousedown(v, event) {
             const target = event.target as HTMLElement | null;
@@ -1332,6 +1419,55 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               }
             }
             return false;
+          },
+          click(v, event) {
+            const target = event.target as HTMLElement | null;
+            const chipEl = target?.closest('[data-type="citation"]') as HTMLElement | null;
+            if (!chipEl) return false;
+            const sel = v.state.selection;
+            if (!sel.empty && !(sel instanceof NodeSelection)) return false;
+            const rawPos = v.posAtDOM(chipEl, 0);
+            let exactPos = rawPos;
+            let node = v.state.doc.nodeAt(exactPos);
+            if ((!node || node.type.name !== 'citation') && rawPos > 0) {
+              const prevNode = v.state.doc.nodeAt(rawPos - 1);
+              if (prevNode && prevNode.type.name === 'citation') {
+                exactPos = rawPos - 1;
+                node = prevNode;
+              }
+            }
+            if (!node || node.type.name !== 'citation') return false;
+            const rect = chipEl.getBoundingClientRect();
+            const estimatedH = 270;
+            const flipUp =
+              rect.bottom + 8 + estimatedH > window.innerHeight && rect.top > estimatedH;
+            const topPos = flipUp
+              ? Math.max(12, rect.top - estimatedH - 6)
+              : Math.min(window.innerHeight - 120, rect.bottom + 6);
+            const leftPos = Math.max(16, Math.min(rect.left, window.innerWidth - 336));
+            const citeKey = String(node.attrs.citeKey || '');
+            const mode = node.attrs.mode === 'narrative' ? 'narrative' : 'parenthetical';
+            const locator = String(node.attrs.locator || '');
+            const keysInDoc: string[] = [];
+            v.state.doc.descendants((n) => {
+              if (n.type.name === 'citation') {
+                keysInDoc.push(String(n.attrs.citeKey || ''));
+                return false;
+              }
+              return true;
+            });
+            const orderMap = computeCitationOrderIndexMap(keysInDoc);
+            setMentionState(null);
+            setActiveCitationChip({
+              pos: exactPos,
+              citeKey,
+              mode,
+              locator,
+              numericIndex: orderMap.get(citeKey) ?? 1,
+              top: topPos,
+              left: leftPos,
+            });
+            return true;
           },
           dblclick(v, event) {
             const target = event.target as HTMLElement | null;
@@ -1456,6 +1592,62 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       }
       nodeViewRefreshersRef.current.forEach((fn) => fn());
     }, [uiLocale, pick]);
+
+    // Live-sync all inline citation chips whenever library entries or active style change
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      const nodesToCheck: Array<{
+        pos: number;
+        attrs: Record<string, any>;
+        citeKey: string;
+        mode: 'parenthetical' | 'narrative';
+        locator: string;
+        displayText: string;
+      }> = [];
+      const keysInDoc: string[] = [];
+      view.state.doc.descendants((node, pos) => {
+        if (node.type.name === 'citation') {
+          const citeKey = String(node.attrs.citeKey || '');
+          keysInDoc.push(citeKey);
+          nodesToCheck.push({
+            pos,
+            attrs: node.attrs,
+            citeKey,
+            mode: node.attrs.mode === 'narrative' ? 'narrative' : 'parenthetical',
+            locator: String(node.attrs.locator || ''),
+            displayText: String(node.attrs.displayText || ''),
+          });
+          return false;
+        }
+        return true;
+      });
+      if (nodesToCheck.length === 0) return;
+      const orderMap = computeCitationOrderIndexMap(keysInDoc);
+      let tr = view.state.tr;
+      let changed = false;
+      for (const item of nodesToCheck) {
+        const nextDisplay = formatCitationChipDisplay({
+          citeKey: item.citeKey,
+          mode: item.mode,
+          locator: item.locator,
+          citations,
+          style: citationStyle,
+          numericIndex: orderMap.get(item.citeKey) ?? 1,
+        });
+        if (nextDisplay !== item.displayText) {
+          tr = tr.setNodeMarkup(item.pos, undefined, {
+            ...item.attrs,
+            displayText: nextDisplay,
+          });
+          changed = true;
+        }
+      }
+      if (changed) {
+        tr.setMeta('addToHistory', false);
+        view.dispatch(tr);
+      }
+    }, [citations, citationStyle]);
 
     const applyDomMutatedDoc = (mutator: (container: HTMLElement) => boolean): boolean => {
       const view = viewRef.current;
@@ -1703,7 +1895,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         }
         view.focus();
       },
-      insertCitation: ({ ref: cslRef, style, mode, locator, numericIndex }) => {
+      insertCitation: ({ ref: cslRef, style, mode, locator, numericIndex, replaceRange }) => {
         const view = viewRef.current;
         if (!view) return;
         const displayText = formatInlineCitation(cslRef, {
@@ -1718,8 +1910,60 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           locator: locator || '',
           displayText,
         });
-        view.dispatch(view.state.tr.replaceSelectionWith(node).insertText(' '));
+        if (
+          replaceRange &&
+          replaceRange.from >= 0 &&
+          replaceRange.to <= view.state.doc.content.size &&
+          replaceRange.from <= replaceRange.to
+        ) {
+          view.dispatch(
+            view.state.tr.replaceWith(replaceRange.from, replaceRange.to, node).insertText(' ')
+          );
+        } else {
+          view.dispatch(view.state.tr.replaceSelectionWith(node).insertText(' '));
+        }
+        setMentionState(null);
         view.focus();
+      },
+      renameCitationKey: (oldKey: string, newKey: string) => {
+        const view = viewRef.current;
+        if (!view || !oldKey || !newKey || oldKey === newKey) return 0;
+        const targets: Array<{ pos: number; attrs: Record<string, any> }> = [];
+        const keysInDoc: string[] = [];
+        view.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'citation') {
+            const k = String(node.attrs.citeKey || '');
+            const effectiveKey = k === oldKey ? newKey : k;
+            keysInDoc.push(effectiveKey);
+            if (k === oldKey) {
+              targets.push({ pos, attrs: node.attrs });
+            }
+            return false;
+          }
+          return true;
+        });
+        if (targets.length === 0) return 0;
+        const orderMap = computeCitationOrderIndexMap(keysInDoc);
+        let tr = view.state.tr;
+        for (const item of targets) {
+          const mode = item.attrs.mode === 'narrative' ? 'narrative' : 'parenthetical';
+          const locator = String(item.attrs.locator || '');
+          const displayText = formatCitationChipDisplay({
+            citeKey: newKey,
+            mode,
+            locator,
+            citations: latestCallbacks.current.citations,
+            style: latestCallbacks.current.citationStyle,
+            numericIndex: orderMap.get(newKey) ?? 1,
+          });
+          tr = tr.setNodeMarkup(item.pos, undefined, {
+            ...item.attrs,
+            citeKey: newKey,
+            displayText,
+          });
+        }
+        view.dispatch(tr);
+        return targets.length;
       },
       insertFootnote: (note: string) => {
         const view = viewRef.current;
@@ -2018,28 +2262,43 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
     }));
 
     const matchingCitations = mentionState
-      ? citations
-          .filter((c) => {
-            const q = mentionState.query.toLowerCase();
-            return (
-              c.citeKey.toLowerCase().includes(q) ||
-              c.title.toLowerCase().includes(q) ||
-              c.authors.some((a) => (a.family || '').toLowerCase().includes(q))
-            );
-          })
-          .slice(0, 6)
+      ? filterCitationMentions(citations, mentionState.query, 8)
       : [];
 
-    const pickMentionCitation = (refItem: CslReference) => {
+    const safeMentionIndex =
+      matchingCitations.length > 0
+        ? Math.min(mentionActiveIndex, matchingCitations.length - 1)
+        : 0;
+
+    const computeDocNumericIndex = (citeKey: string): number => {
+      const view = viewRef.current;
+      if (!view) return 1;
+      const orderedKeys: string[] = [];
+      view.state.doc.descendants((node) => {
+        if (node.type.name === 'citation') {
+          orderedKeys.push(String(node.attrs.citeKey || ''));
+          return false;
+        }
+        return true;
+      });
+      return computeCitationOrderIndexMap(orderedKeys).get(citeKey) ?? orderedKeys.length + 1;
+    };
+
+    const pickMentionCitation = (
+      refItem: CslReference,
+      mode: 'parenthetical' | 'narrative' = 'parenthetical'
+    ) => {
       const view = viewRef.current;
       if (!view || !mentionState) return;
+      const numericIndex = computeDocNumericIndex(refItem.citeKey);
       const displayText = formatInlineCitation(refItem, {
         style: citationStyle,
-        mode: 'parenthetical',
+        mode,
+        numericIndex,
       });
       const node = scriptoriumSchema.nodes.citation.create({
         citeKey: refItem.citeKey,
-        mode: 'parenthetical',
+        mode,
         locator: '',
         displayText,
       });
@@ -2051,6 +2310,37 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       view.focus();
     };
 
+    const dismissMentionPopover = () => {
+      if (mentionState) {
+        dismissedMentionKeyRef.current = `${mentionState.from}:${mentionState.query}`;
+      }
+      setMentionState(null);
+    };
+
+    const openCitationManagerFromMention = () => {
+      const current = mentionState;
+      setMentionState(null);
+      if (current) {
+        dismissedMentionKeyRef.current = `${current.from}:${current.query}`;
+      }
+      latestCallbacks.current.onOpenCitationModal?.(
+        current
+          ? {
+              query: current.query,
+              replaceRange: { from: current.from, to: current.to },
+            }
+          : undefined
+      );
+    };
+
+    mentionKeyboardRef.current = {
+      active: Boolean(mentionState),
+      matches: matchingCitations,
+      activeIndex: safeMentionIndex,
+      onSelect: (r) => pickMentionCitation(r, 'parenthetical'),
+      onDismiss: dismissMentionPopover,
+    };
+
     void NodeSelection;
 
     return (
@@ -2060,11 +2350,11 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           onContextMenu={onContextMenu}
           className={`pm-editor-host ${className}`}
         />
-        {mentionState && matchingCitations.length > 0 && (
+        {mentionState && (
           <div
             role="listbox"
             aria-label={pick('Sugestões de citação rápida', 'Quick citation suggestions')}
-            className="fixed z-50 w-80 rounded-lg border shadow-xl overflow-hidden text-xs"
+            className="fixed z-50 w-84 max-w-[calc(100vw-2rem)] rounded-lg border shadow-xl overflow-hidden text-xs"
             style={{
               top: mentionState.top,
               left: mentionState.left,
@@ -2074,33 +2364,168 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             }}
           >
             <div
-              className="px-2.5 py-1.5 border-b font-semibold text-[11px] uppercase tracking-wide"
+              className="px-2.5 py-1.5 border-b font-semibold text-[11px] uppercase tracking-wide flex items-center justify-between gap-2"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--border-hairline)',
                 color: 'var(--text-subtle)',
               }}
             >
-              {pick('Inserir citação', 'Insert citation')} (@{mentionState.query})
+              <span className="truncate">
+                {pick('Inserir citação', 'Insert citation')}{' '}
+                {mentionState.query ? `(@${mentionState.query})` : '(@)'}
+              </span>
+              <span className="text-[10px] font-normal normal-case opacity-80 shrink-0">
+                ↑↓ · Enter · Esc
+              </span>
             </div>
-            {matchingCitations.map((c) => (
+
+            {matchingCitations.length > 0 ? (
+              <div className="max-h-56 overflow-y-auto">
+                {matchingCitations.map((c, idx) => {
+                  const isHighlighted = idx === safeMentionIndex;
+                  const authorLabel =
+                    c.authors[0]?.family || c.authors[0]?.literal || pick('Autor', 'Author');
+                  const narrativePreview = formatInlineCitation(c, {
+                    style: citationStyle,
+                    mode: 'narrative',
+                    numericIndex: computeDocNumericIndex(c.citeKey),
+                  });
+                  return (
+                    <div
+                      key={c.id}
+                      role="option"
+                      aria-selected={isHighlighted}
+                      onMouseEnter={() => setMentionActiveIndex(idx)}
+                      className="flex items-center justify-between gap-2 px-3 py-2 border-b last:border-b-0 transition-colors"
+                      style={{
+                        borderColor: 'var(--border-hairline)',
+                        backgroundColor: isHighlighted ? 'var(--bg-elevated)' : 'transparent',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          pickMentionCitation(c, 'parenthetical');
+                        }}
+                        className="flex-1 min-w-0 text-left cursor-pointer"
+                      >
+                        <div className="font-medium text-[var(--accent-ink)] truncate">
+                          @{c.citeKey} · {authorLabel} ({c.issuedYear || 's.d.'})
+                        </div>
+                        <div className="truncate text-[11px] text-[var(--text-muted)]">
+                          {c.title}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        title={pick(
+                          `Inserir em formato narrativo: ${narrativePreview}`,
+                          `Insert narrative format: ${narrativePreview}`
+                        )}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          pickMentionCitation(c, 'narrative');
+                        }}
+                        className="px-1.5 py-0.5 rounded border text-[10px] font-medium shrink-0 cursor-pointer hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
+                        style={{
+                          borderColor: 'var(--border-hairline)',
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-subtle)',
+                        }}
+                      >
+                        {narrativePreview}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="px-3 py-2.5 text-[11.5px] text-[var(--text-muted)]">
+                {citations.length === 0
+                  ? pick(
+                      'Nenhuma referência na biblioteca deste projeto.',
+                      'No references in this project library yet.'
+                    )
+                  : pick(
+                      `Nenhuma referência encontrada para "@${mentionState.query}".`,
+                      `No reference found matching "@${mentionState.query}".`
+                    )}
+              </div>
+            )}
+
+            {onOpenCitationModal && (
               <button
-                key={c.id}
                 type="button"
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  pickMentionCitation(c);
+                  openCitationManagerFromMention();
                 }}
-                className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] border-b last:border-b-0 cursor-pointer"
-                style={{ borderColor: 'var(--border-hairline)' }}
+                className="w-full text-left px-3 py-2 border-t text-[11.5px] font-medium text-[var(--accent-ink)] hover:bg-[var(--bg-elevated)] cursor-pointer transition-colors"
+                style={{
+                  borderColor: 'var(--border-hairline)',
+                  backgroundColor: 'var(--bg-surface)',
+                }}
               >
-                <div className="font-medium text-[var(--accent-ink)]">
-                  @{c.citeKey} · {c.authors[0]?.family || pick('Autor', 'Author')} ({c.issuedYear})
-                </div>
-                <div className="truncate text-[11px] text-[var(--text-muted)]">{c.title}</div>
+                +{' '}
+                {pick(
+                  'Abrir gestor de citações / adicionar referência…',
+                  'Open citation manager / add reference…'
+                )}
               </button>
-            ))}
+            )}
           </div>
+        )}
+        {activeCitationChip && (
+          <CitationChipPopover
+            target={activeCitationChip}
+            citations={citations}
+            citationStyle={citationStyle}
+            onApply={({ pos, mode, locator }) => {
+              const view = viewRef.current;
+              if (!view) return;
+              const node = view.state.doc.nodeAt(pos);
+              if (!node || node.type.name !== 'citation') {
+                setActiveCitationChip(null);
+                return;
+              }
+              const citeKey = String(node.attrs.citeKey || '');
+              const numericIndex = computeDocNumericIndex(citeKey);
+              const nextDisplay = formatCitationChipDisplay({
+                citeKey,
+                mode,
+                locator,
+                citations,
+                style: citationStyle,
+                numericIndex,
+              });
+              view.dispatch(
+                view.state.tr.setNodeMarkup(pos, undefined, {
+                  ...node.attrs,
+                  mode,
+                  locator,
+                  displayText: nextDisplay,
+                })
+              );
+              setActiveCitationChip(null);
+              view.focus();
+            }}
+            onRemove={(pos) => {
+              const view = viewRef.current;
+              if (!view) return;
+              const node = view.state.doc.nodeAt(pos);
+              if (node && node.type.name === 'citation') {
+                view.dispatch(view.state.tr.delete(pos, pos + node.nodeSize));
+              }
+              setActiveCitationChip(null);
+              view.focus();
+            }}
+            onEditReference={(refItem) => {
+              latestCallbacks.current.onEditCitationRef?.(refItem);
+            }}
+            onClose={() => setActiveCitationChip(null)}
+          />
         )}
       </div>
     );

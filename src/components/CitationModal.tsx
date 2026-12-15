@@ -41,6 +41,7 @@ interface CitationModalProps {
   citations: CslReference[];
   activeStyle: CitationStyleId;
   initialEditRefId?: string | null;
+  initialQuery?: string;
   onClearInitialEditRef?: () => void;
   onClose: () => void;
   onInsertCitation: (params: {
@@ -88,6 +89,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
   citations,
   activeStyle,
   initialEditRefId,
+  initialQuery,
   onClearInitialEditRef,
   onClose,
   onInsertCitation,
@@ -205,6 +207,14 @@ export const CitationModal: React.FC<CitationModalProps> = ({
     onClearInitialEditRef?.();
   }, [open, initialEditRefId, citations, onClearInitialEditRef]);
 
+  useEffect(() => {
+    if (!open || initialEditRefId) return;
+    if (initialQuery !== undefined) {
+      setQuery(initialQuery);
+      setTab('inserir');
+    }
+  }, [open, initialQuery, initialEditRefId]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return citations.filter((c) => {
@@ -235,6 +245,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
   const handleCloseModal = () => {
     setConfirmDeleteId(null);
+    setQuery('');
     resetFormFields();
     setTab('inserir');
     onClose();

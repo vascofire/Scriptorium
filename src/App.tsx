@@ -370,6 +370,10 @@ export default function App() {
   const [academicStyleModalOpen, setAcademicStyleModalOpen] = useState(false);
   const [citationModalOpen, setCitationModalOpen] = useState(false);
   const [editingCitationId, setEditingCitationId] = useState<string | null>(null);
+  const [pendingCitationMention, setPendingCitationMention] = useState<{
+    query?: string;
+    replaceRange?: { from: number; to: number };
+  } | null>(null);
   const [crossRefModalOpen, setCrossRefModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [equationModalState, setEquationModalState] = useState<{
@@ -1181,10 +1185,12 @@ export default function App() {
         mode,
         locator,
         numericIndex,
+        replaceRange: pendingCitationMention?.replaceRange ?? null,
       });
+      setPendingCitationMention(null);
       showToast(pickUi(`Citação @${cslRef.citeKey} inserida`, `Citation @${cslRef.citeKey} inserted`));
     },
-    [docHtml, pickUi, projectConfig.citationStyle, showToast]
+    [docHtml, pendingCitationMention, pickUi, projectConfig.citationStyle, showToast]
   );
 
   const handleAddReferences = useCallback(
@@ -1213,6 +1219,7 @@ export default function App() {
       );
       if (previousKey && previousKey !== updatedRef.citeKey) {
         const oldKey = previousKey;
+        pmRef.current?.renameCitationKey(oldKey, updatedRef.citeKey);
         setReadingNotes((notes) =>
           notes.map((n) => (n.citeKey === oldKey ? { ...n, citeKey: updatedRef.citeKey } : n))
         );
@@ -2499,6 +2506,16 @@ export default function App() {
               setEquationModalState({ open: true, spec, editPos })
             }
             onEditChart={(spec, editPos) => setChartModalState({ open: true, spec, editPos })}
+            onOpenCitationModal={(params) => {
+              setPendingCitationMention(params ?? null);
+              setEditingCitationId(null);
+              setCitationModalOpen(true);
+            }}
+            onEditCitationRef={(refItem) => {
+              setPendingCitationMention(null);
+              setEditingCitationId(refItem.id);
+              setCitationModalOpen(true);
+            }}
             activeBlockIndex={activeBlockIndex}
             onCalculatedPageCount={setPagedSheetCount}
           />
@@ -3011,9 +3028,11 @@ export default function App() {
         citations={citations}
         activeStyle={projectConfig.citationStyle}
         initialEditRefId={editingCitationId}
+        initialQuery={pendingCitationMention?.query}
         onClearInitialEditRef={() => setEditingCitationId(null)}
         onClose={() => {
           setEditingCitationId(null);
+          setPendingCitationMention(null);
           setCitationModalOpen(false);
         }}
         onInsertCitation={handleInsertCitation}

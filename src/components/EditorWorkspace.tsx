@@ -71,6 +71,11 @@ interface EditorWorkspaceProps {
   onEditorContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
   onEditEquation: (spec: EquationSpec, editPos: number) => void;
   onEditChart: (spec: ChartBuilderSpec, editPos: number) => void;
+  onOpenCitationModal?: (params?: {
+    query?: string;
+    replaceRange?: { from: number; to: number };
+  }) => void;
+  onEditCitationRef?: (ref: CslReference) => void;
   activeBlockIndex?: number;
   onCalculatedPageCount?: (count: number) => void;
 }
@@ -107,6 +112,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   onEditorContextMenu,
   onEditEquation,
   onEditChart,
+  onOpenCitationModal,
+  onEditCitationRef,
   activeBlockIndex = 0,
   onCalculatedPageCount,
 }) => {
@@ -711,6 +718,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               onContextMenu={onEditorContextMenu}
               onEditEquation={onEditEquation}
               onEditChart={onEditChart}
+              onOpenCitationModal={onOpenCitationModal}
+              onEditCitationRef={onEditCitationRef}
               className={`editor-page ${acadExtraClasses} ${
                 numberedSections ? 'numbered' : ''
               } ${focusMode ? 'focus-mode' : ''} ${view === 'split' ? 'split-view' : ''}`}

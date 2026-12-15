@@ -60,7 +60,7 @@ function inlineNodeToTex(node: Node): string {
   // Inline citation node
   if (el.getAttribute('data-type') === 'citation' || el.classList.contains('pm-citation-chip')) {
     const key = el.getAttribute('data-cite-key') || 'ref';
-    const mode = el.getAttribute('data-cite-mode') || 'parenthetical';
+    const mode = el.getAttribute('data-mode') || el.getAttribute('data-cite-mode') || 'parenthetical';
     const loc = el.getAttribute('data-locator') || '';
     const opt = loc ? `[${escTex(loc)}]` : '';
     return mode === 'narrative' ? `\\textcite${opt}{${key}}` : `\\cite${opt}{${key}}`;

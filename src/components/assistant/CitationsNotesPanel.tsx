@@ -18,6 +18,8 @@ import type {
   ReadingNoteKind,
 } from '../../types/editor';
 import {
+  computeCitationOrderIndexMap,
+  extractCitedKeysFromHtml,
   formatBibliographyEntryHtml,
   formatInlineCitation,
   sortBibliography,
@@ -74,8 +76,16 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   const [doiAuditSummary, setDoiAuditSummary] = useState<string | null>(null);
 
   const styleMeta = CITATION_STYLES_META.find((s) => s.id === citationStyle) || CITATION_STYLES_META[0];
+  const citedOrderKeys = useMemo(() => extractCitedKeysFromHtml(docHtml), [docHtml]);
+  const numericIndexMap = useMemo(
+    () => computeCitationOrderIndexMap(citedOrderKeys),
+    [citedOrderKeys]
+  );
   const auditIssues = useMemo(() => validateCitations(docHtml, citations), [docHtml, citations]);
-  const sortedRefs = useMemo(() => sortBibliography(citations, citationStyle, []), [citations, citationStyle]);
+  const sortedRefs = useMemo(
+    () => sortBibliography(citations, citationStyle, citedOrderKeys),
+    [citations, citationStyle, citedOrderKeys]
+  );
 
   const handleVerifyDois = async () => {
     const withDoi = citations.filter((r) => Boolean(r.doi && r.doi.trim()));
@@ -146,6 +156,8 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
           style: citationStyle,
           mode: 'parenthetical',
           locator: note.page ? `p. ${note.page}` : undefined,
+          numericIndex:
+            numericIndexMap.get(ref.citeKey) || numericIndexMap.size + 1,
         })
       : `(@${note.citeKey})`;
     const html =

@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeCitationOrderIndexMap,
   detectAndParseBibContent,
+  extractCitationMentionTrigger,
+  filterCitationMentions,
+  formatCitationChipDisplay,
   mapOrcidWorksToCsl,
   normalizeOrcidId,
   parseCslJson,
   parseZoteroSpecifier,
 } from './citations';
+import { INITIAL_SAMPLE_CITATIONS } from '../data/academicCatalog';
 
 test('parseCslJson handles array and { items } wrapper with accurate work types and metadata', () => {
   const payload = {
@@ -131,4 +136,94 @@ test('normalizeOrcidId and mapOrcidWorksToCsl extract DOIs, years, journals, and
   assert.equal(refs[0].doi, '10.1234/jos.2024.01');
   assert.equal(refs[0].containerTitle, 'Journal of Open Science');
   assert.equal(refs[0].citeKey, 'carreira2024');
+});
+
+test('extractCitationMentionTrigger detects bare @, delimiters, atom nodes, and skips email addresses', () => {
+  assert.deepEqual(extractCitationMentionTrigger('@'), { query: '', triggerLength: 1 });
+  assert.deepEqual(extractCitationMentionTrigger('Segundo @'), { query: '', triggerLength: 1 });
+  assert.deepEqual(extractCitationMentionTrigger('Ver (@gehl'), { query: 'gehl', triggerLength: 5 });
+  assert.deepEqual(extractCitationMentionTrigger('\uFFFC@ascher2010'), {
+    query: 'ascher2010',
+    triggerLength: 11,
+  });
+  assert.equal(extractCitationMentionTrigger('email@dominio.com'), null);
+  assert.equal(extractCitationMentionTrigger('texto sem arroba'), null);
+  assert.equal(extractCitationMentionTrigger('@gehl '), null);
+});
+
+test('filterCitationMentions returns sample references on bare @ and prioritizes key/author matches', () => {
+  const allOnBare = filterCitationMentions(INITIAL_SAMPLE_CITATIONS, '', 8);
+  assert.equal(allOnBare.length, INITIAL_SAMPLE_CITATIONS.length);
+
+  const byAuthor = filterCitationMentions(INITIAL_SAMPLE_CITATIONS, 'gehl', 8);
+  assert.equal(byAuthor[0]?.citeKey, 'gehl2013');
+
+  const byTitleWord = filterCitationMentions(INITIAL_SAMPLE_CITATIONS, 'desigualdade', 8);
+  assert.equal(byTitleWord[0]?.citeKey, 'harvey2014');
+
+  const noMatch = filterCitationMentions(INITIAL_SAMPLE_CITATIONS, 'inexistente_xyz', 8);
+  assert.equal(noMatch.length, 0);
+});
+
+test('computeCitationOrderIndexMap and formatCitationChipDisplay handle style switching, locators, and missing refs', () => {
+  const orderMap = computeCitationOrderIndexMap(['ascher2010', 'gehl2013', 'ascher2010', 'harvey2014']);
+  assert.equal(orderMap.get('ascher2010'), 1);
+  assert.equal(orderMap.get('gehl2013'), 2);
+  assert.equal(orderMap.get('harvey2014'), 3);
+
+  assert.equal(
+    formatCitationChipDisplay({
+      citeKey: 'gehl2013',
+      mode: 'parenthetical',
+      locator: 'p. 42',
+      citations: INITIAL_SAMPLE_CITATIONS,
+      style: 'apa-7',
+    }),
+    '(Gehl, 2013, p. 42)'
+  );
+
+  assert.equal(
+    formatCitationChipDisplay({
+      citeKey: 'gehl2013',
+      mode: 'narrative',
+      locator: 'p. 42',
+      citations: INITIAL_SAMPLE_CITATIONS,
+      style: 'apa-7',
+    }),
+    'Gehl (2013, p. 42)'
+  );
+
+  assert.equal(
+    formatCitationChipDisplay({
+      citeKey: 'gehl2013',
+      mode: 'parenthetical',
+      locator: 'p. 42',
+      citations: INITIAL_SAMPLE_CITATIONS,
+      style: 'abnt-2023',
+    }),
+    '(GEHL, 2013, p. 42)'
+  );
+
+  assert.equal(
+    formatCitationChipDisplay({
+      citeKey: 'gehl2013',
+      mode: 'parenthetical',
+      locator: 'p. 42',
+      citations: INITIAL_SAMPLE_CITATIONS,
+      style: 'ieee',
+      numericIndex: orderMap.get('gehl2013'),
+    }),
+    '[2, p. 42]'
+  );
+
+  assert.equal(
+    formatCitationChipDisplay({
+      citeKey: 'desconhecida2025',
+      mode: 'parenthetical',
+      locator: 'cap. 2',
+      citations: INITIAL_SAMPLE_CITATIONS,
+      style: 'apa-7',
+    }),
+    '(@desconhecida2025, cap. 2)'
+  );
 });
