@@ -22,7 +22,7 @@ interface ProfileCoverModalProps {
   docTitle: string;
   docAuthor: string;
   onClose: () => void;
-  onSelectProfile: (profileId: string) => void;
+  onSelectProfile: (profileId: string, resolvedProfile?: InstitutionProfile) => void;
   onChangeApaPaperSize?: (size: 'A4' | 'Letter') => void;
   onSaveCustomProfile: (profile: InstitutionProfile) => void;
   onDeleteCustomProfile: (profileId: string) => void;
@@ -115,7 +115,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
       isBuiltIn: false,
     };
     onSaveCustomProfile(cloned);
-    onSelectProfile(cloned.id);
+    onSelectProfile(cloned.id, cloned);
     setDraftProfile(cloned);
     setFeedback(pick('Perfil editável criado e selecionado!', 'Editable profile created and selected!'));
   };
@@ -138,9 +138,13 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
       }
       const normalizeForDiff = (prof: InstitutionProfile) =>
         isApaBuiltIn ? { ...prof, page: { ...prof.page, size: 'A4' as const } } : prof;
+      const comparisonBaseline =
+        draftProfile.id === activeProfile.id
+          ? activeProfile
+          : allProfiles.find((p) => p.id === draftProfile.id) ?? activeProfile;
       const modifiedBuiltIn =
         JSON.stringify(normalizeForDiff(draftProfile)) !==
-        JSON.stringify(normalizeForDiff(activeProfile));
+        JSON.stringify(normalizeForDiff(comparisonBaseline));
       if (modifiedBuiltIn) {
         const customCopy: InstitutionProfile = {
           ...draftProfile,
@@ -150,13 +154,13 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
           isBuiltIn: false,
         };
         onSaveCustomProfile(customCopy);
-        onSelectProfile(customCopy.id);
+        onSelectProfile(customCopy.id, customCopy);
       } else {
-        onSelectProfile(draftProfile.id);
+        onSelectProfile(draftProfile.id, draftProfile);
       }
     } else {
       onSaveCustomProfile(draftProfile);
-      onSelectProfile(draftProfile.id);
+      onSelectProfile(draftProfile.id, draftProfile);
     }
     onClose();
   };
@@ -315,7 +319,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         const parsed = parseImportedProfileJson(txt);
                         if (parsed) {
                           onSaveCustomProfile(parsed);
-                          onSelectProfile(parsed.id);
+                          onSelectProfile(parsed.id, parsed);
                           setDraftProfile(parsed);
                           setFeedback(
                             pick(`Perfil "${parsed.name}" importado!`, `Profile "${parsed.name}" imported!`)

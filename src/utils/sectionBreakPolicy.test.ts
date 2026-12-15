@@ -9,7 +9,11 @@ import {
 } from '../data/academicCatalog';
 import { INITIAL_SAMPLE_HTML } from '../data/editorialData';
 import { extractDocumentIndices } from './academicEngine';
-import { analyzeDocumentSectionStructure } from './sectionBreakPolicy';
+import {
+  analyzeDocumentSectionStructure,
+  computeEditorHeadingNumbering,
+  shouldOmitDocumentTitleInBody,
+} from './sectionBreakPolicy';
 import { exportDocxViaAst } from './docxExport';
 import { generateLatexDocument } from './latexExport';
 import { buildPagedBlocks, extractTopLevelHtmlBlocks } from './pagedPreview';
@@ -281,4 +285,123 @@ test('Paged preview buildPagedBlocks omits duplicate cover title, avoids double 
   assert.doesNotMatch(refHeadings[0].html, /border-t/);
   assert.match(refHeadings[0].html, /data-unnumbered="true"/);
 });
+
+test('APA 7 non-Intro essay retains centered bold document title on body page 2 without pulling it into Word TOC, and manual Referências do not duplicate', async () => {
+  const apaEssayHtml = [
+    '<h1>Empirical Analysis of Urban Transit</h1>',
+    '<p>The opening essay body introduces the hypothesis directly under the paper title.</p>',
+    '<h2>Method</h2>',
+    '<p>Sample description and data collection.</p>',
+    '<h2>Results</h2>',
+    '<p>Primary quantitative findings.</p>',
+    '<h2>References</h2>',
+    '<p>Author, A. (2024). Manual entry preserved by the user.</p>',
+  ].join('');
+
+  const descriptors = extractTopLevelHtmlBlocks(apaEssayHtml).map((b) => ({
+    tagName: b.tagName,
+    text: b.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    isPageBreak: false,
+  }));
+  const plan = analyzeDocumentSectionStructure(descriptors);
+  assert.equal(plan.hasIntroSection, false);
+  assert.equal(shouldOmitDocumentTitleInBody(plan, apaProfile), false);
+  assert.equal(shouldOmitDocumentTitleInBody(plan, abntProfile), true);
+
+  const apaBlocks = buildPagedBlocks({
+    bodyHtml: apaEssayHtml,
+    bibliographyEntriesHtml: ['<p>DOE, J. (2025). Library entry.</p>'],
+    referencesHeading: 'References',
+    contentWidthPx: 540,
+    profile: apaProfile,
+  });
+  const titleBlk = apaBlocks.find((b) => /Empirical Analysis of Urban Transit/.test(b.html));
+  assert.ok(titleBlk, 'APA non-Intro essay must keep paper title at start of body page 2');
+  assert.match(titleBlk.html, /data-doc-title="true"/);
+  assert.equal(titleBlk.headingIndex, undefined, 'Kept paper title must never enter TOC');
+
+  // Non-empty manual References heading must not produce a second "References" heading
+  const refHeadings = apaBlocks.filter((b) => /References<\/h[12]>/i.test(b.html));
+  assert.equal(refHeadings.length, 1);
+
+  const apaDocxBytes = await exportDocxViaAst({
+    title: 'Empirical Analysis of Urban Transit',
+    author: 'Researcher',
+    docHtml: apaEssayHtml,
+    markdownDocument: '',
+    profile: apaProfile,
+    meta: DEFAULT_ACADEMIC_META(),
+    modeId: 'artigo-cientifico',
+    citationStyle: 'apa-7',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+  const zip = await JSZip.loadAsync(apaDocxBytes);
+  const docXml = await zip.file('word/document.xml')?.async('string');
+  assert.ok(docXml);
+  assert.match(docXml, /Empirical Analysis of Urban Transit/);
+  const headingParas = extractHeadingParagraphsWithBreakFlags(docXml);
+  assert.equal(
+    headingParas.find((p) => /Empirical Analysis of Urban Transit/.test(p.text)),
+    undefined,
+    'DOCX kept paper title must not use Heading1 TOC style'
+  );
+  assert.equal(
+    headingParas.filter((p) => /^References$/i.test(p.text)).length,
+    1,
+    'Non-empty manual References heading must not be duplicated in DOCX'
+  );
+});
+
+test('LaTeX export captures schema equations, footnotes, and chart figures accurately', () => {
+  const richHtml = [
+    '<h1>Título</h1>',
+    '<h2>1. Introdução</h2>',
+    '<p>Equação inline <span data-type="equation" data-display="false" data-latex="E=mc^2"></span> e nota<sup data-type="footnote" data-index="1" data-note="Nota real.">[1]</sup>.</p>',
+    '<div data-type="equation" data-display="true" data-latex="\\sum_{i=1}^n x_i" data-label="(1)"></div>',
+    '<div data-type="chart-figure" data-figure-id="fig-1" data-caption="Evolução Anual" data-spec=\'{"caption":"Evolução Anual","figureId":"fig-1"}\'><div class="pm-chart-caption">Evolução Anual</div></div>',
+    '<h2>2. Conclusão</h2>',
+    '<p>Fim.</p>',
+  ].join('');
+
+  const texOut = generateLatexDocument({
+    title: 'Teste Rico',
+    author: 'Autor',
+    docHtml: richHtml,
+    profile: abntProfile,
+    meta: DEFAULT_ACADEMIC_META(),
+    citationStyle: 'abnt-2023',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+
+  assert.match(texOut.tex, /\$E=mc\^2\$/);
+  assert.match(texOut.tex, /\\footnote\{Nota real\.\}/);
+  assert.match(texOut.tex, /\\begin\{equation\}\s*\\sum_\{i=1\}\^n x_i\s*\\end\{equation\}/);
+  assert.match(texOut.tex, /\\caption\{Evolução Anual\}/);
+  assert.match(texOut.tex, /\\label\{fig:fig-1\}/);
+  assert.match(texOut.tex, /\\imprimirfolhaderosto/);
+});
+
+test('computeEditorHeadingNumbering skips cover H1, avoids double numbering manual prefixes, and formats ABNT vs non-ABNT prefixes', () => {
+  const blocks = [
+    { tagName: 'H1', text: 'Título da Monografia' },
+    { tagName: 'H2', text: '1. Introdução' },
+    { tagName: 'H3', text: 'Objetivos' },
+    { tagName: 'H2', text: 'Revisão da Literatura' },
+    { tagName: 'H2', text: 'Referências' },
+  ];
+
+  const abntMap = computeEditorHeadingNumbering(blocks, { enabled: true, isAbnt: true });
+  assert.equal(abntMap.get(0)?.isDocTitle, true);
+  assert.equal(abntMap.get(0)?.visualPrefix, '');
+  assert.equal(abntMap.get(1)?.hasManualPrefix, true);
+  assert.equal(abntMap.get(1)?.visualPrefix, '');
+  assert.equal(abntMap.get(2)?.visualPrefix, '1.1 ');
+  assert.equal(abntMap.get(3)?.visualPrefix, '2 ');
+  assert.equal(abntMap.get(4)?.isUnnumbered, true);
+  assert.equal(abntMap.get(4)?.visualPrefix, '');
+
+  const nonAbntMap = computeEditorHeadingNumbering(blocks, { enabled: true, isAbnt: false });
+  assert.equal(nonAbntMap.get(3)?.visualPrefix, '2. ');
+});
+
 

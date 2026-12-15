@@ -297,7 +297,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         profile: activeProfile,
         shouldAutoNumberSections:
           numberedSections || (isAcademicMode && activeProfile.headings.numberedSections),
-        omitDocumentTitle: activeProfile.cover.enabled,
+        omitDocumentTitle: isAcademicMode ? undefined : false,
       }),
     [
       syncedPreviewHtml,
@@ -376,7 +376,10 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
 
   const hasCoverSheet = activeProfile.cover.enabled;
   const hasPreTextualSheet = Boolean(
-    (activeProfile.cover.includeAbstract && projectConfig.academicMeta.abstractPt) ||
+    (isAcademicMode &&
+      (activeProfile.cover.includeCatalogCardSpace || activeProfile.cover.includeApprovalSheet)) ||
+      (activeProfile.cover.includeAbstract &&
+        (projectConfig.academicMeta.abstractPt || projectConfig.academicMeta.abstractEn)) ||
       (activeProfile.cover.includeToc && indices.toc.length > 0) ||
       (activeProfile.cover.includeListOfFigures && indices.figures.length > 0) ||
       (activeProfile.cover.includeListOfTables && indices.tables.length > 0)
@@ -414,6 +417,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       pageMaps: { tocPageMap: {}, figurePageMap: {}, tablePageMap: {}, sourceBlockToBodyPageIdx: {} },
       labels: pagedLabels,
       contentWidthPx: paperDims.contentWidthPx,
+      docTitle: meta.title,
+      docAuthor: meta.author,
+      includeFormalFrontMatter: isAcademicMode,
     });
     const draftPrePages = paginateBlocksToPages(draftPreBlocks, paperDims.contentHeightPx, undefined, {
       widowOrphanControl: true,
@@ -440,6 +446,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       pageMaps: finalMaps,
       labels: pagedLabels,
       contentWidthPx: paperDims.contentWidthPx,
+      docTitle: meta.title,
+      docAuthor: meta.author,
+      includeFormalFrontMatter: isAcademicMode,
     });
     const finalPrePages = paginateBlocksToPages(finalPreBlocks, paperDims.contentHeightPx, undefined, {
       widowOrphanControl: true,
@@ -455,10 +464,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   }, [
     hasCoverSheet,
     hasPreTextualSheet,
+    isAcademicMode,
     bodyPages,
     activeProfile,
     projectConfig.academicMeta,
     meta.title,
+    meta.author,
     indices,
     pagedLabels,
     paperDims.contentWidthPx,
@@ -802,6 +813,11 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 initialHtml={initialHtml}
                 focusMode={focusMode}
                 isolatedRange={isolatedRange}
+                numberedSections={numberedSections}
+                isAbntNumbering={
+                  activeProfile.standardFamily === 'abnt2024' ||
+                  activeProfile.standardFamily === 'abnt2011'
+                }
                 spellcheckEnabled={editorSettings.spellcheckEnabled}
                 inlineIssueHighlights={editorSettings.inlineIssueHighlights}
                 issues={issues}

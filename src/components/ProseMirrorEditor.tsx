@@ -50,6 +50,7 @@ import {
   moveSectionDOM,
   removeNodeFromDOM,
 } from '../utils/outline';
+import { computeEditorHeadingNumbering } from '../utils/sectionBreakPolicy';
 import {
   parseHtmlToPmDoc,
   scriptoriumSchema,
@@ -269,6 +270,8 @@ interface ProseMirrorEditorProps {
   className?: string;
   focusMode: boolean;
   isolatedRange?: { start: number; end: number } | null;
+  numberedSections?: boolean;
+  isAbntNumbering?: boolean;
   spellcheckEnabled?: boolean;
   inlineIssueHighlights?: boolean;
   issues: DiagnosticIssue[];
@@ -290,23 +293,33 @@ const decoPluginKey = new PluginKey<{
   focusMode: boolean;
   issues: DiagnosticIssue[];
   isolatedRange: { start: number; end: number } | null;
+  numberedSections: boolean;
+  isAbntNumbering: boolean;
 }>('scriptorium-deco');
 
 function buildEditorDecorations(
   state: EditorState,
   focusMode: boolean,
   issues: DiagnosticIssue[],
-  isolatedRange: { start: number; end: number } | null
+  isolatedRange: { start: number; end: number } | null,
+  numberedSections: boolean,
+  isAbntNumbering: boolean
 ): DecorationSet {
   const decos: Decoration[] = [];
   let currentLevel = 1;
   const topBlocks: { pos: number; size: number; isHeading: boolean; level: number }[] = [];
+  const blockDescriptors: { tagName: string; text: string; isPageBreak: boolean }[] = [];
 
   state.doc.forEach((node, offset) => {
     const isH = node.type.name === 'heading';
     const lvl = isH ? Number(node.attrs.level || 1) : currentLevel;
     if (isH) currentLevel = lvl;
     topBlocks.push({ pos: offset, size: node.nodeSize, isHeading: isH, level: lvl });
+    blockDescriptors.push({
+      tagName: isH ? `H${lvl}` : node.type.name.toUpperCase(),
+      text: node.textContent.trim(),
+      isPageBreak: node.type.name === 'page_break',
+    });
 
     if (
       node.type.name === 'paragraph' &&
@@ -326,6 +339,38 @@ function buildEditorDecorations(
         Decoration.node(offset, offset + node.nodeSize, {
           style: `margin-left: ${indent}px;`,
         })
+      );
+    }
+  });
+
+  const headingNumbering = computeEditorHeadingNumbering(blockDescriptors, {
+    enabled: numberedSections,
+    isAbnt: isAbntNumbering,
+  });
+
+  headingNumbering.forEach((entry, idx) => {
+    const blk = topBlocks[idx];
+    if (!blk) return;
+    decos.push(
+      Decoration.node(blk.pos, blk.pos + blk.size, {
+        'data-eff-level': String(entry.effectiveLevel),
+        ...(entry.isUnnumbered ? { 'data-unnumbered': 'true' } : {}),
+        ...(entry.isDocTitle ? { 'data-doc-title': 'true' } : {}),
+      })
+    );
+    if (entry.visualPrefix) {
+      decos.push(
+        Decoration.widget(
+          blk.pos + 1,
+          () => {
+            const span = document.createElement('span');
+            span.className = 'pm-sec-num';
+            span.setAttribute('data-pm-ui-chrome', 'true');
+            span.textContent = entry.visualPrefix;
+            return span;
+          },
+          { side: -1, key: `secnum-${idx}-${entry.visualPrefix}` }
+        )
       );
     }
   });
@@ -421,6 +466,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       className = '',
       focusMode,
       isolatedRange = null,
+      numberedSections = false,
+      isAbntNumbering = false,
       spellcheckEnabled = true,
       inlineIssueHighlights = true,
       issues,
@@ -451,6 +498,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       citationStyle,
       focusMode,
       isolatedRange,
+      numberedSections,
+      isAbntNumbering,
       issues: inlineIssueHighlights ? issues : [],
       pick,
       uiLocale,
@@ -466,6 +515,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       citationStyle,
       focusMode,
       isolatedRange,
+      numberedSections,
+      isAbntNumbering,
       issues: inlineIssueHighlights ? issues : [],
       pick,
       uiLocale,
@@ -751,6 +802,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             focusMode: latestCallbacks.current.focusMode,
             issues: latestCallbacks.current.issues,
             isolatedRange: latestCallbacks.current.isolatedRange ?? null,
+            numberedSections: latestCallbacks.current.numberedSections,
+            isAbntNumbering: latestCallbacks.current.isAbntNumbering,
           }),
           apply(tr, prev) {
             const meta = tr.getMeta(decoPluginKey);
@@ -764,7 +817,9 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               state,
               ps?.focusMode ?? false,
               ps?.issues ?? [],
-              ps?.isolatedRange ?? null
+              ps?.isolatedRange ?? null,
+              ps?.numberedSections ?? false,
+              ps?.isAbntNumbering ?? false
             );
           },
         },
@@ -1612,7 +1667,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
     const isoStart = isolatedRange?.start ?? null;
     const isoEnd = isolatedRange?.end ?? null;
 
-    // Push decoration updates when focusMode, inlineIssueHighlights, issues, or isolatedRange change
+    // Push decoration updates when focusMode, inlineIssueHighlights, issues, isolatedRange, or numbering change
     useEffect(() => {
       const view = viewRef.current;
       if (!view) return;
@@ -1622,9 +1677,11 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           issues: inlineIssueHighlights ? issues : [],
           isolatedRange:
             isoStart !== null && isoEnd !== null ? { start: isoStart, end: isoEnd } : null,
+          numberedSections,
+          isAbntNumbering,
         })
       );
-    }, [focusMode, inlineIssueHighlights, issues, isoStart, isoEnd]);
+    }, [focusMode, inlineIssueHighlights, issues, isoStart, isoEnd, numberedSections, isAbntNumbering]);
 
     // Sync browser spellcheck attribute
     useEffect(() => {

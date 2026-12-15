@@ -10,6 +10,7 @@ import {
   getHeadingLevelFromTag,
   isUnnumberedAcademicHeading,
   resolveEffectiveHeadingLevel,
+  shouldOmitDocumentTitleInBody,
 } from './sectionBreakPolicy';
 
 export const CM_TO_PX = 96 / 2.54; // ~37.7953 px/cm at 96 DPI
@@ -379,7 +380,6 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
 
   const autoNumber =
     options.shouldAutoNumberSections ?? Boolean(profile.headings.numberedSections);
-  const omitTitle = options.omitDocumentTitle ?? Boolean(profile.cover.enabled);
   const isAbnt =
     profile.standardFamily === 'abnt2024' || profile.standardFamily === 'abnt2011';
 
@@ -398,7 +398,14 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
     };
   });
   const sectionPlan = analyzeDocumentSectionStructure(blockDescriptors);
+  const omitTitle =
+    options.omitDocumentTitle === false
+      ? false
+      : shouldOmitDocumentTitleInBody(sectionPlan, profile);
   const hasGeneratedBibliography = bibliographyEntriesHtml.length > 0;
+  const hasExistingReferencesSection = Array.from(sectionPlan.referencesHeadingIndices).some(
+    (idx) => !sectionPlan.trailingPlaceholderRefIndices.has(idx)
+  );
 
   const counters = [0, 0, 0, 0, 0, 0];
   let tocHeadingIdx = 0;
@@ -438,11 +445,12 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
     let headingIndex: number | undefined;
 
     if (rawLvl !== null) {
+      const isDocTitle = index === sectionPlan.documentTitleBlockIndex;
       const effLvl = resolveEffectiveHeadingLevel(rawLvl, sectionPlan.primaryHeadingLevel);
       effectiveTagName = `H${effLvl}`;
       const plainTxt = stripTags(blk.html);
       const isUnnumbered =
-        index === sectionPlan.documentTitleBlockIndex ||
+        isDocTitle ||
         sectionPlan.referencesHeadingIndices.has(index) ||
         isUnnumberedAcademicHeading(plainTxt);
 
@@ -463,8 +471,14 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
         autoNumber || isUnnumbered,
         isUnnumbered
       );
+      if (isDocTitle) {
+        effectiveHtml = effectiveHtml.replace(
+          /^<h1([^>]*)>/i,
+          '<h1$1 data-doc-title="true" style="text-align: center; font-weight: 700;">'
+        );
+      }
 
-      if (effLvl <= 3 && plainTxt) {
+      if (!isDocTitle && effLvl <= 3 && plainTxt) {
         headingIndex = tocHeadingIdx;
         tocHeadingIdx += 1;
       }
@@ -517,18 +531,20 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
   });
 
   if (bibliographyEntriesHtml.length > 0) {
-    const refHeadingHtml = `<h1 class="font-bold mb-3" data-unnumbered="true">${escapeHtml(referencesHeading)}</h1>`;
-    blocks.push({
-      id: 'ref-heading',
-      html: refHeadingHtml,
-      tagName: 'H1',
-      isPageBreak: false,
-      forceNewPageBefore: blocks.length > 0,
-      keepWithNext: true,
-      headingIndex: pendingRefHeadingIdx,
-      estimatedHeightPx: 62,
-      footnotes: [],
-    });
+    if (!hasExistingReferencesSection) {
+      const refHeadingHtml = `<h1 class="font-bold mb-3" data-unnumbered="true">${escapeHtml(referencesHeading)}</h1>`;
+      blocks.push({
+        id: 'ref-heading',
+        html: refHeadingHtml,
+        tagName: 'H1',
+        isPageBreak: false,
+        forceNewPageBefore: blocks.length > 0,
+        keepWithNext: true,
+        headingIndex: pendingRefHeadingIdx,
+        estimatedHeightPx: 62,
+        footnotes: [],
+      });
+    }
 
     bibliographyEntriesHtml.forEach((entryHtml, idx) => {
       const wrapped = `<p style="padding-left: 1.27cm; text-indent: -1.27cm;">${entryHtml}</p>`;
@@ -1218,11 +1234,80 @@ export function buildPreTextualBlocks(params: {
   pageMaps: DocumentPageMaps;
   labels: PagedDocumentLabels;
   contentWidthPx: number;
+  docTitle?: string;
+  docAuthor?: string;
+  includeFormalFrontMatter?: boolean;
 }): PagedBlock[] {
-  const { profile, academicMeta, indices, pageMaps, labels, contentWidthPx } = params;
+  const {
+    profile,
+    academicMeta,
+    indices,
+    pageMaps,
+    labels,
+    contentWidthPx,
+    docTitle = '',
+    docAuthor = '',
+    includeFormalFrontMatter = Boolean(profile.cover.enabled),
+  } = params;
   const fontSizePt = profile.typography.fontSizePt || 12;
   const lineSpacing = profile.typography.lineSpacing || 1.5;
   const blocks: PagedBlock[] = [];
+  const safeTitle = (docTitle || '').trim() || 'Título do Trabalho Académico';
+  const safeAuthor = (docAuthor || '').trim() || 'Autor(a) do Trabalho';
+
+  if (includeFormalFrontMatter && profile.cover.includeCatalogCardSpace) {
+    const locationStr = [academicMeta.city, academicMeta.country, academicMeta.year]
+      .filter(Boolean)
+      .join(' · ');
+    const natureNote = `${academicMeta.course ? `${academicMeta.course} — ` : ''}Trabalho académico apresentado à ${academicMeta.institution || 'Instituição'}${academicMeta.advisor ? `, sob orientação de ${academicMeta.advisor}` : ''}.`;
+    const html = [
+      '<div class="flex flex-col justify-between" style="min-height: 760px;">',
+      `<div class="text-center font-medium pt-4">${escapeHtml(safeAuthor)}</div>`,
+      `<div class="text-center my-10"><h2 class="font-bold uppercase">${escapeHtml(safeTitle)}</h2></div>`,
+      `<div style="margin-left: 42%; font-size: 0.9em; line-height: 1.25; text-align: justify;">${escapeHtml(natureNote)}</div>`,
+      '<div class="space-y-4 pt-12">',
+      `<div class="text-center text-sm">${escapeHtml(locationStr)}</div>`,
+      '<div style="border: 1px solid #64748b; padding: 10px 14px; font-size: 0.78em; line-height: 1.35; text-align: left; max-width: 440px; margin: 0 auto;">',
+      '<div class="font-bold text-center mb-1">FICHA CATALOGRÁFICA (CIP)</div>',
+      `<div>${escapeHtml(safeAuthor)}. ${escapeHtml(safeTitle)} / ${escapeHtml(safeAuthor)}. — ${escapeHtml([academicMeta.city, academicMeta.year].filter(Boolean).join(', '))}. ${escapeHtml(academicMeta.institution || '')}.</div>`,
+      '</div>',
+      '</div>',
+      '</div>',
+    ].join('');
+    blocks.push({
+      id: 'pre-title-sheet',
+      tagName: 'DIV',
+      html,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: false,
+      estimatedHeightPx: 760,
+      footnotes: [],
+    });
+  }
+
+  if (includeFormalFrontMatter && profile.cover.includeApprovalSheet) {
+    const html = [
+      '<div class="space-y-8 pt-6">',
+      '<h2 class="font-bold text-center uppercase">FOLHA DE APROVAÇÃO</h2>',
+      `<p class="text-justify" style="text-indent: 0;">${escapeHtml(safeAuthor)} — "${escapeHtml(safeTitle)}". Trabalho submetido à ${escapeHtml(academicMeta.institution || 'Instituição')} como requisito parcial no âmbito de ${escapeHtml(academicMeta.course || 'Programa Académico')}.</p>`,
+      '<div class="pt-14 text-center space-y-1">',
+      '<div style="border-top: 1px solid #334155; width: 65%; margin: 0 auto 6px auto;"></div>',
+      '<div class="text-sm">Júri / Orientador(a)</div>',
+      '</div>',
+      '</div>',
+    ].join('');
+    blocks.push({
+      id: 'pre-approval-sheet',
+      tagName: 'DIV',
+      html,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: false,
+      estimatedHeightPx: 420,
+      footnotes: [],
+    });
+  }
 
   if (profile.cover.includeAbstract && academicMeta.abstractPt) {
     const kwHtml =

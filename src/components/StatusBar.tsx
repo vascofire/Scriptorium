@@ -19,6 +19,7 @@ interface StatusBarProps {
   assistantWindowOpen?: boolean;
   onToggleAssistantWindow?: () => void;
   words: number;
+  isolatedWords?: number | null;
   selectedWords?: number;
   chars: number;
   readingMinutes: number;
@@ -40,6 +41,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   assistantWindowOpen = false,
   onToggleAssistantWindow,
   words,
+  isolatedWords = null,
   selectedWords = 0,
   chars,
   readingMinutes,
@@ -76,9 +78,17 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       <div className="flex flex-wrap items-center gap-2 font-code">
         {showStatusMetrics ? (
           <>
-            <span>
+            <span className="flex items-center gap-1.5">
               {selectedWords > 0 ? `${selectedWords} sel. / ` : ''}
-              {words} {t('words')}
+              {isolatedWords !== null ? (
+                <span data-testid="status-isolated-words" className="text-[var(--accent-ink)] font-semibold">
+                  {pick('Secção:', 'Section:')} {isolatedWords} / {words} {t('words')}
+                </span>
+              ) : (
+                <span>
+                  {words} {t('words')}
+                </span>
+              )}
             </span>
             <span aria-hidden="true">·</span>
             <span>{chars} {t('chars')}</span>

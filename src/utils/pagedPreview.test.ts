@@ -338,3 +338,43 @@ test('getPaperDimensionsPx returns valid A4 vs Letter dimensions', () => {
   assert.ok(a4.contentWidthPx > 320 && a4.contentHeightPx > 360);
 });
 
+test('buildPreTextualBlocks emits Folha de Rosto/CIP, Folha de Aprovação, Resumo, Sumário, and Lists on separate pages', () => {
+  const preBlocks = buildPreTextualBlocks({
+    profile: abntProfile,
+    academicMeta: {
+      ...DEFAULT_ACADEMIC_META(),
+      abstractPt: 'Resumo do trabalho académico.',
+      keywords: ['urbanismo', 'mobilidade'],
+    },
+    indices: {
+      toc: [{ level: 1, title: 'Introdução', numberLabel: '1' }],
+      figures: [{ index: 1, id: 'fig-1', caption: 'Mapa', source: 'Autor' }],
+      tables: [{ index: 1, id: 'tbl-1', caption: 'Indicadores' }],
+      equations: [],
+      footnotes: [],
+    },
+    pageMaps: {
+      tocPageMap: { 0: '7' },
+      figurePageMap: { 'fig-1': '7' },
+      tablePageMap: { 'tbl-1': '7' },
+      sourceBlockToBodyPageIdx: {},
+    },
+    labels: DEFAULT_PAGED_LABELS_EN,
+    contentWidthPx: 520,
+    docTitle: 'Monografia ABNT',
+    docAuthor: 'Ana Silva',
+    includeFormalFrontMatter: true,
+  });
+
+  const prePages = paginateBlocksToPages(preBlocks, 780);
+  assert.equal(prePages.length, 7);
+  assert.match(prePages[0].blocks[0].html, /FICHA CATALOGRÁFICA/);
+  assert.match(prePages[1].blocks[0].html, /FOLHA DE APROVAÇÃO/);
+  assert.match(prePages[2].blocks[0].html, /Resumo do trabalho/);
+  assert.match(prePages[3].blocks[0].html, />Abstract</);
+  assert.match(prePages[4].blocks.map((b) => b.html).join(''), /Table of Contents/);
+  assert.match(prePages[5].blocks.map((b) => b.html).join(''), /List of Figures/);
+  assert.match(prePages[6].blocks.map((b) => b.html).join(''), /List of Tables/);
+});
+
+

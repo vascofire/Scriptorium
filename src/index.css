@@ -538,44 +538,15 @@ body,
   display: block;
 }
 
-/* Optional hierarchical numbering for headings (.numbered) */
+/* Optional hierarchical numbering for headings (.numbered) rendered via norm-aware decorations (.pm-sec-num) */
 .editor-page.numbered {
-  counter-reset: h1c figc tblc;
+  counter-reset: figc tblc;
 }
-.editor-page.numbered h1 {
-  counter-increment: h1c;
-  counter-reset: h2c;
-}
-.editor-page.numbered h1::before {
-  content: counter(h1c) ". ";
+.pm-sec-num {
   color: var(--text-subtle);
   font-weight: 500;
-}
-.editor-page.numbered h2 {
-  counter-increment: h2c;
-  counter-reset: h3c;
-}
-.editor-page.numbered h2::before {
-  content: counter(h1c) "." counter(h2c) " ";
-  color: var(--text-subtle);
-  font-weight: 500;
-}
-.editor-page.numbered h3 {
-  counter-increment: h3c;
-  counter-reset: h4c;
-}
-.editor-page.numbered h3::before {
-  content: counter(h1c) "." counter(h2c) "." counter(h3c) " ";
-  color: var(--text-subtle);
-  font-weight: 500;
-}
-.editor-page.numbered h4 {
-  counter-increment: h4c;
-}
-.editor-page.numbered h4::before {
-  content: counter(h1c) "." counter(h2c) "." counter(h3c) "." counter(h4c) " ";
-  color: var(--text-subtle);
-  font-weight: 500;
+  user-select: none;
+  pointer-events: none;
 }
 
 /* Focus mode: dim non-active blocks while keeping active section sharp */
@@ -819,25 +790,12 @@ sup[data-type="footnote"] {
   counter-reset: figc tblc;
 }
 .prose-paged-document.numbered {
-  counter-reset: ph1 figc tblc;
+  counter-reset: figc tblc;
 }
 .prose-paged {
   hyphens: var(--acad-hyphens, auto);
   text-wrap: var(--acad-text-wrap, pretty);
   font-variant-numeric: var(--acad-numeral-variant, normal);
-}
-.prose-paged-document.numbered .prose-paged h1 {
-  counter-increment: ph1;
-  counter-reset: ph2;
-}
-.prose-paged-document.numbered .prose-paged h1::before {
-  content: counter(ph1) ". ";
-}
-.prose-paged-document.numbered .prose-paged h2 {
-  counter-increment: ph2;
-}
-.prose-paged-document.numbered .prose-paged h2::before {
-  content: counter(ph1) "." counter(ph2) " ";
 }
 .prose-paged h1,
 .prose-paged h2,
@@ -899,10 +857,6 @@ sup[data-type="footnote"] {
 }
 .prose-paged table { width: 100%; border-collapse: collapse; margin: 1em 0; counter-increment: tblc; }
 .prose-paged th, .prose-paged td { border-top: 1px solid #1e293b; border-bottom: 1px solid #1e293b; padding: 6px 8px; }
-.prose-paged.numbered h1 { counter-increment: ph1; counter-reset: ph2; }
-.prose-paged.numbered h1::before { content: counter(ph1) ". "; }
-.prose-paged.numbered h2 { counter-increment: ph2; }
-.prose-paged.numbered h2::before { content: counter(ph1) "." counter(ph2) " "; }
 .prose-paged .page-break-marker {
   border: none;
   border-top: 1px dashed #cbd5e1;

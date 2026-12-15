@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeHierarchicalInsertPlan,
   computeIndentPx,
+  countWordsInBlockRange,
   extractCleanText,
   getAllowedInsertKinds,
   getHeadingLevel,
@@ -227,5 +228,19 @@ test('resolveIsolatedSectionRange isolates single section with subsections and t
   // Null target disables isolation
   assert.equal(resolveIsolatedSectionRange(blocks, null), null);
 });
+
+test('countWordsInBlockRange counts words exclusively inside the isolated section range', () => {
+  const blockTexts = [
+    'Título Principal',        // 2
+    '1. Introdução',           // 2
+    'Primeiro parágrafo curto.', // 3
+    '2. Conclusão',            // 2
+    'Texto final.',            // 2
+  ];
+  assert.equal(countWordsInBlockRange(blockTexts, null), null);
+  assert.equal(countWordsInBlockRange(blockTexts, { start: 1, end: 3 }), 5);
+  assert.equal(countWordsInBlockRange(blockTexts, { start: 3, end: 5 }), 4);
+});
+
 
 

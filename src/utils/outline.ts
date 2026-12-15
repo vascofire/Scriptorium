@@ -602,3 +602,22 @@ export function resolveIsolatedSectionRange<T extends { tagName: string; text?: 
   };
 }
 
+export function countWordsInBlockRange(
+  blockPlainTexts: string[],
+  range: { start: number; end: number } | null
+): number | null {
+  if (!range) return null;
+  const start = Math.max(0, range.start);
+  const end = Math.min(blockPlainTexts.length, range.end);
+  if (end <= start) return 0;
+  let total = 0;
+  for (let i = start; i < end; i++) {
+    const clean = (blockPlainTexts[i] || '').trim();
+    if (clean) {
+      total += clean.split(/\s+/).filter(Boolean).length;
+    }
+  }
+  return total;
+}
+
+

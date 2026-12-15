@@ -46,6 +46,7 @@ import {
   analyzeDocumentSectionStructure,
   isUnnumberedAcademicHeading,
   resolveEffectiveHeadingLevel,
+  shouldOmitDocumentTitleInBody,
   stripLeadingSectionNumber,
 } from './sectionBreakPolicy';
 
@@ -1203,6 +1204,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       ? sortBibliography(citations, citationStyle, citedKeysOrder)
       : [];
   const hasGeneratedBibliography = refsToInclude.length > 0;
+  let hasExistingReferencesSection = false;
 
   if (root) {
     const childNodes = Array.from(root.children);
@@ -1220,13 +1222,17 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       };
     });
     const sectionPlan = analyzeDocumentSectionStructure(childDescriptors);
+    const omitDocTitle = isAcademic && shouldOmitDocumentTitleInBody(sectionPlan, profile);
+    hasExistingReferencesSection = Array.from(sectionPlan.referencesHeadingIndices).some(
+      (idx) => !sectionPlan.trailingPlaceholderRefIndices.has(idx)
+    );
 
     let prevWasHeading = false;
     for (let elIdx = 0; elIdx < childNodes.length; elIdx++) {
       const el = childNodes[elIdx];
       const tag = el.tagName.toLowerCase();
 
-      if (profile.cover.enabled && isAcademic && elIdx === sectionPlan.documentTitleBlockIndex) {
+      if (omitDocTitle && elIdx === sectionPlan.documentTitleBlockIndex) {
         continue;
       }
 
@@ -1264,10 +1270,13 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         }
 
         const rawHeadingTxt = `${numPrefix}${headingBodyText}`;
-        const txt = lvl === 1 && profile.headings.h1Uppercase ? rawHeadingTxt.toUpperCase() : rawHeadingTxt;
+        const txt =
+          !isDocTitleH1 && lvl === 1 && profile.headings.h1Uppercase
+            ? rawHeadingTxt.toUpperCase()
+            : rawHeadingTxt;
         const headingAlign =
           alignmentFromMode(pAttrs.textAlign) ??
-          ((lvl === 1 && profile.headings.h1Centered) || (isAbnt && isUnnumbered)
+          (isDocTitleH1 || (lvl === 1 && profile.headings.h1Centered) || (isAbnt && isUnnumbered)
             ? AlignmentType.CENTER
             : AlignmentType.LEFT);
         const headingSizePt =
@@ -1304,11 +1313,12 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
 
         bodyChildren.push(
           new Paragraph({
-            heading: headingMap[lvl] ?? HeadingLevel.HEADING_1,
-            keepNext: profile.pagination.keepHeadingsWithNext,
+            // Do not assign a Word TOC heading style when rendering a kept document title H1
+            ...(!isDocTitleH1 ? { heading: headingMap[lvl] ?? HeadingLevel.HEADING_1 } : {}),
+            keepNext: profile.pagination.keepHeadingsWithNext || isDocTitleH1,
             pageBreakBefore: shouldBreakBeforeHeading,
             alignment: headingAlign,
-            ...(lvl === 1 && profile.headings.h1BorderBottom
+            ...(!isDocTitleH1 && lvl === 1 && profile.headings.h1BorderBottom
               ? {
                   border: {
                     bottom: {
@@ -1328,8 +1338,8 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             children: [
               new TextRun({
                 text: txt,
-                bold: profile.headings.h1Bold,
-                italics: lvl === 3 && profile.standardFamily.startsWith('apa'),
+                bold: isDocTitleH1 ? true : profile.headings.h1Bold,
+                italics: !isDocTitleH1 && lvl === 3 && profile.standardFamily.startsWith('apa'),
                 font: profile.typography.headingFontFamily,
                 color: '000000',
                 size: ptToHalfPt(headingSizePt),
@@ -1753,24 +1763,26 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
 
   // Append formatted References section if citations exist
   if (refsToInclude.length > 0) {
-    const refH1Pt = profile.typography.h1SizePt ?? profile.typography.fontSizePt + 1;
-    bodyChildren.push(
-      new Paragraph({
-        heading: HeadingLevel.HEADING_1,
-        pageBreakBefore: true,
-        alignment: profile.headings.h1Centered ? AlignmentType.CENTER : AlignmentType.LEFT,
-        spacing: { after: 200 },
-        children: [
-          new TextRun({
-            text: profile.headings.h1Uppercase ? 'REFERÊNCIAS' : 'Referências',
-            bold: true,
-            font: profile.typography.headingFontFamily,
-                color: '000000',
-            size: ptToHalfPt(refH1Pt),
-          }),
-        ],
-      })
-    );
+    if (!hasExistingReferencesSection) {
+      const refH1Pt = profile.typography.h1SizePt ?? profile.typography.fontSizePt + 1;
+      bodyChildren.push(
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          pageBreakBefore: true,
+          alignment: profile.headings.h1Centered ? AlignmentType.CENTER : AlignmentType.LEFT,
+          spacing: { after: 200 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'REFERÊNCIAS' : 'Referências',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(refH1Pt),
+            }),
+          ],
+        })
+      );
+    }
     refsToInclude.forEach((ref, idx) => {
       const text = formatBibliographyEntryText(ref, citationStyle, idx + 1);
       bodyChildren.push(

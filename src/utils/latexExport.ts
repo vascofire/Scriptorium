@@ -12,6 +12,7 @@ import {
   getHeadingLevelFromTag,
   isUnnumberedAcademicHeading,
   resolveEffectiveHeadingLevel,
+  shouldOmitDocumentTitleInBody,
   stripLeadingSectionNumber,
 } from './sectionBreakPolicy';
 
@@ -58,10 +59,18 @@ function inlineNodeToTex(node: Node): string {
 
   if (tag === 'br') return '\\\\\n';
 
-  // Inline equation node
-  if (el.getAttribute('data-type') === 'math' || el.classList.contains('pm-math-node')) {
+  // Inline equation node (schema emits data-type="equation" + pm-equation-inline/block)
+  if (
+    el.getAttribute('data-type') === 'equation' ||
+    el.getAttribute('data-type') === 'math' ||
+    el.classList.contains('pm-equation-inline') ||
+    el.classList.contains('pm-equation-block') ||
+    el.classList.contains('pm-math-node')
+  ) {
     const latex = el.getAttribute('data-latex') || '';
-    const display = el.getAttribute('data-display') === 'true';
+    const display =
+      el.getAttribute('data-display') === 'true' ||
+      el.classList.contains('pm-equation-block');
     return display ? `\n\\[\n${latex}\n\\]\n` : `$${latex}$`;
   }
 
@@ -82,9 +91,17 @@ function inlineNodeToTex(node: Node): string {
     return `${prefix}~\\ref{${targetType}:${targetId}}`;
   }
 
-  // Inline footnote node
-  if (el.getAttribute('data-type') === 'footnote' || el.classList.contains('pm-footnote-marker')) {
-    const txt = el.getAttribute('data-note-text') || el.textContent || '';
+  // Inline footnote node (schema emits data-note + pm-footnote-chip)
+  if (
+    el.getAttribute('data-type') === 'footnote' ||
+    el.classList.contains('pm-footnote-chip') ||
+    el.classList.contains('pm-footnote-marker')
+  ) {
+    const txt =
+      el.getAttribute('data-note') ||
+      el.getAttribute('data-note-text') ||
+      el.textContent ||
+      '';
     return `\\footnote{${escTex(txt)}}`;
   }
 
@@ -173,12 +190,16 @@ export function generateLatexDocument(params: LatexExportParams): {
     };
   });
   const sectionPlan = analyzeDocumentSectionStructure(childDescriptors);
+  const omitDocTitle = shouldOmitDocumentTitleInBody(sectionPlan, profile);
   const hasBib = citations && citations.length > 0;
+  const hasExistingReferencesSection = Array.from(sectionPlan.referencesHeadingIndices).some(
+    (idx) => !sectionPlan.trailingPlaceholderRefIndices.has(idx)
+  );
 
   const docIndices = extractDocumentIndices(docHtml);
 
   childNodes.forEach((el, elIdx) => {
-    if (profile.cover.enabled && elIdx === sectionPlan.documentTitleBlockIndex) {
+    if (omitDocTitle && elIdx === sectionPlan.documentTitleBlockIndex) {
       return;
     }
     if (hasBib && sectionPlan.trailingPlaceholderRefIndices.has(elIdx)) {
@@ -262,12 +283,16 @@ export function generateLatexDocument(params: LatexExportParams): {
       bodyBlocks.push(tableElementToTex(el, tblCounter));
     } else if (
       tag === 'figure' ||
+      el.getAttribute('data-type') === 'chart-figure' ||
       el.getAttribute('data-type') === 'chart' ||
       el.classList.contains('pm-chart-figure')
     ) {
       figCounter += 1;
-      const rawSpec = el.getAttribute('data-chart-spec');
-      let caption = el.querySelector('figcaption')?.textContent || `Figura ${figCounter}`;
+      const rawSpec = el.getAttribute('data-spec') || el.getAttribute('data-chart-spec');
+      let caption =
+        (el.getAttribute('data-caption') || '').trim() ||
+        el.querySelector('.pm-chart-caption, figcaption')?.textContent?.trim() ||
+        `Figura ${figCounter}`;
       let figId = el.getAttribute('data-figure-id') || `fig-${figCounter}`;
       if (rawSpec) {
         try {
@@ -288,9 +313,17 @@ export function generateLatexDocument(params: LatexExportParams): {
           '\\end{figure}',
         ].join('\n')
       );
-    } else if (el.getAttribute('data-type') === 'math' || el.classList.contains('pm-math-node')) {
+    } else if (
+      el.getAttribute('data-type') === 'equation' ||
+      el.getAttribute('data-type') === 'math' ||
+      el.classList.contains('pm-equation-block') ||
+      el.classList.contains('pm-math-node')
+    ) {
       const latex = el.getAttribute('data-latex') || '';
-      bodyBlocks.push(`\\[\n${latex}\n\\]`);
+      const eqLabel = (el.getAttribute('data-label') || '').trim();
+      bodyBlocks.push(
+        eqLabel ? `\\begin{equation}\n${latex}\n\\end{equation}` : `\\[\n${latex}\n\\]`
+      );
     } else if (tag === 'p') {
       const inner = inlineNodeToTex(el).trim();
       if (inner) bodyBlocks.push(inner);
@@ -361,7 +394,14 @@ export function generateLatexDocument(params: LatexExportParams): {
   const bibtex = generateBibtexFromLibrary(citations);
   const closing = [
     '',
-    ...(hasBib ? ['\\clearpage'] : []),
+    ...(hasBib && !hasExistingReferencesSection ? ['\\clearpage'] : []),
+    ...(hasBib && hasExistingReferencesSection
+      ? [
+          isAbnt
+            ? '\\renewcommand{\\bibname}{}'
+            : '\\renewcommand{\\refname}{}',
+        ]
+      : []),
     isAbnt ? '\\bibliographystyle{abntex2-alf}' : '\\bibliographystyle{plain}',
     hasBib ? '\\bibliography{referencias}' : '% \\bibliography{referencias}',
     '\\end{document}',

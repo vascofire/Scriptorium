@@ -536,8 +536,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                     }}
                                     className={`p-0.5 rounded cursor-pointer transition-colors ${
                                       isIsolated
-                                        ? 'bg-[var(--accent-ink)] text-white shadow-xs'
-                                        : 'text-[var(--text-subtle)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-canvas)]'
+                                        ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border border-[var(--accent-ink)]/60 shadow-xs'
+                                        : 'text-[var(--text-subtle)] border border-transparent hover:text-[var(--text-ink)] hover:bg-[var(--bg-canvas)]'
                                     }`}
                                   >
                                     <Eye className="w-3 h-3" />

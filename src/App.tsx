@@ -98,6 +98,7 @@ import {
 import { mergeOrthographyIssues } from './utils/orthography';
 import {
   countOccurrencesInRoot,
+  countWordsInBlockRange,
   extractCleanRootText,
   extractOutlineFromRoot,
   getHeadingLevel,
@@ -312,6 +313,7 @@ export default function App() {
   const [zoom, setZoom] = useState<number>(initialPrefs.zoom);
   const [focusMode, setFocusMode] = useState(false);
   const [isolatedTarget, setIsolatedTarget] = useState<IsolatedSectionTarget | null>(null);
+  const prevTopBlockCountRef = useRef<number>(extractTopLevelHtmlBlocks(INITIAL_SAMPLE_HTML).length);
   const [zenMode, setZenMode] = useState(false);
   const [numberedSections, setNumberedSections] = useState(initialPrefs.numbered);
 
@@ -658,6 +660,7 @@ export default function App() {
       const normalized = html || '<p><br></p>';
       suppressNextDirtyRef.current = !markDirty;
       setIsolatedTarget(null);
+      prevTopBlockCountRef.current = extractTopLevelHtmlBlocks(normalized).length;
       setDocHtml(normalized);
       pmRef.current?.setHtml(normalized);
       syncFromHtml(normalized, activeMeta);
@@ -672,22 +675,40 @@ export default function App() {
 
   const handleDocChange = useCallback(
     (nextHtml: string) => {
+      const nextTopBlocks = extractTopLevelHtmlBlocks(nextHtml);
+      const prevCount = prevTopBlockCountRef.current;
+      prevTopBlockCountRef.current = nextTopBlocks.length;
+
       setDocHtml(nextHtml);
       syncFromHtml(nextHtml, meta);
       if (isolatedTarget) {
-        const blocks = extractTopLevelHtmlBlocks(nextHtml).map((b) => ({
+        const blocks = nextTopBlocks.map((b) => ({
           tagName: b.tagName,
           text: b.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
         }));
         const resolved = resolveIsolatedSectionRange(blocks, isolatedTarget);
-        if (!resolved && activeBlockIndex === isolatedTarget.headingIndex) {
-          const curHeading = blocks[activeBlockIndex];
-          if (curHeading && getHeadingLevel(curHeading.tagName) !== null) {
+        if (!resolved) {
+          const curHeading = blocks[isolatedTarget.headingIndex];
+          const sameSpotInPlaceEdit =
+            blocks.length === prevCount &&
+            activeBlockIndex === isolatedTarget.headingIndex &&
+            curHeading &&
+            getHeadingLevel(curHeading.tagName) !== null &&
+            curHeading.tagName.toUpperCase() === isolatedTarget.tagName.toUpperCase();
+          if (sameSpotInPlaceEdit) {
             setIsolatedTarget({
-              headingIndex: activeBlockIndex,
+              headingIndex: isolatedTarget.headingIndex,
               tagName: curHeading.tagName,
               text: curHeading.text,
             });
+          } else {
+            setIsolatedTarget(null);
+            showToast(
+              pickUi(
+                'Secção isolada removida — documento completo restaurado',
+                'Isolated section removed — full document restored'
+              )
+            );
           }
         }
       }
@@ -720,7 +741,7 @@ export default function App() {
       setSaveStatus('draft');
       scheduleAutosave(meta, nextHtml);
     },
-    [activeBlockIndex, activeSection, activeWorkspaceId, isolatedTarget, meta, scheduleAutosave, syncFromHtml]
+    [activeBlockIndex, activeSection, activeWorkspaceId, isolatedTarget, meta, pickUi, scheduleAutosave, showToast, syncFromHtml]
   );
 
   const handleSelectionContext = useCallback((ctx: SelectionContextPayload) => {
@@ -1939,6 +1960,14 @@ export default function App() {
     [isolatedSectionInfo?.start, isolatedSectionInfo?.end]
   );
 
+  const isolatedWords = useMemo(() => {
+    if (!isolatedRangeMemo) return null;
+    const blockPlainTexts = extractTopLevelHtmlBlocks(docHtml).map((b) =>
+      b.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+    );
+    return countWordsInBlockRange(blockPlainTexts, isolatedRangeMemo);
+  }, [docHtml, isolatedRangeMemo]);
+
   const handleToggleIsolateSection = useCallback(
     (node: OutlineNode) => {
       if (node.kind !== 'heading') return;
@@ -3028,6 +3057,7 @@ export default function App() {
 
       <StatusBar
         words={stats.words}
+        isolatedWords={isolatedWords}
         selectedWords={selectedWords}
         chars={stats.chars}
         readingMinutes={stats.readingMinutes}
@@ -3293,13 +3323,18 @@ export default function App() {
         docTitle={meta.title}
         docAuthor={meta.author}
         onClose={() => setProfileModalOpen(false)}
-        onSelectProfile={(profileId) => {
-          const prof = resolveActiveProfile(profileId, customProfiles);
+        onSelectProfile={(profileId, resolvedProfile) => {
+          const prof = resolvedProfile ?? resolveActiveProfile(profileId, customProfiles);
+          const isSwitchingProfile = projectConfig.profileId !== profileId;
+          const nextDefaultStyleId = resolveDefaultStyleIdForProfile(profileId);
           setProjectConfig((p) => ({
             ...p,
             profileId,
             citationStyle: prof.defaultCitationStyle,
             primarySectionNewPageOverride: undefined,
+            ...(isSwitchingProfile && !p.academicStyleId?.startsWith('custom-')
+              ? { academicStyleId: nextDefaultStyleId }
+              : {}),
           }));
           showToast(pickUi(`Perfil ativo: ${prof.shortName}`, `Active profile: ${prof.shortName}`));
         }}

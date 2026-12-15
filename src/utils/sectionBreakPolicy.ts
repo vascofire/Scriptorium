@@ -7,6 +7,7 @@ export interface SectionBlockDescriptor {
 export interface DocumentSectionStructure {
   primaryHeadingLevel: 1 | 2;
   documentTitleBlockIndex: number | null;
+  hasIntroSection: boolean;
   breakHeadingIndices: Set<number>;
   referencesHeadingIndices: Set<number>;
   trailingPlaceholderRefIndices: Set<number>;
@@ -14,6 +15,12 @@ export interface DocumentSectionStructure {
 
 const REFERENCES_HEADING_RX =
   /^(?:refer[eê]ncias(?:\s+bibliogr[aá]ficas)?|bibliografia|references|works\s+cited|bibliography)\b/i;
+
+const INTRO_HEADING_RX =
+  /^(?:introdu[cç][aã]o(?:\s+geral)?|introduction)\b/i;
+
+const LEADING_NUMBER_RX =
+  /^\s*(?:\d+(?:\.\d+)+[.)]?|\d+[.)]|\d+\s+[-–—])\s*/;
 
 const UNNUMBERED_HEADING_RX =
   /^(?:refer[eê]ncias(?:\s+bibliogr[aá]ficas)?|bibliografia|references|works\s+cited|bibliography|ap[eê]ndices?(?:\s+[\w-]+.*)?|anexos?(?:\s+[\w-]+.*)?|appendix(?:\s+[\w-]+.*)?|appendices|annex(?:es)?(?:\s+[\w-]+.*)?|gloss[aá]rio|glossary|agradecimentos|acknowledg(?:e)?ments|dedicat[oó]ria|ep[ií]grafe|resumo|abstract|sum[aá]rio|[ií]ndice|table\s+of\s+contents|lista\s+de\s+(?:figuras|tabelas|siglas|abreviaturas|quadros|ilustra[cç][oõ]es))\b/i;
@@ -27,10 +34,12 @@ export function getHeadingLevelFromTag(tagName: string): number | null {
 }
 
 export function stripLeadingSectionNumber(text: string): string {
-  const cleaned = (text || '')
-    .replace(/^\s*(?:\d+(?:\.\d+)+[.)]?|\d+[.)]|\d+\s+[-–—])\s*/, '')
-    .trim();
+  const cleaned = (text || '').replace(LEADING_NUMBER_RX, '').trim();
   return cleaned || (text || '').trim();
+}
+
+export function hasLeadingSectionNumber(text: string): boolean {
+  return LEADING_NUMBER_RX.test(text || '');
 }
 
 export function isReferencesHeadingText(text: string): boolean {
@@ -48,6 +57,83 @@ export function resolveEffectiveHeadingLevel(
   primaryHeadingLevel: 1 | 2
 ): number {
   return primaryHeadingLevel === 2 ? Math.max(1, rawLevel - 1) : rawLevel;
+}
+
+export function shouldOmitDocumentTitleInBody(
+  plan: Pick<DocumentSectionStructure, 'documentTitleBlockIndex' | 'hasIntroSection'>,
+  profile: { cover: { enabled: boolean }; standardFamily?: string }
+): boolean {
+  if (plan.documentTitleBlockIndex === null || !profile.cover.enabled) {
+    return false;
+  }
+  // APA 7 student/professional papers without a separate "Introduction" heading
+  // open page 2 of the body with the centered bold work title replacing "Introduction".
+  if ((profile.standardFamily || '').startsWith('apa') && !plan.hasIntroSection) {
+    return false;
+  }
+  return true;
+}
+
+export interface EditorHeadingNumberingEntry {
+  blockIndex: number;
+  rawLevel: number;
+  effectiveLevel: number;
+  isDocTitle: boolean;
+  isUnnumbered: boolean;
+  hasManualPrefix: boolean;
+  visualPrefix: string;
+}
+
+/**
+ * Computes non-duplicating visual heading prefixes for the WYSIWYG editor
+ * when `.numbered` mode is enabled, respecting Pattern 2 title H1, unnumbered
+ * post-textual headings (Referências/Apêndices/Anexos), and headings that
+ * already contain a manual numeric prefix (e.g. "1. Introdução").
+ */
+export function computeEditorHeadingNumbering(
+  blocks: SectionBlockDescriptor[],
+  options: { enabled: boolean; isAbnt?: boolean }
+): Map<number, EditorHeadingNumberingEntry> {
+  const plan = analyzeDocumentSectionStructure(blocks);
+  const result = new Map<number, EditorHeadingNumberingEntry>();
+  const counters = [0, 0, 0, 0, 0, 0];
+
+  blocks.forEach((blk, idx) => {
+    const rawLvl = getHeadingLevelFromTag(blk.tagName);
+    if (rawLvl === null) return;
+
+    const effLvl = resolveEffectiveHeadingLevel(rawLvl, plan.primaryHeadingLevel);
+    const isDocTitle = idx === plan.documentTitleBlockIndex;
+    const isUnnumbered =
+      isDocTitle ||
+      plan.referencesHeadingIndices.has(idx) ||
+      isUnnumberedAcademicHeading(blk.text);
+    const hasManualPrefix = hasLeadingSectionNumber(blk.text);
+
+    let visualPrefix = '';
+    if (!isUnnumbered) {
+      const cIdx = Math.max(0, Math.min(5, effLvl - 1));
+      counters[cIdx] += 1;
+      for (let k = cIdx + 1; k < 6; k += 1) counters[k] = 0;
+
+      if (options.enabled && !hasManualPrefix) {
+        const numStr = counters.slice(0, cIdx + 1).join('.');
+        visualPrefix = options.isAbnt || effLvl > 1 ? `${numStr} ` : `${numStr}. `;
+      }
+    }
+
+    result.set(idx, {
+      blockIndex: idx,
+      rawLevel: rawLvl,
+      effectiveLevel: effLvl,
+      isDocTitle,
+      isUnnumbered,
+      hasManualPrefix,
+      visualPrefix,
+    });
+  });
+
+  return result;
 }
 
 function isNonEmptyBodyContent(block: SectionBlockDescriptor): boolean {
@@ -98,6 +184,7 @@ export function analyzeDocumentSectionStructure(
 
   let hasSubstantiveContentBefore = false;
   let seenPrimarySection = false;
+  let hasIntroSection = false;
 
   blocks.forEach((blk, idx) => {
     if (blk.isPageBreak) {
@@ -111,6 +198,9 @@ export function analyzeDocumentSectionStructure(
     if (lvl !== null) {
       const isPrimary = lvl === primaryHeadingLevel;
       const isRefs = isReferencesHeadingText(blk.text);
+      if (idx !== documentTitleBlockIndex && INTRO_HEADING_RX.test(stripLeadingSectionNumber(blk.text))) {
+        hasIntroSection = true;
+      }
 
       if (isRefs && (isPrimary || lvl <= 2)) {
         referencesHeadingIndices.add(idx);
@@ -166,6 +256,7 @@ export function analyzeDocumentSectionStructure(
   return {
     primaryHeadingLevel,
     documentTitleBlockIndex,
+    hasIntroSection,
     breakHeadingIndices,
     referencesHeadingIndices,
     trailingPlaceholderRefIndices,

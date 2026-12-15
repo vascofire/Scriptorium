@@ -228,7 +228,7 @@ function buildMenus(uiLocale: UiLocale): { id: string; label: string; items: Men
         { label: p('Alternar painel Assistente (Lateral)', 'Toggle Assistant panel (Sidebar)'), action: 'toggle-right' },
         { label: p('Assistente em Janela Própria…', 'Assistant Floating Window…'), shortcut: 'Alt+A', action: 'toggle-assistant-window' },
         { divider: true, label: '' },
-        { label: p('Modo Foco (secção ativa)', 'Focus Mode (active section)'), action: 'toggle-focus' },
+        { label: p('Foco (esbater resto)', 'Focus (dim rest)'), action: 'toggle-focus' },
         { label: p('Modo Zen', 'Zen Mode'), action: 'toggle-zen' },
         { divider: true, label: '' },
         { label: p('Tema: Claro', 'Theme: Light'), action: 'theme-light' },
