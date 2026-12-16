@@ -10,6 +10,7 @@ import {
   getSectionRange,
   moveSectionInArray,
   removeBlockOrSectionInArray,
+  resolveDocumentOutlinePresentation,
   resolveIsolatedSectionRange,
 } from './outline';
 
@@ -241,6 +242,141 @@ test('countWordsInBlockRange counts words exclusively inside the isolated sectio
   assert.equal(countWordsInBlockRange(blockTexts, { start: 1, end: 3 }), 5);
   assert.equal(countWordsInBlockRange(blockTexts, { start: 3, end: 5 }), 4);
 });
+
+test('resolveDocumentOutlinePresentation folds title into document name for non-web modes and keeps H1 for web articles', () => {
+  const sampleOutline = [
+    {
+      id: 'node-0',
+      kind: 'heading' as const,
+      level: 1,
+      tagName: 'H1',
+      text: 'Mobilidade e coesão nas metrópoles',
+      excerpt: 'Mobilidade e coesão nas metrópoles',
+      indexInParent: 0,
+      hasChildren: true,
+    },
+    {
+      id: 'node-1',
+      kind: 'heading' as const,
+      level: 2,
+      tagName: 'H2',
+      text: '1. Introdução',
+      excerpt: '1. Introdução',
+      indexInParent: 1,
+      hasChildren: true,
+    },
+    {
+      id: 'node-2',
+      kind: 'body' as const,
+      level: 2,
+      tagName: 'P',
+      text: 'Texto introdutório.',
+      excerpt: 'Texto introdutório.',
+      indexInParent: 2,
+    },
+    {
+      id: 'node-3',
+      kind: 'heading' as const,
+      level: 3,
+      tagName: 'H3',
+      text: '1.1 Objetivos',
+      excerpt: '1.1 Objetivos',
+      indexInParent: 3,
+      hasChildren: false,
+    },
+    {
+      id: 'node-4',
+      kind: 'heading' as const,
+      level: 2,
+      tagName: 'H2',
+      text: 'Referências',
+      excerpt: 'Referências',
+      indexInParent: 4,
+      hasChildren: false,
+    },
+  ];
+
+  // Non-web mode (monografia): H1 document title folded into root document name, omitted from headings, H2 shifted to displayLevel 1
+  const mono = resolveDocumentOutlinePresentation(sampleOutline, {
+    workMode: 'monografia',
+    metaTitle: 'Mobilidade e coesão nas metrópoles',
+  });
+  assert.equal(mono.isWebArticle, false);
+  assert.equal(mono.documentTitleText, 'Mobilidade e coesão nas metrópoles');
+  assert.equal(mono.documentTitleNodeIndex, 0);
+  assert.equal(mono.primaryHeadingLevel, 2);
+  assert.deepEqual(
+    mono.items.map((it) => ({
+      text: it.node.text,
+      displayLevel: it.displayLevel,
+      indexInParent: it.node.indexInParent,
+    })),
+    [
+      { text: '1. Introdução', displayLevel: 1, indexInParent: 1 },
+      { text: 'Texto introdutório.', displayLevel: 1, indexInParent: 2 },
+      { text: '1.1 Objetivos', displayLevel: 2, indexInParent: 3 },
+      { text: 'Referências', displayLevel: 1, indexInParent: 4 },
+    ]
+  );
+
+  // Web article mode: H1 title stays in the headings list and root remains generic
+  const web = resolveDocumentOutlinePresentation(sampleOutline, {
+    workMode: 'web',
+    metaTitle: 'Mobilidade e coesão nas metrópoles',
+  });
+  assert.equal(web.isWebArticle, true);
+  assert.equal(web.documentTitleText, null);
+  assert.equal(web.documentTitleNodeIndex, null);
+  assert.equal(web.primaryHeadingLevel, 1);
+  assert.equal(web.items.length, 5);
+  assert.equal(web.items[0].node.text, 'Mobilidade e coesão nas metrópoles');
+  assert.equal(web.items[0].displayLevel, 1);
+
+  // Non-web Pattern 1 multi-H1 chapters: keep chapter H1s in headings, still show meta.title in document name
+  const pattern1Outline = [
+    {
+      id: 'node-0',
+      kind: 'heading' as const,
+      level: 1,
+      tagName: 'H1',
+      text: '1. Introdução',
+      excerpt: '1. Introdução',
+      indexInParent: 0,
+    },
+    {
+      id: 'node-1',
+      kind: 'heading' as const,
+      level: 1,
+      tagName: 'H1',
+      text: '2. Metodologia',
+      excerpt: '2. Metodologia',
+      indexInParent: 1,
+    },
+  ];
+  const pattern1 = resolveDocumentOutlinePresentation(pattern1Outline, {
+    workMode: 'dissertacao',
+    metaTitle: 'Estudo Longitudinal',
+  });
+  assert.equal(pattern1.documentTitleText, 'Estudo Longitudinal');
+  assert.equal(pattern1.documentTitleNodeIndex, null);
+  assert.equal(pattern1.primaryHeadingLevel, 1);
+  assert.deepEqual(
+    pattern1.items.map((it) => it.node.text),
+    ['1. Introdução', '2. Metodologia']
+  );
+
+  // Root insertion in Pattern 2 targets H2 rather than creating a duplicate H1 title
+  assert.deepEqual(
+    computeHierarchicalInsertPlan(
+      [{ tagName: 'H1' }, { tagName: 'H2' }],
+      null,
+      'title',
+      2
+    ),
+    { tagName: 'H2', insertAt: 2 }
+  );
+});
+
 
 
 

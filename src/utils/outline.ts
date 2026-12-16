@@ -356,12 +356,13 @@ export function removeNodeFromDOM(
 export function computeHierarchicalInsertPlan(
   blocks: PureBlockDescriptor[],
   selectedIndex: number | null,
-  insertKind: InsertItemKind
+  insertKind: InsertItemKind,
+  primaryHeadingLevel: 1 | 2 = 1
 ): { tagName: string; insertAt: number } | null {
-  // Rule 4 & Rule 5: Titles (H1) can ONLY be inserted from Documento root, at the end of the document
+  // Rule 4 & Rule 5: Top-level sections can ONLY be inserted from Documento root, at the end of the document
   if (selectedIndex === null) {
     if (insertKind !== 'title') return null;
-    return { tagName: 'H1', insertAt: blocks.length };
+    return { tagName: `H${primaryHeadingLevel}`, insertAt: blocks.length };
   }
 
   if (selectedIndex < 0 || selectedIndex >= blocks.length) {
@@ -407,7 +408,8 @@ export function insertNodeFromPlanDOM(
   root: HTMLElement,
   selectedIndex: number | null,
   insertKind: InsertItemKind,
-  text: string
+  text: string,
+  primaryHeadingLevel: 1 | 2 = 1
 ): HTMLElement | null {
   let children = Array.from(root.children);
   // Clean single blank placeholder paragraph when inserting first title from root
@@ -422,14 +424,24 @@ export function insertNodeFromPlanDOM(
     children = [];
   }
 
-  const plan = computeHierarchicalInsertPlan(children, selectedIndex, insertKind);
+  const plan = computeHierarchicalInsertPlan(
+    children,
+    selectedIndex,
+    insertKind,
+    primaryHeadingLevel
+  );
   if (!plan) return null;
 
   const newEl = document.createElement(plan.tagName.toLowerCase());
   const hLevel = getHeadingLevel(plan.tagName);
   if (hLevel !== null) {
     newEl.textContent =
-      text.trim() || (hLevel === 1 ? 'Novo título' : `Subtítulo H${hLevel}`);
+      text.trim() ||
+      (hLevel === 1
+        ? 'Novo título'
+        : insertKind === 'title'
+        ? 'Nova secção'
+        : `Subtítulo H${hLevel}`);
   } else {
     newEl.textContent = text.trim() || 'Novo parágrafo de texto.';
   }
@@ -619,5 +631,119 @@ export function countWordsInBlockRange(
   }
   return total;
 }
+
+export interface OutlinePresentationItem {
+  node: OutlineNode;
+  displayLevel: number;
+}
+
+export interface DocumentOutlinePresentation {
+  isWebArticle: boolean;
+  documentTitleText: string | null;
+  documentTitleNodeIndex: number | null;
+  primaryHeadingLevel: 1 | 2;
+  items: OutlinePresentationItem[];
+}
+
+const OUTLINE_LEADING_NUM_RX = /^\s*(?:\d+(?:\.\d+)*[.)]?|\d+\s+[-–—])\s+/;
+const OUTLINE_SECTION_KEYWORD_RX =
+  /^(?:introdu[cç][aã]o(?:\s+geral)?|introduction|refer[eê]ncias(?:\s+bibliogr[aá]ficas)?|bibliografia|references|conclus[aã]o|conclusion)\b/i;
+
+/**
+ * Resolves how the Outline tree ("Estrutura") should represent the document root
+ * and heading hierarchy based on whether the work is a web article or not.
+ *
+ * - For web articles (`workMode === 'web'`), all H1..H6 headings remain in the
+ *   headings list and the root keeps its generic label.
+ * - For non-web modes (monografia, dissertação, tese, artigo científico, etc.),
+ *   a leading document title H1 is folded into the root document name and
+ *   excluded from the headings list, shifting Pattern-2 H2+ sections up one
+ *   visual level so chapters sit directly under the document root.
+ */
+export function resolveDocumentOutlinePresentation(
+  outline: OutlineNode[],
+  options: { workMode?: string; metaTitle?: string } = {}
+): DocumentOutlinePresentation {
+  const isWebArticle = options.workMode === 'web';
+  if (isWebArticle) {
+    return {
+      isWebArticle: true,
+      documentTitleText: null,
+      documentTitleNodeIndex: null,
+      primaryHeadingLevel: 1,
+      items: outline.map((node) => ({ node, displayLevel: node.level })),
+    };
+  }
+
+  const h1Nodes = outline.filter((n) => n.kind === 'heading' && n.level === 1);
+  const h2Nodes = outline.filter((n) => n.kind === 'heading' && n.level === 2);
+  const metaTitleClean = (options.metaTitle || '').trim();
+
+  let titleNode: OutlineNode | null = null;
+  if (h1Nodes.length === 1) {
+    const onlyH1 = h1Nodes[0];
+    const cleanH1 = onlyH1.text.trim();
+    const h1MatchesMeta =
+      Boolean(metaTitleClean) && cleanH1.toLowerCase() === metaTitleClean.toLowerCase();
+    const isNumberedOrSectionH1 =
+      OUTLINE_LEADING_NUM_RX.test(cleanH1) || OUTLINE_SECTION_KEYWORD_RX.test(cleanH1);
+
+    if (h2Nodes.length >= 2 && onlyH1.indexInParent < h2Nodes[0].indexInParent) {
+      titleNode = onlyH1;
+    } else if (
+      h2Nodes.length === 1 &&
+      onlyH1.indexInParent < h2Nodes[0].indexInParent &&
+      !OUTLINE_LEADING_NUM_RX.test(cleanH1)
+    ) {
+      titleNode = onlyH1;
+    } else if (h1MatchesMeta) {
+      titleNode = onlyH1;
+    } else if (h2Nodes.length === 0 && !isNumberedOrSectionH1) {
+      titleNode = onlyH1;
+    }
+  } else if (h1Nodes.length >= 2 && metaTitleClean) {
+    const firstH1 = h1Nodes[0];
+    const cleanFirst = firstH1.text.trim();
+    if (
+      cleanFirst.toLowerCase() === metaTitleClean.toLowerCase() &&
+      !OUTLINE_LEADING_NUM_RX.test(cleanFirst)
+    ) {
+      titleNode = firstH1;
+    }
+  }
+
+  const documentTitleNodeIndex = titleNode ? titleNode.indexInParent : null;
+  const primaryHeadingLevel: 1 | 2 =
+    titleNode !== null && h1Nodes.length === 1 ? 2 : 1;
+
+  const titleFromNode =
+    titleNode && titleNode.text.trim() && titleNode.text.trim() !== '(Sem título H1)'
+      ? titleNode.text.trim()
+      : null;
+  const documentTitleText = titleFromNode || metaTitleClean || null;
+
+  const items: OutlinePresentationItem[] = [];
+  for (const node of outline) {
+    if (documentTitleNodeIndex !== null && node.indexInParent === documentTitleNodeIndex) {
+      continue;
+    }
+    const displayLevel =
+      primaryHeadingLevel === 2
+        ? node.kind === 'heading'
+          ? Math.max(1, node.level - 1)
+          : Math.max(0, node.level - 1)
+        : node.level;
+    items.push({ node, displayLevel });
+  }
+
+  return {
+    isWebArticle: false,
+    documentTitleText,
+    documentTitleNodeIndex,
+    primaryHeadingLevel,
+    items,
+  };
+}
+
 
 

@@ -262,7 +262,12 @@ export interface ProseMirrorController {
   moveOutlineBlock: (index: number, direction: 'up' | 'down') => boolean;
   changeOutlineHeadingLevel: (index: number, delta: -1 | 1) => boolean;
   removeOutlineNode: (index: number, includeSectionChildren: boolean) => boolean;
-  insertOutlineItem: (selectedIndex: number | null, kind: InsertItemKind, text: string) => boolean;
+  insertOutlineItem: (
+    selectedIndex: number | null,
+    kind: InsertItemKind,
+    text: string,
+    primaryHeadingLevel?: 1 | 2
+  ) => boolean;
 }
 
 interface ProseMirrorEditorProps {
@@ -2392,8 +2397,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         applyDomMutatedDoc((c) => changeHeadingLevelDOM(c, index, delta)),
       removeOutlineNode: (index, includeChildren) =>
         applyDomMutatedDoc((c) => removeNodeFromDOM(c, index, includeChildren)),
-      insertOutlineItem: (selectedIndex, kind, text) =>
-        applyDomMutatedDoc((c) => !!insertNodeFromPlanDOM(c, selectedIndex, kind, text)),
+      insertOutlineItem: (selectedIndex, kind, text, primaryHeadingLevel = 1) =>
+        applyDomMutatedDoc((c) => !!insertNodeFromPlanDOM(c, selectedIndex, kind, text, primaryHeadingLevel)),
     }));
 
     const matchingCitations = mentionState

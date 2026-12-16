@@ -1006,11 +1006,25 @@ body.zen .zen-hide {
   html,
   body,
   #root,
+  .app-shell,
+  .workspace-shell,
+  .print-flow-container,
   main {
     height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    width: auto !important;
     overflow: visible !important;
+    display: block !important;
+    position: static !important;
+    padding: 0 !important;
+    margin: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
+  }
+
+  [data-has-paged-preview="true"] .editor-wysiwyg-pane {
+    display: none !important;
   }
 
   .editor-page {
@@ -1019,7 +1033,7 @@ body.zen .zen-hide {
     box-shadow: none !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 2cm !important;
     background: #ffffff !important;
     color: #000000 !important;
   }
@@ -1065,15 +1079,25 @@ body.zen .zen-hide {
 
   .prose-paged-document {
     zoom: 1 !important;
-    width: 100% !important;
-    margin: 0 !important;
+    width: var(--print-sheet-width, 210mm) !important;
+    margin: 0 auto !important;
+  }
+
+  .prose-paged-document > * + * {
+    margin-top: 0 !important;
   }
 
   .prose-paged-document [data-paged-sheet] {
     border: none !important;
     box-shadow: none !important;
     margin: 0 !important;
-    width: 100% !important;
+    width: var(--print-sheet-width, 210mm) !important;
+    min-height: 0 !important;
+    height: calc(var(--print-sheet-height, 297mm) - 0.6mm) !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
     break-after: page;
     page-break-after: always;
   }

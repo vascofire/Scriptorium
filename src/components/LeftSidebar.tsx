@@ -38,11 +38,18 @@ import {
   summarizeArticleThesisCompilation,
 } from '../utils/projectStorage';
 
+import {
+  resolveDocumentOutlinePresentation,
+  type OutlinePresentationItem,
+} from '../utils/outline';
+
 interface LeftSidebarProps {
   width: number;
   requestedTab?: 'outline' | 'files' | 'projects';
   tabSignal?: number;
   outline: OutlineNode[];
+  workMode?: string;
+  documentTitle?: string;
   selectedNodeIndex: number | null;
   onSelectRoot: () => void;
   onSelectOutlineNode: (node: OutlineNode) => void;
@@ -99,6 +106,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   requestedTab,
   tabSignal,
   outline,
+  workMode,
+  documentTitle,
   selectedNodeIndex,
   onSelectRoot,
   onSelectOutlineNode,
@@ -208,22 +217,51 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     [activeWorkspace, orderedSections]
   );
 
+  const outlinePresentation = useMemo(
+    () =>
+      resolveDocumentOutlinePresentation(outline, {
+        workMode,
+        metaTitle: documentTitle,
+      }),
+    [outline, workMode, documentTitle]
+  );
+
+  const effectiveSelectedNodeIndex =
+    selectedNodeIndex !== null && selectedNodeIndex === outlinePresentation.documentTitleNodeIndex
+      ? null
+      : selectedNodeIndex;
+
   const selectedOutlineNode = useMemo(
     () =>
-      selectedNodeIndex !== null
-        ? outline.find((n) => n.indexInParent === selectedNodeIndex) || null
+      effectiveSelectedNodeIndex !== null
+        ? outlinePresentation.items.find(
+            (item) => item.node.indexInParent === effectiveSelectedNodeIndex
+          )?.node || null
         : null,
-    [outline, selectedNodeIndex]
+    [outlinePresentation.items, effectiveSelectedNodeIndex]
   );
 
   const isBodySelected = selectedOutlineNode?.kind === 'body';
 
+  const rootDocumentLabel = useMemo(() => {
+    const base = pick('Documento', 'Document');
+    if (!outlinePresentation.isWebArticle && outlinePresentation.documentTitleText) {
+      return `${base} · ${outlinePresentation.documentTitleText}`;
+    }
+    return base;
+  }, [pick, outlinePresentation.isWebArticle, outlinePresentation.documentTitleText]);
+
   const contextHint = useMemo(() => {
     if (!selectedOutlineNode) {
-      return pick(
-        'Raiz (Documento): apenas insere Título (H1) no fim.',
-        'Root (Document): inserts Heading 1 (H1) at the end.'
-      );
+      return outlinePresentation.primaryHeadingLevel === 2
+        ? pick(
+            'Raiz (Documento): apenas insere Secção principal (H2) no fim.',
+            'Root (Document): inserts Primary Section (H2) at the end.'
+          )
+        : pick(
+            'Raiz (Documento): apenas insere Título (H1) no fim.',
+            'Root (Document): inserts Heading 1 (H1) at the end.'
+          );
     }
     if (selectedOutlineNode.kind === 'body') {
       return pick(
@@ -237,34 +275,36 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         'Heading H6: only allows Body text.'
       );
     }
+    const isPrimary = selectedOutlineNode.level === outlinePresentation.primaryHeadingLevel;
     return pick(
-      `${selectedOutlineNode.level === 1 ? 'Título H1' : `Subtítulo H${selectedOutlineNode.level}`}: insere Subtítulo (H${selectedOutlineNode.level + 1}) ou Corpo no fim.`,
-      `${selectedOutlineNode.level === 1 ? 'Heading H1' : `Subheading H${selectedOutlineNode.level}`}: inserts H${selectedOutlineNode.level + 1} or Body text at the end.`
+      `${isPrimary ? (outlinePresentation.primaryHeadingLevel === 2 ? 'Secção H2' : 'Título H1') : `Subtítulo H${selectedOutlineNode.level}`}: insere Subtítulo (H${selectedOutlineNode.level + 1}) ou Corpo no fim.`,
+      `${isPrimary ? (outlinePresentation.primaryHeadingLevel === 2 ? 'Section H2' : 'Heading H1') : `Subheading H${selectedOutlineNode.level}`}: inserts H${selectedOutlineNode.level + 1} or Body text at the end.`
     );
-  }, [pick, selectedOutlineNode]);
+  }, [pick, selectedOutlineNode, outlinePresentation.primaryHeadingLevel]);
 
   // Visibility filter for collapsible heading sections in outline tree
   const visibleOutline = useMemo(() => {
-    const result: OutlineNode[] = [];
+    const result: OutlinePresentationItem[] = [];
     let hiddenBelowLevel: number | null = null;
 
-    for (const node of outline) {
+    for (const item of outlinePresentation.items) {
+      const { node } = item;
       if (node.kind === 'heading') {
         if (hiddenBelowLevel !== null && node.level <= hiddenBelowLevel) {
           hiddenBelowLevel = null;
         }
         if (hiddenBelowLevel !== null) continue;
-        result.push(node);
+        result.push(item);
         if (collapsedHeadings[node.id]) {
           hiddenBelowLevel = node.level;
         }
       } else {
         if (hiddenBelowLevel !== null) continue;
-        result.push(node);
+        result.push(item);
       }
     }
     return result;
-  }, [outline, collapsedHeadings]);
+  }, [outlinePresentation.items, collapsedHeadings]);
 
   const categoriesAvailable = useMemo(() => {
     const set = new Set<string>(['Todas']);
@@ -399,10 +439,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </div>
 
           <div className="flex-1 overflow-y-auto p-2">
-            {/* Root Document node (selectable so user can insert H1 titles from root) */}
+            {/* Root Document node (selectable so user can insert top-level sections from root) */}
             <div
               className={`flex items-center gap-1 px-1.5 py-1 rounded text-xs font-semibold transition-colors ${
-                selectedNodeIndex === null
+                effectiveSelectedNodeIndex === null
                   ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                   : 'text-[var(--text-ink)] hover:bg-[var(--bg-elevated)]'
               }`}
@@ -421,12 +461,17 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               </button>
               <button
                 type="button"
+                data-testid="outline-root-btn"
                 onClick={onSelectRoot}
-                aria-current={selectedNodeIndex === null ? 'true' : undefined}
+                aria-current={effectiveSelectedNodeIndex === null ? 'true' : undefined}
                 className="flex-1 text-left cursor-pointer py-0.5 truncate"
-                title={pick('Selecionar raiz do documento para inserir novos Títulos (H1)', 'Select document root to insert new Headings (H1)')}
+                title={
+                  outlinePresentation.primaryHeadingLevel === 2
+                    ? `${rootDocumentLabel} — ${pick('Selecionar raiz do documento para inserir novas Secções (H2)', 'Select document root to insert new Sections (H2)')}`
+                    : `${rootDocumentLabel} — ${pick('Selecionar raiz do documento para inserir novos Títulos (H1)', 'Select document root to insert new Headings (H1)')}`
+                }
               >
-                {pick('Documento', 'Document')}
+                {rootDocumentLabel}
               </button>
             </div>
 
@@ -437,9 +482,28 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     {pick('Nenhum título ou bloco no documento. Clique em "+ Inserir" para começar.', 'No headings or blocks yet. Click "+ Insert" to start.')}
                   </p>
                 ) : (
-                  visibleOutline.map((node) => {
-                    const isSelected = selectedNodeIndex === node.indexInParent;
-                    const indent = node.kind === 'heading' ? (node.level - 1) * 12 : node.level * 12;
+                  visibleOutline.map((item) => {
+                    const { node, displayLevel } = item;
+                    const isSelected = effectiveSelectedNodeIndex === node.indexInParent;
+                    const indent =
+                      node.kind === 'heading'
+                        ? Math.max(0, displayLevel - 1) * 12
+                        : Math.max(0, displayLevel) * 12;
+                    const docTitleIdx = outlinePresentation.documentTitleNodeIndex;
+                    const cannotMoveSectionUp =
+                      node.kind === 'heading' &&
+                      docTitleIdx !== null &&
+                      !outlinePresentation.items.some(
+                        (other) =>
+                          other.node.kind === 'heading' &&
+                          other.node.indexInParent > docTitleIdx &&
+                          other.node.indexInParent < node.indexInParent &&
+                          other.node.level <= node.level
+                      );
+                    const cannotMoveBlockUp =
+                      node.kind === 'body' &&
+                      docTitleIdx !== null &&
+                      node.indexInParent <= docTitleIdx + 1;
                     return (
                       <div
                         key={node.id}
@@ -548,8 +612,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 type="button"
                                 aria-label={pick(`Mover secção ${node.text} para cima`, `Move section ${node.text} up`)}
                                 title={pick('Mover secção para cima', 'Move section up')}
+                                disabled={cannotMoveSectionUp}
                                 onClick={() => onMoveSection(node.indexInParent, 'up')}
-                                className="p-0.5 rounded hover:bg-[var(--bg-canvas)] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+                                className="p-0.5 rounded hover:bg-[var(--bg-canvas)] text-[var(--text-subtle)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer"
                               >
                                 <ArrowUp className="w-3 h-3" />
                               </button>
@@ -566,7 +631,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 type="button"
                                 aria-label={pick(`Promover nível de ${node.text}`, `Promote level of ${node.text}`)}
                                 title={pick('Subir nível (ex.: H3 → H2)', 'Promote heading level (e.g. H3 → H2)')}
-                                disabled={node.level <= 1}
+                                disabled={node.level <= outlinePresentation.primaryHeadingLevel}
                                 onClick={() => onChangeHeadingLevel(node.indexInParent, -1)}
                                 className="p-0.5 rounded hover:bg-[var(--bg-canvas)] text-[var(--text-subtle)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer"
                               >
@@ -589,8 +654,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 type="button"
                                 aria-label={pick('Mover parágrafo para cima', 'Move paragraph up')}
                                 title={pick('Mover bloco para cima', 'Move block up')}
+                                disabled={cannotMoveBlockUp}
                                 onClick={() => onMoveBlock(node.indexInParent, 'up')}
-                                className="p-0.5 rounded hover:bg-[var(--bg-canvas)] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+                                className="p-0.5 rounded hover:bg-[var(--bg-canvas)] text-[var(--text-subtle)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer"
                               >
                                 <ArrowUp className="w-3 h-3" />
                               </button>

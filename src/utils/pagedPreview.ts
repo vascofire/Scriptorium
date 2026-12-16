@@ -132,6 +132,26 @@ export function getPaperDimensionsPx(profile: InstitutionProfile): PaperDimensio
   };
 }
 
+export interface PrintSheetConfig {
+  pageSizeCss: 'A4' | 'letter';
+  widthMm: number;
+  heightMm: number;
+  cssPageRule: string;
+}
+
+export function getPrintSheetConfig(pageSize: 'A4' | 'Letter'): PrintSheetConfig {
+  const isLetter = pageSize === 'Letter';
+  const widthMm = isLetter ? 215.9 : 210;
+  const heightMm = isLetter ? 279.4 : 297;
+  const pageSizeCss = isLetter ? 'letter' : 'A4';
+  return {
+    pageSizeCss,
+    widthMm,
+    heightMm,
+    cssPageRule: `@page { size: ${pageSizeCss} portrait; margin: 0; }`,
+  };
+}
+
 const VOID_TAGS = new Set([
   'area',
   'base',

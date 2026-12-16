@@ -103,6 +103,7 @@ import {
   extractOutlineFromRoot,
   getHeadingLevel,
   type IsolatedSectionTarget,
+  resolveDocumentOutlinePresentation,
   resolveIsolatedSectionRange,
 } from './utils/outline';
 import { extractTopLevelHtmlBlocks } from './utils/pagedPreview';
@@ -2014,20 +2015,75 @@ export default function App() {
     pmRef.current?.scrollToBlockIndex(node.indexInParent);
   };
 
+  const outlinePresentation = useMemo(
+    () =>
+      resolveDocumentOutlinePresentation(outline, {
+        workMode: projectConfig.mode,
+        metaTitle: meta.title,
+      }),
+    [outline, projectConfig.mode, meta.title]
+  );
+
   const handleMoveSection = (indexInParent: number, dir: 'up' | 'down') => {
+    const docTitleIdx = outlinePresentation.documentTitleNodeIndex;
+    if (dir === 'up' && docTitleIdx !== null) {
+      const target = outlinePresentation.items.find(
+        (it) => it.node.indexInParent === indexInParent
+      )?.node;
+      if (
+        target &&
+        !outlinePresentation.items.some(
+          (other) =>
+            other.node.kind === 'heading' &&
+            other.node.indexInParent > docTitleIdx &&
+            other.node.indexInParent < indexInParent &&
+            other.node.level <= target.level
+        )
+      ) {
+        return;
+      }
+    }
     pmRef.current?.moveOutlineSection(indexInParent, dir);
   };
 
   const handleMoveBlock = (indexInParent: number, dir: 'up' | 'down') => {
+    if (
+      dir === 'up' &&
+      outlinePresentation.documentTitleNodeIndex !== null &&
+      indexInParent <= outlinePresentation.documentTitleNodeIndex + 1
+    ) {
+      return;
+    }
     pmRef.current?.moveOutlineBlock(indexInParent, dir);
   };
 
   const handleChangeHeadingLevel = (indexInParent: number, delta: -1 | 1) => {
+    if (
+      delta === -1 &&
+      outlinePresentation.documentTitleNodeIndex !== null
+    ) {
+      const target = outlinePresentation.items.find(
+        (it) => it.node.indexInParent === indexInParent
+      )?.node;
+      if (target && target.level <= outlinePresentation.primaryHeadingLevel) {
+        return;
+      }
+    }
     pmRef.current?.changeOutlineHeadingLevel(indexInParent, delta);
   };
 
   const handleInsertOutlineItem = (kind: InsertItemKind, text: string) => {
-    const ok = pmRef.current?.insertOutlineItem(selectedNodeIndex, kind, text);
+    const targetIdx =
+      selectedNodeIndex !== null &&
+      selectedNodeIndex === outlinePresentation.documentTitleNodeIndex
+        ? null
+        : selectedNodeIndex;
+    const ok = pmRef.current?.insertOutlineItem(
+      targetIdx,
+      kind,
+      text,
+      outlinePresentation.primaryHeadingLevel
+    );
     setInsertItemOpen(false);
     if (ok) {
       showToast(pickUi('Item inserido na estrutura', 'Item inserted into outline'));
@@ -2183,6 +2239,41 @@ export default function App() {
     }
   };
 
+  const printRestoreRef = useRef<{ view: ViewMode; previewKind: PreviewKind } | null>(null);
+  const viewStateRef = useRef({ view, previewKind });
+  viewStateRef.current = { view, previewKind };
+
+  useEffect(() => {
+    const onAfterPrint = () => {
+      const restore = printRestoreRef.current;
+      if (restore) {
+        printRestoreRef.current = null;
+        setView(restore.view);
+        setPreviewKind(restore.previewKind);
+      }
+    };
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => window.removeEventListener('afterprint', onAfterPrint);
+  }, []);
+
+  const handlePrint = useCallback(() => {
+    const cur = viewStateRef.current;
+    if (cur.view === 'preview' && cur.previewKind === 'paged') {
+      window.print();
+      return;
+    }
+    if (!printRestoreRef.current) {
+      printRestoreRef.current = { view: cur.view, previewKind: cur.previewKind };
+    }
+    setView('preview');
+    setPreviewKind('paged');
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        window.print();
+      }, 220);
+    });
+  }, []);
+
   // Menu action dispatcher
   const handleMenuAction = (action: MenuAction) => {
     if (action.startsWith('template:')) {
@@ -2216,7 +2307,7 @@ export default function App() {
         downloadCurrentMarkdown();
         break;
       case 'print':
-        window.print();
+        handlePrint();
         break;
       case 'metadata':
         setMetaRequireTitle(false);
@@ -2507,7 +2598,7 @@ export default function App() {
         setPromptModal({ mode: 'link' });
       } else if (key === 'p') {
         e.preventDefault();
-        window.print();
+        handlePrint();
       } else if (key === '=' || key === '+') {
         e.preventDefault();
         updateZoom((z) => stepZoom(z, ZOOM_STEP));
@@ -2521,7 +2612,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [meta, newDoc, performSave, srOpen, updateZoom, zenMode]);
+  }, [handlePrint, meta, newDoc, performSave, srOpen, updateZoom, zenMode]);
 
   // Panel drag resizers
   const startResize = (side: 'left' | 'right', startX: number) => {
@@ -2553,18 +2644,27 @@ export default function App() {
     selectedLevel: number | null;
     selectedLabel: string;
   }>(() => {
-    if (selectedNodeIndex === null) {
-      return { targetKind: 'root', selectedLevel: null, selectedLabel: pickUi('Documento', 'Document') };
+    const rootName =
+      !outlinePresentation.isWebArticle && outlinePresentation.documentTitleText
+        ? `${pickUi('Documento', 'Document')} · ${outlinePresentation.documentTitleText}`
+        : pickUi('Documento', 'Document');
+    if (
+      selectedNodeIndex === null ||
+      selectedNodeIndex === outlinePresentation.documentTitleNodeIndex
+    ) {
+      return { targetKind: 'root', selectedLevel: null, selectedLabel: rootName };
     }
-    const node = outline.find((n) => n.indexInParent === selectedNodeIndex);
+    const node = outlinePresentation.items.find(
+      (it) => it.node.indexInParent === selectedNodeIndex
+    )?.node;
     if (!node) {
-      return { targetKind: 'root', selectedLevel: null, selectedLabel: pickUi('Documento', 'Document') };
+      return { targetKind: 'root', selectedLevel: null, selectedLabel: rootName };
     }
     if (node.kind === 'heading') {
       return { targetKind: 'heading', selectedLevel: node.level, selectedLabel: node.text };
     }
     return { targetKind: 'body', selectedLevel: null, selectedLabel: node.text };
-  }, [selectedNodeIndex, outline, pickUi]);
+  }, [selectedNodeIndex, outlinePresentation, pickUi]);
 
   const paragraphCoach = useMemo(
     () =>
@@ -2584,7 +2684,7 @@ export default function App() {
 
   return (
     <UiLocaleProvider uiLocale={projectConfig.uiLocale}>
-    <div className="h-screen w-screen flex flex-col overflow-hidden">
+    <div className="h-screen w-screen flex flex-col overflow-hidden app-shell">
       {/* Hidden file input for menu import */}
       <input
         ref={importInputRef}
@@ -2754,15 +2854,17 @@ export default function App() {
       )}
 
       {/* Main 3-Pane Editorial Workspace */}
-      <div className="flex-1 min-h-0 flex overflow-hidden relative">
+      <div className="flex-1 min-h-0 flex overflow-hidden relative workspace-shell">
         {leftOpen && !zenMode && (
           <>
-            <div className="h-full shrink-0 max-lg:fixed max-lg:left-0 max-lg:top-24 max-lg:bottom-8 max-lg:z-40 max-lg:shadow-2xl">
+            <div className="h-full shrink-0 max-lg:fixed max-lg:left-0 max-lg:top-24 max-lg:bottom-8 max-lg:z-40 max-lg:shadow-2xl print:hidden">
               <LeftSidebar
                 width={leftW}
                 requestedTab={leftSidebarNavRequest.tab}
                 tabSignal={leftSidebarNavRequest.signal}
                 outline={outline}
+                workMode={projectConfig.mode}
+                documentTitle={meta.title}
                 selectedNodeIndex={selectedNodeIndex}
                 onSelectRoot={() => setSelectedNodeIndex(null)}
                 onSelectOutlineNode={handleSelectOutlineNode}
@@ -2824,7 +2926,7 @@ export default function App() {
           </>
         )}
 
-        <div className="flex-1 min-w-0 flex overflow-hidden">
+        <div className="flex-1 min-w-0 flex overflow-hidden print-flow-container">
           <EditorWorkspace
             pmRef={pmRef}
             initialHtml={INITIAL_SAMPLE_HTML}
@@ -2895,7 +2997,7 @@ export default function App() {
               onMouseDown={(e) => startResize('right', e.clientX)}
               className="resizer zen-hide hidden lg:block w-1.5 cursor-col-resize hover:bg-[var(--accent-ink)]/30 transition-colors shrink-0"
             />
-            <div className="h-full shrink-0 max-lg:fixed max-lg:right-0 max-lg:top-24 max-lg:bottom-8 max-lg:z-40 max-lg:shadow-2xl">
+            <div className="h-full shrink-0 max-lg:fixed max-lg:right-0 max-lg:top-24 max-lg:bottom-8 max-lg:z-40 max-lg:shadow-2xl print:hidden">
               <RightAssistant
                 width={rightW}
                 expanded={false}
@@ -3134,6 +3236,7 @@ export default function App() {
           targetKind={selectedOutlineContext.targetKind}
           selectedLevel={selectedOutlineContext.selectedLevel}
           selectedLabel={selectedOutlineContext.selectedLabel}
+          primaryHeadingLevel={outlinePresentation.primaryHeadingLevel}
           onInsert={handleInsertOutlineItem}
           onClose={() => setInsertItemOpen(false)}
         />
@@ -3507,7 +3610,7 @@ export default function App() {
           });
         }}
         onExportProjectZip={handleExportProjectZip}
-        onPrint={() => window.print()}
+        onPrint={handlePrint}
         onClose={() => setExportModalOpen(false)}
         onExportSuccess={(msg) => showToast(msg)}
       />

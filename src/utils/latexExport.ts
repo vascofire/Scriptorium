@@ -105,6 +105,15 @@ function inlineNodeToTex(node: Node): string {
     return `\\footnote{${escTex(txt)}}`;
   }
 
+  if (tag === 'img') {
+    const src = (el.getAttribute('src') || '').trim();
+    const alt = (el.getAttribute('alt') || 'Imagem').trim();
+    if (src && !src.startsWith('data:') && !/^https?:\/\//i.test(src)) {
+      return `\\includegraphics[width=0.75\\linewidth]{${escTex(src)}}`;
+    }
+    return `\\textit{[Imagem: ${escTex(alt)}]}`;
+  }
+
   const inner = Array.from(el.childNodes).map(inlineNodeToTex).join('');
   if (tag === 'strong' || tag === 'b') return `\\textbf{${inner}}`;
   if (tag === 'em' || tag === 'i') return `\\textit{${inner}}`;
@@ -215,11 +224,19 @@ export function generateLatexDocument(params: LatexExportParams): {
     if (rawLvl !== null) {
       const effLvl = resolveEffectiveHeadingLevel(rawLvl, sectionPlan.primaryHeadingLevel);
       const rawTxt = (el.textContent || '').trim();
+      const isDocTitle = elIdx === sectionPlan.documentTitleBlockIndex;
       const isUnnumbered =
-        elIdx === sectionPlan.documentTitleBlockIndex ||
+        isDocTitle ||
         sectionPlan.referencesHeadingIndices.has(elIdx) ||
         isUnnumberedAcademicHeading(rawTxt);
       const cleanTxt = escTex(stripLeadingSectionNumber(rawTxt));
+
+      if (isDocTitle) {
+        bodyBlocks.push(
+          `\\begin{center}\n  \\textbf{\\large ${cleanTxt}}\n\\end{center}`
+        );
+        return;
+      }
 
       const needsClearpage = shouldBreak && (!isAbnt || effLvl > 1 || isUnnumbered);
       if (needsClearpage) {
@@ -239,6 +256,8 @@ export function generateLatexDocument(params: LatexExportParams): {
           ? isUnnumbered
             ? '\\subsection*'
             : '\\subsection'
+          : isUnnumbered
+          ? '\\subsubsection*'
           : '\\subsubsection'
         : effLvl === 1
         ? isUnnumbered
@@ -325,12 +344,46 @@ export function generateLatexDocument(params: LatexExportParams): {
         eqLabel ? `\\begin{equation}\n${latex}\n\\end{equation}` : `\\[\n${latex}\n\\]`
       );
     } else if (tag === 'p') {
-      const inner = inlineNodeToTex(el).trim();
-      if (inner) bodyBlocks.push(inner);
+      const imgs = Array.from(el.querySelectorAll('img'));
+      if (imgs.length > 0 && !(el.textContent || '').trim()) {
+        imgs.forEach((imgEl) => {
+          figCounter += 1;
+          const src = (imgEl.getAttribute('src') || '').trim();
+          const alt = (imgEl.getAttribute('alt') || `Figura ${figCounter}`).trim();
+          const hasLocalFile = Boolean(src && !src.startsWith('data:') && !/^https?:\/\//i.test(src));
+          bodyBlocks.push(
+            [
+              '\\begin{figure}[htbp]',
+              '  \\centering',
+              hasLocalFile
+                ? `  \\includegraphics[width=0.8\\textwidth]{${escTex(src)}}`
+                : `  \\fbox{\\parbox{0.8\\textwidth}{\\centering\\vspace{1cm}\\textit{[Imagem inserida: ${escTex(alt)}]}\\vspace{1cm}}}`,
+              `  \\caption{${escTex(alt)}}`,
+              `  \\label{fig:img-${figCounter}}`,
+              '\\end{figure}',
+            ].join('\n')
+          );
+        });
+      } else {
+        const inner = inlineNodeToTex(el).trim();
+        if (inner) bodyBlocks.push(inner);
+      }
     }
   });
 
+  const isApa = profile.standardFamily.startsWith('apa');
   const keywordsTex = meta.keywords.map(escTex).join('; ');
+  const approvalNoteTex = `${meta.course ? `${escTex(meta.course)} — ` : ''}Trabalho académico apresentado à ${escTex(meta.institution || 'Instituição')}${meta.advisor ? `, sob orientação de ${escTex(meta.advisor)}` : ''}.`;
+  const bibStyle = isAbnt
+    ? 'abntex2-alf'
+    : params.citationStyle === 'apa-7' || params.citationStyle === 'apa-6'
+    ? 'apalike'
+    : params.citationStyle === 'ieee'
+    ? 'ieeetr'
+    : params.citationStyle === 'vancouver'
+    ? 'unsrt'
+    : 'plain';
+
   const preamble = isAbnt
     ? [
         `\\documentclass[${ptOpt},oneside,${paperOpt},english,portuguese]{abntex2}`,
@@ -353,6 +406,33 @@ export function generateLatexDocument(params: LatexExportParams): {
         profile.cover.enabled && (profile.cover.includeCatalogCardSpace || profile.cover.includeApprovalSheet)
           ? '\\imprimirfolhaderosto'
           : '',
+        profile.cover.enabled && profile.cover.includeCatalogCardSpace
+          ? [
+              '\\begin{fichacatalografica}',
+              '  \\vspace*{\\fill}',
+              '  \\begin{center}',
+              '    \\fbox{\\parbox{0.82\\textwidth}{\\small',
+              '      \\textbf{Ficha Catalográfica (CIP)}\\\\[4pt]',
+              `      ${escTex(author || 'Autor(a)')}. ${escTex(title || 'Título do Trabalho')} / ${escTex(author || 'Autor(a)')}. --- ${escTex([meta.city, meta.year].filter(Boolean).join(', '))}. ${escTex(meta.institution || '')}.`,
+              '    }}',
+              '  \\end{center}',
+              '\\end{fichacatalografica}',
+            ].join('\n')
+          : '',
+        profile.cover.enabled && profile.cover.includeApprovalSheet
+          ? [
+              '\\begin{folhadeaprovacao}',
+              '  \\begin{center}',
+              '    {\\ABNTEXchapterfont\\large\\imprimirautor}\\\\[1.5cm]',
+              '    {\\ABNTEXchapterfont\\bfseries\\Large\\imprimirtitulo}',
+              '  \\end{center}',
+              '  \\vspace*{1cm}',
+              `  \\hspace*{0.42\\textwidth}\\parbox{0.58\\textwidth}{${approvalNoteTex}}\\\\[2cm]`,
+              '  \\assinatura{\\textbf{Orientador(a) / Júri}}',
+              '  \\vspace*{\\fill}',
+              '\\end{folhadeaprovacao}',
+            ].join('\n')
+          : '',
         profile.cover.includeAbstract && meta.abstractPt
           ? `\\begin{resumo}\n${escTex(meta.abstractPt)}\n\n\\textbf{Palavras-chave:} ${keywordsTex}.\n\\end{resumo}`
           : '',
@@ -369,7 +449,7 @@ export function generateLatexDocument(params: LatexExportParams): {
         '\\textual',
       ]
     : [
-        `\\documentclass[${ptOpt},${paperOpt}]{article}`,
+        `\\documentclass[${ptOpt},${paperOpt}${isApa && profile.cover.enabled ? ',titlepage' : ''}]{article}`,
         '\\usepackage[utf8]{inputenc}',
         '\\usepackage[T1]{fontenc}',
         `\\usepackage[top=${profile.page.marginTopCm}cm,bottom=${profile.page.marginBottomCm}cm,left=${profile.page.marginLeftCm}cm,right=${profile.page.marginRightCm}cm]{geometry}`,
@@ -378,6 +458,7 @@ export function generateLatexDocument(params: LatexExportParams): {
         '\\usepackage{graphicx}',
         '\\usepackage{hyperref}',
         `\\setstretch{${profile.typography.lineSpacing || 1.5}}`,
+        !profile.headings.numberedSections ? '\\setcounter{secnumdepth}{0}' : '',
         '',
         `\\title{${escTex(title)}}`,
         `\\author{${escTex(author || 'Autor(a)')}${meta.institution ? ` \\\\ \\small ${escTex(meta.institution)}` : ''}}`,
@@ -386,9 +467,18 @@ export function generateLatexDocument(params: LatexExportParams): {
         '\\begin{document}',
         profile.cover.enabled ? '\\maketitle' : '',
         profile.cover.includeAbstract && meta.abstractPt
-          ? `\\begin{abstract}\n${escTex(meta.abstractPt)}${keywordsTex ? `\n\n\\noindent\\textbf{Keywords / Palavras-chave:} ${keywordsTex}.` : ''}\n\\end{abstract}`
+          ? `\\begin{abstract}\n${escTex(meta.abstractPt)}${keywordsTex ? `\n\n\\noindent\\textbf{Keywords / Palavras-chave:} ${keywordsTex}.` : ''}\n\\end{abstract}${isApa && profile.cover.enabled ? '\n\\newpage' : ''}`
+          : '',
+        profile.cover.includeAbstract && meta.abstractEn
+          ? `\\renewcommand{\\abstractname}{Abstract}\n\\begin{abstract}\n${escTex(meta.abstractEn)}\n\\end{abstract}`
           : '',
         profile.cover.includeToc ? '\\tableofcontents\n\\newpage' : '',
+        profile.cover.includeListOfFigures && docIndices.figures.length > 0
+          ? '\\listoffigures\n\\newpage'
+          : '',
+        profile.cover.includeListOfTables && docIndices.tables.length > 0
+          ? '\\listoftables\n\\newpage'
+          : '',
       ];
 
   const bibtex = generateBibtexFromLibrary(citations);
@@ -402,7 +492,7 @@ export function generateLatexDocument(params: LatexExportParams): {
             : '\\renewcommand{\\refname}{}',
         ]
       : []),
-    isAbnt ? '\\bibliographystyle{abntex2-alf}' : '\\bibliographystyle{plain}',
+    `\\bibliographystyle{${bibStyle}}`,
     hasBib ? '\\bibliography{referencias}' : '% \\bibliography{referencias}',
     '\\end{document}',
   ];

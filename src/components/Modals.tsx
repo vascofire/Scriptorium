@@ -379,6 +379,7 @@ interface InsertItemModalProps {
   targetKind: OutlineTargetKind;
   selectedLevel: number | null;
   selectedLabel: string;
+  primaryHeadingLevel?: 1 | 2;
   onInsert: (kind: InsertItemKind, text: string) => void;
   onClose: () => void;
 }
@@ -387,6 +388,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
   targetKind,
   selectedLevel,
   selectedLabel,
+  primaryHeadingLevel = 1,
   onInsert,
   onClose,
 }) => {
@@ -406,10 +408,15 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
 
   const ruleMessage =
     targetKind === 'root'
-      ? pick(
-          'Na raiz "Documento", apenas é permitido inserir um Título (H1), que será adicionado no fim do documento.',
-          'At the "Document" root, you can only insert a Heading (H1), added at the end of the document.'
-        )
+      ? primaryHeadingLevel === 2
+        ? pick(
+            `Na raiz "${selectedLabel}", apenas é permitido inserir uma Secção principal (H2), que será adicionada no fim do documento.`,
+            `At the "${selectedLabel}" root, you can only insert a Primary Section (H2), added at the end of the document.`
+          )
+        : pick(
+            `Na raiz "${selectedLabel}", apenas é permitido inserir um Título (H1), que será adicionado no fim do documento.`,
+            `At the "${selectedLabel}" root, you can only insert a Heading (H1), added at the end of the document.`
+          )
       : targetKind === 'body'
       ? pick(
           'Um bloco de corpo de texto não permite inserção de subitens.',
@@ -421,8 +428,8 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
           `Under heading H6 ("${selectedLabel}"), you can only insert Body text.`
         )
       : pick(
-          `Dentro de ${selectedLevel === 1 ? 'Título (H1)' : `Subtítulo (H${selectedLevel})`} "${selectedLabel}", apenas pode inserir Subtítulo (H${(selectedLevel || 1) + 1}) ou Corpo de texto no fim desta hierarquia.`,
-          `Inside ${selectedLevel === 1 ? 'Heading (H1)' : `Subheading (H${selectedLevel})`} "${selectedLabel}", you can insert Subheading (H${(selectedLevel || 1) + 1}) or Body text at the end of this section.`
+          `Dentro de ${selectedLevel === primaryHeadingLevel ? (primaryHeadingLevel === 2 ? 'Secção (H2)' : 'Título (H1)') : `Subtítulo (H${selectedLevel})`} "${selectedLabel}", apenas pode inserir Subtítulo (H${(selectedLevel || 1) + 1}) ou Corpo de texto no fim desta hierarquia.`,
+          `Inside ${selectedLevel === primaryHeadingLevel ? (primaryHeadingLevel === 2 ? 'Section (H2)' : 'Heading (H1)') : `Subheading (H${selectedLevel})`} "${selectedLabel}", you can insert Subheading (H${(selectedLevel || 1) + 1}) or Body text at the end of this section.`
         );
 
   return (
@@ -451,7 +458,9 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
                   : 'border-[var(--border-hairline)]'
               }`}
             >
-              {pick('Título (H1)', 'Heading (H1)')}
+              {primaryHeadingLevel === 2
+                ? pick('Secção (H2)', 'Section (H2)')
+                : pick('Título (H1)', 'Heading (H1)')}
             </button>
             <button
               type="button"

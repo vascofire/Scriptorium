@@ -31,6 +31,7 @@ import {
   DEFAULT_PAGED_LABELS_PT,
   extractTopLevelHtmlBlocks,
   getPaperDimensionsPx,
+  getPrintSheetConfig,
   paginateBlocksToPages,
 } from '../utils/pagedPreview';
 import { analyzeDocumentSectionStructure } from '../utils/sectionBreakPolicy';
@@ -277,7 +278,23 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const zoomRatio = Math.max(0.5, Math.min(2, zoom / 100));
   const isLetterPaper = activeProfile.page.size === 'Letter';
   const paperDims = useMemo(() => getPaperDimensionsPx(activeProfile), [activeProfile]);
+  const printConfig = useMemo(
+    () => getPrintSheetConfig(activeProfile.page.size),
+    [activeProfile.page.size]
+  );
   const pagedLabels = uiLocale === 'en' ? DEFAULT_PAGED_LABELS_EN : DEFAULT_PAGED_LABELS_PT;
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const styleId = 'scriptorium-print-page-style';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = printConfig.cssPageRule;
+  }, [printConfig.cssPageRule]);
 
   const bibliographyEntriesHtml = useMemo(
     () =>
@@ -555,7 +572,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
 
   return (
     <main
-      className="flex-1 min-w-0 flex flex-col overflow-hidden relative"
+      data-has-paged-preview={showPagedActive ? 'true' : undefined}
+      className="flex-1 min-w-0 flex flex-col overflow-hidden relative print-flow-container"
       style={{ backgroundColor: 'var(--bg-canvas)' }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
@@ -678,57 +696,51 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       )}
 
       {/* Split / Editor / Preview Container */}
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden print-flow-container">
         {/* WYSIWYG A4 ProseMirror Area */}
         <div
-          className={`flex-1 min-w-0 flex flex-col overflow-hidden ${
+          className={`editor-wysiwyg-pane flex-1 min-w-0 flex flex-col overflow-hidden print-flow-container ${
             view === 'split' ? 'h-1/2 md:h-auto' : ''
           } ${view === 'preview' ? 'hidden' : ''}`}
         >
-          {/* Section Isolation Banner (always pinned above scroll area, unmistakable from Cursor Focus Mode) */}
+          {/* Compact Section Isolation Strip (discreet single-line indicator above editor scroll area) */}
           {isolatedSectionTitle && onExitIsolation && (
-            <div className="shrink-0 px-4 sm:px-8 pt-3 print:hidden">
-              <div
-                data-testid="section-isolation-banner"
-                className="max-w-[794px] mx-auto px-3.5 py-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs"
-                style={{
-                  backgroundColor: 'var(--accent-soft)',
-                  borderColor: 'color-mix(in srgb, var(--accent-ink) 38%, transparent)',
-                }}
-              >
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <span
-                    className="p-1.5 rounded-md shrink-0 mt-0.5"
-                    style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
-                  >
-                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[var(--text-ink)] truncate">
-                      {pick('Secção isolada:', 'Isolated section:')} {isolatedSectionTitle}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {pick(
-                        'Apenas esta secção está visível no editor. O documento completo, a estrutura à esquerda e a exportação permanecem intactos.',
-                        'Only this section is shown in the editor. The full document, left outline, and exports remain intact.'
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  data-testid="exit-section-isolation-btn"
-                  onClick={onExitIsolation}
-                  className="px-2.5 py-1.5 rounded font-semibold cursor-pointer shrink-0 border"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--accent-ink)',
-                    color: 'var(--accent-ink)',
-                  }}
-                >
-                  {pick('Mostrar documento completo', 'Show full document')}
-                </button>
+            <div
+              data-testid="section-isolation-banner"
+              title={pick(
+                'Apenas esta secção está visível no editor. O documento completo, a estrutura à esquerda e a exportação permanecem intactos.',
+                'Only this section is shown in the editor. The full document, left outline, and exports remain intact.'
+              )}
+              className="shrink-0 px-4 sm:px-6 py-1 border-b border-l-[3px] flex items-center justify-between gap-3 text-xs print:hidden"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--accent-soft) 72%, var(--bg-surface))',
+                borderBottomColor: 'color-mix(in srgb, var(--accent-ink) 26%, var(--border-hairline))',
+                borderLeftColor: 'var(--accent-ink)',
+              }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--accent-ink)]" aria-hidden="true" />
+                <span className="text-[11px] font-semibold text-[var(--accent-ink)] shrink-0">
+                  {pick('Secção isolada', 'Isolated section')}
+                </span>
+                <span aria-hidden="true" className="text-[var(--text-subtle)] shrink-0">
+                  ·
+                </span>
+                <span className="font-medium text-[var(--text-ink)] truncate">
+                  {isolatedSectionTitle}
+                </span>
               </div>
+              <button
+                type="button"
+                data-testid="exit-section-isolation-btn"
+                onClick={onExitIsolation}
+                aria-label={pick('Mostrar documento completo', 'Show full document')}
+                title={pick('Mostrar documento completo', 'Show full document')}
+                className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer shrink-0 inline-flex items-center gap-1 border border-[var(--accent-ink)]/35 bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-ink)] hover:text-white transition-colors"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+                <span>{pick('Mostrar tudo', 'Show all')}</span>
+              </button>
             </div>
           )}
 
@@ -842,7 +854,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         {(view === 'preview' || view === 'split') && (
           <section
             aria-label={pick('Pré-visualização do Documento', 'Document Preview')}
-            className={`flex flex-col overflow-hidden ${
+            className={`print-flow-container flex flex-col overflow-hidden print:border-0 ${
               view === 'split'
                 ? 'w-full md:w-1/2 h-1/2 md:h-auto border-t md:border-t-0 md:border-l'
                 : 'w-full flex-1 md:border-l'
@@ -929,7 +941,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 {markdownOutput}
               </pre>
             ) : (
-              <div className="flex-1 flex flex-col min-h-0">
+              <div className="flex-1 flex flex-col min-h-0 print-flow-container">
                 {/* Page Navigator Strip */}
                 <div
                   className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 border-b text-[11px] shrink-0 print:hidden"
@@ -1014,6 +1026,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 <div
                   ref={measureProbeRef}
                   aria-hidden="true"
+                  className="print:hidden"
                   style={{
                     position: 'fixed',
                     left: '-99999px',
@@ -1071,14 +1084,18 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                     });
                     setCurrentSheetIdx(closestIdx);
                   }}
-                  className="flex-1 overflow-y-auto overflow-x-auto p-5"
+                  className="flex-1 overflow-y-auto overflow-x-auto p-5 print-flow-container"
                 >
                   <div
                     className="space-y-6 mx-auto prose-paged-document"
-                    style={{
-                      width: `${paperDims.paperWidthPx}px`,
-                      zoom: effectivePaperZoom,
-                    }}
+                    style={
+                      {
+                        width: `${paperDims.paperWidthPx}px`,
+                        zoom: effectivePaperZoom,
+                        '--print-sheet-width': `${printConfig.widthMm}mm`,
+                        '--print-sheet-height': `${printConfig.heightMm}mm`,
+                      } as React.CSSProperties
+                    }
                   >
                     {/* Cover Sheet */}
                     {hasCoverSheet && (() => {

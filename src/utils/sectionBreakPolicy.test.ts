@@ -251,7 +251,9 @@ test('LaTeX export normalizes Pattern 2 headings, emits abntex2 \\chapter withou
     citations: INITIAL_SAMPLE_CITATIONS,
   });
   assert.doesNotMatch(apaLatex.tex, /\\clearpage\s+\\section\{Enquadramento Teórico\}/);
-  assert.match(apaLatex.tex, /\\clearpage\s+\\bibliographystyle\{plain\}/);
+  assert.match(apaLatex.tex, /\\documentclass\[12pt,letterpaper,titlepage\]\{article\}/);
+  assert.match(apaLatex.tex, /\\setcounter\{secnumdepth\}\{0\}/);
+  assert.match(apaLatex.tex, /\\clearpage\s+\\bibliographystyle\{apalike\}/);
 });
 
 test('Paged preview buildPagedBlocks omits duplicate cover title, avoids double numbering, and deduplicates trailing Referências', () => {
@@ -363,10 +365,11 @@ test('LaTeX export captures schema equations, footnotes, and chart figures accur
     '<p>Fim.</p>',
   ].join('');
 
+  const richHtmlWithImg = `${richHtml}<p><img src="diagrama.png" alt="Arquitetura do Sistema" /></p>`;
   const texOut = generateLatexDocument({
     title: 'Teste Rico',
     author: 'Autor',
-    docHtml: richHtml,
+    docHtml: richHtmlWithImg,
     profile: abntProfile,
     meta: DEFAULT_ACADEMIC_META(),
     citationStyle: 'abnt-2023',
@@ -379,6 +382,35 @@ test('LaTeX export captures schema equations, footnotes, and chart figures accur
   assert.match(texOut.tex, /\\caption\{Evolução Anual\}/);
   assert.match(texOut.tex, /\\label\{fig:fig-1\}/);
   assert.match(texOut.tex, /\\imprimirfolhaderosto/);
+  assert.match(texOut.tex, /\\begin\{fichacatalografica\}/);
+  assert.match(texOut.tex, /\\begin\{folhadeaprovacao\}/);
+  assert.match(texOut.tex, /\\includegraphics\[width=0\.8\\textwidth\]\{diagrama\.png\}/);
+  assert.match(texOut.tex, /\\caption\{Arquitetura do Sistema\}/);
+
+  const apaNonIntro = generateLatexDocument({
+    title: 'Empirical Paper',
+    author: 'Autor',
+    docHtml: '<h1>Empirical Paper</h1><p>Opening body.</p><h2>Method</h2><p>Details.</p><h2>Results</h2><p>Data.</p>',
+    profile: apaProfile,
+    meta: DEFAULT_ACADEMIC_META(),
+    citationStyle: 'apa-7',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+  assert.match(apaNonIntro.tex, /\\documentclass\[12pt,letterpaper,titlepage\]\{article\}/);
+  assert.match(apaNonIntro.tex, /\\begin\{center\}\s*\\textbf\{\\large Empirical Paper\}\s*\\end\{center\}/);
+  assert.doesNotMatch(apaNonIntro.tex, /\\section\*?\{Empirical Paper\}/);
+
+  const npWithLists = generateLatexDocument({
+    title: 'Relatório NP',
+    author: 'Autor',
+    docHtml: richHtml,
+    profile: npIsoProfile,
+    meta: DEFAULT_ACADEMIC_META(),
+    citationStyle: 'ieee',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+  assert.match(npWithLists.tex, /\\listoffigures/);
+  assert.match(npWithLists.tex, /\\bibliographystyle\{ieeetr\}/);
 });
 
 test('computeEditorHeadingNumbering skips cover H1, avoids double numbering manual prefixes, and formats ABNT vs non-ABNT prefixes', () => {
@@ -402,6 +434,21 @@ test('computeEditorHeadingNumbering skips cover H1, avoids double numbering manu
 
   const nonAbntMap = computeEditorHeadingNumbering(blocks, { enabled: true, isAbnt: false });
   assert.equal(nonAbntMap.get(3)?.visualPrefix, '2. ');
+});
+
+test('getPrintSheetConfig outputs zero-margin @page rules matching A4 and Letter paper sizes', async () => {
+  const { getPrintSheetConfig } = await import('./pagedPreview');
+  const a4 = getPrintSheetConfig('A4');
+  assert.equal(a4.pageSizeCss, 'A4');
+  assert.equal(a4.widthMm, 210);
+  assert.equal(a4.heightMm, 297);
+  assert.equal(a4.cssPageRule, '@page { size: A4 portrait; margin: 0; }');
+
+  const letter = getPrintSheetConfig('Letter');
+  assert.equal(letter.pageSizeCss, 'letter');
+  assert.equal(letter.widthMm, 215.9);
+  assert.equal(letter.heightMm, 279.4);
+  assert.equal(letter.cssPageRule, '@page { size: letter portrait; margin: 0; }');
 });
 
 
