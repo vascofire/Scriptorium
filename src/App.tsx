@@ -147,6 +147,7 @@ import {
   clearDraftStorage,
   deleteFsFile,
   deleteLocalFile,
+  hasSavedNumberedPreference,
   isFsAccessSupported,
   listFsMarkdownRecursive,
   listLocalFiles,
@@ -316,7 +317,11 @@ export default function App() {
   const [isolatedTarget, setIsolatedTarget] = useState<IsolatedSectionTarget | null>(null);
   const prevTopBlockCountRef = useRef<number>(extractTopLevelHtmlBlocks(INITIAL_SAMPLE_HTML).length);
   const [zenMode, setZenMode] = useState(false);
-  const [numberedSections, setNumberedSections] = useState(initialPrefs.numbered);
+  const [numberedSections, setNumberedSections] = useState<boolean>(() =>
+    hasSavedNumberedPreference()
+      ? initialPrefs.numbered
+      : activeProfile.headings.numberedSections
+  );
 
   const [leftW, setLeftW] = useState(initialPrefs.leftW);
   const [rightW, setRightW] = useState(initialPrefs.rightW);
@@ -1571,6 +1576,8 @@ export default function App() {
         workspaceHydratingRef.current = true;
         setActiveWorkspaceId(created.id);
         setProjectConfig(nextConfig);
+        setNumberedSections(defaultProfile.headings.numberedSections);
+        saveNumberedPreference(defaultProfile.headings.numberedSections);
         setActiveStyleId(modeDef.defaultStyleId);
         const firstSec = created.sections[0];
         const wsMeta: DocumentMeta = {
@@ -1617,6 +1624,8 @@ export default function App() {
       }
 
       setProjectConfig(nextConfig);
+      setNumberedSections(defaultProfile.headings.numberedSections);
+      saveNumberedPreference(defaultProfile.headings.numberedSections);
       setActiveStyleId(modeDef.defaultStyleId);
       setMeta(freshMeta);
       setCurrentFile(null);
@@ -2563,6 +2572,23 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
       if (e.key === 'Escape') {
+        const hasOverlay =
+          srOpen ||
+          zenMode ||
+          newDocModalOpen ||
+          metaModalOpen ||
+          insertItemOpen ||
+          Boolean(deleteConfirmNode) ||
+          Boolean(contextMenu) ||
+          historyOpen ||
+          Boolean(promptModal) ||
+          profileModalOpen ||
+          academicStyleModalOpen ||
+          citationModalOpen ||
+          crossRefModalOpen ||
+          exportModalOpen ||
+          equationModalState.open ||
+          chartModalState.open;
         if (srOpen) setSrOpen(false);
         if (zenMode) setZenMode(false);
         setNewDocModalOpen(false);
@@ -2579,6 +2605,10 @@ export default function App() {
         setExportModalOpen(false);
         setEquationModalState({ open: false, spec: null, editPos: null });
         setChartModalState({ open: false, spec: null, editPos: null });
+        if (!hasOverlay && isolatedTarget) {
+          setIsolatedTarget(null);
+          showToast(pickUi('Documento completo restaurado no editor', 'Full document restored in editor'));
+        }
         return;
       }
       if (!mod) return;
@@ -2612,7 +2642,32 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handlePrint, meta, newDoc, performSave, srOpen, updateZoom, zenMode]);
+  }, [
+    academicStyleModalOpen,
+    chartModalState.open,
+    citationModalOpen,
+    contextMenu,
+    crossRefModalOpen,
+    deleteConfirmNode,
+    equationModalState.open,
+    exportModalOpen,
+    handlePrint,
+    historyOpen,
+    insertItemOpen,
+    isolatedTarget,
+    meta,
+    metaModalOpen,
+    newDoc,
+    newDocModalOpen,
+    performSave,
+    pickUi,
+    profileModalOpen,
+    promptModal,
+    showToast,
+    srOpen,
+    updateZoom,
+    zenMode,
+  ]);
 
   // Panel drag resizers
   const startResize = (side: 'left' | 'right', startX: number) => {
@@ -2879,6 +2934,7 @@ export default function App() {
                 onToggleNumbered={(val) => {
                   setNumberedSections(val);
                   saveNumberedPreference(val);
+                  pmRef.current?.normalizeHeadingNumbering();
                 }}
                 files={files}
                 currentFileId={currentFile?.id || null}
@@ -3439,6 +3495,10 @@ export default function App() {
               ? { academicStyleId: nextDefaultStyleId }
               : {}),
           }));
+          if (isSwitchingProfile) {
+            setNumberedSections(prof.headings.numberedSections);
+            saveNumberedPreference(prof.headings.numberedSections);
+          }
           showToast(pickUi(`Perfil ativo: ${prof.shortName}`, `Active profile: ${prof.shortName}`));
         }}
         onChangeApaPaperSize={(size) => {
@@ -3653,7 +3713,12 @@ export default function App() {
           setZoom(next.zoom);
           setView(next.view);
           setPreviewKind(next.previewKind);
+          const prevNumbered = numberedSections;
           setNumberedSections(next.numberedSections);
+          saveNumberedPreference(next.numberedSections);
+          if (next.numberedSections !== prevNumbered) {
+            pmRef.current?.normalizeHeadingNumbering();
+          }
           setFocusMode(next.focusMode);
           setZenMode(next.zenMode);
           setLeftOpen(next.leftOpen);

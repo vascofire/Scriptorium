@@ -488,7 +488,7 @@ export function buildPagedBlocks(options: BuildPagedBlocksOptions): PagedBlock[]
         rawLvl,
         effLvl,
         numPrefix,
-        autoNumber || isUnnumbered,
+        true,
         isUnnumbered
       );
       if (isDocTitle) {
@@ -1275,11 +1275,22 @@ export function buildPreTextualBlocks(params: {
   const safeTitle = (docTitle || '').trim() || 'Título do Trabalho Académico';
   const safeAuthor = (docAuthor || '').trim() || 'Autor(a) do Trabalho';
 
-  if (includeFormalFrontMatter && profile.cover.includeCatalogCardSpace) {
+  if (
+    includeFormalFrontMatter &&
+    (profile.cover.includeCatalogCardSpace || profile.cover.includeApprovalSheet)
+  ) {
     const locationStr = [academicMeta.city, academicMeta.country, academicMeta.year]
       .filter(Boolean)
       .join(' · ');
     const natureNote = `${academicMeta.course ? `${academicMeta.course} — ` : ''}Trabalho académico apresentado à ${academicMeta.institution || 'Instituição'}${academicMeta.advisor ? `, sob orientação de ${academicMeta.advisor}` : ''}.`;
+    const cipHtml = profile.cover.includeCatalogCardSpace
+      ? [
+          '<div style="border: 1px solid #64748b; padding: 10px 14px; font-size: 0.78em; line-height: 1.35; text-align: left; max-width: 440px; margin: 0 auto;">',
+          '<div class="font-bold text-center mb-1">FICHA CATALOGRÁFICA (CIP)</div>',
+          `<div>${escapeHtml(safeAuthor)}. ${escapeHtml(safeTitle)} / ${escapeHtml(safeAuthor)}. — ${escapeHtml([academicMeta.city, academicMeta.year].filter(Boolean).join(', '))}. ${escapeHtml(academicMeta.institution || '')}.</div>`,
+          '</div>',
+        ].join('')
+      : '';
     const html = [
       '<div class="flex flex-col justify-between" style="min-height: 760px;">',
       `<div class="text-center font-medium pt-4">${escapeHtml(safeAuthor)}</div>`,
@@ -1287,10 +1298,7 @@ export function buildPreTextualBlocks(params: {
       `<div style="margin-left: 42%; font-size: 0.9em; line-height: 1.25; text-align: justify;">${escapeHtml(natureNote)}</div>`,
       '<div class="space-y-4 pt-12">',
       `<div class="text-center text-sm">${escapeHtml(locationStr)}</div>`,
-      '<div style="border: 1px solid #64748b; padding: 10px 14px; font-size: 0.78em; line-height: 1.35; text-align: left; max-width: 440px; margin: 0 auto;">',
-      '<div class="font-bold text-center mb-1">FICHA CATALOGRÁFICA (CIP)</div>',
-      `<div>${escapeHtml(safeAuthor)}. ${escapeHtml(safeTitle)} / ${escapeHtml(safeAuthor)}. — ${escapeHtml([academicMeta.city, academicMeta.year].filter(Boolean).join(', '))}. ${escapeHtml(academicMeta.institution || '')}.</div>`,
-      '</div>',
+      cipHtml,
       '</div>',
       '</div>',
     ].join('');

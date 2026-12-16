@@ -443,6 +443,14 @@ export function saveThemePreference(theme: ThemeMode): void {
   }
 }
 
+export function hasSavedNumberedPreference(): boolean {
+  try {
+    return localStorage.getItem(NUMBERED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function saveNumberedPreference(numbered: boolean): void {
   try {
     localStorage.setItem(NUMBERED_KEY, String(numbered));

@@ -451,6 +451,40 @@ export function insertNodeFromPlanDOM(
   return newEl;
 }
 
+export function computeFocusActiveBlockIndices(
+  blocks: readonly { tagName: string }[],
+  activeIndex: number,
+  bounds?: { start: number; end: number } | null
+): Set<number> {
+  const active = new Set<number>();
+  if (blocks.length === 0) return active;
+
+  const minIdx = bounds ? Math.max(0, bounds.start) : 0;
+  const maxIdx = bounds ? Math.min(blocks.length, bounds.end) : blocks.length;
+  if (maxIdx <= minIdx) return active;
+
+  let clampedActive = activeIndex;
+  if (clampedActive < minIdx || clampedActive >= maxIdx) {
+    clampedActive = minIdx;
+  }
+
+  active.add(clampedActive);
+
+  // When cursor is on a body block, also keep its nearest preceding heading crisp for orientation
+  // while dimming sibling paragraphs and other sections. When cursor is on a heading, focus only that heading.
+  const isHeading = getHeadingLevel(blocks[clampedActive]?.tagName || '') !== null;
+  if (!isHeading) {
+    for (let i = clampedActive - 1; i >= minIdx; i--) {
+      if (getHeadingLevel(blocks[i]?.tagName || '') !== null) {
+        active.add(i);
+        break;
+      }
+    }
+  }
+
+  return active;
+}
+
 export function applyFocusModeClasses(
   root: HTMLElement,
   focusMode: boolean,
@@ -476,30 +510,7 @@ export function applyFocusModeClasses(
   }
   if (activeIdx === -1) activeIdx = 0;
 
-  // Find owning heading of activeIdx (search backward including activeIdx)
-  let sectionStart = activeIdx;
-  const activeIsHeading = children[activeIdx] && getHeadingLevel(children[activeIdx].tagName) !== null;
-  if (!activeIsHeading) {
-    for (let i = activeIdx; i >= 0; i--) {
-      if (getHeadingLevel(children[i].tagName) !== null) {
-        sectionStart = i;
-        break;
-      }
-    }
-  }
-
-  const startIsHeading = children[sectionStart] && getHeadingLevel(children[sectionStart].tagName) !== null;
-  let activeRange = new Set<number>();
-  if (startIsHeading) {
-    const range = getSectionRange(children, sectionStart);
-    if (range) {
-      for (let i = range.start; i < range.end; i++) {
-        activeRange.add(i);
-      }
-    }
-  } else {
-    activeRange.add(activeIdx);
-  }
+  const activeRange = computeFocusActiveBlockIndices(children, activeIdx);
 
   children.forEach((el, idx) => {
     if (activeRange.has(idx)) {

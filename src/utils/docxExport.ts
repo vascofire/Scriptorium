@@ -1,4 +1,5 @@
 import {
+  Bookmark,
   FootnoteReferenceRun,
   AlignmentType,
   BorderStyle,
@@ -7,13 +8,17 @@ import {
   Header,
   HeadingLevel,
   ImageRun,
+  LeaderType,
   Math as DocxMath,
   NumberFormat,
   Packer,
   PageBreak,
   PageNumber,
+  PageReference,
   Paragraph,
   SectionType,
+  Tab,
+  TabStopType,
   Table,
   TableCell,
   TableOfContents,
@@ -44,6 +49,8 @@ import { buildDocxMathFromLatex } from './mathOmml';
 import { svgStringToPngBytes } from './mathSvg';
 import {
   analyzeDocumentSectionStructure,
+  isBibliographyEntryDuplicatedInManualRefs,
+  isPlaceholderReferenceBodyText,
   isUnnumberedAcademicHeading,
   resolveEffectiveHeadingLevel,
   shouldOmitDocumentTitleInBody,
@@ -846,8 +853,12 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       (profile.cover.includeListOfTables && preIndices.tables.length > 0))
   ) {
     const preGroups: (Paragraph | TableOfContents)[][] = [];
+    const contentWidthTwips = Math.max(
+      4000,
+      pageSizeTwips.width - pageMargins.left - pageMargins.right
+    );
 
-    if (profile.cover.includeCatalogCardSpace) {
+    if (profile.cover.includeCatalogCardSpace || profile.cover.includeApprovalSheet) {
       const folhaDeRosto: Paragraph[] = [
         new Paragraph({
           alignment: AlignmentType.CENTER,
@@ -896,30 +907,34 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             }),
           ],
         }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          border: {
-            top: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 6 },
-            bottom: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 6 },
-            left: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 8 },
-            right: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 8 },
-          },
-          spacing: { before: cmToTwips(1.0), after: 120 },
-          children: [
-            new TextRun({
-              text: 'FICHA CATALOGRÁFICA (CIP)\n',
-              bold: true,
-              font: profile.typography.fontFamily,
-              size: ptToHalfPt(9),
-            }),
-            new TextRun({
-              text: `${author || 'Autor'}. ${title || 'Título do trabalho'} / ${author || 'Autor'}. — ${[meta.city, meta.year].filter(Boolean).join(', ')}. ${meta.institution || ''}.`,
-              font: profile.typography.fontFamily,
-              size: ptToHalfPt(9),
-            }),
-          ],
-        }),
       ];
+      if (profile.cover.includeCatalogCardSpace) {
+        folhaDeRosto.push(
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            border: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 6 },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 6 },
+              left: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 8 },
+              right: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 8 },
+            },
+            spacing: { before: cmToTwips(1.0), after: 120 },
+            children: [
+              new TextRun({
+                text: 'FICHA CATALOGRÁFICA (CIP)\n',
+                bold: true,
+                font: profile.typography.fontFamily,
+                size: ptToHalfPt(9),
+              }),
+              new TextRun({
+                text: `${author || 'Autor'}. ${title || 'Título do trabalho'} / ${author || 'Autor'}. — ${[meta.city, meta.year].filter(Boolean).join(', ')}. ${meta.institution || ''}.`,
+                font: profile.typography.fontFamily,
+                size: ptToHalfPt(9),
+              }),
+            ],
+          })
+        );
+      }
       preGroups.push(folhaDeRosto);
     }
 
@@ -1087,12 +1102,25 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           (fig) =>
             new Paragraph({
               spacing: { after: 80 },
+              tabStops: [
+                {
+                  type: TabStopType.RIGHT,
+                  position: contentWidthTwips,
+                  leader: LeaderType.DOT,
+                },
+              ],
               children: [
                 new TextRun({
                   text: `Figura ${fig.index} — ${fig.caption}`,
                   font: profile.typography.fontFamily,
                   size: ptToHalfPt(profile.typography.fontSizePt),
                 }),
+                new TextRun({
+                  children: [new Tab()],
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+                new PageReference(`fig_${fig.index}`),
               ],
             })
         ),
@@ -1118,12 +1146,25 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           (tbl) =>
             new Paragraph({
               spacing: { after: 80 },
+              tabStops: [
+                {
+                  type: TabStopType.RIGHT,
+                  position: contentWidthTwips,
+                  leader: LeaderType.DOT,
+                },
+              ],
               children: [
                 new TextRun({
                   text: `Tabela ${tbl.index} — ${tbl.caption}`,
                   font: profile.typography.fontFamily,
                   size: ptToHalfPt(profile.typography.fontSizePt),
                 }),
+                new TextRun({
+                  children: [new Tab()],
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+                new PageReference(`tbl_${tbl.index}`),
               ],
             })
         ),
@@ -1139,7 +1180,19 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     });
 
     if (preChildren.length > 0) {
-      preTextualEstimatedSheetCount = preGroups.length;
+      const extraTocSheets = profile.cover.includeToc
+        ? Math.max(0, Math.ceil(preIndices.toc.length / 26) - 1)
+        : 0;
+      const extraFigSheets =
+        profile.cover.includeListOfFigures && preIndices.figures.length > 0
+          ? Math.max(0, Math.ceil(preIndices.figures.length / 28) - 1)
+          : 0;
+      const extraTblSheets =
+        profile.cover.includeListOfTables && preIndices.tables.length > 0
+          ? Math.max(0, Math.ceil(preIndices.tables.length / 28) - 1)
+          : 0;
+      preTextualEstimatedSheetCount =
+        preGroups.length + extraTocSheets + extraFigSheets + extraTblSheets;
       const preHF = makeRunningHeaderFooter(profile, meta, title, 'pre');
       sections.push({
         properties: {
@@ -1205,6 +1258,9 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       : [];
   const hasGeneratedBibliography = refsToInclude.length > 0;
   let hasExistingReferencesSection = false;
+  const manualRefParagraphs: string[] = [];
+  let refSectionEndElIdx: number | null = null;
+  let bodyRefInsertPos: number | null = null;
 
   if (root) {
     const childNodes = Array.from(root.children);
@@ -1227,22 +1283,62 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       (idx) => !sectionPlan.trailingPlaceholderRefIndices.has(idx)
     );
 
+    if (hasExistingReferencesSection) {
+      let insideRefSection = false;
+      let refHeadingLvl = 1;
+      for (let i = 0; i < childNodes.length; i++) {
+        if (sectionPlan.trailingPlaceholderRefIndices.has(i)) continue;
+        const node = childNodes[i];
+        const hMatch = /^h([1-6])$/i.exec(node.tagName);
+        if (sectionPlan.referencesHeadingIndices.has(i)) {
+          insideRefSection = true;
+          refHeadingLvl = hMatch ? Number(hMatch[1]) : 1;
+          refSectionEndElIdx = i;
+          continue;
+        }
+        if (insideRefSection) {
+          if (hMatch && Number(hMatch[1]) <= refHeadingLvl) {
+            insideRefSection = false;
+            continue;
+          }
+          refSectionEndElIdx = i;
+          const rawTxt = (node.textContent || '').trim();
+          if (rawTxt && !isPlaceholderReferenceBodyText(rawTxt)) {
+            manualRefParagraphs.push(rawTxt);
+          }
+        }
+      }
+    }
+
     let prevWasHeading = false;
     for (let elIdx = 0; elIdx < childNodes.length; elIdx++) {
+      if (refSectionEndElIdx !== null && elIdx > refSectionEndElIdx && bodyRefInsertPos === null) {
+        bodyRefInsertPos = bodyChildren.length;
+      }
       const el = childNodes[elIdx];
       const tag = el.tagName.toLowerCase();
 
       if (omitDocTitle && elIdx === sectionPlan.documentTitleBlockIndex) {
+        if (refSectionEndElIdx === elIdx) bodyRefInsertPos = bodyChildren.length;
         continue;
       }
 
-      if (hasGeneratedBibliography && sectionPlan.trailingPlaceholderRefIndices.has(elIdx)) {
+      if (
+        hasGeneratedBibliography &&
+        (sectionPlan.trailingPlaceholderRefIndices.has(elIdx) ||
+          (hasExistingReferencesSection &&
+            refSectionEndElIdx !== null &&
+            elIdx <= refSectionEndElIdx &&
+            isPlaceholderReferenceBodyText(el.textContent || '')))
+      ) {
+        if (refSectionEndElIdx === elIdx) bodyRefInsertPos = bodyChildren.length;
         continue;
       }
 
       if (childDescriptors[elIdx].isPageBreak) {
         prevWasHeading = false;
         bodyChildren.push(new Paragraph({ children: [new PageBreak()] }));
+        if (refSectionEndElIdx === elIdx) bodyRefInsertPos = bodyChildren.length;
         continue;
       }
 
@@ -1257,16 +1353,13 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           isDocTitleH1 || isRefHeading || isUnnumberedAcademicHeading(rawElText);
 
         let numPrefix = '';
-        let headingBodyText = rawElText;
+        let headingBodyText = stripLeadingSectionNumber(rawElText);
         if (profile.headings.numberedSections && !isUnnumbered) {
-          headingBodyText = stripLeadingSectionNumber(rawElText);
           const counterIdx = Math.max(0, Math.min(5, lvl - 1));
           counters[counterIdx]++;
           for (let k = counterIdx + 1; k < 6; k++) counters[k] = 0;
           const numStr = counters.slice(0, counterIdx + 1).join('.');
           numPrefix = isAbnt || lvl > 1 ? `${numStr} ` : `${numStr}. `;
-        } else if (isUnnumbered) {
-          headingBodyText = stripLeadingSectionNumber(rawElText);
         }
 
         const rawHeadingTxt = `${numPrefix}${headingBodyText}`;
@@ -1349,6 +1442,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           })
         );
         prevWasHeading = true;
+        if (refSectionEndElIdx === elIdx) bodyRefInsertPos = bodyChildren.length;
         continue;
       }
 
@@ -1436,11 +1530,15 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         continue;
       }
 
-      if (tag === 'div' && el.getAttribute('data-type') === 'chart-figure') {
+      if (tag === 'figure' || (tag === 'div' && el.getAttribute('data-type') === 'chart-figure')) {
         prevWasHeading = false;
         figCounter++;
         const svgDataUrl = el.getAttribute('data-svg') || el.querySelector('img')?.getAttribute('src') || '';
-        const rawCaption = (el.getAttribute('data-caption') || '').trim();
+        const rawCaption = (
+          el.getAttribute('data-caption') ||
+          el.querySelector('figcaption')?.textContent?.trim() ||
+          ''
+        ).trim();
         const caption = /^figura\s+\d+/i.test(rawCaption)
           ? rawCaption
           : rawCaption
@@ -1454,12 +1552,17 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             keepNext: true,
             spacing: { before: 180, after: 80 },
             children: [
-              new TextRun({
-                text: caption,
-                bold: true,
-                italics: profile.standardFamily.startsWith('apa'),
-                font: profile.typography.fontFamily,
-                size: ptToHalfPt(profile.typography.fontSizePt),
+              new Bookmark({
+                id: `fig_${figCounter}`,
+                children: [
+                  new TextRun({
+                    text: caption,
+                    bold: true,
+                    italics: profile.standardFamily.startsWith('apa'),
+                    font: profile.typography.fontFamily,
+                    size: ptToHalfPt(profile.typography.fontSizePt),
+                  }),
+                ],
               }),
             ],
           })
@@ -1497,6 +1600,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             })
           );
         }
+        if (refSectionEndElIdx === elIdx) bodyRefInsertPos = bodyChildren.length;
         continue;
       }
 
@@ -1554,11 +1658,13 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       if (tag === 'table') {
         prevWasHeading = false;
         tblCounter++;
+        const tblBookmarkId = `tbl_${tblCounter}`;
         const rawTblCap = (
           el.getAttribute('data-caption') ||
           el.querySelector('caption')?.textContent?.trim() ||
           ''
         ).trim();
+        let placedTblBookmark = false;
         if (rawTblCap) {
           const tblCapText = /^tabela\s+\d+/i.test(rawTblCap)
             ? rawTblCap
@@ -1568,16 +1674,22 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
               keepNext: true,
               spacing: { before: 160, after: 80 },
               children: [
-                new TextRun({
-                  text: tblCapText,
-                  bold: true,
-                  italics: profile.standardFamily.startsWith('apa'),
-                  font: profile.typography.fontFamily,
-                  size: ptToHalfPt(profile.typography.fontSizePt),
+                new Bookmark({
+                  id: tblBookmarkId,
+                  children: [
+                    new TextRun({
+                      text: tblCapText,
+                      bold: true,
+                      italics: profile.standardFamily.startsWith('apa'),
+                      font: profile.typography.fontFamily,
+                      size: ptToHalfPt(profile.typography.fontSizePt),
+                    }),
+                  ],
                 }),
               ],
             })
           );
+          placedTblBookmark = true;
         }
         const trs = Array.from(el.querySelectorAll('tr'));
         if (trs.length > 0) {
@@ -1588,32 +1700,42 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
                 (tr, rIdx) =>
                   new TableRow({
                     tableHeader: rIdx === 0,
-                    children: Array.from(tr.children).map(
-                      (cell) =>
-                        new TableCell({
-                          children: [
-                            new Paragraph({
-                              children: collectInlineRunsFromHtmlNode(
-                                cell,
-                                profile,
-                                citationStyle,
-                                libMap,
-                                numericOrderMap,
-                                {
-                                  bold: rIdx === 0,
-                                  sizePt: Math.max(10, profile.typography.fontSizePt - 1),
-                                  crossRefMap,
-                                }
-                              ),
-                            }),
-                          ],
-                        })
-                    ),
+                    children: Array.from(tr.children).map((cell, cIdx) => {
+                      const cellRuns = collectInlineRunsFromHtmlNode(
+                        cell,
+                        profile,
+                        citationStyle,
+                        libMap,
+                        numericOrderMap,
+                        {
+                          bold: rIdx === 0,
+                          sizePt: Math.max(10, profile.typography.fontSizePt - 1),
+                          crossRefMap,
+                        }
+                      );
+                      const useBookmark = !placedTblBookmark && rIdx === 0 && cIdx === 0;
+                      if (useBookmark) placedTblBookmark = true;
+                      return new TableCell({
+                        children: [
+                          new Paragraph({
+                            children: useBookmark
+                              ? [
+                                  new Bookmark({
+                                    id: tblBookmarkId,
+                                    children: cellRuns,
+                                  }),
+                                ]
+                              : cellRuns,
+                          }),
+                        ],
+                      });
+                    }),
                   })
               ),
             })
           );
         }
+        if (refSectionEndElIdx === elIdx) bodyRefInsertPos = bodyChildren.length;
         continue;
       }
 
@@ -1738,6 +1860,9 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       }
       prevWasHeading = false;
     }
+    if (refSectionEndElIdx !== null && bodyRefInsertPos === null) {
+      bodyRefInsertPos = bodyChildren.length;
+    }
   } else {
     // Headless Node fallback without DOMParser
     const plainParagraphs = docHtml
@@ -1761,31 +1886,15 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     });
   }
 
-  // Append formatted References section if citations exist
+  // Append formatted References section if citations exist (deduplicating against manual entries)
   if (refsToInclude.length > 0) {
-    if (!hasExistingReferencesSection) {
-      const refH1Pt = profile.typography.h1SizePt ?? profile.typography.fontSizePt + 1;
-      bodyChildren.push(
-        new Paragraph({
-          heading: HeadingLevel.HEADING_1,
-          pageBreakBefore: true,
-          alignment: profile.headings.h1Centered ? AlignmentType.CENTER : AlignmentType.LEFT,
-          spacing: { after: 200 },
-          children: [
-            new TextRun({
-              text: profile.headings.h1Uppercase ? 'REFERÊNCIAS' : 'Referências',
-              bold: true,
-              font: profile.typography.headingFontFamily,
-              color: '000000',
-              size: ptToHalfPt(refH1Pt),
-            }),
-          ],
-        })
-      );
-    }
+    const refParagraphs: Paragraph[] = [];
     refsToInclude.forEach((ref, idx) => {
       const text = formatBibliographyEntryText(ref, citationStyle, idx + 1);
-      bodyChildren.push(
+      if (isBibliographyEntryDuplicatedInManualRefs(text, ref, manualRefParagraphs)) {
+        return;
+      }
+      refParagraphs.push(
         new Paragraph({
           indent: { left: cmToTwips(1.27), hanging: cmToTwips(1.27) },
           spacing: {
@@ -1802,6 +1911,34 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         })
       );
     });
+
+    if (refParagraphs.length > 0) {
+      if (hasExistingReferencesSection && bodyRefInsertPos !== null) {
+        bodyChildren.splice(bodyRefInsertPos, 0, ...refParagraphs);
+      } else {
+        if (!hasExistingReferencesSection) {
+          const refH1Pt = profile.typography.h1SizePt ?? profile.typography.fontSizePt + 1;
+          bodyChildren.push(
+            new Paragraph({
+              heading: HeadingLevel.HEADING_1,
+              pageBreakBefore: true,
+              alignment: profile.headings.h1Centered ? AlignmentType.CENTER : AlignmentType.LEFT,
+              spacing: { after: 200 },
+              children: [
+                new TextRun({
+                  text: profile.headings.h1Uppercase ? 'REFERÊNCIAS' : 'Referências',
+                  bold: true,
+                  font: profile.typography.headingFontFamily,
+                  color: '000000',
+                  size: ptToHalfPt(refH1Pt),
+                }),
+              ],
+            })
+          );
+        }
+        bodyChildren.push(...refParagraphs);
+      }
+    }
   }
 
   // Footnotes section if document contains footnotes
@@ -1817,7 +1954,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             text: 'Notas',
             bold: true,
             font: profile.typography.headingFontFamily,
-                color: '000000',
+            color: '000000',
             size: ptToHalfPt(profile.typography.fontSizePt),
           }),
         ],
@@ -1842,6 +1979,10 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   const bodyStartPage = profile.pagination.bodyStartNumberAtOne
     ? 1
     : (coverCountsTowardNumbering ? 1 : 0) + preTextualEstimatedSheetCount + 1;
+  const useContinuousBodyNumbering =
+    !profile.pagination.bodyStartNumberAtOne &&
+    preTextualEstimatedSheetCount > 0 &&
+    profile.pagination.preTextualNumbering !== 'roman-lower';
 
   const bodyHF = makeRunningHeaderFooter(profile, meta, title, 'body');
   sections.push({
@@ -1850,10 +1991,14 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       page: {
         size: pageSizeTwips,
         margin: pageMargins,
-        pageNumbers: {
-          start: bodyStartPage,
-          formatType: NumberFormat.DECIMAL,
-        },
+        pageNumbers: useContinuousBodyNumbering
+          ? {
+              formatType: NumberFormat.DECIMAL,
+            }
+          : {
+              start: bodyStartPage,
+              formatType: NumberFormat.DECIMAL,
+            },
       },
     },
     headers: bodyHF.headers,
@@ -1865,6 +2010,9 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     creator: author || 'Scriptorium',
     title: title || 'Documento Académico',
     description: meta.abstractPt || '',
+    features: {
+      updateFields: true,
+    },
     footnotes: Object.fromEntries(
       (footnoteSink || []).map((text, i) => [
         String(i + 1),

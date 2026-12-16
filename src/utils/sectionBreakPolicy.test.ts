@@ -451,4 +451,191 @@ test('getPrintSheetConfig outputs zero-margin @page rules matching A4 and Letter
   assert.equal(letter.cssPageRule, '@page { size: letter portrait; margin: 0; }');
 });
 
+test('findManualPrefixPunctuationSpan, getManualSectionPrefixLength, and unnumbered Paged Preview work cleanly', async () => {
+  const {
+    findManualPrefixPunctuationSpan,
+    getManualSectionPrefixLength,
+  } = await import('./sectionBreakPolicy');
+
+  assert.deepEqual(findManualPrefixPunctuationSpan('1. Introdução'), { start: 1, end: 2 });
+  assert.deepEqual(findManualPrefixPunctuationSpan('1.1. Subsecção'), { start: 3, end: 4 });
+  assert.equal(findManualPrefixPunctuationSpan('1.1 Subsecção'), null);
+  assert.equal(findManualPrefixPunctuationSpan('Introdução'), null);
+
+  assert.equal(getManualSectionPrefixLength('1. Introdução'), 3);
+  assert.equal(getManualSectionPrefixLength('2.1. Método'), 5);
+  assert.equal(getManualSectionPrefixLength('Capítulo I'), 0);
+
+  const unnumberedBlocks = buildPagedBlocks({
+    bodyHtml: INITIAL_SAMPLE_HTML,
+    bibliographyEntriesHtml: [],
+    referencesHeading: 'Referências',
+    contentWidthPx: 560,
+    profile: abntProfile,
+    omitDocumentTitle: true,
+    shouldAutoNumberSections: false,
+  });
+  const intro = unnumberedBlocks.find((b) => /Introdução/.test(b.html));
+  assert.ok(intro);
+  assert.doesNotMatch(intro.html, /paged-sec-num/);
+  assert.doesNotMatch(intro.html, />1\.\s*Introdução/);
+  assert.match(intro.html, />Introdução</);
+});
+
+test('built-in academic presets and fallback normalization disable automatic heading bottom borders', async () => {
+  const { DEFAULT_ACADEMIC_STYLE_PRESETS } = await import('../data/academicCatalog');
+  const { normalizeAcademicStylePreset, applyAcademicStyleToProfile } = await import('./projectStorage');
+
+  const classic = DEFAULT_ACADEMIC_STYLE_PRESETS.find((s) => s.id === 'acad-style-classic-12');
+  const europeia = DEFAULT_ACADEMIC_STYLE_PRESETS.find((s) => s.id === 'acad-style-tese-europeia');
+  assert.equal(classic?.h1BorderBottom, false);
+  assert.equal(europeia?.h1BorderBottom, false);
+
+  const normalized = normalizeAcademicStylePreset({
+    id: 'custom-no-border',
+    name: 'Sem linha',
+    isBuiltIn: false,
+    fontFamily: 'Times New Roman',
+    lineSpacing: 1.5,
+    bodyPt: 12,
+    h1Pt: 14,
+    h2Pt: 13,
+    h3Pt: 12,
+    h4Pt: 12,
+    coverTitlePt: 16,
+    longQuotePt: 10,
+    footnotePt: 10,
+    h1Bold: true,
+  });
+  assert.equal(normalized.h1BorderBottom, false);
+  const applied = applyAcademicStyleToProfile(abntProfile, normalized);
+  assert.equal(applied.headings.h1BorderBottom, false);
+});
+
+test('Ponto 4 DOCX & Paged Preview: Folha de Rosto vs CIP, continuous ABNT numbering, PAGEREF lists, and reference deduplication', async () => {
+  const { buildPreTextualBlocks } = await import('./pagedPreview');
+
+  const meta = {
+    ...DEFAULT_ACADEMIC_META(),
+    institution: 'Universidade do Porto',
+    course: 'Mestrado em Engenharia',
+    advisor: 'Prof. Doutor Silva',
+    city: 'Porto',
+    year: '2026',
+    abstractPt: 'Resumo do estudo académico.',
+    keywords: ['Ciência', 'Método'],
+  };
+
+  const docHtml = [
+    '<h1>Título do Trabalho</h1>',
+    '<h2>1. Introdução</h2>',
+    '<p>Segundo <span data-type="citation" data-cite-key="creswell2018">(Creswell &amp; Creswell, 2018)</span> e <span data-type="citation" data-cite-key="gil2008">(Gil, 2008)</span>.</p>',
+    '<div data-type="chart-figure" data-figure-id="fig-1" data-caption="Distribuição da amostra" data-source="Elaboração própria"></div>',
+    '<table data-table-id="tbl-1" data-caption="Indicadores por grupo"><tr><th>Grupo</th><th>Valor</th></tr><tr><td>A</td><td>10</td></tr></table>',
+    '<h2>Referências</h2>',
+    '<p>CRESWELL, John W.; CRESWELL, J. David. Research Design: Qualitative, Quantitative, and Mixed Methods Approaches. 5. ed. Thousand Oaks: SAGE, 2018.</p>',
+  ].join('');
+
+  // 1) NP ISO 690:2024 emits Folha de Rosto without CIP in both Paged Preview & DOCX
+  const indices = extractDocumentIndices(docHtml);
+  const npPreBlocks = buildPreTextualBlocks({
+    profile: npIsoProfile,
+    academicMeta: meta,
+    indices,
+    pageMaps: { tocPageMap: {}, figurePageMap: {}, tablePageMap: {}, sourceBlockToBodyPageIdx: {} },
+    labels: {
+      abstract: 'Resumo',
+      keywords: 'Palavras-chave',
+      toc: 'Sumário',
+      listOfFigures: 'Lista de Figuras',
+      listOfTables: 'Lista de Tabelas',
+      references: 'Referências',
+      figurePrefix: 'Figura',
+      tablePrefix: 'Tabela',
+    },
+    contentWidthPx: 560,
+    docTitle: 'Título do Trabalho',
+    docAuthor: 'Ana Ferreira',
+  });
+  const npTitleSheet = npPreBlocks.find((b) => b.id === 'pre-title-sheet');
+  assert.ok(npTitleSheet, 'NP ISO 690 deve gerar Folha de Rosto na Vista Paginada');
+  assert.doesNotMatch(npTitleSheet.html, /FICHA CATALOGRÁFICA/);
+
+  const npDocxBytes = await exportDocxViaAst({
+    title: 'Título do Trabalho',
+    author: 'Ana Ferreira',
+    docHtml,
+    markdownDocument: '',
+    profile: npIsoProfile,
+    meta,
+    modeId: 'dissertacao',
+    citationStyle: 'np-iso-690-2024',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+  const npZip = await JSZip.loadAsync(npDocxBytes);
+  const npXml = (await npZip.file('word/document.xml')?.async('string')) || '';
+  assert.match(npXml, /Trabalho académico apresentado à Universidade do Porto/);
+  assert.doesNotMatch(npXml, /FICHA CATALOGRÁFICA/);
+
+  // 2) ABNT 2024: Folha de Rosto + CIP, continuous body pgNumType (no fixed w:start), PAGEREF bookmarks, and deduplicated refs
+  const abntDocxBytes = await exportDocxViaAst({
+    title: 'Título do Trabalho',
+    author: 'Ana Ferreira',
+    docHtml,
+    markdownDocument: '',
+    profile: abntProfile,
+    meta,
+    modeId: 'dissertacao',
+    citationStyle: 'abnt-2023',
+    citations: INITIAL_SAMPLE_CITATIONS,
+  });
+  const abntZip = await JSZip.loadAsync(abntDocxBytes);
+  const abntXml = (await abntZip.file('word/document.xml')?.async('string')) || '';
+  const abntSettings = (await abntZip.file('word/settings.xml')?.async('string')) || '';
+
+  assert.match(abntXml, /FICHA CATALOGRÁFICA \(CIP\)/);
+  assert.match(abntSettings, /<w:updateFields\b/);
+
+  // Body sectPr (last <w:sectPr>) uses continuous decimal numbering without hardcoded w:start
+  const sectMatches = Array.from(abntXml.matchAll(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g)).map((m) => m[0]);
+  const bodySectPr = sectMatches[sectMatches.length - 1] || '';
+  assert.match(bodySectPr, /<w:pgNumType\b[^>]*w:fmt="decimal"/);
+  assert.doesNotMatch(bodySectPr, /w:start="/);
+
+  // Lists of Figures & Tables have dotted right tabs, PAGEREF fields, and matching bookmarks
+  assert.match(abntXml, /<w:tab w:val="right"[^>]*w:leader="dot"/);
+  assert.match(abntXml, /PAGEREF fig_1/);
+  assert.match(abntXml, /PAGEREF tbl_1/);
+  assert.match(abntXml, /<w:bookmarkStart[^>]*w:name="fig_1"/);
+  assert.match(abntXml, /<w:bookmarkStart[^>]*w:name="tbl_1"/);
+
+  // Manual Creswell entry is NOT duplicated; missing cited Gil entry IS appended once
+  const creswellCount = (abntXml.match(/Research Design/gi) || []).length;
+  assert.equal(creswellCount, 1, 'Referência manual já escrita não deve ser duplicada no DOCX');
+  assert.match(abntXml, /GIL/i, 'Referência citada em falta deve ser acrescentada');
+
+  // 3) APA 7 (numberedSections: false) strips manual "1. " prefixes from body headings
+  const apaDocxBytes = await exportDocxViaAst({
+    title: 'Estudo APA',
+    author: 'Ana Ferreira',
+    docHtml: '<h1>1. Introdução</h1><p>Texto.</p><h2>1.1 Método</h2><p>Mais texto.</p>',
+    markdownDocument: '',
+    profile: apaProfile,
+    meta,
+    modeId: 'artigo-cientifico',
+    citationStyle: 'apa-7',
+    citations: [],
+  });
+  const apaZip = await JSZip.loadAsync(apaDocxBytes);
+  const apaXml = (await apaZip.file('word/document.xml')?.async('string')) || '';
+  const apaHeadings = extractHeadingParagraphsWithBreakFlags(apaXml);
+  assert.deepEqual(
+    apaHeadings.map((h) => h.text),
+    ['Introdução', 'Método']
+  );
+  assert.doesNotMatch(apaXml, /<w:pBdr>/);
+});
+
+
+
 

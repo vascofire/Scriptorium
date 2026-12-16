@@ -249,7 +249,7 @@ body,
   text-indent: 0;
 }
 
-.editor-page.academic-styled.acad-dropcap h1 + p::first-letter {
+.editor-page.academic-styled.acad-dropcap :is(h1, [data-eff-level="1"]):not([data-doc-title="true"]) + p::first-letter {
   float: left;
   font-size: 3.1em;
   line-height: 0.85;
@@ -269,8 +269,20 @@ body,
   letter-spacing: var(--acad-heading-letter-spacing, 0em);
 }
 
-.editor-page.academic-styled h1,
-.editor-page.academic-styled.split-view h1 {
+.editor-page.academic-styled h1[data-doc-title="true"],
+.editor-page.academic-styled.split-view h1[data-doc-title="true"] {
+  font-size: calc(var(--acad-h1-pt, 14pt) * 1.15);
+  font-weight: 700;
+  text-transform: none;
+  text-align: center;
+  margin-top: 0;
+  margin-bottom: var(--acad-h1-after-pt, 8pt);
+  padding-bottom: 0.35em;
+  border-bottom: 1px dashed var(--border-hairline);
+}
+
+.editor-page.academic-styled :is(h1, [data-eff-level="1"]):not([data-doc-title="true"]),
+.editor-page.academic-styled.split-view :is(h1, [data-eff-level="1"]):not([data-doc-title="true"]) {
   font-size: var(--acad-h1-pt, 14pt);
   font-weight: var(--acad-h1-weight, 700);
   text-transform: var(--acad-h1-transform, none);
@@ -280,24 +292,32 @@ body,
   border-bottom: var(--acad-h1-border, none);
 }
 
-.editor-page.academic-styled h2,
-.editor-page.academic-styled.split-view h2 {
+.editor-page.academic-styled :is(h1, [data-eff-level="1"])[data-unnumbered="true"]:not([data-doc-title="true"]),
+.editor-page.academic-styled.split-view :is(h1, [data-eff-level="1"])[data-unnumbered="true"]:not([data-doc-title="true"]) {
+  text-align: var(--acad-unnumbered-h1-align, var(--acad-h1-align, left));
+}
+
+.editor-page.academic-styled :is(h2:not([data-eff-level]), [data-eff-level="2"]),
+.editor-page.academic-styled.split-view :is(h2:not([data-eff-level]), [data-eff-level="2"]) {
   font-size: var(--acad-h2-pt, 13pt);
   font-weight: 700;
+  text-transform: none;
+  text-align: left;
   margin-top: var(--acad-h2-before-pt, 10pt);
   margin-bottom: var(--acad-h2-after-pt, 4pt);
+  border-bottom: none;
 }
 
-.editor-page.academic-styled h3 {
+.editor-page.academic-styled :is(h3:not([data-eff-level]), [data-eff-level="3"]) {
   font-size: var(--acad-h3-pt, 12pt);
   font-weight: 700;
+  text-transform: none;
 }
 
-.editor-page.academic-styled h4,
-.editor-page.academic-styled h5,
-.editor-page.academic-styled h6 {
+.editor-page.academic-styled :is(h4:not([data-eff-level]), h5:not([data-eff-level]), h6:not([data-eff-level]), [data-eff-level="4"], [data-eff-level="5"], [data-eff-level="6"]) {
   font-size: var(--acad-h4-pt, 12pt);
   font-weight: 600;
+  text-transform: none;
 }
 
 .editor-page.academic-styled blockquote {
@@ -548,20 +568,35 @@ body,
   user-select: none;
   pointer-events: none;
 }
+.editor-page.academic-styled .pm-sec-num {
+  color: inherit;
+  font-weight: inherit;
+}
+.pm-abnt-dot-hidden {
+  display: inline-block;
+  width: 0;
+  overflow: hidden;
+  font-size: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 
-/* Focus mode: dim non-active blocks while keeping active section sharp */
+/* Focus mode: dim non-active blocks while keeping active block (and owning heading) crisp */
 .editor-page.focus-mode > *.focus-dimmed,
 .editor-page.focus-mode .ProseMirror > *.focus-dimmed {
-  opacity: 0.24;
-  filter: blur(0.4px);
-  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0.28;
+  transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.editor-page.focus-mode > *.focus-dimmed:hover,
+.editor-page.focus-mode .ProseMirror > *.focus-dimmed:hover {
+  opacity: 0.58;
 }
 
 .editor-page.focus-mode > *.focus-active,
 .editor-page.focus-mode .ProseMirror > *.focus-active {
   opacity: 1;
-  filter: none;
-  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Section Isolation Mode: hide all blocks outside the chosen outline section */
@@ -816,6 +851,12 @@ sup[data-type="footnote"] {
 }
 .prose-paged h1[data-unnumbered="true"] {
   text-align: var(--acad-unnumbered-h1-align, var(--acad-h1-align, left));
+}
+.prose-paged h1[data-doc-title="true"] {
+  text-transform: none;
+  border-bottom: none;
+  text-align: center;
+  font-weight: 700;
 }
 .prose-paged h2 {
   font-size: var(--acad-h2-pt, 1.1em);

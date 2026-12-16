@@ -43,6 +43,7 @@ import {
 import { detectNextCaseTarget, transformTextForCaseTarget } from '../utils/editorZoom';
 import {
   changeHeadingLevelDOM,
+  computeFocusActiveBlockIndices,
   computeIndentPx,
   getHeadingLevel,
   insertNodeFromPlanDOM,
@@ -50,7 +51,12 @@ import {
   moveSectionDOM,
   removeNodeFromDOM,
 } from '../utils/outline';
-import { computeEditorHeadingNumbering } from '../utils/sectionBreakPolicy';
+import {
+  analyzeDocumentSectionStructure,
+  computeEditorHeadingNumbering,
+  findManualPrefixPunctuationSpan,
+  getManualSectionPrefixLength,
+} from '../utils/sectionBreakPolicy';
 import {
   parseHtmlToPmDoc,
   scriptoriumSchema,
@@ -268,6 +274,7 @@ export interface ProseMirrorController {
     text: string,
     primaryHeadingLevel?: 1 | 2
   ) => boolean;
+  normalizeHeadingNumbering: () => number;
 }
 
 interface ProseMirrorEditorProps {
@@ -302,6 +309,39 @@ const decoPluginKey = new PluginKey<{
   isAbntNumbering: boolean;
 }>('scriptorium-deco');
 
+function resolveHeadingTextRangeInPm(
+  node: Parameters<EditorState['doc']['forEach']>[0] extends (n: infer N, ...args: any[]) => any ? N : any,
+  contentStartPos: number,
+  startOffset: number,
+  endOffset: number
+): { from: number; to: number } | null {
+  let textPos = 0;
+  let pmFrom: number | null = null;
+  let pmTo: number | null = null;
+  node.descendants((child: any, childOffset: number) => {
+    if (pmTo !== null) return false;
+    if (child.isText && child.text) {
+      const childStart = textPos;
+      const childEnd = textPos + child.text.length;
+      if (pmFrom === null && startOffset >= childStart && startOffset < childEnd) {
+        pmFrom = contentStartPos + childOffset + (startOffset - childStart);
+      }
+      if (pmFrom !== null && endOffset <= childEnd) {
+        pmTo = contentStartPos + childOffset + (endOffset - childStart);
+        return false;
+      }
+      textPos = childEnd;
+    } else if (child.isAtom) {
+      textPos += child.textContent.length;
+    }
+    return true;
+  });
+  if (pmFrom !== null && pmTo !== null && pmTo > pmFrom) {
+    return { from: pmFrom, to: pmTo };
+  }
+  return null;
+}
+
 function buildEditorDecorations(
   state: EditorState,
   focusMode: boolean,
@@ -312,14 +352,14 @@ function buildEditorDecorations(
 ): DecorationSet {
   const decos: Decoration[] = [];
   let currentLevel = 1;
-  const topBlocks: { pos: number; size: number; isHeading: boolean; level: number }[] = [];
+  const topBlocks: { pos: number; size: number; isHeading: boolean; level: number; node: any }[] = [];
   const blockDescriptors: { tagName: string; text: string; isPageBreak: boolean }[] = [];
 
   state.doc.forEach((node, offset) => {
     const isH = node.type.name === 'heading';
     const lvl = isH ? Number(node.attrs.level || 1) : currentLevel;
     if (isH) currentLevel = lvl;
-    topBlocks.push({ pos: offset, size: node.nodeSize, isHeading: isH, level: lvl });
+    topBlocks.push({ pos: offset, size: node.nodeSize, isHeading: isH, level: lvl, node });
     blockDescriptors.push({
       tagName: isH ? `H${lvl}` : node.type.name.toUpperCase(),
       text: node.textContent.trim(),
@@ -377,6 +417,28 @@ function buildEditorDecorations(
           { side: -1, key: `secnum-${idx}-${entry.visualPrefix}` }
         )
       );
+    } else if (
+      numberedSections &&
+      isAbntNumbering &&
+      !entry.isUnnumbered &&
+      entry.hasManualPrefix
+    ) {
+      const punctSpan = findManualPrefixPunctuationSpan(blk.node.textContent);
+      if (punctSpan) {
+        const pmRange = resolveHeadingTextRangeInPm(
+          blk.node,
+          blk.pos + 1,
+          punctSpan.start,
+          punctSpan.end
+        );
+        if (pmRange) {
+          decos.push(
+            Decoration.inline(pmRange.from, pmRange.to, {
+              class: 'pm-abnt-dot-hidden',
+            })
+          );
+        }
+      }
     }
   });
 
@@ -394,30 +456,22 @@ function buildEditorDecorations(
 
   if (focusMode && topBlocks.length > 0) {
     const selPos = state.selection.from;
-    let activeIdx = topBlocks.findIndex((b) => selPos >= b.pos && selPos <= b.pos + b.size);
-    if (activeIdx < 0) activeIdx = isolatedRange ? isolatedRange.start : 0;
-
-    let sectionStart = activeIdx;
-    if (!topBlocks[activeIdx].isHeading) {
-      for (let i = activeIdx; i >= 0; i--) {
-        if (topBlocks[i].isHeading) {
-          sectionStart = i;
-          break;
-        }
-      }
+    let activeIdx = topBlocks.findIndex((b) => selPos >= b.pos && selPos < b.pos + b.size);
+    if (activeIdx < 0 && selPos >= topBlocks[topBlocks.length - 1].pos) {
+      activeIdx = topBlocks.length - 1;
+    }
+    if (
+      activeIdx < 0 ||
+      (isolatedRange && (activeIdx < isolatedRange.start || activeIdx >= isolatedRange.end))
+    ) {
+      activeIdx = isolatedRange ? isolatedRange.start : 0;
     }
 
-    const activeIndices = new Set<number>();
-    if (topBlocks[sectionStart]?.isHeading) {
-      const targetLevel = topBlocks[sectionStart].level;
-      activeIndices.add(sectionStart);
-      for (let i = sectionStart + 1; i < topBlocks.length; i++) {
-        if (topBlocks[i].isHeading && topBlocks[i].level <= targetLevel) break;
-        activeIndices.add(i);
-      }
-    } else {
-      activeIndices.add(activeIdx);
-    }
+    const activeIndices = computeFocusActiveBlockIndices(
+      topBlocks.map((b) => ({ tagName: b.isHeading ? `H${b.level}` : 'P' })),
+      activeIdx,
+      isolatedRange
+    );
 
     topBlocks.forEach((b, idx) => {
       if (isolatedRange && (idx < isolatedRange.start || idx >= isolatedRange.end)) {
@@ -2379,12 +2433,17 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         });
         if (targetPos >= 0) {
           const sel = TextSelection.near(view.state.doc.resolve(targetPos));
-          view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+          view.dispatch(view.state.tr.setSelection(sel));
           view.focus();
         }
         const child = view.dom.children[index] as HTMLElement | undefined;
         if (child) {
-          child.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const scrollParent = view.dom.closest('.overflow-y-auto') as HTMLElement | null;
+          if (scrollParent) {
+            scrollParent.scrollTo({ top: 0, behavior: 'smooth' });
+          } else {
+            child.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
           child.classList.add('outline-flash');
           window.setTimeout(() => child.classList.remove('outline-flash'), 900);
         }
@@ -2399,6 +2458,41 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         applyDomMutatedDoc((c) => removeNodeFromDOM(c, index, includeChildren)),
       insertOutlineItem: (selectedIndex, kind, text, primaryHeadingLevel = 1) =>
         applyDomMutatedDoc((c) => !!insertNodeFromPlanDOM(c, selectedIndex, kind, text, primaryHeadingLevel)),
+      normalizeHeadingNumbering: () => {
+        const view = viewRef.current;
+        if (!view) return 0;
+        const blocks: { pos: number; node: any }[] = [];
+        const descriptors: { tagName: string; text: string; isPageBreak: boolean }[] = [];
+        view.state.doc.forEach((node, offset) => {
+          const isH = node.type.name === 'heading';
+          const lvl = isH ? Number(node.attrs.level || 1) : 1;
+          blocks.push({ pos: offset, node });
+          descriptors.push({
+            tagName: isH ? `H${lvl}` : node.type.name.toUpperCase(),
+            text: node.textContent.trim(),
+            isPageBreak: node.type.name === 'page_break',
+          });
+        });
+        const plan = analyzeDocumentSectionStructure(descriptors);
+        const deletions: { from: number; to: number }[] = [];
+        blocks.forEach((blk, idx) => {
+          if (blk.node.type.name !== 'heading') return;
+          if (idx === plan.documentTitleBlockIndex) return;
+          const prefixLen = getManualSectionPrefixLength(blk.node.textContent);
+          if (prefixLen <= 0) return;
+          const pmRange = resolveHeadingTextRangeInPm(blk.node, blk.pos + 1, 0, prefixLen);
+          if (pmRange) {
+            deletions.push(pmRange);
+          }
+        });
+        if (deletions.length === 0) return 0;
+        let tr = view.state.tr;
+        for (let i = deletions.length - 1; i >= 0; i -= 1) {
+          tr = tr.delete(deletions[i].from, deletions[i].to);
+        }
+        view.dispatch(tr);
+        return deletions.length;
+      },
     }));
 
     const matchingCitations = mentionState

@@ -42,6 +42,20 @@ export function hasLeadingSectionNumber(text: string): boolean {
   return LEADING_NUMBER_RX.test(text || '');
 }
 
+export function findManualPrefixPunctuationSpan(
+  text: string
+): { start: number; end: number } | null {
+  const m = /^(\s*\d+(?:\.\d+)*)([.)])(?=\s)/.exec(text || '');
+  if (!m) return null;
+  const start = m[1].length;
+  return { start, end: start + 1 };
+}
+
+export function getManualSectionPrefixLength(text: string): number {
+  const m = LEADING_NUMBER_RX.exec(text || '');
+  return m ? m[0].length : 0;
+}
+
 export function isReferencesHeadingText(text: string): boolean {
   const stripped = stripLeadingSectionNumber(text);
   return REFERENCES_HEADING_RX.test(stripped);
@@ -50,6 +64,60 @@ export function isReferencesHeadingText(text: string): boolean {
 export function isUnnumberedAcademicHeading(text: string): boolean {
   const stripped = stripLeadingSectionNumber(text);
   return UNNUMBERED_HEADING_RX.test(stripped);
+}
+
+export function isPlaceholderReferenceBodyText(text: string): boolean {
+  return PLACEHOLDER_REF_BODY_RX.test((text || '').trim());
+}
+
+export function normalizeReferenceFingerprint(text: string): string {
+  return (text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export function isBibliographyEntryDuplicatedInManualRefs(
+  formattedEntry: string,
+  refMeta: {
+    authors?: Array<{ family?: string; literal?: string }>;
+    issuedYear?: string;
+    title?: string;
+  },
+  manualRefParagraphs: string[]
+): boolean {
+  if (manualRefParagraphs.length === 0) return false;
+  const normFormatted = normalizeReferenceFingerprint(formattedEntry);
+  if (!normFormatted) return false;
+
+  const firstAuthor = normalizeReferenceFingerprint(
+    refMeta.authors?.[0]?.family || refMeta.authors?.[0]?.literal || ''
+  );
+  const year = (refMeta.issuedYear || '').trim();
+  const titleWords = normalizeReferenceFingerprint(refMeta.title || '')
+    .split(' ')
+    .filter((w) => w.length >= 4)
+    .slice(0, 4);
+
+  return manualRefParagraphs.some((rawManual) => {
+    const normManual = normalizeReferenceFingerprint(rawManual);
+    if (!normManual) return false;
+    if (normManual === normFormatted) return true;
+    if (
+      normManual.length >= 24 &&
+      (normManual.includes(normFormatted) || normFormatted.includes(normManual))
+    ) {
+      return true;
+    }
+    if (firstAuthor && year && normManual.includes(firstAuthor) && normManual.includes(year)) {
+      if (titleWords.length === 0) return true;
+      const matchedWords = titleWords.filter((w) => normManual.includes(w));
+      if (matchedWords.length >= Math.min(2, titleWords.length)) return true;
+    }
+    return false;
+  });
 }
 
 export function resolveEffectiveHeadingLevel(

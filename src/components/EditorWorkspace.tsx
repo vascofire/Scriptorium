@@ -312,8 +312,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         referencesHeading: pagedLabels.references,
         contentWidthPx: paperDims.contentWidthPx,
         profile: activeProfile,
-        shouldAutoNumberSections:
-          numberedSections || (isAcademicMode && activeProfile.headings.numberedSections),
+        shouldAutoNumberSections: numberedSections,
         omitDocumentTitle: isAcademicMode ? undefined : false,
       }),
     [
@@ -703,44 +702,48 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             view === 'split' ? 'h-1/2 md:h-auto' : ''
           } ${view === 'preview' ? 'hidden' : ''}`}
         >
-          {/* Compact Section Isolation Strip (discreet single-line indicator above editor scroll area) */}
+          {/* Discreet, paper-aligned section isolation bar above the scroll area (never overlaps paper text) */}
           {isolatedSectionTitle && onExitIsolation && (
-            <div
-              data-testid="section-isolation-banner"
-              title={pick(
-                'Apenas esta secção está visível no editor. O documento completo, a estrutura à esquerda e a exportação permanecem intactos.',
-                'Only this section is shown in the editor. The full document, left outline, and exports remain intact.'
-              )}
-              className="shrink-0 px-4 sm:px-6 py-1 border-b border-l-[3px] flex items-center justify-between gap-3 text-xs print:hidden"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--accent-soft) 72%, var(--bg-surface))',
-                borderBottomColor: 'color-mix(in srgb, var(--accent-ink) 26%, var(--border-hairline))',
-                borderLeftColor: 'var(--accent-ink)',
-              }}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--accent-ink)]" aria-hidden="true" />
-                <span className="text-[11px] font-semibold text-[var(--accent-ink)] shrink-0">
-                  {pick('Secção isolada', 'Isolated section')}
-                </span>
-                <span aria-hidden="true" className="text-[var(--text-subtle)] shrink-0">
-                  ·
-                </span>
-                <span className="font-medium text-[var(--text-ink)] truncate">
-                  {isolatedSectionTitle}
-                </span>
-              </div>
-              <button
-                type="button"
-                data-testid="exit-section-isolation-btn"
-                onClick={onExitIsolation}
-                aria-label={pick('Mostrar documento completo', 'Show full document')}
-                title={pick('Mostrar documento completo', 'Show full document')}
-                className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer shrink-0 inline-flex items-center gap-1 border border-[var(--accent-ink)]/35 bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-ink)] hover:text-white transition-colors"
+            <div className={`shrink-0 pt-2.5 pb-0.5 print:hidden ${view === 'split' ? 'px-3 sm:px-5' : 'px-4 sm:px-8'}`}>
+              <div
+                data-testid="section-isolation-banner"
+                title={pick(
+                  'Apenas esta secção está visível no editor. O documento completo, a estrutura à esquerda e a exportação permanecem intactos.',
+                  'Only this section is shown in the editor. The full document, left outline, and exports remain intact.'
+                )}
+                className="max-w-[794px] mx-auto px-3 py-1 rounded-md border flex items-center justify-between gap-3 text-xs"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--bg-surface) 88%, var(--accent-soft))',
+                  borderColor: 'color-mix(in srgb, var(--accent-ink) 30%, var(--border-hairline))',
+                }}
               >
-                <X className="w-3 h-3" aria-hidden="true" />
-                <span>{pick('Mostrar tudo', 'Show all')}</span>
-              </button>
+                <div className="flex items-center gap-2 min-w-0">
+                  <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--accent-ink)]" aria-hidden="true" />
+                  <span className="text-[11px] font-medium text-[var(--accent-ink)] shrink-0">
+                    {pick('Secção isolada', 'Isolated section')}
+                  </span>
+                  <span aria-hidden="true" className="text-[var(--text-subtle)] shrink-0">
+                    ·
+                  </span>
+                  <span className="font-medium text-[var(--text-ink)] truncate">
+                    {isolatedSectionTitle}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="exit-section-isolation-btn"
+                  onClick={onExitIsolation}
+                  aria-label={pick('Mostrar documento completo', 'Show full document')}
+                  title={pick('Mostrar documento completo (Esc)', 'Show full document (Esc)')}
+                  className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer shrink-0 inline-flex items-center gap-1 text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] transition-colors"
+                >
+                  <X className="w-3 h-3" aria-hidden="true" />
+                  <span>{pick('Mostrar tudo', 'Show all')}</span>
+                  <kbd className="hidden sm:inline text-[10px] font-mono text-[var(--text-subtle)] ml-0.5">
+                    Esc
+                  </kbd>
+                </button>
+              </div>
             </div>
           )}
 
@@ -827,8 +830,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 isolatedRange={isolatedRange}
                 numberedSections={numberedSections}
                 isAbntNumbering={
-                  activeProfile.standardFamily === 'abnt2024' ||
-                  activeProfile.standardFamily === 'abnt2011'
+                  isAcademicMode &&
+                  (activeProfile.standardFamily === 'abnt2024' ||
+                    activeProfile.standardFamily === 'abnt2011')
                 }
                 spellcheckEnabled={editorSettings.spellcheckEnabled}
                 inlineIssueHighlights={editorSettings.inlineIssueHighlights}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeFocusActiveBlockIndices,
   computeHierarchicalInsertPlan,
   computeIndentPx,
   countWordsInBlockRange,
@@ -377,6 +378,49 @@ test('resolveDocumentOutlinePresentation folds title into document name for non-
   );
 });
 
+test('computeFocusActiveBlockIndices dims chapters on H1 title and isolates active paragraph + owning heading', () => {
+  const blocks = [
+    { tagName: 'H1' }, // 0: Document title (Pattern 2)
+    { tagName: 'H2' }, // 1: 1. Introdução
+    { tagName: 'P' },  // 2: First paragraph
+    { tagName: 'P' },  // 3: Second paragraph
+    { tagName: 'H3' }, // 4: 1.1 Objetivos
+    { tagName: 'P' },  // 5: Subsection paragraph
+    { tagName: 'H2' }, // 6: 2. Metodologia
+    { tagName: 'P' },  // 7: Methodology paragraph
+  ];
 
+  // Cursor on Pattern 2 H1 title -> only index 0 stays active, all chapters/paragraphs dim
+  assert.deepEqual(
+    Array.from(computeFocusActiveBlockIndices(blocks, 0)).sort((a, b) => a - b),
+    [0]
+  );
 
+  // Cursor on H2 heading -> only that heading stays active
+  assert.deepEqual(
+    Array.from(computeFocusActiveBlockIndices(blocks, 1)).sort((a, b) => a - b),
+    [1]
+  );
 
+  // Cursor on second paragraph (3) -> active paragraph + owning H2 (1); sibling paragraph (2) and other sections dim
+  assert.deepEqual(
+    Array.from(computeFocusActiveBlockIndices(blocks, 3)).sort((a, b) => a - b),
+    [1, 3]
+  );
+
+  // Cursor on subsection paragraph (5) -> active paragraph + nearest owning H3 (4)
+  assert.deepEqual(
+    Array.from(computeFocusActiveBlockIndices(blocks, 5)).sort((a, b) => a - b),
+    [4, 5]
+  );
+
+  // Focus Mode + Section Isolation bounds [1, 6): cursor on paragraph 2 focuses [1, 2] while clamping out-of-range fallback to bounds.start
+  assert.deepEqual(
+    Array.from(computeFocusActiveBlockIndices(blocks, 2, { start: 1, end: 6 })).sort((a, b) => a - b),
+    [1, 2]
+  );
+  assert.deepEqual(
+    Array.from(computeFocusActiveBlockIndices(blocks, 7, { start: 1, end: 6 })).sort((a, b) => a - b),
+    [1]
+  );
+});

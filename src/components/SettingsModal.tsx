@@ -1080,6 +1080,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             ...p,
                             profileId: nextId,
                             citationStyle: prof ? prof.defaultCitationStyle : p.citationStyle,
+                            numberedSections: prof
+                              ? prof.headings.numberedSections
+                              : p.numberedSections,
                           }));
                         }}
                         className={selectCls}
