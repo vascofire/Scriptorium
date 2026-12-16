@@ -104,19 +104,17 @@ export async function seedInitialLibraryIfEmpty(): Promise<StoredFileEntry[]> {
   const sample2Content = buildFullMarkdownDocument(
     sample2Meta,
     [
-      '# A mecanização no campo e o emprego rural',
-      '',
       'Muito se debate a modernização da agricultura pelo aumento contínuo dos processos de mecanização. Diversos fatores económicos e sociais merecem análise ponderada nessa discussão.',
       '',
-      '## Aspetos favoráveis',
+      '# Aspetos favoráveis',
       '',
       'Os defensores dessa transformação argumentam que a utilização de equipamentos modernos eleva significativamente a produtividade das lavouras, reduz perdas operacionais e amplia a capacidade de exportação em larga escala.',
       '',
-      '## Aspetos contrários',
+      '# Aspetos contrários',
       '',
       'Por outro lado, críticos da automação acelerada apontam que a substituição do trabalho humano pela máquina agrava o desemprego no meio rural, impulsionando o êxodo para periferias urbanas sem infraestrutura.',
       '',
-      '## Considerações finais',
+      '# Considerações finais',
       '',
       'Por todos esses aspetos, entendemos que o avanço tecnológico na agricultura é inevitável, desde que acompanhado por políticas de qualificação profissional e fixação digna do trabalhador no campo.',
     ].join('\n')
@@ -133,17 +131,15 @@ export async function seedInitialLibraryIfEmpty(): Promise<StoredFileEntry[]> {
   const sample3Content = buildFullMarkdownDocument(
     sample3Meta,
     [
-      '# Arquitetura da informação em editoras digitais',
-      '',
       'Projetar publicações digitais exige equilibrar conforto de leitura, hierarquia clara de títulos e separação rigorosa entre conteúdo e apresentação.',
       '',
-      '## Princípios de composição',
+      '# Princípios de composição',
       '',
       '- Limite a medida da coluna de leitura entre 65 e 75 caracteres por linha.',
       '- Separe secções com espaço em branco generoso e divisores sutis.',
       '- Mantenha metadados em texto limpo, evitando excesso de rótulos visuais.',
       '',
-      '## Fluxo em Markdown',
+      '# Fluxo em Markdown',
       '',
       'Adotar Markdown com cabeçalho YAML garante longevidade ao acervo textual e independência de formatos proprietários.',
     ].join('\n')

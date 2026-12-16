@@ -67,18 +67,17 @@ export const DEFAULT_META = (): DocumentMeta => {
   };
 };
 
-export const INITIAL_SAMPLE_HTML = `<h1>Mobilidade e coesão nas metrópoles</h1>
-<h2>1. Introdução</h2>
+export const INITIAL_SAMPLE_HTML = `<h1>Introdução</h1>
 <p>É evidente que as grandes metrópoles oferecem oportunidades profissionais ímpares, porém enfrentam entraves na mobilidade e na coesão territorial, pois os deslocamentos tornaram-se lentos, a desigualdade socioespacial acentua o contraste entre o centro e a periferia e, além do mais, o ritmo acelerado dificulta vínculos humanos duradouros <span data-type="citation" data-cite-key="ascher2010" data-mode="parenthetical" data-locator="">(Ascher, 2010)</span>.</p>
-<h2>2. Enquadramento Teórico</h2>
+<h1>Enquadramento Teórico</h1>
 <p>Em primeiro lugar, constatamos que o congestionamento contínuo das vias públicas compromete a qualidade da vida urbana. Segundo <span data-type="citation" data-cite-key="gehl2013" data-mode="narrative" data-locator="p. 21">Gehl (2013, p. 21)</span>, "a cidade viva exige prioridade efetiva para os deslocamentos ativos e para os espaços públicos de encontro", reforçando a necessidade de planeamento centrado nas pessoas.</p>
-<h2>3. Metodologia</h2>
+<h1>Metodologia</h1>
 <p>Além disso, esta monografia adota uma revisão bibliográfica comparativa sobre infraestruturas de transporte coletivo e equipamentos urbanos em áreas centrais e periféricas, analisando indicadores de acessibilidade e segregação territorial descritos na literatura contemporânea <span data-type="citation" data-cite-key="harvey2014" data-mode="parenthetical" data-locator="">(Harvey et al., 2022)</span>.</p>
-<h2>4. Apresentação e Discussão dos Resultados</h2>
+<h1>Apresentação e Discussão dos Resultados</h1>
 <p>Outro fator relevante reside no nítido contraste entre regiões centrais equipadas e bairros periféricos com carência de saneamento, transporte e convívio comunitário <span data-type="citation" data-cite-key="harvey2014" data-mode="parenthetical" data-locator="p. 54">(Harvey et al., 2022, p. 54)</span>. Essa assimetria demonstra que o crescimento desordenado das cidades agrava o isolamento social mesmo em meio às multidões.</p>
-<h2>5. Conclusão</h2>
+<h1>Conclusão</h1>
 <p>Em virtude dos fatos mencionados, verificamos que tornar as cidades mais humanas exige planeamento integrado de mobilidade e políticas públicas consistentes. Conclui-se que investimentos contínuos em transporte coletivo, habitação e espaços de convivência reduzem a desigualdade urbana e promovem metrópoles mais justas para as próximas gerações.</p>
-<h2>Referências</h2>`;
+<h1>Referências</h1>`;
 
 export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
   {
@@ -90,7 +89,7 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     category: 'Geral',
     categoryEn: 'General',
     workMode: 'livre',
-    html: '<h1>Título do artigo</h1><p>Comece aqui a sua composição...</p>',
+    html: '<p>Comece aqui a sua composição...</p>',
   },
   {
     id: 'ensaio',
@@ -101,15 +100,14 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     category: 'Dissertação',
     categoryEn: 'Essay',
     workMode: 'web',
-    html: `<h1>Título curto sem verbo</h1>
-<p>[Apresentação do TEMA como oração completa], pois [argumento 1], [argumento 2] e, além do mais, [argumento 3].</p>
-<h2>Desenvolvimento do primeiro argumento</h2>
+    html: `<p>[Apresentação do TEMA como oração completa], pois [argumento 1], [argumento 2] e, além do mais, [argumento 3].</p>
+<h1>Desenvolvimento do primeiro argumento</h1>
 <p>Em primeiro lugar, analisamos como [desenvolver argumento 1 com exemplos de domínio público].</p>
-<h2>Desenvolvimento do segundo argumento</h2>
+<h1>Desenvolvimento do segundo argumento</h1>
 <p>Além disso, verificamos que [desenvolver argumento 2 mantendo linguagem formal e impessoal].</p>
-<h2>Desenvolvimento do terceiro argumento</h2>
+<h1>Desenvolvimento do terceiro argumento</h1>
 <p>Outra preocupação constante refere-se a [desenvolver argumento 3 com clareza e coesão].</p>
-<h2>Conclusão</h2>
+<h1>Conclusão</h1>
 <p>Em virtude dos fatos mencionados, reafirmamos que [retomada do tema]. É necessário, portanto, que [observação final e perspetiva construtiva].</p>`,
   },
   {
@@ -121,15 +119,14 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     category: 'Tutorial',
     categoryEn: 'Tutorial',
     workMode: 'web',
-    html: `<h1>Como executar [objetivo do tutorial]</h1>
-<p>Neste guia prático, apresentamos o percurso completo para configurar e validar cada etapa com segurança.</p>
-<h2>Pré-requisitos</h2>
+    html: `<p>Neste guia prático, apresentamos o percurso completo para configurar e validar cada etapa com segurança.</p>
+<h1>Pré-requisitos</h1>
 <ul><li>Requisito técnico ou conceitual 1</li><li>Requisito técnico ou conceitual 2</li></ul>
-<h2>Passo 1 — Preparação</h2>
+<h1>Preparação inicial</h1>
 <p>Descreva a primeira ação concreta e o resultado esperado.</p>
-<h2>Passo 2 — Execução</h2>
+<h1>Execução</h1>
 <p>Detalhe os comandos, escolhas ou ajustes principais.</p>
-<h2>Verificação final</h2>
+<h1>Verificação final</h1>
 <p>Por fim, confirme os critérios de sucesso e os próximos passos recomendados.</p>`,
   },
   {
@@ -141,13 +138,12 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     category: 'Cultura',
     categoryEn: 'Review',
     workMode: 'web',
-    html: `<h1>Análise crítica de [Nome da Obra]</h1>
-<p>Publicada originalmente por [Autor], a obra examina com profundidade questões centrais sobre [assunto].</p>
-<h2>Síntese dos argumentos centrais</h2>
+    html: `<p>Publicada originalmente por [Autor], a obra examina com profundidade questões centrais sobre [assunto].</p>
+<h1>Síntese dos argumentos centrais</h1>
 <p>Ao longo dos capítulos iniciais, destacam-se as seguintes teses e evidências apresentadas.</p>
-<h2>Pontos fortes e limitações</h2>
+<h1>Pontos fortes e limitações</h1>
 <p>Por um lado, a clareza expositiva fortalece a leitura; por outro, certas premissas merecem ponderação adicional.</p>
-<h2>Conclusão</h2>
+<h1>Conclusão</h1>
 <p>Em síntese, trata-se de uma leitura recomendada para quem procura compreender o tema sob múltiplos ângulos.</p>`,
   },
   {
@@ -159,13 +155,12 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     category: 'Sociedade',
     categoryEn: 'Journalism',
     workMode: 'web',
-    html: `<h1>Panorama atual sobre [Assunto]</h1>
-<p>Em [local/contexto], [facto principal: o quê, quem e por quê] passou a redefinir o debate público em torno deste tema.</p>
-<h2>Dados essenciais e impacto imediato</h2>
+    html: `<p>Em [local/contexto], [facto principal: o quê, quem e por quê] passou a redefinir o debate público em torno deste tema.</p>
+<h1>Dados essenciais e impacto imediato</h1>
 <p>De acordo com registos recentes, os efeitos mais urgentes concentram-se nos indicadores de acesso, custo e qualidade.</p>
-<h2>Contexto e antecedentes</h2>
+<h1>Contexto e antecedentes</h1>
 <p>Para compreender o cenário atual, convém observar os marcos históricos e institucionais que antecederam esta mudança.</p>
-<h2>Perspetivas e próximos passos</h2>
+<h1>Perspetivas e próximos passos</h1>
 <p>Dessa forma, o acompanhamento contínuo das medidas adotadas determinará os resultados nos próximos anos.</p>`,
   },
   {
@@ -177,13 +172,12 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     category: 'Economia',
     categoryEn: 'Strategy',
     workMode: 'web',
-    html: `<h1>Respostas estratégicas para [Tema]</h1>
-<p>Atualmente, [Situação consensual reconhecida pelo leitor]. Entretanto, [Complicação que rompe o equilíbrio], o que levanta uma questão central: [Questão]?</p>
-<h2>Resposta principal (Tese)</h2>
+    html: `<p>Atualmente, [Situação consensual reconhecida pelo leitor]. Entretanto, [Complicação que rompe o equilíbrio], o que levanta uma questão central: [Questão]?</p>
+<h1>Resposta principal (Tese)</h1>
 <p>Para responder a esse desafio, entendemos que [Resposta/Tese direta com critério claro].</p>
-<h2>Pilares de sustentação</h2>
+<h1>Pilares de sustentação</h1>
 <p>Em primeiro lugar, essa diretriz apoia-se em [evidência ou razão 1]. Além disso, verifica-se que [evidência ou razão 2].</p>
-<h2>Encaminhamento prático</h2>
+<h1>Encaminhamento prático</h1>
 <p>Sendo assim, a execução coordenada destas medidas permite converter a complicação inicial em ganho sustentável.</p>`,
   },
   {
@@ -195,15 +189,14 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     category: 'Dissertação',
     categoryEn: 'Argumentation',
     workMode: 'web',
-    html: `<h1>Fundamentos sobre [Tema em debate]</h1>
-<p>Defendemos que [Alegação principal], na maioria dos contextos verificáveis, desde que asseguradas condições institucionais adequadas.</p>
-<h2>Evidências e dados de apoio</h2>
+    html: `<p>Defendemos que [Alegação principal], na maioria dos contextos verificáveis, desde que asseguradas condições institucionais adequadas.</p>
+<h1>Evidências e dados de apoio</h1>
 <p>Como se observa em levantamentos públicos recentes, [Dados e factos concretos que sustentam a alegação].</p>
-<h2>Princípio lógico (Garantia)</h2>
+<h1>Princípio lógico (Garantia)</h1>
 <p>Tal relação justifica-se porque [Princípio ou regra geral que liga os dados à conclusão].</p>
-<h2>Antecipação de objeções e refutação</h2>
+<h1>Antecipação de objeções e refutação</h1>
 <p>Críticos podem alegar que [Objeção previsível]. Contudo, essa ressalva não invalida a tese, uma vez que [Refutação ponderada].</p>
-<h2>Conclusão qualificada</h2>
+<h1>Conclusão qualificada</h1>
 <p>Dado o exposto, conclui-se que a proposta mantém validade sólida perante as evidências atuais.</p>`,
   },
   {
@@ -215,13 +208,12 @@ export const ARTICLE_TEMPLATES: TemplateDefinition[] = [
     category: 'Sociedade',
     categoryEn: 'Policy / Essay',
     workMode: 'web',
-    html: `<h1>Caminhos para enfrentar [Problema]</h1>
-<p>Torna-se inadiável enfrentar o agravamento de [Problema], cujos reflexos atingem diretamente a coesão social.</p>
-<h2>Raízes estruturais do impasse</h2>
+    html: `<p>Torna-se inadiável enfrentar o agravamento de [Problema], cujos reflexos atingem diretamente a coesão social.</p>
+<h1>Raízes estruturais do impasse</h1>
 <p>Ao examinarmos as causas desse quadro, identificamos que a persistência do problema decorre de lacunas administrativas e financeiras acumuladas.</p>
-<h2>Proposta de intervenção e viabilidade</h2>
+<h1>Proposta de intervenção e viabilidade</h1>
 <p>Para reverter esse cenário, impõe-se que [Agente] execute [Meio concreto], a fim de garantir [Finalidade mensurável].</p>
-<h2>Projeção e conclusão</h2>
+<h1>Projeção e conclusão</h1>
 <p>Dessa forma, enquanto a inércia perpetua custos elevados, a implementação gradual destas medidas assegura resultados duradouros.</p>`,
   },
 ];

@@ -105,10 +105,10 @@ test('INITIAL_SAMPLE_HTML classifies as Esquema 1 with healthy cohesion and zero
   const paragraphs = Array.from(INITIAL_SAMPLE_HTML.matchAll(/<p>([\s\S]*?)<\/p>/g)).map((m) =>
     m[1].replace(/<[^>]+>/g, '')
   );
-  const headingMatch = INITIAL_SAMPLE_HTML.match(/<h1>([\s\S]*?)<\/h1>/);
+  const metaTitle = DEFAULT_META().title;
   const report = analyzeDissertation({
-    metaTitle: DEFAULT_META().title,
-    headingTitle: headingMatch ? headingMatch[1] : '',
+    metaTitle,
+    headingTitle: metaTitle,
     paragraphs,
   });
 

@@ -19,6 +19,7 @@ interface ExportModalProps {
   markdownDocument: string;
   profile: InstitutionProfile;
   config: ProjectConfig;
+  numberedSections?: boolean;
   citations: import('../types/editor').CslReference[];
   activeWorkspace?: ProjectWorkspace | null;
   onChangePrimarySectionNewPage?: (enabled: boolean) => void;
@@ -36,6 +37,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   markdownDocument,
   profile,
   config,
+  numberedSections,
   citations,
   activeWorkspace = null,
   onChangePrimarySectionNewPage,
@@ -125,6 +127,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     };
   };
 
+  const effectiveNumberedSections =
+    numberedSections ?? profile.headings.numberedSections;
+  const effectiveProfile: InstitutionProfile =
+    effectiveNumberedSections === profile.headings.numberedSections
+      ? profile
+      : {
+          ...profile,
+          headings: {
+            ...profile.headings,
+            numberedSections: effectiveNumberedSections,
+          },
+        };
+
   const handleExportLatex = async () => {
     setExporting(true);
     try {
@@ -137,6 +152,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         meta: config.academicMeta,
         citationStyle: config.citationStyle,
         citations,
+        numberedSections: effectiveNumberedSections,
       });
       const zip = new JSZip();
       zip.file(filename, tex);
@@ -177,6 +193,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         citationStyle: config.citationStyle,
         citations,
         engine,
+        numberedSections: effectiveNumberedSections,
       });
       downloadDocxBytes(res.bytes, res.filename);
       onExportSuccess(

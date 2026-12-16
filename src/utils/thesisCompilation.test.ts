@@ -32,17 +32,17 @@ test('Default sample document and project config launch as Monografia with inlin
   assert.equal(docMeta.category, 'Monografia');
   assert.equal(projCfg.mode, 'monografia');
   assert.match(acadMeta.course, /Licenciatura/i);
-  assert.match(INITIAL_SAMPLE_HTML, /<h2>1\. Introdução<\/h2>/);
+  assert.match(INITIAL_SAMPLE_HTML, /<h1>Introdução<\/h1>/);
+  assert.equal(INITIAL_SAMPLE_HTML.includes(`<h1>${docMeta.title}</h1>`), false);
   assert.match(INITIAL_SAMPLE_HTML, /data-cite-key="ascher2010"/);
   assert.match(INITIAL_SAMPLE_HTML, /data-locator="p\. 21"/);
 
   const paragraphs = Array.from(INITIAL_SAMPLE_HTML.matchAll(/<p>([\s\S]*?)<\/p>/g)).map((m) =>
     m[1].replace(/<[^>]+>/g, '')
   );
-  const headingMatch = INITIAL_SAMPLE_HTML.match(/<h1>([\s\S]*?)<\/h1>/);
   const report = analyzeDissertation({
     metaTitle: docMeta.title,
-    headingTitle: headingMatch ? headingMatch[1] : '',
+    headingTitle: docMeta.title,
     paragraphs,
   });
   assert.equal(report.detectedScheme.id, 'esquema-1');
