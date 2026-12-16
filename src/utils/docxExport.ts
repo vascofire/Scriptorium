@@ -44,7 +44,7 @@ import {
   formatInlineCitation,
   sortBibliography,
 } from './citations';
-import { extractDocumentIndices } from './academicEngine';
+import { extractDocumentIndices, normalizeAcronymList } from './academicEngine';
 import { buildDocxMathFromLatex } from './mathOmml';
 import { svgStringToPngBytes } from './mathSvg';
 import {
@@ -843,14 +843,24 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   // -------------------------------------------------------------------------
   // Section 2: Pre-textual pages (Folha de Rosto, Aprovação, Resumo, Abstract, TOC, Lists)
   // -------------------------------------------------------------------------
+  const sortedAcronyms = normalizeAcronymList(meta.acronyms);
+  const hasDedication = Boolean((meta.dedication || '').trim());
+  const hasAcknowledgments = Boolean((meta.acknowledgments || '').trim());
+  const hasEpigraph = Boolean((meta.epigraph || '').trim());
+  const hasAcronymsList = Boolean(profile.cover.includeListOfAcronyms && sortedAcronyms.length > 0);
+
   if (
     isAcademic &&
     (profile.cover.includeCatalogCardSpace ||
       profile.cover.includeApprovalSheet ||
+      hasDedication ||
+      hasAcknowledgments ||
+      hasEpigraph ||
       profile.cover.includeAbstract ||
       profile.cover.includeToc ||
       (profile.cover.includeListOfFigures && preIndices.figures.length > 0) ||
-      (profile.cover.includeListOfTables && preIndices.tables.length > 0))
+      (profile.cover.includeListOfTables && preIndices.tables.length > 0) ||
+      hasAcronymsList)
   ) {
     const preGroups: (Paragraph | TableOfContents)[][] = [];
     const contentWidthTwips = Math.max(
@@ -976,6 +986,107 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           ],
         }),
       ]);
+    }
+
+    if (hasDedication) {
+      const dedLines = (meta.dedication || '')
+        .trim()
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      preGroups.push(
+        dedLines.map(
+          (line, idx) =>
+            new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              indent: { left: cmToTwips(7.5) },
+              spacing: {
+                before: idx === 0 ? cmToTwips(16.0) : 0,
+                after: 120,
+                line: Math.round(profile.typography.lineSpacing * 240),
+              },
+              children: [
+                new TextRun({
+                  text: line,
+                  italics: true,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+        )
+      );
+    }
+
+    if (hasAcknowledgments) {
+      const ackLines = (meta.acknowledgments || '')
+        .trim()
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      preGroups.push([
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 240 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'AGRADECIMENTOS' : 'Agradecimentos',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(profile.typography.fontSizePt + 1),
+            }),
+          ],
+        }),
+        ...ackLines.map(
+          (line) =>
+            new Paragraph({
+              alignment: AlignmentType.JUSTIFIED,
+              indent: { firstLine: cmToTwips(profile.typography.firstLineIndentCm || 1.25) },
+              spacing: {
+                line: Math.round(profile.typography.lineSpacing * 240),
+                after: 120,
+              },
+              children: [
+                new TextRun({
+                  text: line,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+        ),
+      ]);
+    }
+
+    if (hasEpigraph) {
+      const epiLines = (meta.epigraph || '')
+        .trim()
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      preGroups.push(
+        epiLines.map(
+          (line, idx) =>
+            new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              indent: { left: cmToTwips(7.5) },
+              spacing: {
+                before: idx === 0 ? cmToTwips(16.0) : 0,
+                after: 120,
+                line: Math.round(profile.typography.lineSpacing * 240),
+              },
+              children: [
+                new TextRun({
+                  text: line,
+                  italics: true,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+        )
+      );
     }
 
     if (profile.cover.includeAbstract && meta.abstractPt) {
@@ -1171,6 +1282,56 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       ]);
     }
 
+    if (hasAcronymsList) {
+      preGroups.push([
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase
+                ? 'LISTA DE ABREVIATURAS E SIGLAS'
+                : 'Lista de Abreviaturas e Siglas',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(profile.typography.fontSizePt + 1),
+            }),
+          ],
+        }),
+        ...sortedAcronyms.map(
+          (item) =>
+            new Paragraph({
+              spacing: { after: 80 },
+              tabStops: [
+                {
+                  type: TabStopType.LEFT,
+                  position: cmToTwips(3.2),
+                },
+              ],
+              children: [
+                new TextRun({
+                  text: item.acronym,
+                  bold: true,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+                new TextRun({
+                  children: [new Tab()],
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+                new TextRun({
+                  text: item.expansion || '—',
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+        ),
+      ]);
+    }
+
     const preChildren: (Paragraph | TableOfContents)[] = [];
     preGroups.forEach((group, idx) => {
       if (idx > 0) {
@@ -1191,8 +1352,11 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         profile.cover.includeListOfTables && preIndices.tables.length > 0
           ? Math.max(0, Math.ceil(preIndices.tables.length / 28) - 1)
           : 0;
+      const extraAcrSheets = hasAcronymsList
+        ? Math.max(0, Math.ceil(sortedAcronyms.length / 28) - 1)
+        : 0;
       preTextualEstimatedSheetCount =
-        preGroups.length + extraTocSheets + extraFigSheets + extraTblSheets;
+        preGroups.length + extraTocSheets + extraFigSheets + extraTblSheets + extraAcrSheets;
       const preHF = makeRunningHeaderFooter(profile, meta, title, 'pre');
       sections.push({
         properties: {

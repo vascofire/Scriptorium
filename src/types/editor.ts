@@ -415,6 +415,7 @@ export interface InstitutionProfile {
     includeToc: boolean;
     includeListOfFigures: boolean;
     includeListOfTables: boolean;
+    includeListOfAcronyms?: boolean;
     insigniaLayout: InsigniaLayout;
     insigniaHeightCm: number;
     countryInsigniaDataUrl?: string;
@@ -427,6 +428,9 @@ export interface InstitutionProfile {
   limits?: {
     abstractMaxWords?: number;
     titleMaxWords?: number;
+    bodyMaxWords?: number;
+    maxReferences?: number;
+    structuredAbstractRequired?: boolean;
   };
   templateDocxBase64?: string;
   templateDocxName?: string;
@@ -471,6 +475,11 @@ export interface AcademicStylePreset {
   measureMaxCh?: number;
 }
 
+export interface AcronymEntry {
+  acronym: string;
+  expansion: string;
+}
+
 export interface AcademicMeta {
   institution: string;
   faculty: string;
@@ -490,6 +499,7 @@ export interface AcademicMeta {
   dedication: string;
   acknowledgments: string;
   epigraph: string;
+  acronyms?: AcronymEntry[];
   runningHeadShort: string;
   orcid: string;
   authorNote: string;

@@ -1,14 +1,16 @@
 import React, { useRef, useState } from 'react';
-import { Award, Check, Copy, Download, FileUp, ImagePlus, Plus, Trash2, Upload, X } from 'lucide-react';
+import { Award, Check, Copy, Download, FileUp, ImagePlus, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { BUILT_IN_PROFILES, PRESET_INSIGNIA_SVGS } from '../data/academicCatalog';
 import type {
   AcademicMeta,
+  AcronymEntry,
   InsigniaLayout,
   InstitutionProfile,
   PageNumberPosition,
   PreTextualNumbering,
   RunningHeadMode,
 } from '../types/editor';
+import { extractAcronymsFromHtml, normalizeAcronymList } from '../utils/academicEngine';
 import { parseImportedProfileJson } from '../utils/projectStorage';
 import { SourceTag } from './SourceTag';
 import { useUiLocale } from '../contexts/UiLocaleContext';
@@ -21,6 +23,7 @@ interface ProfileCoverModalProps {
   apaPaperSizeOverride?: 'A4' | 'Letter';
   docTitle: string;
   docAuthor: string;
+  docHtml?: string;
   onClose: () => void;
   onSelectProfile: (profileId: string, resolvedProfile?: InstitutionProfile) => void;
   onChangeApaPaperSize?: (size: 'A4' | 'Letter') => void;
@@ -37,6 +40,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
   apaPaperSizeOverride = 'A4',
   docTitle,
   docAuthor,
+  docHtml = '',
   onClose,
   onSelectProfile,
   onChangeApaPaperSize,
@@ -123,6 +127,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
   const handleApplyAndSave = () => {
     const cleanMeta: AcademicMeta = {
       ...draftMeta,
+      acronyms: normalizeAcronymList(draftMeta.acronyms),
       keywords: kwInput
         .split(/[,;]/)
         .map((s) => s.trim())
@@ -340,17 +345,31 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     : isApa
                     ? apaPaperSizeOverride
                     : prof.page.size;
+                  const limitParts: string[] = [];
+                  if (!prof.cover.enabled) limitParts.push(pick('Sem capa', 'No cover'));
+                  if (prof.limits?.bodyMaxWords) limitParts.push(`${pick('Corpo', 'Body')} ≤ ${prof.limits.bodyMaxWords}`);
+                  if (prof.limits?.abstractMaxWords) limitParts.push(`${pick('Resumo', 'Abstract')} ≤ ${prof.limits.abstractMaxWords}`);
+                  if (prof.limits?.maxReferences) limitParts.push(`Refs ≤ ${prof.limits.maxReferences}`);
+                  const selectCard = () =>
+                    setDraftProfile(
+                      isApa
+                        ? { ...prof, page: { ...prof.page, size: apaPaperSizeOverride } }
+                        : prof
+                    );
                   return (
                     <div
                       key={prof.id}
-                      onClick={() =>
-                        setDraftProfile(
-                          isApa
-                            ? { ...prof, page: { ...prof.page, size: apaPaperSizeOverride } }
-                            : prof
-                        )
-                      }
-                      className="p-3 rounded-lg border cursor-pointer transition-colors relative"
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={selected}
+                      onClick={selectCard}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          selectCard();
+                        }
+                      }}
+                      className="p-3 rounded-lg border cursor-pointer transition-colors relative text-left"
                       style={{
                         backgroundColor: selected ? 'var(--bg-elevated)' : 'var(--bg-surface)',
                         borderColor: selected ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -368,6 +387,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                               if (draftProfile.id === prof.id) setDraftProfile(BUILT_IN_PROFILES[0]);
                             }}
                             title={pick('Eliminar perfil personalizado', 'Delete custom profile')}
+                            aria-label={pick(`Eliminar ${prof.name}`, `Delete ${prof.name}`)}
                             className="p-0.5 text-[var(--danger-ink)] hover:opacity-80 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -381,7 +401,12 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         <div>
                           {prof.typography.fontFamily} {prof.typography.fontSizePt}pt · {pick('Entrelinha', 'Line spacing')} {prof.typography.lineSpacing}
                         </div>
-                        <div className="text-[10px] text-[var(--text-subtle)] truncate">
+                        {limitParts.length > 0 && (
+                          <div className="text-[10.5px] text-[var(--text-ink)] tabular-nums">
+                            {limitParts.join(' · ')}
+                          </div>
+                        )}
+                        <div className="text-[10px] text-[var(--text-subtle)] leading-snug pt-0.5">
                           <SourceTag src={prof.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
                         </div>
                       </div>
@@ -589,6 +614,19 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       }
                     />
                     {pick('Lista de Figuras / Tabelas', 'List of Figures / Tables')}
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draftProfile.cover.includeListOfAcronyms)}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          cover: { ...draftProfile.cover, includeListOfAcronyms: e.target.checked },
+                        })
+                      }
+                    />
+                    {pick('Lista de Abreviaturas e Siglas', 'List of Abbreviations and Acronyms')}
                   </label>
                 </div>
 
@@ -1135,6 +1173,81 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                   </label>
                 </div>
               </div>
+
+              <div
+                className="md:col-span-2 p-3.5 rounded-lg border space-y-2.5"
+                style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold">
+                    {pick('Limites de Submissão (Revista / Trabalho)', 'Submission Limits (Journal / Thesis)')}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    {pick(
+                      'Deixe em branco para não impor limite nessa métrica.',
+                      'Leave blank to disable limit checks for that metric.'
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {(
+                    [
+                      ['bodyMaxWords', pick('Máx. palavras no corpo', 'Max body words'), '100', '50000'],
+                      ['abstractMaxWords', pick('Máx. palavras no resumo', 'Max abstract words'), '50', '2000'],
+                      ['titleMaxWords', pick('Máx. palavras no título', 'Max title words'), '3', '60'],
+                      ['maxReferences', pick('Máx. referências citadas', 'Max cited references'), '1', '300'],
+                    ] as const
+                  ).map(([field, label, min, max]) => (
+                    <div key={field}>
+                      <label htmlFor={`limit-${field}`} className="block text-[11px] mb-1">
+                        {label}
+                      </label>
+                      <input
+                        id={`limit-${field}`}
+                        type="number"
+                        min={min}
+                        max={max}
+                        placeholder={pick('Sem limite', 'No limit')}
+                        value={draftProfile.limits?.[field] ?? ''}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          const parsed = raw === '' ? undefined : Math.max(1, Math.round(Number(raw) || 0));
+                          setDraftProfile({
+                            ...draftProfile,
+                            limits: {
+                              ...(draftProfile.limits || {}),
+                              [field]: parsed,
+                            },
+                          });
+                        }}
+                        className="w-full p-1.5 rounded border"
+                        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(draftProfile.limits?.structuredAbstractRequired)}
+                    onChange={(e) =>
+                      setDraftProfile({
+                        ...draftProfile,
+                        limits: {
+                          ...(draftProfile.limits || {}),
+                          structuredAbstractRequired: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  <span>
+                    {pick(
+                      'Exigir resumo estruturado IMRaD (Objetivo, Método, Resultados, Conclusão)',
+                      'Require structured IMRaD abstract (Objective, Method, Results, Conclusion)'
+                    )}
+                  </span>
+                </label>
+              </div>
             </div>
           )}
 
@@ -1185,6 +1298,201 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
               <div className="md:col-span-2">
                 <label className="block font-medium mb-1">{pick('Abstract (English — opcional)', 'Abstract (English — optional)')}</label>
                 <textarea rows={2} value={draftMeta.abstractEn} onChange={(e) => setDraftMeta({ ...draftMeta, abstractEn: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+
+              {/* Optional Pre-textual Elements (ABNT NBR 14724) */}
+              <div
+                className="md:col-span-2 p-3.5 rounded-lg border space-y-3 mt-1"
+                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-xs">
+                      {pick(
+                        'Elementos Pré-textuais Opcionais (Dedicatória, Agradecimentos & Epígrafe)',
+                        'Optional Front Matter (Dedication, Acknowledgments & Epigraph)'
+                      )}
+                    </h3>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {pick(
+                        'Incluídos automaticamente antes do Resumo na Vista Paginada, DOCX e LaTeX quando preenchidos.',
+                        'Included automatically before the Abstract in Paged Preview, DOCX, and LaTeX when filled.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="meta-dedication" className="block font-medium mb-1">
+                      {pick('Dedicatória', 'Dedication')}
+                    </label>
+                    <textarea
+                      id="meta-dedication"
+                      rows={2}
+                      value={draftMeta.dedication}
+                      onChange={(e) => setDraftMeta({ ...draftMeta, dedication: e.target.value })}
+                      placeholder={pick('Ex.: Aos meus pais e mentores.', 'E.g., To my family and mentors.')}
+                      className="w-full p-2 rounded border"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="meta-epigraph" className="block font-medium mb-1">
+                      {pick('Epígrafe', 'Epigraph')}
+                    </label>
+                    <textarea
+                      id="meta-epigraph"
+                      rows={2}
+                      value={draftMeta.epigraph}
+                      onChange={(e) => setDraftMeta({ ...draftMeta, epigraph: e.target.value })}
+                      placeholder={pick('Ex.: «Saber é duvidar do óbvio.» — Autor', 'E.g., “To know is to question.” — Author')}
+                      className="w-full p-2 rounded border"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label htmlFor="meta-acknowledgments" className="block font-medium mb-1">
+                      {pick('Agradecimentos', 'Acknowledgments')}
+                    </label>
+                    <textarea
+                      id="meta-acknowledgments"
+                      rows={3}
+                      value={draftMeta.acknowledgments}
+                      onChange={(e) => setDraftMeta({ ...draftMeta, acknowledgments: e.target.value })}
+                      placeholder={pick(
+                        'Agradeço ao orientador, à instituição de acolhimento e às bolsas de apoio...',
+                        'I thank my advisor, host institution, and funding support...'
+                      )}
+                      className="w-full p-2 rounded border"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Automatic List of Abbreviations & Acronyms */}
+              <div
+                className="md:col-span-2 p-3.5 rounded-lg border space-y-2.5"
+                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-xs">
+                      {pick('Lista de Abreviaturas e Siglas', 'List of Abbreviations and Acronyms')} (
+                      {(draftMeta.acronyms || []).filter((a) => a.acronym.trim()).length})
+                    </h3>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {pick(
+                        'Deteta siglas no manuscrito (ex.: Organização Mundial da Saúde (OMS)) e ordena-as alfabeticamente.',
+                        'Detects acronyms in the manuscript (e.g., World Health Organization (WHO)) and sorts alphabetically.'
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = extractAcronymsFromHtml(docHtml, draftMeta.acronyms || []);
+                        setDraftMeta((prev) => ({ ...prev, acronyms: res.merged }));
+                        setFeedback(
+                          res.detected.length > 0
+                            ? pick(
+                                `${res.detected.length} sigla(s) detetada(s) no texto; lista ordenada com ${res.merged.length} entrada(s).`,
+                                `${res.detected.length} acronym(s) detected in text; sorted list now has ${res.merged.length} entry(ies).`
+                              )
+                            : pick(
+                                'Nenhuma nova sigla encontrada no texto atual.',
+                                'No new acronyms found in current manuscript text.'
+                              )
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                      style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      {pick('Detetar siglas no texto', 'Detect acronyms in text')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextList: AcronymEntry[] = [
+                          ...(draftMeta.acronyms || []),
+                          { acronym: '', expansion: '' },
+                        ];
+                        setDraftMeta((prev) => ({ ...prev, acronyms: nextList }));
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                      style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {pick('Adicionar sigla', 'Add acronym')}
+                    </button>
+                  </div>
+                </div>
+
+                {(draftMeta.acronyms || []).length === 0 ? (
+                  <p className="text-[11px] text-[var(--text-muted)] py-1">
+                    {pick(
+                      'Sem siglas definidas. Clique em "Detetar siglas no texto" ou adicione manualmente.',
+                      'No acronyms defined yet. Click "Detect acronyms in text" or add manually.'
+                    )}
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {(draftMeta.acronyms || []).map((entry, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={entry.acronym}
+                          aria-label={pick(`Sigla ${idx + 1}`, `Acronym ${idx + 1}`)}
+                          placeholder={pick('Sigla (ex.: OMS)', 'Acronym (e.g., WHO)')}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraftMeta((prev) => ({
+                              ...prev,
+                              acronyms: (prev.acronyms || []).map((item, i) =>
+                                i === idx ? { ...item, acronym: val } : item
+                              ),
+                            }));
+                          }}
+                          className="w-28 shrink-0 px-2 py-1.5 rounded border font-semibold"
+                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                        />
+                        <input
+                          type="text"
+                          value={entry.expansion}
+                          aria-label={pick(`Forma extensa ${idx + 1}`, `Expansion ${idx + 1}`)}
+                          placeholder={pick('Forma extensa / significado', 'Full expansion / meaning')}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraftMeta((prev) => ({
+                              ...prev,
+                              acronyms: (prev.acronyms || []).map((item, i) =>
+                                i === idx ? { ...item, expansion: val } : item
+                              ),
+                            }));
+                          }}
+                          className="flex-1 min-w-0 px-2 py-1.5 rounded border"
+                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraftMeta((prev) => ({
+                              ...prev,
+                              acronyms: (prev.acronyms || []).filter((_, i) => i !== idx),
+                            }));
+                          }}
+                          aria-label={pick(`Remover sigla ${entry.acronym || idx + 1}`, `Remove acronym ${entry.acronym || idx + 1}`)}
+                          className="p-1.5 rounded border text-red-700 hover:bg-red-50 cursor-pointer shrink-0"
+                          style={{ borderColor: 'var(--border-hairline)' }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

@@ -8,6 +8,7 @@ import {
 import type {
   AcademicMeta,
   AcademicPhaseId,
+  AcronymEntry,
   ArgumentStrengthReport,
   ChecklistItemLinkEvaluation,
   ChecklistLinkStatus,
@@ -27,7 +28,7 @@ import type {
   WorkModeId,
   WritingAnalysisReport,
 } from '../types/editor';
-import { validateCitations } from './citations';
+import { extractCitedKeysFromHtml, validateCitations } from './citations';
 import {
   analyzeDocumentSectionStructure,
   getHeadingLevelFromTag,
@@ -73,6 +74,26 @@ export interface NormAuditItem {
   title: string;
   detail: string;
   ruleCitation: string;
+  ruleSourceRef?: SourceRef;
+}
+
+export interface SubmissionQuotaMetric {
+  key: 'body' | 'abstract' | 'title' | 'references';
+  current: number;
+  max: number;
+  exceeded: boolean;
+  ratioPct: number;
+}
+
+export interface SubmissionLimitsEvaluation {
+  hasAnyLimit: boolean;
+  metrics: SubmissionQuotaMetric[];
+  bodyWords: number;
+  abstractWords: number;
+  titleWords: number;
+  referenceCount: number;
+  structuredAbstractRequired: boolean;
+  structuredAbstractMissingMarkers: string[];
 }
 
 export interface DocumentIndices {
@@ -679,6 +700,74 @@ export function buildPrismaSvg(counts: PrismaCounts): string {
 </svg>`;
 }
 
+function countWordsPlain(text: string): number {
+  const cleaned = (text || '')
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned ? cleaned.split(/\s+/).filter(Boolean).length : 0;
+}
+
+const STRUCTURED_ABSTRACT_CHECKS: Array<{ label: string; pattern: RegExp }> = [
+  { label: 'Objetivo', pattern: /\b(?:objetiv|purpose|aim|background|introdu[cç][aã]o|contexto)\w*/i },
+  { label: 'Método', pattern: /\b(?:m[eé]tod|desenho|metodologi|design|materials?\s+and\s+methods?|participants?|procedimentos?)\w*/i },
+  { label: 'Resultados', pattern: /\b(?:resultad|achados?|findings?|results?)\w*/i },
+  { label: 'Conclusão', pattern: /\b(?:conclus|implica[cç][oõ]es|conclusions?|considera[cç][oõ]es)\w*/i },
+];
+
+export function evaluateSubmissionLimits(params: {
+  profile: InstitutionProfile;
+  meta: AcademicMeta;
+  title: string;
+  docHtml: string;
+}): SubmissionLimitsEvaluation {
+  const { profile, meta, title, docHtml } = params;
+  const limits = profile.limits || {};
+
+  const bodyWords = countWordsPlain(docHtml);
+  const abstractWords = countWordsPlain(meta.abstractPt || '');
+  const titleWords = countWordsPlain(title);
+  const referenceCount = new Set(extractCitedKeysFromHtml(docHtml)).size;
+
+  const metrics: SubmissionQuotaMetric[] = [];
+  const pushMetric = (key: SubmissionQuotaMetric['key'], current: number, max?: number) => {
+    if (!max || max <= 0) return;
+    metrics.push({
+      key,
+      current,
+      max,
+      exceeded: current > max,
+      ratioPct: Math.min(100, Math.round((current / max) * 100)),
+    });
+  };
+
+  pushMetric('body', bodyWords, limits.bodyMaxWords);
+  pushMetric('abstract', abstractWords, limits.abstractMaxWords);
+  pushMetric('title', titleWords, limits.titleMaxWords);
+  pushMetric('references', referenceCount, limits.maxReferences);
+
+  const structuredAbstractRequired = Boolean(limits.structuredAbstractRequired);
+  const structuredAbstractMissingMarkers =
+    structuredAbstractRequired && abstractWords > 0
+      ? STRUCTURED_ABSTRACT_CHECKS.filter((c) => !c.pattern.test(meta.abstractPt || '')).map(
+          (c) => c.label
+        )
+      : [];
+
+  return {
+    hasAnyLimit: metrics.length > 0 || structuredAbstractRequired,
+    metrics,
+    bodyWords,
+    abstractWords,
+    titleWords,
+    referenceCount,
+    structuredAbstractRequired,
+    structuredAbstractMissingMarkers,
+  };
+}
+
 export function auditNormCompliance(params: {
   profile: InstitutionProfile;
   meta: AcademicMeta;
@@ -691,37 +780,75 @@ export function auditNormCompliance(params: {
   const { profile, meta, title, docHtml, library, modeId } = params;
   const items: NormAuditItem[] = [];
   const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === modeId);
+  const limitsEval = evaluateSubmissionLimits({ profile, meta, title, docHtml });
 
-  const titleWords = title.trim().split(/\s+/).filter(Boolean).length;
-  if (profile.limits?.titleMaxWords && titleWords > profile.limits.titleMaxWords) {
+  if (profile.limits?.titleMaxWords && limitsEval.titleWords > profile.limits.titleMaxWords) {
     items.push({
       id: 'norm-title-len',
       severity: 'warning',
-      title: `Título com ${titleWords} palavras (recomendado até ${profile.limits.titleMaxWords})`,
-      detail: 'A APA recomenda títulos concisos e informativos (idealmente até 12–15 palavras).',
+      title: `Título com ${limitsEval.titleWords} palavras (recomendado até ${profile.limits.titleMaxWords})`,
+      detail: `O perfil "${profile.shortName}" recomenda títulos concisos e informativos (máx. ${profile.limits.titleMaxWords} palavras).`,
       ruleCitation: profile.sourceRef.citation,
+      ruleSourceRef: profile.sourceRef,
     });
   }
 
-  const abstractWords = (meta.abstractPt || '').trim().split(/\s+/).filter(Boolean).length;
   if (profile.cover.includeAbstract && modeDef?.isAcademic) {
-    if (abstractWords === 0) {
+    if (limitsEval.abstractWords === 0) {
       items.push({
         id: 'norm-abstract-empty',
         severity: 'warning',
         title: 'Resumo / Abstract não preenchido',
         detail: 'Abra "Norma, Perfil & Capa" para redigir o Resumo e palavras-chave.',
         ruleCitation: profile.sourceRef.citation,
+        ruleSourceRef: profile.sourceRef,
       });
-    } else if (profile.limits?.abstractMaxWords && abstractWords > profile.limits.abstractMaxWords) {
+    } else if (
+      profile.limits?.abstractMaxWords &&
+      limitsEval.abstractWords > profile.limits.abstractMaxWords
+    ) {
       items.push({
         id: 'norm-abstract-len',
         severity: 'warning',
-        title: `Resumo excede limite (${abstractWords}/${profile.limits.abstractMaxWords} palavras)`,
+        title: `Resumo excede limite (${limitsEval.abstractWords}/${profile.limits.abstractMaxWords} palavras)`,
         detail: `O perfil "${profile.shortName}" estabelece teto de ${profile.limits.abstractMaxWords} palavras para o Resumo.`,
         ruleCitation: profile.sourceRef.citation,
+        ruleSourceRef: profile.sourceRef,
       });
     }
+
+    if (limitsEval.structuredAbstractMissingMarkers.length > 0) {
+      items.push({
+        id: 'norm-abstract-structured',
+        severity: 'warning',
+        title: 'Resumo estruturado (IMRaD) sem todos os blocos explícitos',
+        detail: `O perfil "${profile.shortName}" requer resumo estruturado. Marcadores não detetados: ${limitsEval.structuredAbstractMissingMarkers.join(', ')}.`,
+        ruleCitation: profile.sourceRef.citation,
+        ruleSourceRef: profile.sourceRef,
+      });
+    }
+  }
+
+  if (profile.limits?.bodyMaxWords && limitsEval.bodyWords > profile.limits.bodyMaxWords) {
+    items.push({
+      id: 'norm-body-len',
+      severity: 'warning',
+      title: `Corpo do texto excede limite (${limitsEval.bodyWords}/${profile.limits.bodyMaxWords} palavras)`,
+      detail: `O perfil "${profile.shortName}" define teto de ${profile.limits.bodyMaxWords} palavras para o manuscrito.`,
+      ruleCitation: profile.sourceRef.citation,
+      ruleSourceRef: profile.sourceRef,
+    });
+  }
+
+  if (profile.limits?.maxReferences && limitsEval.referenceCount > profile.limits.maxReferences) {
+    items.push({
+      id: 'norm-refs-len',
+      severity: 'warning',
+      title: `Referências citadas excedem limite (${limitsEval.referenceCount}/${profile.limits.maxReferences})`,
+      detail: `O perfil "${profile.shortName}" limita a submissão a ${profile.limits.maxReferences} referências únicas citadas.`,
+      ruleCitation: profile.sourceRef.citation,
+      ruleSourceRef: profile.sourceRef,
+    });
   }
 
   if (
@@ -735,6 +862,7 @@ export function auditNormCompliance(params: {
       title: 'Cabeçalho corrente (Running Head) ultrapassa 50 caracteres',
       detail: 'APA 6 e APA 7 Profissional limitam o running head abreviado a no máximo 50 caracteres (incluindo espaços).',
       ruleCitation: SOURCE_REFS.APA7.citation,
+      ruleSourceRef: SOURCE_REFS.APA7,
     });
   }
 
@@ -767,6 +895,7 @@ export function auditNormCompliance(params: {
           title: `Secção esperada em ${modeDef.shortName} ausente: "${sec}"`,
           detail: `Considere inserir a secção "${sec}" para cumprir a estrutura típica deste género académico.`,
           ruleCitation: modeDef.sourceRef.citation,
+          ruleSourceRef: modeDef.sourceRef,
         });
       }
     });
@@ -781,8 +910,39 @@ export function auditNormCompliance(params: {
       title: ci.title,
       detail: ci.detail,
       ruleCitation: SOURCE_REFS.APA7.citation,
+      ruleSourceRef: SOURCE_REFS.APA7,
     });
   });
+
+  if (modeDef?.isAcademic && profile.cover.includeListOfAcronyms) {
+    const defined = normalizeAcronymList(meta.acronyms);
+    const { detected } = extractAcronymsFromHtml(docHtml, defined);
+    const missingFromList = detected.filter(
+      (d) => !defined.some((e) => e.acronym.toUpperCase() === d.acronym.toUpperCase())
+    );
+    const missingExpansions = defined.filter((e) => !e.expansion.trim());
+    if (
+      (detected.length >= 2 && defined.length === 0) ||
+      missingFromList.length > 0 ||
+      missingExpansions.length > 0
+    ) {
+      const sampleList = (missingFromList.length > 0
+        ? missingFromList.map((m) => m.acronym)
+        : missingExpansions.map((m) => m.acronym)
+      )
+        .slice(0, 5)
+        .join(', ');
+      items.push({
+        id: 'norm-acronyms-incomplete',
+        severity: 'info',
+        title: `Lista de Abreviaturas e Siglas por atualizar (${sampleList})`,
+        detail:
+          'Foram detetadas siglas no manuscrito sem entrada ou sem forma extensa na Lista de Siglas. Use "Detetar siglas no texto" em Norma, Perfil & Capa.',
+        ruleCitation: SOURCE_REFS.ABNT_14724_2024.citation,
+        ruleSourceRef: SOURCE_REFS.ABNT_14724_2024,
+      });
+    }
+  }
 
   return items;
 }
@@ -1563,4 +1723,218 @@ export function summarizeJuryRubrics(rubrics: JuryRubricCriterion[]): {
   const readinessPct = Math.round(((atendido + parcial * 0.5) / total) * 100);
   return { total, atendido, parcial, pendente, readinessPct };
 }
+
+export interface DetectedAcronymMatch {
+  acronym: string;
+  count: number;
+  inferredExpansion: string;
+}
+
+const IGNORED_ACRONYM_TOKENS = new Set([
+  // Roman numerals
+  'II',
+  'III',
+  'IV',
+  'VI',
+  'VII',
+  'VIII',
+  'IX',
+  'XI',
+  'XII',
+  'XIII',
+  'XIV',
+  'XV',
+  'XVI',
+  'XVII',
+  'XVIII',
+  'XIX',
+  'XX',
+  // Common 2-letter uppercase Portuguese/English noise
+  'DE',
+  'DA',
+  'DO',
+  'EM',
+  'NA',
+  'NO',
+  'OS',
+  'AS',
+  'AO',
+  'UM',
+  'OU',
+  'SE',
+  'EU',
+  'OK',
+  'VS',
+  'ET',
+  'AL',
+  'PP',
+  'ED',
+  'VOL',
+  'FIG',
+  'TAB',
+]);
+
+const LEADING_PREP_OR_ARTICLE_RE =
+  /^(?:pel[oa]s?|n[oa]s?|d[oa]s?|ao?s?|umas?|uns|[oa]s?|em|de|para|por|com|entre|sobre|segundo|conforme|após|desde|como|assim|também|além|nesse|neste|naquel[ea]|the|of|in|for|by|and|according\s+to)\s+/i;
+
+function cleanInferredExpansion(rawPhrase: string): string {
+  let cleaned = (rawPhrase || '').replace(/\s+/g, ' ').trim();
+  // Keep only the trailing clause after punctuation/dashes
+  const clauseParts = cleaned.split(/[.;:!?—–\n]/);
+  cleaned = (clauseParts[clauseParts.length - 1] || '').trim();
+  // Strip leading Portuguese/English lowercase words before the capitalized institution/term
+  const capSequenceMatch = cleaned.match(
+    /([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ0-9-]+(?:\s+(?:(?:de|da|do|das|dos|e|em|para|por|a|o|na|no|of|and|for|the|in|on)\s+)?[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ0-9-]+){1,9})$/
+  );
+  if (capSequenceMatch?.[1]) {
+    cleaned = capSequenceMatch[1].trim();
+  }
+  while (LEADING_PREP_OR_ARTICLE_RE.test(cleaned)) {
+    const next = cleaned.replace(LEADING_PREP_OR_ARTICLE_RE, '').trim();
+    if (next === cleaned) break;
+    cleaned = next;
+  }
+  return cleaned;
+}
+
+export function normalizeAcronymList(entries: AcronymEntry[] | undefined): AcronymEntry[] {
+  if (!Array.isArray(entries)) return [];
+  const byKey = new Map<string, AcronymEntry>();
+  entries.forEach((item) => {
+    const acronym = (item?.acronym || '').trim();
+    if (!acronym) return;
+    const expansion = (item?.expansion || '').trim();
+    const key = acronym.toUpperCase();
+    const existing = byKey.get(key);
+    if (!existing || expansion) {
+      byKey.set(key, { acronym, expansion });
+    }
+  });
+  return Array.from(byKey.values()).sort((a, b) =>
+    a.acronym.localeCompare(b.acronym, 'pt', { sensitivity: 'base' })
+  );
+}
+
+function isIgnoredAcronymToken(token: string): boolean {
+  const upper = (token || '').toUpperCase();
+  if (!upper) return true;
+  if (IGNORED_ACRONYM_TOKENS.has(upper)) return true;
+  // Roman numerals II..XXXIX (e.g. XXI, XIV, XII) without blocking CD/CV/MD
+  if (/^(?:X{1,3}(?:IX|IV|V?I{0,3})|IX|IV|V?I{1,3})$/.test(upper)) return true;
+  return false;
+}
+
+export function extractAcronymsFromHtml(
+  docHtml: string,
+  existingAcronyms: AcronymEntry[] = []
+): {
+  detected: DetectedAcronymMatch[];
+  merged: AcronymEntry[];
+} {
+  const sanitized = (docHtml || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<pre[\s\S]*?<\/pre>/gi, ' ')
+    .replace(/<code[\s\S]*?<\/code>/gi, ' ')
+    // Ignore inline citation chips and math chips
+    .replace(/<span[^>]*data-type="(?:citation|equation|math|cross-ref)"[^>]*>[\s\S]*?<\/span>/gi, ' ')
+    // Ignore fully-uppercase headings (e.g. "INTRODUÇÃO", "MÉTODOS") so chapter titles aren't misread as acronyms
+    .replace(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/gi, (full, inner: string) => {
+      const textOnly = inner.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!textOnly) return '\n';
+      const hasLower = /[a-záéíóúâêôãõàç]/.test(textOnly);
+      return hasLower ? `\n${textOnly}\n` : '\n';
+    })
+    .replace(/<\/(?:p|div|li|blockquote|td|th|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t\r\f\v]+/g, ' ')
+    .replace(/\n+/g, '\n')
+    .trim();
+
+  const expansionMap = new Map<string, string>();
+
+  // Pattern A: "Organização Mundial da Saúde (OMS)"
+  const beforeParenRe =
+    /([A-ZÀ-ÖØ-Þ][^\n.;:!?()]{3,110}?)\s*\(\s*([A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ0-9-]{1,11})\s*\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = beforeParenRe.exec(sanitized)) !== null) {
+    const rawExpansion = m[1];
+    const acr = m[2].trim();
+    if (isIgnoredAcronymToken(acr)) continue;
+    const cleaned = cleanInferredExpansion(rawExpansion);
+    if (cleaned.split(/\s+/).length >= 2 && !expansionMap.has(acr.toUpperCase())) {
+      expansionMap.set(acr.toUpperCase(), cleaned);
+    }
+  }
+
+  // Pattern B: "OMS (Organização Mundial da Saúde)"
+  const afterParenRe =
+    /\b([A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ0-9-]{1,11})\s*\(\s*([A-ZÀ-ÖØ-Þa-zà-öø-ÿ][^\n.;:!?()]{4,100}?)\s*\)/g;
+  while ((m = afterParenRe.exec(sanitized)) !== null) {
+    const acr = m[1].trim();
+    const rawExpansion = m[2].trim();
+    if (isIgnoredAcronymToken(acr)) continue;
+    // Ignore year-only or author-year-like parentheticals
+    if (/^\d{4}/.test(rawExpansion) || rawExpansion.split(/\s+/).length < 2) continue;
+    if (!expansionMap.has(acr.toUpperCase())) {
+      expansionMap.set(acr.toUpperCase(), rawExpansion);
+    }
+  }
+
+  const counts = new Map<string, { acronym: string; count: number }>();
+  const tokenRe = /(?:^|[\s(«"'[—–])([A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ0-9-]{1,11})(?=$|[\s.,;:!?)\]»"'—–])/g;
+  while ((m = tokenRe.exec(sanitized)) !== null) {
+    const rawToken = m[1].replace(/^-+|-+$/g, '');
+    if (rawToken.length < 2 || rawToken.length > 12) continue;
+    const lettersOnly = rawToken.replace(/[^A-ZÀ-ÖØ-Þ]/g, '');
+    if (lettersOnly.length < 2) continue;
+    if (isIgnoredAcronymToken(rawToken)) continue;
+    const key = rawToken.toUpperCase();
+    const prev = counts.get(key);
+    if (prev) {
+      prev.count += 1;
+    } else {
+      counts.set(key, { acronym: rawToken, count: 1 });
+    }
+  }
+
+  const detected: DetectedAcronymMatch[] = Array.from(counts.entries())
+    .map(([key, info]) => ({
+      acronym: info.acronym,
+      count: info.count,
+      inferredExpansion: expansionMap.get(key) || '',
+    }))
+    .sort((a, b) => a.acronym.localeCompare(b.acronym, 'pt', { sensitivity: 'base' }));
+
+  const existingMap = new Map<string, AcronymEntry>();
+  normalizeAcronymList(existingAcronyms).forEach((e) => {
+    existingMap.set(e.acronym.toUpperCase(), e);
+  });
+
+  detected.forEach((d) => {
+    const key = d.acronym.toUpperCase();
+    const existing = existingMap.get(key);
+    if (!existing) {
+      existingMap.set(key, {
+        acronym: d.acronym,
+        expansion: d.inferredExpansion,
+      });
+    } else if (!existing.expansion.trim() && d.inferredExpansion) {
+      existingMap.set(key, {
+        acronym: existing.acronym,
+        expansion: d.inferredExpansion,
+      });
+    }
+  });
+
+  const merged = normalizeAcronymList(Array.from(existingMap.values()));
+  return { detected, merged };
+}
+
 

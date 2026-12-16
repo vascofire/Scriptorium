@@ -6,7 +6,7 @@ import type {
   InstitutionProfile,
 } from '../types/editor';
 import { exportBibTeX } from './citations';
-import { extractDocumentIndices } from './academicEngine';
+import { extractDocumentIndices, normalizeAcronymList } from './academicEngine';
 import {
   analyzeDocumentSectionStructure,
   getHeadingLevelFromTag,
@@ -374,6 +374,10 @@ export function generateLatexDocument(params: LatexExportParams): {
   const isApa = profile.standardFamily.startsWith('apa');
   const keywordsTex = meta.keywords.map(escTex).join('; ');
   const approvalNoteTex = `${meta.course ? `${escTex(meta.course)} — ` : ''}Trabalho académico apresentado à ${escTex(meta.institution || 'Instituição')}${meta.advisor ? `, sob orientação de ${escTex(meta.advisor)}` : ''}.`;
+  const sortedAcronyms = normalizeAcronymList(meta.acronyms);
+  const dedicationTex = (meta.dedication || '').trim();
+  const acknowledgmentsTex = (meta.acknowledgments || '').trim();
+  const epigraphTex = (meta.epigraph || '').trim();
   const bibStyle = isAbnt
     ? 'abntex2-alf'
     : params.citationStyle === 'apa-7' || params.citationStyle === 'apa-6'
@@ -433,6 +437,31 @@ export function generateLatexDocument(params: LatexExportParams): {
               '\\end{folhadeaprovacao}',
             ].join('\n')
           : '',
+        dedicationTex
+          ? [
+              '\\begin{dedicatoria}',
+              '  \\vspace*{\\fill}',
+              '  \\begin{flushright}',
+              `    \\textit{${escTex(dedicationTex)}}`,
+              '  \\end{flushright}',
+              '  \\vspace*{2.5cm}',
+              '\\end{dedicatoria}',
+            ].join('\n')
+          : '',
+        acknowledgmentsTex
+          ? `\\begin{agradecimentos}\n${escTex(acknowledgmentsTex)}\n\\end{agradecimentos}`
+          : '',
+        epigraphTex
+          ? [
+              '\\begin{epigrafe}',
+              '  \\vspace*{\\fill}',
+              '  \\begin{flushright}',
+              `    \\textit{${escTex(epigraphTex)}}`,
+              '  \\end{flushright}',
+              '  \\vspace*{2.5cm}',
+              '\\end{epigrafe}',
+            ].join('\n')
+          : '',
         profile.cover.includeAbstract && meta.abstractPt
           ? `\\begin{resumo}\n${escTex(meta.abstractPt)}\n\n\\textbf{Palavras-chave:} ${keywordsTex}.\n\\end{resumo}`
           : '',
@@ -444,6 +473,15 @@ export function generateLatexDocument(params: LatexExportParams): {
           : '',
         profile.cover.includeListOfTables && docIndices.tables.length > 0
           ? '\\pdfbookmark[0]{\\listtablename}{lot}\n\\listoftables*\n\\cleardoublepage'
+          : '',
+        profile.cover.includeListOfAcronyms && sortedAcronyms.length > 0
+          ? [
+              '\\begin{siglas}',
+              ...sortedAcronyms.map(
+                (a) => `  \\item[${escTex(a.acronym)}] ${escTex(a.expansion || '')}`
+              ),
+              '\\end{siglas}',
+            ].join('\n')
           : '',
         profile.cover.includeToc ? '\\pdfbookmark[0]{\\contentsname}{toc}\n\\tableofcontents*\n\\cleardoublepage' : '',
         '\\textual',
@@ -466,6 +504,31 @@ export function generateLatexDocument(params: LatexExportParams): {
         '',
         '\\begin{document}',
         profile.cover.enabled ? '\\maketitle' : '',
+        dedicationTex
+          ? [
+              '\\clearpage',
+              '\\thispagestyle{empty}',
+              '\\vspace*{\\fill}',
+              '\\begin{flushright}',
+              `  \\textit{${escTex(dedicationTex)}}`,
+              '\\end{flushright}',
+              '\\newpage',
+            ].join('\n')
+          : '',
+        acknowledgmentsTex
+          ? `\\section*{Agradecimentos}\n${escTex(acknowledgmentsTex)}\n\\newpage`
+          : '',
+        epigraphTex
+          ? [
+              '\\clearpage',
+              '\\thispagestyle{empty}',
+              '\\vspace*{\\fill}',
+              '\\begin{flushright}',
+              `  \\textit{${escTex(epigraphTex)}}`,
+              '\\end{flushright}',
+              '\\newpage',
+            ].join('\n')
+          : '',
         profile.cover.includeAbstract && meta.abstractPt
           ? `\\begin{abstract}\n${escTex(meta.abstractPt)}${keywordsTex ? `\n\n\\noindent\\textbf{Keywords / Palavras-chave:} ${keywordsTex}.` : ''}\n\\end{abstract}${isApa && profile.cover.enabled ? '\n\\newpage' : ''}`
           : '',
@@ -478,6 +541,17 @@ export function generateLatexDocument(params: LatexExportParams): {
           : '',
         profile.cover.includeListOfTables && docIndices.tables.length > 0
           ? '\\listoftables\n\\newpage'
+          : '',
+        profile.cover.includeListOfAcronyms && sortedAcronyms.length > 0
+          ? [
+              '\\section*{Lista de Abreviaturas e Siglas}',
+              '\\begin{description}',
+              ...sortedAcronyms.map(
+                (a) => `  \\item[${escTex(a.acronym)}] ${escTex(a.expansion || '')}`
+              ),
+              '\\end{description}',
+              '\\newpage',
+            ].join('\n')
           : '',
       ];
 

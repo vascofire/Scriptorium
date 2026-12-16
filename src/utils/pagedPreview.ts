@@ -5,6 +5,7 @@ import type {
   RunningHeadMode,
 } from '../types/editor';
 import type { DocumentIndices } from './academicEngine';
+import { normalizeAcronymList } from './academicEngine';
 import {
   analyzeDocumentSectionStructure,
   getHeadingLevelFromTag,
@@ -74,6 +75,10 @@ export interface PagedDocumentLabels {
   toc: string;
   listOfFigures: string;
   listOfTables: string;
+  listOfAcronyms?: string;
+  dedication?: string;
+  acknowledgments?: string;
+  epigraph?: string;
   figurePrefix: string;
   tablePrefix: string;
 }
@@ -85,6 +90,10 @@ export const DEFAULT_PAGED_LABELS_PT: PagedDocumentLabels = {
   toc: 'Sumário Automático',
   listOfFigures: 'Lista de Figuras',
   listOfTables: 'Lista de Tabelas',
+  listOfAcronyms: 'Lista de Abreviaturas e Siglas',
+  dedication: 'Dedicatória',
+  acknowledgments: 'Agradecimentos',
+  epigraph: 'Epígrafe',
   figurePrefix: 'Figura',
   tablePrefix: 'Tabela',
 };
@@ -96,6 +105,10 @@ export const DEFAULT_PAGED_LABELS_EN: PagedDocumentLabels = {
   toc: 'Table of Contents',
   listOfFigures: 'List of Figures',
   listOfTables: 'List of Tables',
+  listOfAcronyms: 'List of Abbreviations and Acronyms',
+  dedication: 'Dedication',
+  acknowledgments: 'Acknowledgments',
+  epigraph: 'Epigraph',
   figurePrefix: 'Figure',
   tablePrefix: 'Table',
 };
@@ -1337,6 +1350,70 @@ export function buildPreTextualBlocks(params: {
     });
   }
 
+  const dedicationText = (academicMeta.dedication || '').trim();
+  if (includeFormalFrontMatter && dedicationText) {
+    const dedParas = dedicationText
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => `<p style="text-indent: 0; margin: 0 0 6pt 0;">${escapeHtml(l)}</p>`)
+      .join('');
+    const html = `<div style="min-height: 700px; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 32px;"><div style="margin-left: 42%; text-align: right; font-style: italic;">${dedParas}</div></div>`;
+    blocks.push({
+      id: 'pre-dedication',
+      tagName: 'DIV',
+      html,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: false,
+      estimatedHeightPx: 700,
+      footnotes: [],
+    });
+  }
+
+  const acknowledgmentsText = (academicMeta.acknowledgments || '').trim();
+  if (includeFormalFrontMatter && acknowledgmentsText) {
+    const ackTitle = labels.acknowledgments || 'Agradecimentos';
+    const ackParas = acknowledgmentsText
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => `<p class="text-justify">${escapeHtml(l)}</p>`)
+      .join('');
+    const html = `<div><h2 class="font-bold text-center mb-3${profile.headings.h1Uppercase ? ' uppercase' : ''}">${escapeHtml(ackTitle)}</h2>${ackParas}</div>`;
+    blocks.push({
+      id: 'pre-acknowledgments',
+      tagName: 'DIV',
+      html,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: false,
+      estimatedHeightPx: estimateBlockHeightPx('P', html, contentWidthPx, fontSizePt, lineSpacing) + 32,
+      footnotes: [],
+    });
+  }
+
+  const epigraphText = (academicMeta.epigraph || '').trim();
+  if (includeFormalFrontMatter && epigraphText) {
+    const epiParas = epigraphText
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => `<p style="text-indent: 0; margin: 0 0 6pt 0;">${escapeHtml(l)}</p>`)
+      .join('');
+    const html = `<div style="min-height: 700px; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 32px;"><div style="margin-left: 42%; text-align: right; font-style: italic;">${epiParas}</div></div>`;
+    blocks.push({
+      id: 'pre-epigraph',
+      tagName: 'DIV',
+      html,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: false,
+      estimatedHeightPx: 700,
+      footnotes: [],
+    });
+  }
+
   if (profile.cover.includeAbstract && academicMeta.abstractPt) {
     const kwHtml =
       academicMeta.keywords.length > 0
@@ -1460,6 +1537,38 @@ export function buildPreTextualBlocks(params: {
       forceNewPageBefore: false,
       keepWithNext: false,
       estimatedHeightPx: Math.max(32, indices.tables.length * 22 + 14),
+      footnotes: [],
+    });
+  }
+
+  const sortedAcronyms = normalizeAcronymList(academicMeta.acronyms);
+  if (profile.cover.includeListOfAcronyms && sortedAcronyms.length > 0) {
+    const acrTitle = labels.listOfAcronyms || 'Lista de Abreviaturas e Siglas';
+    blocks.push({
+      id: 'pre-acr-heading',
+      tagName: 'H3',
+      html: `<h3 class="font-bold text-center text-sm mt-3 mb-2${profile.headings.h1Uppercase ? ' uppercase' : ''}">${escapeHtml(acrTitle)}</h3>`,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: true,
+      estimatedHeightPx: 34,
+      footnotes: [],
+    });
+
+    const acrItems = sortedAcronyms
+      .map(
+        (item) =>
+          `<li class="flex items-baseline gap-3"><span class="font-semibold inline-block min-w-[76px] shrink-0">${escapeHtml(item.acronym)}</span><span>${escapeHtml(item.expansion || '—')}</span></li>`
+      )
+      .join('');
+    blocks.push({
+      id: 'pre-acr-list',
+      tagName: 'UL',
+      html: `<ul class="text-xs space-y-1.5" style="list-style: none; padding-left: 0; margin: 0;">${acrItems}</ul>`,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      estimatedHeightPx: Math.max(32, sortedAcronyms.length * 22 + 14),
       footnotes: [],
     });
   }

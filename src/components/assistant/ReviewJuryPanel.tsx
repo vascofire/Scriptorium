@@ -41,6 +41,7 @@ import {
   buildPrismaSvg,
   evaluateAlignmentMatrix,
   evaluateReportingChecklist,
+  evaluateSubmissionLimits,
   formatChecklistSubmissionCsv,
   formatChecklistSubmissionMarkdown,
   generateReverseOutline,
@@ -194,6 +195,17 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
     [activeProfile, config.academicMeta, config.mode, currentTitle, docHtml, analysis, citations]
   );
 
+  const limitsEval = useMemo(
+    () =>
+      evaluateSubmissionLimits({
+        profile: activeProfile,
+        meta: config.academicMeta,
+        title: currentTitle,
+        docHtml,
+      }),
+    [activeProfile, config.academicMeta, currentTitle, docHtml]
+  );
+
   const matrixRows = useMemo(
     () => evaluateAlignmentMatrix(config.compass, outline, docHtml),
     [config.compass, outline, docHtml]
@@ -340,11 +352,95 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
       </div>
 
       {sub === 'normas' && (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="text-[11px] text-[var(--text-muted)]">
             {pick('Auditoria ativa:', 'Active audit:')} <strong>{activeProfile.shortName}</strong> ·{' '}
             {config.orthography === 'ao90' ? pick('AO90 (ação)', 'AO90 (ação)') : pick('Pré-AO90 (acção)', 'Pre-AO90 (acção)')}
           </div>
+
+          {limitsEval.hasAnyLimit && (
+            <div
+              className="p-2.5 rounded-lg border space-y-2"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[11px] text-[var(--text-ink)]">
+                  {pick('Quotas de Submissão', 'Submission Quotas')}
+                </span>
+                <span className="text-[10px] text-[var(--text-subtle)]">
+                  {activeProfile.cover.enabled
+                    ? pick('Com capa formal', 'With formal cover')
+                    : pick('Artigo / Sem capa', 'Article / No cover')}
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {limitsEval.metrics.map((m) => {
+                  const metricLabel =
+                    m.key === 'body'
+                      ? pick('Corpo do texto (palavras)', 'Body text (words)')
+                      : m.key === 'abstract'
+                      ? pick('Resumo (palavras)', 'Abstract (words)')
+                      : m.key === 'title'
+                      ? pick('Título (palavras)', 'Title (words)')
+                      : pick('Referências citadas', 'Cited references');
+                  const barColor = m.exceeded
+                    ? '#DC2626'
+                    : m.ratioPct >= 85
+                    ? '#D97706'
+                    : 'var(--accent-ink)';
+                  return (
+                    <div key={m.key} className="space-y-0.5">
+                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                        <span className="text-[var(--text-muted)]">{metricLabel}</span>
+                        <span
+                          className="font-code font-semibold tabular-nums"
+                          style={{ color: m.exceeded ? '#B91C1C' : 'var(--text-ink)' }}
+                        >
+                          {m.current} / {m.max}
+                        </span>
+                      </div>
+                      <div
+                        className="w-full h-1.5 rounded overflow-hidden"
+                        style={{ backgroundColor: 'var(--border-hairline)' }}
+                      >
+                        <div
+                          className="h-full transition-all"
+                          style={{ width: `${m.ratioPct}%`, backgroundColor: barColor }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {limitsEval.structuredAbstractRequired && (
+                <div
+                  className="pt-1 border-t text-[10.5px]"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  <span className="text-[var(--text-muted)]">
+                    {pick('Resumo estruturado (IMRaD):', 'Structured abstract (IMRaD):')}{' '}
+                  </span>
+                  {limitsEval.abstractWords === 0 ? (
+                    <span className="font-medium text-amber-700">
+                      {pick('por redigir', 'not written yet')}
+                    </span>
+                  ) : limitsEval.structuredAbstractMissingMarkers.length === 0 ? (
+                    <span className="font-medium text-emerald-700">
+                      {pick('completo', 'complete')}
+                    </span>
+                  ) : (
+                    <span className="font-medium text-amber-700">
+                      {pick('em falta:', 'missing:')} {limitsEval.structuredAbstractMissingMarkers.join(', ')}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {normAudit.length === 0 ? (
             <div className="p-3 rounded border bg-emerald-50 border-emerald-200 text-emerald-900">
               {pick(
@@ -369,7 +465,13 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                 </div>
                 <p className="text-[11px] text-[var(--text-muted)]">{item.detail}</p>
                 <div className="text-[10px] text-[var(--text-subtle)]">
-                  {pick('Fonte:', 'Source:')} {item.ruleCitation}
+                  {item.ruleSourceRef ? (
+                    <SourceTag src={item.ruleSourceRef} prefix={pick('Fonte: ', 'Source: ')} />
+                  ) : (
+                    <>
+                      {pick('Fonte:', 'Source:')} {item.ruleCitation}
+                    </>
+                  )}
                 </div>
               </div>
             ))

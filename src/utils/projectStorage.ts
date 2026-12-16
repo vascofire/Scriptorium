@@ -43,7 +43,13 @@ export function loadProjectConfig(): ProjectConfig {
     return {
       ...base,
       ...parsed,
-      academicMeta: { ...base.academicMeta, ...(parsed.academicMeta || {}) },
+      academicMeta: {
+        ...base.academicMeta,
+        ...(parsed.academicMeta || {}),
+        acronyms: Array.isArray(parsed.academicMeta?.acronyms)
+          ? parsed.academicMeta.acronyms
+          : base.academicMeta.acronyms,
+      },
       compass: { ...base.compass, ...(parsed.compass || {}) },
     };
   } catch {
@@ -290,6 +296,7 @@ export function parseImportedProfileJson(raw: string): InstitutionProfile | null
       headings: { ...base.headings, ...(parsed.headings || {}) },
       pagination: { ...base.pagination, ...(parsed.pagination || {}) },
       cover: { ...base.cover, ...(parsed.cover || {}) },
+      limits: parsed.limits ? { ...parsed.limits } : undefined,
     };
   } catch {
     return null;

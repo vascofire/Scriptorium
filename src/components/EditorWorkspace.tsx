@@ -393,12 +393,18 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const hasCoverSheet = activeProfile.cover.enabled;
   const hasPreTextualSheet = Boolean(
     (isAcademicMode &&
-      (activeProfile.cover.includeCatalogCardSpace || activeProfile.cover.includeApprovalSheet)) ||
+      (activeProfile.cover.includeCatalogCardSpace ||
+        activeProfile.cover.includeApprovalSheet ||
+        Boolean(projectConfig.academicMeta.dedication?.trim()) ||
+        Boolean(projectConfig.academicMeta.acknowledgments?.trim()) ||
+        Boolean(projectConfig.academicMeta.epigraph?.trim()))) ||
       (activeProfile.cover.includeAbstract &&
         (projectConfig.academicMeta.abstractPt || projectConfig.academicMeta.abstractEn)) ||
       (activeProfile.cover.includeToc && indices.toc.length > 0) ||
       (activeProfile.cover.includeListOfFigures && indices.figures.length > 0) ||
-      (activeProfile.cover.includeListOfTables && indices.tables.length > 0)
+      (activeProfile.cover.includeListOfTables && indices.tables.length > 0) ||
+      (activeProfile.cover.includeListOfAcronyms &&
+        (projectConfig.academicMeta.acronyms || []).some((a) => a.acronym.trim().length > 0))
   );
 
   const { preTextualPages, sheetNumberings, pageMaps } = useMemo(() => {

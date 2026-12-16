@@ -3486,6 +3486,16 @@ export default function App() {
         apaPaperSizeOverride={projectConfig.apaPaperSizeOverride ?? 'A4'}
         docTitle={meta.title}
         docAuthor={meta.author}
+        docHtml={
+          activeWorkspace
+            ? [
+                docHtml,
+                ...activeWorkspace.sections
+                  .filter((s) => s.id !== activeWorkspace.activeSectionId)
+                  .map((s) => markdownToHtml(s.content || '')),
+              ].join('\n')
+            : docHtml
+        }
         onClose={() => setProfileModalOpen(false)}
         onSelectProfile={(profileId, resolvedProfile) => {
           const prof = resolvedProfile ?? resolveActiveProfile(profileId, customProfiles);
