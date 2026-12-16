@@ -113,8 +113,8 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   const { uiLocale, pick } = useUiLocale();
   const [sub, setSub] = useState<'normas' | 'equator' | 'amarracao' | 'banca'>('normas');
   const recommendedPreset = useMemo(
-    () => resolveDefaultChecklistForMethodology(config.methodology),
-    [config.methodology]
+    () => resolveDefaultChecklistForMethodology(config.methodology, config.mode),
+    [config.methodology, config.mode]
   );
   const [selectedChecklistId, setSelectedChecklistId] = useState<string>(recommendedPreset.id);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
@@ -531,6 +531,9 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               <p className="text-[11px] text-[var(--text-muted)] leading-snug">
                 {activeChecklistPreset.description}
               </p>
+              <div className="text-[10px] text-[var(--text-subtle)]">
+                <SourceTag src={activeChecklistPreset.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
+              </div>
 
               {/* Progress + Auto-Link action */}
               <div

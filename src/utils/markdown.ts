@@ -8,6 +8,10 @@ const VALID_WORK_MODES: readonly WorkModeId[] = [
   'tese',
   'tese-artigos',
   'projeto-pesquisa',
+  'relatorio-tecnico',
+  'protocolo-revisao',
+  'relato-caso',
+  'resumo-expandido',
   'livre',
 ];
 

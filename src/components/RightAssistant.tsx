@@ -27,7 +27,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { DEFAULT_WORK_MODES } from '../data/academicCatalog';
+import { DEFAULT_WORK_MODES, SOURCE_REFS } from '../data/academicCatalog';
 import {
   CONNECTOR_GROUPS,
   DISSERTATION_SCHEMES,
@@ -68,6 +68,7 @@ import { LiveCoachAcademicBlock } from './assistant/LiveCoachAcademicBlock';
 import { PhaseFlowPanel } from './assistant/PhaseFlowPanel';
 import { ReviewJuryPanel } from './assistant/ReviewJuryPanel';
 import { WritingGuidePanel } from './assistant/WritingGuidePanel';
+import { SourceTag } from './SourceTag';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 import { getLocalizedWorkMode } from '../utils/i18n';
 
@@ -246,7 +247,21 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   const [activeInfo, setActiveInfo] = useState<ConnectorItem | null>(null);
   const [liveExpandedConnectorId, setLiveExpandedConnectorId] = useState<string | null>(null);
   const [highlightedGrammarTitle, setHighlightedGrammarTitle] = useState<string | null>(null);
+  const [expandedWhyIds, setExpandedWhyIds] = useState<Record<string, boolean>>({});
   const [isShaded, setIsShaded] = useState(false);
+
+  const toggleWhy = (id: string) =>
+    setExpandedWhyIds((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  const resolveIssueSourceRef = (ruleRef: string) => {
+    const low = (ruleRef || '').toLowerCase();
+    if (low.includes('apa')) return SOURCE_REFS.APA7;
+    if (low.includes('abnt')) return SOURCE_REFS.ABNT_14724_2024;
+    if (low.includes('cars') || low.includes('swales')) return SOURCE_REFS.SWALES_CARS;
+    if (low.includes('toulmin')) return SOURCE_REFS.TOULMIN_ARG;
+    if (low.includes('weston')) return SOURCE_REFS.WESTON_ARG;
+    return SOURCE_REFS.TECNICAS_REDACAO;
+  };
 
   const [floatRect, setFloatRect] = useState<FloatingRect>(() => {
     try {
@@ -1926,7 +1941,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 {pick('Atenção neste parágrafo', 'Watch out in this paragraph')}
               </h4>
               <div className="space-y-1.5">
-                {paragraphCoach.warnings.map((w) => (
+                {paragraphCoach.warnings.map((w) => {
+                  const whyKey = `coach-${w.id}`;
+                  const showWhy = Boolean(expandedWhyIds[whyKey]);
+                  return (
                   <div
                     key={w.id}
                     className="p-2.5 rounded border text-xs space-y-1.5"
@@ -1954,14 +1972,43 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       )}
                       <button
                         type="button"
+                        onClick={() => toggleWhy(whyKey)}
+                        aria-expanded={showWhy}
+                        className="px-1.5 py-0.5 rounded border text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
+                        style={{ borderColor: 'var(--border-hairline)' }}
+                      >
+                        {pick('Porquê?', 'Why?')}
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleJumpToRuleInGuia(w.ruleRef)}
                         className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                       >
                         {pick('Ver regra →', 'View rule →')}
                       </button>
                     </div>
+                    {showWhy && (
+                      <div
+                        className="p-2 rounded border text-[10.5px] space-y-1"
+                        style={{
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--border-hairline)',
+                        }}
+                      >
+                        <div className="font-semibold text-[var(--text-ink)]">
+                          {pick('Fundamento:', 'Rationale:')} {w.ruleRef}
+                        </div>
+                        <div className="text-[10px] text-[var(--text-subtle)]">
+                          <SourceTag
+                            src={resolveIssueSourceRef(w.ruleRef)}
+                            prefix={pick('Fonte: ', 'Source: ')}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           )}
@@ -2286,6 +2333,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 {report.issues.map((issue) => {
                   const isUnilateral = /absolutos|contraponto|counterpoint/i.test(issue.title);
                   const isGrammar = issue.category === 'gramatica';
+                  const whyKey = `rev-${issue.id}`;
+                  const showWhy = Boolean(expandedWhyIds[whyKey]);
                   return (
                     <article
                       key={issue.id}
@@ -2374,6 +2423,16 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           </button>
                         )}
 
+                        <button
+                          type="button"
+                          onClick={() => toggleWhy(whyKey)}
+                          aria-expanded={showWhy}
+                          className="px-1.5 py-0.5 rounded border text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
+                          style={{ borderColor: 'var(--border-hairline)' }}
+                        >
+                          {pick('Porquê?', 'Why?')}
+                        </button>
+
                         {isGrammar && (
                           <button
                             type="button"
@@ -2384,6 +2443,31 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           </button>
                         )}
                       </div>
+
+                      {showWhy && (
+                        <div
+                          className="p-2 rounded border text-[10.5px] space-y-1"
+                          style={{
+                            backgroundColor: 'var(--bg-canvas)',
+                            borderColor: 'var(--border-hairline)',
+                          }}
+                        >
+                          <div className="font-semibold text-[var(--text-ink)]">
+                            {pick('Critério:', 'Criterion:')} {issue.ruleRef}
+                          </div>
+                          {issue.excerpt && (
+                            <p className="text-[var(--text-muted)] italic">
+                              {pick('Trecho sinalizado:', 'Flagged excerpt:')} “{issue.excerpt}”
+                            </p>
+                          )}
+                          <div className="text-[10px] text-[var(--text-subtle)]">
+                            <SourceTag
+                              src={resolveIssueSourceRef(issue.ruleRef)}
+                              prefix={pick('Fonte: ', 'Source: ')}
+                            />
+                          </div>
+                        </div>
+                      )}
                     </article>
                   );
                 })}

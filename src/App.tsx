@@ -1551,6 +1551,7 @@ export default function App() {
           modeId: req.modeId,
           methodologyId: projectConfig.methodology,
           compass: freshCompass,
+          selectedTechniqueId: projectConfig.selectedTechniqueId,
         });
       } else {
         const h1Title =

@@ -8,7 +8,7 @@ import {
   LifeBuoy,
   Scale,
 } from 'lucide-react';
-import { CARS_MOVES, DEFAULT_WORK_MODES, PHASE_WRITING_FLOWS } from '../../data/academicCatalog';
+import { CARS_MOVES, DEFAULT_WORK_MODES, PHASE_WRITING_FLOWS, SOURCE_REFS } from '../../data/academicCatalog';
 import type { AcademicPhaseId, ProjectConfig } from '../../types/editor';
 import {
   buildUnstuckSteps,
@@ -57,6 +57,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   const [manualPhase, setManualPhase] = useState<AcademicPhaseId | null>(null);
   const [blocker, setBlocker] = useState<UnstuckBlocker | null>(null);
   const [timerLeft, setTimerLeft] = useState<number | null>(null);
+  const [showDriftWhy, setShowDriftWhy] = useState(false);
   const timerRunning = timerLeft !== null && timerLeft > 0;
 
   useEffect(() => {
@@ -101,9 +102,32 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
       {drift.activeDriftWarning && (
         <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-          <div>
-            <div className="font-semibold">{pick('Alerta Anti-Desvio (Bússola)', 'Anti-Drift Alert (Compass)')}</div>
-            <p className="text-[11px] mt-0.5">{drift.activeDriftWarning}</p>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-semibold">{pick('Alerta Anti-Desvio (Bússola)', 'Anti-Drift Alert (Compass)')}</div>
+              <button
+                type="button"
+                onClick={() => setShowDriftWhy((v) => !v)}
+                aria-expanded={showDriftWhy}
+                className="px-1.5 py-0.5 rounded border border-amber-400 text-[10px] font-medium text-amber-900 hover:bg-amber-100 cursor-pointer shrink-0"
+              >
+                {pick('Porquê?', 'Why?')}
+              </button>
+            </div>
+            <p className="text-[11px]">{drift.activeDriftWarning}</p>
+            {showDriftWhy && (
+              <div className="pt-1 border-t border-amber-300 text-[10px] text-amber-900 space-y-0.5">
+                <div>
+                  {pick(
+                    'Cada parágrafo deve articular-se com a pergunta central e os objetivos definidos na Bússola.',
+                    'Each paragraph should connect clearly to your central question and Compass objectives.'
+                  )}
+                </div>
+                <div>
+                  <SourceTag src={SOURCE_REFS.BOOTH_CRAFT} prefix={pick('Fonte: ', 'Source: ')} />
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

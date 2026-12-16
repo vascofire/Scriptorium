@@ -106,6 +106,10 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
     setNewObjText('');
   };
 
+  const availableTechniques = methodDef.analysisTechniques || [];
+  const activeTechnique =
+    availableTechniques.find((t) => t.id === config.selectedTechniqueId) || null;
+
   const handleGenerateSkeleton = () => {
     const title = currentTitle || `${modeDef.name}: ${pick('Investigação', 'Research')}`;
     const html = buildAcademicSkeletonHtml({
@@ -113,6 +117,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
       modeId: config.mode,
       methodologyId: config.methodology,
       compass: config.compass,
+      selectedTechniqueId: activeTechnique?.id,
     });
     onApplySkeletonHtml(title, html);
   };
@@ -172,6 +177,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               onChangeConfig((prev) => ({
                 ...prev,
                 methodology: e.target.value as MethodologyId,
+                selectedTechniqueId: undefined,
               }))
             }
             className="w-full p-1.5 rounded border text-xs"
@@ -190,6 +196,88 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
             </span>
           </p>
         </div>
+
+        {availableTechniques.length > 0 && (
+          <div
+            className="p-2.5 rounded border space-y-2"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="analysisTechniqueSelect"
+                className="text-[11px] font-semibold text-[var(--text-ink)]"
+              >
+                {pick('Técnica de Análise / Sub-framework', 'Analysis Technique / Sub-framework')}
+              </label>
+              <span className="text-[10px] text-[var(--text-subtle)]">
+                {availableTechniques.length} {pick('opções', 'options')}
+              </span>
+            </div>
+            <select
+              id="analysisTechniqueSelect"
+              value={activeTechnique?.id || ''}
+              onChange={(e) =>
+                onChangeConfig((prev) => ({
+                  ...prev,
+                  selectedTechniqueId: e.target.value || undefined,
+                }))
+              }
+              className="w-full p-1.5 rounded border text-xs cursor-pointer"
+              style={{ backgroundColor: 'var(--bg-paper)', borderColor: 'var(--border-hairline)' }}
+            >
+              <option value="">
+                {pick('— Técnica geral da metodologia —', '— General methodology workflow —')}
+              </option>
+              {availableTechniques.map((tech) => (
+                <option key={tech.id} value={tech.id}>
+                  {tech.name}
+                </option>
+              ))}
+            </select>
+
+            {activeTechnique && (
+              <div className="space-y-1.5 pt-0.5">
+                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                  {activeTechnique.summary}
+                </p>
+                <ol className="space-y-1 text-[10.5px] text-[var(--text-ink)] pl-1">
+                  {activeTechnique.stages.map((stage, sIdx) => (
+                    <li
+                      key={sIdx}
+                      className="p-1.5 rounded border"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      {stage}
+                    </li>
+                  ))}
+                </ol>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="text-[10px] text-[var(--text-subtle)]">
+                    <SourceTag src={activeTechnique.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
+                  </span>
+                  {onInsertHtml && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const lis = activeTechnique.stages.map((st) => `<li>${st}</li>`).join('');
+                        onInsertHtml(
+                          `<h3>Técnica de Análise: ${activeTechnique.name}</h3><p><em>${activeTechnique.summary}</em></p><ul>${lis}</ul>`
+                        );
+                      }}
+                      className="px-2 py-0.5 rounded border text-[10.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                      style={{ borderColor: 'var(--accent-ink)' }}
+                    >
+                      {pick('+ Inserir etapas na Metodologia', '+ Insert stages into Methodology')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {showMethodRouter && (
           <div

@@ -292,6 +292,10 @@ export type WorkModeId =
   | 'tese'
   | 'tese-artigos'
   | 'projeto-pesquisa'
+  | 'relatorio-tecnico'
+  | 'protocolo-revisao'
+  | 'relato-caso'
+  | 'resumo-expandido'
   | 'livre';
 
 export type MethodologyId =
@@ -547,6 +551,7 @@ export interface ProjectCompass {
 export interface ProjectConfig {
   mode: WorkModeId;
   methodology: MethodologyId;
+  selectedTechniqueId?: string;
   profileId: string;
   academicStyleId?: string;
   citationStyle: CitationStyleId;
@@ -976,6 +981,14 @@ export interface WorkModeDefinition {
   sourceRef: SourceRef;
 }
 
+export interface MethodologyAnalysisTechnique {
+  id: string;
+  name: string;
+  summary: string;
+  stages: string[];
+  sourceRef: SourceRef;
+}
+
 export interface MethodologyDefinition {
   id: MethodologyId;
   name: string;
@@ -992,6 +1005,7 @@ export interface MethodologyDefinition {
     title: string;
     prompt: string;
   }[];
+  analysisTechniques?: MethodologyAnalysisTechnique[];
   sourceRef: SourceRef;
 }
 

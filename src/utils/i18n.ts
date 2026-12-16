@@ -314,6 +314,26 @@ const WORK_MODE_LABELS_EN: Record<string, { name: string; shortName: string; des
     shortName: 'Proposal',
     description: 'Pre-study research plan with problem, rationale, objectives, feasible methodology, and timeline.',
   },
+  'relatorio-tecnico': {
+    name: 'Technical & Scientific Report (NBR 10719)',
+    shortName: 'Tech Report',
+    description: 'Institutional or laboratory technical report documenting procedures, empirical data, analysis, and recommendations.',
+  },
+  'protocolo-revisao': {
+    name: 'Systematic Review Protocol (PRISMA-P)',
+    shortName: 'Review Protocol',
+    description: 'Pre-registered synthesis protocol specifying PICO/PCC question, eligibility, boolean search strings, and bias assessment plan.',
+  },
+  'relato-caso': {
+    name: 'Clinical / Field Case Report (CARE)',
+    shortName: 'Case Report',
+    description: 'Structured case report covering presentation, diagnostic findings, timeline, intervention/follow-up, and participant consent.',
+  },
+  'resumo-expandido': {
+    name: 'Extended Conference Abstract',
+    shortName: 'Extended Abstract',
+    description: 'Compact multi-section scientific communication (Introduction, Methodology, Results & Discussion, Conclusions, References).',
+  },
   livre: {
     name: 'Free Writing',
     shortName: 'Freeform',
