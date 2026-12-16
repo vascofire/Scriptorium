@@ -50,7 +50,22 @@ function extractHeadingParagraphsWithBreakFlags(documentXml: string): Array<{
 }
 
 test('analyzeDocumentSectionStructure identifies Pattern 2 (Title H1 + H2 sections) and Pattern 1 (multi-H1)', () => {
-  const rawBlocks = extractTopLevelHtmlBlocks(INITIAL_SAMPLE_HTML);
+  const pattern2SampleHtml = `
+    <h1>Mobilidade e coesão nas metrópoles</h1>
+    <h2>1. Introdução</h2>
+    <p>Contextualização inicial.</p>
+    <h2>2. Enquadramento Teórico</h2>
+    <p>Referencial teórico.</p>
+    <h2>3. Metodologia</h2>
+    <p>Procedimentos metodológicos.</p>
+    <h2>4. Apresentação e Discussão dos Resultados</h2>
+    <p>Discussão empírica.</p>
+    <h2>5. Conclusão</h2>
+    <p>Considerações finais.</p>
+    <h2>Referências</h2>
+    <p>[As referências citadas no texto serão compiladas e formatadas aqui segundo a norma escolhida.]</p>
+  `;
+  const rawBlocks = extractTopLevelHtmlBlocks(pattern2SampleHtml);
   const descriptors = rawBlocks.map((b) => ({
     tagName: b.tagName,
     text: b.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
@@ -76,7 +91,7 @@ test('analyzeDocumentSectionStructure identifies Pattern 2 (Title H1 + H2 sectio
   assert.equal(plan.trailingPlaceholderRefIndices.has(refIdx), true);
 
   // extractDocumentIndices skips Pattern 2 cover title H1, strips manual prefixes, and keeps Referências unnumbered
-  const docIndices = extractDocumentIndices(INITIAL_SAMPLE_HTML);
+  const docIndices = extractDocumentIndices(pattern2SampleHtml);
   assert.equal(docIndices.toc[0]?.title, 'Introdução');
   assert.equal(docIndices.toc[0]?.numberLabel, '1');
   assert.equal(docIndices.toc[0]?.level, 1);

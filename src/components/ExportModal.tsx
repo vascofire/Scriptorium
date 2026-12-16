@@ -70,14 +70,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   if (!open) return null;
 
-  const effectiveProfile: InstitutionProfile = {
-    ...profile,
-    headings: {
-      ...profile.headings,
-      primarySectionNewPage,
-    },
-  };
-
   const activeSection = activeWorkspace
     ? activeWorkspace.sections.find((s) => s.id === activeWorkspace.activeSectionId) ||
       activeWorkspace.sections[0] ||
@@ -130,12 +122,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const effectiveNumberedSections =
     numberedSections ?? profile.headings.numberedSections;
   const effectiveProfile: InstitutionProfile =
-    effectiveNumberedSections === profile.headings.numberedSections
+    effectiveNumberedSections === profile.headings.numberedSections &&
+    primarySectionNewPage === profile.headings.primarySectionNewPage
       ? profile
       : {
           ...profile,
           headings: {
             ...profile.headings,
+            primarySectionNewPage,
             numberedSections: effectiveNumberedSections,
           },
         };
@@ -152,7 +146,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         meta: config.academicMeta,
         citationStyle: config.citationStyle,
         citations,
-        numberedSections: effectiveNumberedSections,
       });
       const zip = new JSZip();
       zip.file(filename, tex);
@@ -193,7 +186,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         citationStyle: config.citationStyle,
         citations,
         engine,
-        numberedSections: effectiveNumberedSections,
       });
       downloadDocxBytes(res.bytes, res.filename);
       onExportSuccess(
