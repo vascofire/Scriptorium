@@ -619,11 +619,15 @@ export interface ReadingNoteCard {
   id: string;
   citeKey: string;
   kind: ReadingNoteKind;
+  title?: string;
+  zettelCode?: string;
   page?: string;
   quoteText: string;
   comment: string;
   tags: string[];
+  linkedNoteIds?: string[];
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface CitationUsageIssue {

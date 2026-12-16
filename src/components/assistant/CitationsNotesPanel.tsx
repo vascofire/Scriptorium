@@ -1,14 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookMarked,
   CheckCircle2,
   FilePlus2,
+  GitFork,
+  Hash,
+  Link2,
   Pencil,
   Plus,
+  Search,
   ShieldCheck,
   StickyNote,
   Trash2,
+  X,
 } from 'lucide-react';
 import { CITATION_STYLES_META, getCslItemTypeMeta } from '../../data/academicCatalog';
 import type {
@@ -22,20 +27,30 @@ import {
   extractCitedKeysFromHtml,
   findLibraryDuplicateGroups,
   formatBibliographyEntryHtml,
-  formatInlineCitation,
   normalizeCitationLocator,
   sortBibliography,
   validateCitations,
   verifyDoiStatusAndRetraction,
 } from '../../utils/citations';
+import {
+  buildZettelSynthesisHtml,
+  collectZettelTags,
+  filterReadingNotes,
+  generateNextZettelCode,
+  getConnectedNotes,
+  normalizeZettelTags,
+} from '../../utils/zettelkasten';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { getLocalizedCslShortLabel } from '../../utils/i18n';
+
+export type CitationsSubTab = 'bib' | 'fichamento';
 
 interface CitationsNotesPanelProps {
   docHtml: string;
   citations: CslReference[];
   citationStyle: CitationStyleId;
   readingNotes: ReadingNoteCard[];
+  initialSubTab?: CitationsSubTab;
   onChangeStyle: (style: CitationStyleId) => void;
   onOpenCitationModal: () => void;
   onInsertCitation: (params: {
@@ -49,6 +64,9 @@ interface CitationsNotesPanelProps {
   onDeduplicateCitations?: () => void;
   onInsertHtml: (html: string) => void;
   onAddNote: (note: ReadingNoteCard) => void;
+  onUpdateNote?: (note: ReadingNoteCard) => void;
+  onLinkNotes?: (sourceId: string, targetId: string) => void;
+  onUnlinkNotes?: (sourceId: string, targetId: string) => void;
   onDeleteNote: (id: string) => void;
 }
 
@@ -57,6 +75,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   citations,
   citationStyle,
   readingNotes,
+  initialSubTab,
   onChangeStyle,
   onOpenCitationModal,
   onInsertCitation,
@@ -66,21 +85,45 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   onDeduplicateCitations,
   onInsertHtml,
   onAddNote,
+  onUpdateNote,
+  onLinkNotes,
+  onUnlinkNotes,
   onDeleteNote,
 }) => {
   const { uiLocale, pick } = useUiLocale();
-  const [sub, setSub] = useState<'bib' | 'fichamento'>('bib');
+  const [sub, setSub] = useState<CitationsSubTab>(initialSubTab || 'bib');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [noteKey, setNoteKey] = useState(citations[0]?.citeKey || '');
-  const [noteKind, setNoteKind] = useState<ReadingNoteKind>('parafrase');
-  const [notePage, setNotePage] = useState('');
-  const [noteQuote, setNoteQuote] = useState('');
-  const [noteComment, setNoteComment] = useState('');
   const [doiChecking, setDoiChecking] = useState(false);
   const [doiAuditSummary, setDoiAuditSummary] = useState<string | null>(null);
   const [quickLocators, setQuickLocators] = useState<Record<string, string>>({});
 
-  const styleMeta = CITATION_STYLES_META.find((s) => s.id === citationStyle) || CITATION_STYLES_META[0];
+  // Zettelkasten Note Form & Filter State
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [noteKey, setNoteKey] = useState(citations[0]?.citeKey || '');
+  const [noteKind, setNoteKind] = useState<ReadingNoteKind>('parafrase');
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteZettelCode, setNoteZettelCode] = useState('');
+  const [notePage, setNotePage] = useState('');
+  const [noteTagsInput, setNoteTagsInput] = useState('');
+  const [noteQuote, setNoteQuote] = useState('');
+  const [noteComment, setNoteComment] = useState('');
+  const [noteInitialLinkId, setNoteInitialLinkId] = useState('');
+
+  const [zettelQuery, setZettelQuery] = useState('');
+  const [zettelKindFilter, setZettelKindFilter] = useState<ReadingNoteKind | 'all'>('all');
+  const [zettelTagFilter, setZettelTagFilter] = useState<string>('');
+  const [focusedNoteId, setFocusedNoteId] = useState<string | null>(null);
+  const [linkPickerTargets, setLinkPickerTargets] = useState<Record<string, string>>({});
+  const noteCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setSub(initialSubTab);
+    }
+  }, [initialSubTab]);
+
+  const styleMeta =
+    CITATION_STYLES_META.find((s) => s.id === citationStyle) || CITATION_STYLES_META[0];
   const citedOrderKeys = useMemo(() => extractCitedKeysFromHtml(docHtml), [docHtml]);
   const numericIndexMap = useMemo(
     () => computeCitationOrderIndexMap(citedOrderKeys),
@@ -99,6 +142,29 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
     () => sortBibliography(citations, citationStyle, citedOrderKeys),
     [citations, citationStyle, citedOrderKeys]
   );
+
+  const allTags = useMemo(() => collectZettelTags(readingNotes), [readingNotes]);
+  const filteredNotes = useMemo(
+    () =>
+      filterReadingNotes(readingNotes, {
+        query: zettelQuery,
+        kind: zettelKindFilter,
+        tag: zettelTagFilter,
+      }),
+    [readingNotes, zettelQuery, zettelKindFilter, zettelTagFilter]
+  );
+
+  const totalZettelLinks = useMemo(() => {
+    const pairs = new Set<string>();
+    for (const note of readingNotes) {
+      for (const targetId of note.linkedNoteIds ?? []) {
+        if (!readingNotes.some((other) => other.id === targetId)) continue;
+        const pairKey = [note.id, targetId].sort().join('::');
+        pairs.add(pairKey);
+      }
+    }
+    return pairs.size;
+  }, [readingNotes]);
 
   const handleVerifyDois = async () => {
     const withDoi = citations.filter((r) => Boolean(r.doi && r.doi.trim()));
@@ -144,43 +210,105 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
     ? noteKey
     : citations[0]?.citeKey || '';
 
+  const resetNoteForm = () => {
+    setEditingNoteId(null);
+    setNoteTitle('');
+    setNoteZettelCode('');
+    setNotePage('');
+    setNoteTagsInput('');
+    setNoteQuote('');
+    setNoteComment('');
+    setNoteInitialLinkId('');
+  };
+
+  const startEditNote = (note: ReadingNoteCard) => {
+    setEditingNoteId(note.id);
+    setNoteKey(note.citeKey);
+    setNoteKind(note.kind);
+    setNoteTitle(note.title || '');
+    setNoteZettelCode(note.zettelCode || '');
+    setNotePage(note.page || '');
+    setNoteTagsInput((note.tags ?? []).join(', '));
+    setNoteQuote(note.quoteText);
+    setNoteComment(note.comment || '');
+    setNoteInitialLinkId('');
+  };
+
   const handleSaveNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!effectiveNoteKey || !noteQuote.trim()) return;
+    const parsedTags = normalizeZettelTags(noteTagsInput);
+    const code =
+      noteZettelCode.trim() ||
+      (editingNoteId
+        ? undefined
+        : generateNextZettelCode(readingNotes, noteInitialLinkId || undefined));
+
+    if (editingNoteId) {
+      const prev = readingNotes.find((n) => n.id === editingNoteId);
+      if (prev && onUpdateNote) {
+        onUpdateNote({
+          ...prev,
+          citeKey: effectiveNoteKey,
+          kind: noteKind,
+          title: noteTitle.trim() || undefined,
+          zettelCode: code,
+          page: notePage.trim() || undefined,
+          quoteText: noteQuote.trim(),
+          comment: noteComment.trim(),
+          tags: parsedTags,
+          updatedAt: Date.now(),
+        });
+      }
+      resetNoteForm();
+      return;
+    }
+
+    const newNoteId = `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     onAddNote({
-      id: `note-${Date.now()}`,
+      id: newNoteId,
       citeKey: effectiveNoteKey,
       kind: noteKind,
+      title: noteTitle.trim() || undefined,
+      zettelCode: code,
       page: notePage.trim() || undefined,
       quoteText: noteQuote.trim(),
       comment: noteComment.trim(),
-      tags: [],
+      tags: parsedTags,
+      linkedNoteIds: noteInitialLinkId ? [noteInitialLinkId] : [],
       createdAt: Date.now(),
     });
-    setNoteQuote('');
-    setNoteComment('');
-    setNotePage('');
+    resetNoteForm();
   };
 
-  const handleInsertNoteIntoDoc = (note: ReadingNoteCard) => {
+  const handleInsertNoteIntoDoc = (
+    note: ReadingNoteCard,
+    includeConnectedSynthesis = false
+  ) => {
     const ref = citations.find((c) => c.citeKey === note.citeKey);
-    const normalizedLoc = normalizeCitationLocator(note.page);
-    const citeLabel = ref
-      ? formatInlineCitation(ref, {
-          style: citationStyle,
-          mode: 'parenthetical',
-          locator: normalizedLoc || undefined,
-          numericIndex:
-            numericIndexMap.get(ref.citeKey) || numericIndexMap.size + 1,
-        })
-      : normalizedLoc
-      ? `(@${note.citeKey}, ${normalizedLoc})`
-      : `(@${note.citeKey})`;
-    const html =
-      note.kind === 'citacao-direta' && note.quoteText.split(/\s+/).length >= 40
-        ? `<blockquote class="long-quote"><p>${note.quoteText} <span data-type="citation" data-cite-key="${note.citeKey}" data-mode="parenthetical" data-locator="${normalizedLoc}">${citeLabel}</span></p></blockquote>`
-        : `<p>${note.kind === 'citacao-direta' ? `"${note.quoteText}"` : note.quoteText} <span data-type="citation" data-cite-key="${note.citeKey}" data-mode="parenthetical" data-locator="${normalizedLoc}">${citeLabel}</span>${note.comment ? ` ${note.comment}` : ''}</p>`;
+    const connected = getConnectedNotes(readingNotes, note.id);
+    const html = buildZettelSynthesisHtml({
+      note,
+      connectedNotes: connected,
+      citationRef: ref,
+      style: citationStyle,
+      numericIndex: ref
+        ? numericIndexMap.get(ref.citeKey) || numericIndexMap.size + 1
+        : 1,
+      includeConnectedSynthesis,
+    });
     onInsertHtml(html);
+  };
+
+  const handleJumpToConnectedNote = (targetId: string) => {
+    setZettelQuery('');
+    setZettelKindFilter('all');
+    setZettelTagFilter('');
+    setFocusedNoteId(targetId);
+    window.requestAnimationFrame(() => {
+      const el = noteCardRefs.current[targetId];
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
   };
 
   const handleInsertBibliographyBlock = () => {
@@ -189,6 +317,19 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
       .map((r, i) => `<p>${formatBibliographyEntryHtml(r, citationStyle, i + 1)}</p>`)
       .join('');
     onInsertHtml(`<h2>${pick('Referências', 'References')}</h2>\n${rows}`);
+  };
+
+  const kindLabel = (kind: ReadingNoteKind): string => {
+    switch (kind) {
+      case 'citacao-direta':
+        return pick('Citação Direta', 'Direct Quote');
+      case 'parafrase':
+        return pick('Paráfrase', 'Paraphrase');
+      case 'comentario':
+        return pick('Comentário', 'Commentary');
+      case 'resumo':
+        return pick('Resumo', 'Summary');
+    }
   };
 
   return (
@@ -238,6 +379,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
         <button
           type="button"
           onClick={() => setSub('bib')}
+          aria-pressed={sub === 'bib'}
           className="px-2.5 py-1 rounded font-medium cursor-pointer"
           style={{
             backgroundColor: sub === 'bib' ? 'var(--accent-soft)' : 'transparent',
@@ -249,13 +391,17 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
         <button
           type="button"
           onClick={() => setSub('fichamento')}
-          className="px-2.5 py-1 rounded font-medium cursor-pointer"
+          aria-pressed={sub === 'fichamento'}
+          className="px-2.5 py-1 rounded font-medium cursor-pointer inline-flex items-center gap-1"
           style={{
             backgroundColor: sub === 'fichamento' ? 'var(--accent-soft)' : 'transparent',
             color: sub === 'fichamento' ? 'var(--accent-ink)' : 'var(--text-muted)',
           }}
         >
-          {pick('Fichamento', 'Reading Notes')} ({readingNotes.length})
+          <GitFork className="w-3 h-3" aria-hidden="true" />
+          <span>
+            {pick('Fichamento & Zettelkasten', 'Notes & Zettelkasten')} ({readingNotes.length})
+          </span>
         </button>
       </div>
 
@@ -498,20 +644,38 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
 
       {sub === 'fichamento' && (
         <div className="space-y-3">
+          {/* Create / Edit Zettelkasten Note Form */}
           <form
             onSubmit={handleSaveNote}
             className="p-2.5 rounded-lg border space-y-2"
             style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
           >
-            <div className="font-semibold flex items-center gap-1.5">
-              <StickyNote className="w-3.5 h-3.5 text-[var(--accent-ink)]" />{' '}
-              {pick('Nova Ficha de Leitura', 'New Reading Note')}
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-semibold flex items-center gap-1.5">
+                <StickyNote className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                <span>
+                  {editingNoteId
+                    ? pick('Editar Ficha Zettelkasten', 'Edit Zettelkasten Note')
+                    : pick('Nova Ficha / Zettelkasten', 'New Reading Note / Zettel')}
+                </span>
+              </div>
+              {editingNoteId && (
+                <button
+                  type="button"
+                  onClick={resetNoteForm}
+                  className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+                >
+                  {pick('Cancelar edição', 'Cancel edit')}
+                </button>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
+
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_56px] gap-1.5">
               <select
+                aria-label={pick('Obra associada à ficha', 'Associated reference')}
                 value={effectiveNoteKey}
                 onChange={(e) => setNoteKey(e.target.value)}
-                className="p-1.5 rounded border text-xs"
+                className="min-w-0 w-full p-1.5 rounded border text-xs"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               >
                 {citations.map((c) => (
@@ -520,85 +684,447 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   </option>
                 ))}
               </select>
-              <div className="flex gap-1">
-                <select
-                  value={noteKind}
-                  onChange={(e) => setNoteKind(e.target.value as ReadingNoteKind)}
-                  className="flex-1 p-1.5 rounded border text-xs"
-                  style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                >
-                  <option value="parafrase">{pick('Paráfrase', 'Paraphrase')}</option>
-                  <option value="citacao-direta">{pick('Citação Direta', 'Direct Quote')}</option>
-                  <option value="comentario">{pick('Comentário', 'Commentary')}</option>
-                </select>
-                <input
-                  type="text"
-                  value={notePage}
-                  onChange={(e) => setNotePage(e.target.value)}
-                  aria-label={pick('Página ou intervalo da ficha', 'Reading note page or range')}
-                  placeholder={noteKind === 'citacao-direta' ? 'p. 42 / 42–45' : 'p. / pp.'}
-                  className="w-20 p-1.5 rounded border text-xs"
-                  style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                />
-              </div>
+              <select
+                aria-label={pick('Tipo de ficha', 'Reading note type')}
+                value={noteKind}
+                onChange={(e) => setNoteKind(e.target.value as ReadingNoteKind)}
+                className="min-w-0 w-full p-1.5 rounded border text-xs"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+              >
+                <option value="parafrase">{pick('Paráfrase', 'Paraphrase')}</option>
+                <option value="citacao-direta">{pick('Citação Direta', 'Direct Quote')}</option>
+                <option value="comentario">{pick('Comentário', 'Commentary')}</option>
+                <option value="resumo">{pick('Resumo', 'Summary')}</option>
+              </select>
+              <input
+                type="text"
+                value={notePage}
+                onChange={(e) => setNotePage(e.target.value)}
+                aria-label={pick('Página ou intervalo da ficha', 'Reading note page or range')}
+                placeholder={noteKind === 'citacao-direta' ? 'p. 42' : 'p. / pp.'}
+                className="min-w-0 w-full p-1.5 rounded border text-xs"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+              />
             </div>
+
+            <div className="grid grid-cols-[minmax(0,1fr)_72px] gap-1.5">
+              <input
+                type="text"
+                value={noteTitle}
+                onChange={(e) => setNoteTitle(e.target.value)}
+                aria-label={pick('Ideia atómica ou título da ficha', 'Atomic idea or note title')}
+                placeholder={pick('Ideia atómica / título curto (opcional)', 'Atomic idea / short title (optional)')}
+                className="min-w-0 w-full p-1.5 rounded border text-xs"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+              />
+              <input
+                type="text"
+                value={noteZettelCode}
+                onChange={(e) => setNoteZettelCode(e.target.value)}
+                aria-label={pick('Código Zettel', 'Zettel code')}
+                placeholder={generateNextZettelCode(readingNotes, noteInitialLinkId || undefined)}
+                title={pick('Código sequencial Zettelkasten (ex.: Z1, Z1a)', 'Sequential Zettelkasten ID (e.g. Z1, Z1a)')}
+                className="min-w-0 w-full p-1.5 rounded border text-xs font-code"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+              />
+            </div>
+
             <textarea
               rows={2}
               value={noteQuote}
               onChange={(e) => setNoteQuote(e.target.value)}
+              aria-label={pick('Excerto ou conteúdo da ficha', 'Note excerpt or body')}
               placeholder={pick('Ideia ou excerto fiel da obra…', 'Key idea or verbatim excerpt from the source…')}
               className="w-full p-1.5 rounded border text-xs"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
             />
+
             <input
               type="text"
               value={noteComment}
               onChange={(e) => setNoteComment(e.target.value)}
-              placeholder={pick('Ligação com a sua tese (opcional)', 'Connection to your thesis (optional)')}
+              aria-label={pick('Comentário e articulação com o texto', 'Commentary and connection to thesis')}
+              placeholder={pick('Comentário / ligação com a sua tese (opcional)', 'Commentary / connection to your thesis (optional)')}
               className="w-full p-1.5 rounded border text-xs"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
             />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <input
+                type="text"
+                value={noteTagsInput}
+                onChange={(e) => setNoteTagsInput(e.target.value)}
+                aria-label={pick('Etiquetas da ficha', 'Note tags')}
+                placeholder={pick('Tags: mobilidade, urbano…', 'Tags: mobility, urban…')}
+                className="min-w-0 w-full p-1.5 rounded border text-xs"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+              />
+              {!editingNoteId && readingNotes.length > 0 && (
+                <select
+                  aria-label={pick('Ligar inicialmente a ficha existente', 'Initially link to existing note')}
+                  value={noteInitialLinkId}
+                  onChange={(e) => setNoteInitialLinkId(e.target.value)}
+                  className="min-w-0 w-full p-1.5 rounded border text-xs"
+                  style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                >
+                  <option value="">{pick('Sem ligação inicial', 'No initial link')}</option>
+                  {readingNotes.map((rn) => (
+                    <option key={rn.id} value={rn.id}>
+                      ↔ {rn.zettelCode ? `${rn.zettelCode} · ` : ''}
+                      {rn.title || rn.quoteText.slice(0, 28)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
             <button
               type="submit"
               className="w-full py-1.5 rounded font-semibold text-white flex items-center justify-center gap-1 cursor-pointer"
               style={{ backgroundColor: 'var(--accent-ink)' }}
             >
-              <Plus className="w-3.5 h-3.5" /> {pick('Guardar Ficha', 'Save Note')}
+              <Plus className="w-3.5 h-3.5" />
+              {editingNoteId
+                ? pick('Atualizar Ficha', 'Update Note')
+                : pick('Guardar Ficha', 'Save Note')}
             </button>
           </form>
 
-          <div className="space-y-1.5">
-            {readingNotes.map((n) => (
+          {/* Zettelkasten Graph Summary + Filter Bar */}
+          {readingNotes.length > 0 && (
+            <div
+              className="p-2.5 rounded-lg border space-y-2"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                <span className="font-semibold text-[var(--text-ink)] flex items-center gap-1">
+                  <GitFork className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
+                  {pick('Rede Zettelkasten', 'Zettelkasten Network')}
+                </span>
+                <span className="font-code text-[10.5px]">
+                  {readingNotes.length} {pick('fichas', 'notes')} · {totalZettelLinks}{' '}
+                  {pick('ligações ↔', 'links ↔')}
+                </span>
+              </div>
+
+              <div className="flex gap-1.5">
+                <div className="relative flex-1 min-w-0">
+                  <Search
+                    className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-[var(--text-subtle)]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={zettelQuery}
+                    onChange={(e) => setZettelQuery(e.target.value)}
+                    aria-label={pick('Filtrar fichas Zettelkasten', 'Filter Zettelkasten notes')}
+                    placeholder={pick('Pesquisar por ideia, @obra, código ou tag…', 'Search by idea, @key, code, or tag…')}
+                    className="w-full min-w-0 pl-6 pr-2 py-1 rounded border text-[11px]"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  />
+                </div>
+                <select
+                  aria-label={pick('Filtrar por tipo de ficha', 'Filter by note type')}
+                  value={zettelKindFilter}
+                  onChange={(e) =>
+                    setZettelKindFilter(e.target.value as ReadingNoteKind | 'all')
+                  }
+                  className="shrink-0 max-w-[120px] px-1.5 py-1 rounded border text-[11px]"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-ink)',
+                  }}
+                >
+                  <option value="all">{pick('Todos os tipos', 'All types')}</option>
+                  <option value="parafrase">{pick('Paráfrase', 'Paraphrase')}</option>
+                  <option value="citacao-direta">{pick('Citação Direta', 'Direct Quote')}</option>
+                  <option value="comentario">{pick('Comentário', 'Commentary')}</option>
+                  <option value="resumo">{pick('Resumo', 'Summary')}</option>
+                </select>
+              </div>
+
+              {(allTags.length > 0 || zettelQuery || zettelKindFilter !== 'all' || zettelTagFilter) && (
+                <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                  {allTags.map((t) => {
+                    const active = zettelTagFilter.toLowerCase() === t.tag.toLowerCase();
+                    return (
+                      <button
+                        key={t.tag}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setZettelTagFilter(active ? '' : t.tag)}
+                        className="px-1.5 py-0.5 rounded border text-[10px] inline-flex items-center gap-0.5 cursor-pointer"
+                        style={{
+                          backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-elevated)',
+                          borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                          color: active ? '#FFFFFF' : 'var(--text-muted)',
+                        }}
+                      >
+                        <Hash className="w-2.5 h-2.5" aria-hidden="true" />
+                        <span>
+                          {t.tag} ({t.count})
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {(zettelQuery || zettelKindFilter !== 'all' || zettelTagFilter) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setZettelQuery('');
+                        setZettelKindFilter('all');
+                        setZettelTagFilter('');
+                      }}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer inline-flex items-center gap-0.5"
+                    >
+                      <X className="w-2.5 h-2.5" aria-hidden="true" />
+                      {pick('Limpar filtros', 'Clear filters')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Reading Notes List */}
+          <div className="space-y-2">
+            {filteredNotes.length === 0 && readingNotes.length > 0 && (
               <div
-                key={n.id}
-                className="p-2.5 rounded border space-y-1"
+                className="p-3 rounded border text-center text-[11px] text-[var(--text-muted)]"
                 style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
               >
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--accent-ink)]">
-                  <span>
-                    @{n.citeKey} {n.page ? `· p. ${n.page}` : ''} ({n.kind})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteNote(n.id)}
-                    aria-label={pick('Eliminar ficha de leitura', 'Delete reading note')}
-                    className="text-[var(--danger-ink)] cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <p className="text-[11px]">{n.quoteText}</p>
-                {n.comment && <p className="text-[10.5px] text-[var(--text-muted)] italic">{n.comment}</p>}
-                <button
-                  type="button"
-                  onClick={() => handleInsertNoteIntoDoc(n)}
-                  className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
-                  style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                >
-                  {pick('Inserir no Texto com Citação', 'Insert in Text with Citation')}
-                </button>
+                {pick(
+                  'Nenhuma ficha corresponde ao filtro atual.',
+                  'No notes match the current filter.'
+                )}
               </div>
-            ))}
+            )}
+
+            {filteredNotes.map((n) => {
+              const connected = getConnectedNotes(readingNotes, n.id);
+              const connectedIdSet = new Set(connected.map((c) => c.id));
+              const linkCandidates = readingNotes.filter(
+                (cand) => cand.id !== n.id && !connectedIdSet.has(cand.id)
+              );
+              const isFocused = focusedNoteId === n.id;
+              const selectedLinkTarget = linkPickerTargets[n.id] || '';
+
+              return (
+                <div
+                  key={n.id}
+                  ref={(el) => {
+                    noteCardRefs.current[n.id] = el;
+                  }}
+                  data-testid={`zettel-card-${n.id}`}
+                  className="p-2.5 rounded border space-y-1.5 transition-shadow"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: isFocused ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                    boxShadow: isFocused ? '0 0 0 1px var(--accent-ink)' : undefined,
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      {n.zettelCode && (
+                        <span
+                          className="px-1.5 py-0.5 rounded font-code font-bold text-[10px]"
+                          style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-ink)',
+                          }}
+                        >
+                          {n.zettelCode}
+                        </span>
+                      )}
+                      <span className="font-semibold text-[var(--accent-ink)]">
+                        @{n.citeKey}
+                        {n.page ? ` · p. ${n.page}` : ''}
+                      </span>
+                      <span
+                        className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-muted)]"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-hairline)',
+                        }}
+                      >
+                        {kindLabel(n.kind)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {onUpdateNote && (
+                        <button
+                          type="button"
+                          onClick={() => startEditNote(n)}
+                          aria-label={pick(`Editar ficha ${n.zettelCode || n.citeKey}`, `Edit note ${n.zettelCode || n.citeKey}`)}
+                          title={pick('Editar ficha', 'Edit note')}
+                          className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onDeleteNote(n.id)}
+                        aria-label={pick(`Eliminar ficha ${n.zettelCode || n.citeKey}`, `Delete note ${n.zettelCode || n.citeKey}`)}
+                        className="p-0.5 rounded text-[var(--danger-ink)] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {n.title && (
+                    <div className="text-[11.5px] font-semibold text-[var(--text-ink)]">
+                      {n.title}
+                    </div>
+                  )}
+
+                  <p className="text-[11px] leading-relaxed">{n.quoteText}</p>
+                  {n.comment && (
+                    <p className="text-[10.5px] text-[var(--text-muted)] italic">{n.comment}</p>
+                  )}
+
+                  {(n.tags ?? []).length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {n.tags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setZettelTagFilter(tag)}
+                          className="px-1.5 py-0.5 rounded text-[10px] border text-[var(--text-muted)] hover:border-[var(--accent-ink)] cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-hairline)',
+                          }}
+                        >
+                          #{tag}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Bidirectional Zettelkasten Connections */}
+                  <div
+                    className="pt-1.5 border-t space-y-1.5"
+                    style={{ borderColor: 'var(--border-hairline)' }}
+                  >
+                    {connected.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[10px] font-semibold text-[var(--text-subtle)] inline-flex items-center gap-0.5 mr-0.5">
+                          <Link2 className="w-3 h-3" aria-hidden="true" />
+                          {pick('Ligada a:', 'Linked to:')}
+                        </span>
+                        {connected.map((cn) => (
+                          <span
+                            key={cn.id}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10.5px]"
+                            style={{
+                              backgroundColor: 'var(--bg-surface)',
+                              borderColor: 'var(--accent-ink)',
+                              color: 'var(--text-ink)',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleJumpToConnectedNote(cn.id)}
+                              className="hover:underline cursor-pointer text-left"
+                              title={pick(
+                                `Ir para ficha ligada ${cn.zettelCode || ''} (@${cn.citeKey})`,
+                                `Jump to linked note ${cn.zettelCode || ''} (@${cn.citeKey})`
+                              )}
+                            >
+                              ↔ {cn.zettelCode ? `${cn.zettelCode} · ` : ''}
+                              {cn.title || cn.quoteText.slice(0, 26)}
+                            </button>
+                            {onUnlinkNotes && (
+                              <button
+                                type="button"
+                                onClick={() => onUnlinkNotes(n.id, cn.id)}
+                                aria-label={pick(
+                                  `Desligar ficha ${cn.zettelCode || cn.title || cn.citeKey}`,
+                                  `Unlink note ${cn.zettelCode || cn.title || cn.citeKey}`
+                                )}
+                                title={pick('Remover ligação bidirecional', 'Remove bidirectional link')}
+                                className="text-[var(--text-subtle)] hover:text-[var(--danger-ink)] cursor-pointer"
+                              >
+                                <X className="w-2.5 h-2.5" />
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {onLinkNotes && linkCandidates.length > 0 && (
+                      <div className="flex items-center gap-1 min-w-0">
+                        <select
+                          aria-label={pick(
+                            `Selecionar ficha para ligar a ${n.zettelCode || n.citeKey}`,
+                            `Select note to link to ${n.zettelCode || n.citeKey}`
+                          )}
+                          value={selectedLinkTarget}
+                          onChange={(e) => {
+                            const targetId = e.target.value;
+                            if (!targetId) return;
+                            onLinkNotes(n.id, targetId);
+                            setLinkPickerTargets((prev) => ({ ...prev, [n.id]: '' }));
+                          }}
+                          className="min-w-0 w-full flex-1 px-1.5 py-0.5 rounded border text-[10.5px]"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          <option value="">
+                            {pick('+ Ligar ficha bidirecionalmente…', '+ Link another note ↔…')}
+                          </option>
+                          {linkCandidates.map((cand) => (
+                            <option key={cand.id} value={cand.id}>
+                              {cand.zettelCode ? `${cand.zettelCode} · ` : ''}
+                              {cand.title || cand.quoteText.slice(0, 34)} (@{cand.citeKey})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleInsertNoteIntoDoc(n, false)}
+                      className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      {pick('Inserir no Texto com Citação', 'Insert in Text with Citation')}
+                    </button>
+                    {connected.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleInsertNoteIntoDoc(n, true)}
+                        className="px-2 py-0.5 rounded border text-[11px] font-medium cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--accent-soft)',
+                          borderColor: 'var(--accent-ink)',
+                          color: 'var(--accent-ink)',
+                        }}
+                      >
+                        {pick('Inserir Síntese + Ligações', 'Insert Synthesis + Links')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

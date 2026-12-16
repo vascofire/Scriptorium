@@ -20,10 +20,12 @@ import type {
 } from './components/ProseMirrorEditor';
 import {
   type AssistantTab,
+  type LiveSubTab,
   type PlanningSubTab,
-  type ReferenceSubTab,
+  type ReviewSubTab,
   RightAssistant,
 } from './components/RightAssistant';
+import type { CitationsSubTab } from './components/assistant/CitationsNotesPanel';
 import { StatusBar } from './components/StatusBar';
 import { type MenuAction, TopBar } from './components/TopBar';
 import { SettingsModal } from './components/SettingsModal';
@@ -78,6 +80,11 @@ import {
   extractCitedKeysFromHtml,
   mergeLibraryDuplicates,
 } from './utils/citations';
+import {
+  linkNotesBidirectionally,
+  removeNoteAndCleanLinks,
+  unlinkNotesBidirectionally,
+} from './utils/zettelkasten';
 import { createDefaultChartSpec } from './utils/chartSvg';
 import { importDocxArrayBufferToHtml } from './utils/docxImport';
 import {
@@ -369,7 +376,9 @@ export default function App() {
   const [activeStyleId, setActiveStyleId] = useState<WritingStyleId>('esquema-1');
   const [assistantTab, setAssistantTab] = useState<AssistantTab>('live');
   const [planningSubTab, setPlanningSubTab] = useState<PlanningSubTab>('bussola');
-  const [referenceSubTab, setReferenceSubTab] = useState<ReferenceSubTab>('conectivos');
+  const [liveSubTab, setLiveSubTab] = useState<LiveSubTab>('coach');
+  const [reviewSubTab, setReviewSubTab] = useState<ReviewSubTab>('revisao');
+  const [citationsSubTab, setCitationsSubTab] = useState<CitationsSubTab>('bib');
   const [paragraphCtx, setParagraphCtx] = useState({
     blockTag: 'P',
     paragraphIndex: 0,
@@ -2196,9 +2205,52 @@ export default function App() {
       handleApplySchemeHtml(title, html);
     } else {
       setAssistantTab('live');
+      setLiveSubTab('coach');
       showToast(pickUi('Estilo orientador ativado no guia ao vivo', 'Guiding style enabled in Live Coach'));
     }
   };
+
+  const handleAddReadingNote = useCallback(
+    (note: ReadingNoteCard) => {
+      setReadingNotes((prev) => {
+        let next = [note, ...prev];
+        for (const targetId of note.linkedNoteIds ?? []) {
+          next = linkNotesBidirectionally(next, note.id, targetId);
+        }
+        return next;
+      });
+      showToast(pickUi('Ficha Zettelkasten guardada', 'Zettelkasten note saved'));
+    },
+    [pickUi, showToast]
+  );
+
+  const handleUpdateReadingNote = useCallback(
+    (updated: ReadingNoteCard) => {
+      setReadingNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
+      showToast(pickUi('Ficha Zettelkasten atualizada', 'Zettelkasten note updated'));
+    },
+    [pickUi, showToast]
+  );
+
+  const handleLinkReadingNotes = useCallback(
+    (sourceId: string, targetId: string) => {
+      setReadingNotes((prev) => linkNotesBidirectionally(prev, sourceId, targetId));
+      showToast(pickUi('Ligação bidirecional criada entre fichas', 'Bidirectional link created between notes'));
+    },
+    [pickUi, showToast]
+  );
+
+  const handleUnlinkReadingNotes = useCallback(
+    (sourceId: string, targetId: string) => {
+      setReadingNotes((prev) => unlinkNotesBidirectionally(prev, sourceId, targetId));
+      showToast(pickUi('Ligação entre fichas removida', 'Link between notes removed'));
+    },
+    [pickUi, showToast]
+  );
+
+  const handleDeleteReadingNote = useCallback((id: string) => {
+    setReadingNotes((prev) => removeNoteAndCleanLinks(prev, id));
+  }, []);
 
   const handleEditorContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -2526,10 +2578,12 @@ export default function App() {
       case 'assistant-live':
         if (!assistantExpanded) setRightOpen(true);
         setAssistantTab('live');
+        setLiveSubTab('coach');
         break;
       case 'assistant-argumentar':
         if (!assistantExpanded) setRightOpen(true);
-        setAssistantTab('argumentar');
+        setAssistantTab('live');
+        setLiveSubTab('argumentar');
         break;
       case 'assistant-citacoes':
         if (!assistantExpanded) setRightOpen(true);
@@ -2548,6 +2602,7 @@ export default function App() {
       case 'assistant-diag':
         if (!assistantExpanded) setRightOpen(true);
         setAssistantTab('revisao');
+        setReviewSubTab('revisao');
         break;
       case 'assistant-schemes':
         if (!assistantExpanded) setRightOpen(true);
@@ -2556,13 +2611,13 @@ export default function App() {
         break;
       case 'assistant-connectors':
         if (!assistantExpanded) setRightOpen(true);
-        setAssistantTab('referencia');
-        setReferenceSubTab('conectivos');
+        setAssistantTab('live');
+        setLiveSubTab('conectivos');
         break;
       case 'assistant-tips':
         if (!assistantExpanded) setRightOpen(true);
-        setAssistantTab('referencia');
-        setReferenceSubTab('guia');
+        setAssistantTab('revisao');
+        setReviewSubTab('guia');
         break;
     }
   };
@@ -3067,8 +3122,12 @@ export default function App() {
                 onTabChange={setAssistantTab}
                 planningSubTab={planningSubTab}
                 onPlanningSubTabChange={setPlanningSubTab}
-                referenceSubTab={referenceSubTab}
-                onReferenceSubTabChange={setReferenceSubTab}
+                liveSubTab={liveSubTab}
+                onLiveSubTabChange={setLiveSubTab}
+                reviewSubTab={reviewSubTab}
+                onReviewSubTabChange={setReviewSubTab}
+                citationsSubTab={citationsSubTab}
+                onCitationsSubTabChange={setCitationsSubTab}
                 currentTitle={meta.title || paragraphCtx.precedingHeading || ''}
                 docHtml={docHtml}
                 headings={headings}
@@ -3102,14 +3161,13 @@ export default function App() {
                 onUpdateCitation={handleUpdateCitation}
                 onEditCitation={handleEditCitationFromPanel}
                 onDeleteCitation={handleDeleteCitation}
+                onDeduplicateCitations={handleDeduplicateCitations}
                 currentWordCount={stats.words}
-                onAddReadingNote={(note) => {
-                  setReadingNotes((prev) => [note, ...prev]);
-                  showToast(pickUi('Ficha de leitura guardada', 'Reading note saved'));
-                }}
-                onDeleteReadingNote={(id) =>
-                  setReadingNotes((prev) => prev.filter((n) => n.id !== id))
-                }
+                onAddReadingNote={handleAddReadingNote}
+                onUpdateReadingNote={handleUpdateReadingNote}
+                onLinkReadingNotes={handleLinkReadingNotes}
+                onUnlinkReadingNotes={handleUnlinkReadingNotes}
+                onDeleteReadingNote={handleDeleteReadingNote}
                 onToggleChecklistItem={(id) =>
                   setCheckedChecklistIds((prev) => ({ ...prev, [id]: !prev[id] }))
                 }
@@ -3149,8 +3207,12 @@ export default function App() {
             onTabChange={setAssistantTab}
             planningSubTab={planningSubTab}
             onPlanningSubTabChange={setPlanningSubTab}
-            referenceSubTab={referenceSubTab}
-            onReferenceSubTabChange={setReferenceSubTab}
+            liveSubTab={liveSubTab}
+            onLiveSubTabChange={setLiveSubTab}
+            reviewSubTab={reviewSubTab}
+            onReviewSubTabChange={setReviewSubTab}
+            citationsSubTab={citationsSubTab}
+            onCitationsSubTabChange={setCitationsSubTab}
             currentTitle={meta.title || paragraphCtx.precedingHeading || ''}
             docHtml={docHtml}
             headings={headings}
@@ -3186,13 +3248,11 @@ export default function App() {
             onDeleteCitation={handleDeleteCitation}
             onDeduplicateCitations={handleDeduplicateCitations}
             currentWordCount={stats.words}
-            onAddReadingNote={(note) => {
-              setReadingNotes((prev) => [note, ...prev]);
-              showToast(pickUi('Ficha de leitura guardada', 'Reading note saved'));
-            }}
-            onDeleteReadingNote={(id) =>
-              setReadingNotes((prev) => prev.filter((n) => n.id !== id))
-            }
+            onAddReadingNote={handleAddReadingNote}
+            onUpdateReadingNote={handleUpdateReadingNote}
+            onLinkReadingNotes={handleLinkReadingNotes}
+            onUnlinkReadingNotes={handleUnlinkReadingNotes}
+            onDeleteReadingNote={handleDeleteReadingNote}
             onToggleChecklistItem={(id) =>
               setCheckedChecklistIds((prev) => ({ ...prev, [id]: !prev[id] }))
             }

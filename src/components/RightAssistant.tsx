@@ -5,13 +5,13 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
-  BookMarked,
   BrainCircuit,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Circle,
   Compass,
+  GitFork,
   GripHorizontal,
   Info,
   Layers,
@@ -22,7 +22,6 @@ import {
   Minimize2,
   Plus,
   RotateCcw,
-  Search,
   Sparkles,
   Trash2,
   Wand2,
@@ -30,10 +29,8 @@ import {
 } from 'lucide-react';
 import { DEFAULT_WORK_MODES } from '../data/academicCatalog';
 import {
-  BEST_PRACTICES,
   CONNECTOR_GROUPS,
   DISSERTATION_SCHEMES,
-  GRAMMAR_CARDS,
   WRITING_STYLES,
 } from '../data/editorialData';
 import type {
@@ -42,6 +39,7 @@ import type {
   ConnectorItem,
   ParagraphCoachReport,
   ParagraphRole,
+  ReadingNoteCard,
   SchemeId,
   TwentyQAnswer,
   TwentyQTargetId,
@@ -61,24 +59,22 @@ import {
   styleIdToSchemeId,
   suggestSchemeFromCards,
 } from '../utils/writingAssistant';
+import { buildZettelSynthesisHtml, getConnectedNotes } from '../utils/zettelkasten';
 import { ArgumentationPanel } from './assistant/ArgumentationPanel';
-import { CitationsNotesPanel } from './assistant/CitationsNotesPanel';
+import { CitationsNotesPanel, type CitationsSubTab } from './assistant/CitationsNotesPanel';
 import { CompassMethodPanel } from './assistant/CompassMethodPanel';
+import { ConnectorsReferencePanel } from './assistant/ConnectorsReferencePanel';
 import { LiveCoachAcademicBlock } from './assistant/LiveCoachAcademicBlock';
 import { PhaseFlowPanel } from './assistant/PhaseFlowPanel';
 import { ReviewJuryPanel } from './assistant/ReviewJuryPanel';
+import { WritingGuidePanel } from './assistant/WritingGuidePanel';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 import { getLocalizedWorkMode } from '../utils/i18n';
 
-export type AssistantTab =
-  | 'planejar'
-  | 'live'
-  | 'argumentar'
-  | 'citacoes'
-  | 'revisao'
-  | 'referencia';
+export type AssistantTab = 'planejar' | 'live' | 'citacoes' | 'revisao';
 export type PlanningSubTab = 'fases' | 'bussola' | 'ideias' | '20q' | 'esquemas';
-export type ReferenceSubTab = 'conectivos' | 'guia';
+export type LiveSubTab = 'coach' | 'argumentar' | 'conectivos';
+export type ReviewSubTab = 'revisao' | 'guia';
 
 const BRAINSTORM_STORAGE_KEY = 'scriptorium-brainstorm-v1';
 const FLOAT_WIN_STORAGE_KEY = 'scriptorium-assistant-float-v1';
@@ -123,8 +119,12 @@ interface RightAssistantProps {
   onTabChange: (t: AssistantTab) => void;
   planningSubTab: PlanningSubTab;
   onPlanningSubTabChange: (s: PlanningSubTab) => void;
-  referenceSubTab: ReferenceSubTab;
-  onReferenceSubTabChange: (s: ReferenceSubTab) => void;
+  liveSubTab: LiveSubTab;
+  onLiveSubTabChange: (s: LiveSubTab) => void;
+  reviewSubTab: ReviewSubTab;
+  onReviewSubTabChange: (s: ReviewSubTab) => void;
+  citationsSubTab?: CitationsSubTab;
+  onCitationsSubTabChange?: (s: CitationsSubTab) => void;
   currentTitle: string;
   docHtml: string;
   headings: string[];
@@ -135,7 +135,7 @@ interface RightAssistantProps {
   projectConfig: import('../types/editor').ProjectConfig;
   activeProfile: import('../types/editor').InstitutionProfile;
   citations: import('../types/editor').CslReference[];
-  readingNotes: import('../types/editor').ReadingNoteCard[];
+  readingNotes: ReadingNoteCard[];
   checkedChecklistIds: Record<string, boolean>;
   checklistSectionLinks: import('../types/editor').ChecklistSectionLinkMap;
   report: WritingAnalysisReport;
@@ -163,7 +163,10 @@ interface RightAssistantProps {
   onDeleteCitation?: (id: string) => void;
   onDeduplicateCitations?: () => void;
   currentWordCount?: number;
-  onAddReadingNote: (note: import('../types/editor').ReadingNoteCard) => void;
+  onAddReadingNote: (note: ReadingNoteCard) => void;
+  onUpdateReadingNote?: (note: ReadingNoteCard) => void;
+  onLinkReadingNotes?: (sourceId: string, targetId: string) => void;
+  onUnlinkReadingNotes?: (sourceId: string, targetId: string) => void;
   onDeleteReadingNote: (id: string) => void;
   onToggleChecklistItem: (id: string) => void;
   onSetChecklistSectionLink: (itemId: string, headingText: string) => void;
@@ -186,8 +189,12 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   onTabChange,
   planningSubTab,
   onPlanningSubTabChange,
-  referenceSubTab,
-  onReferenceSubTabChange,
+  liveSubTab,
+  onLiveSubTabChange,
+  reviewSubTab,
+  onReviewSubTabChange,
+  citationsSubTab,
+  onCitationsSubTabChange,
   currentTitle,
   docHtml,
   headings,
@@ -221,6 +228,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   onDeduplicateCitations,
   currentWordCount = 0,
   onAddReadingNote,
+  onUpdateReadingNote,
+  onLinkReadingNotes,
+  onUnlinkReadingNotes,
   onDeleteReadingNote,
   onToggleChecklistItem,
   onSetChecklistSectionLink,
@@ -540,8 +550,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     else if (low.includes('acentua') || low.includes('ortograf')) matchTitle = 'Acentuação e Ortografia';
 
     setHighlightedGrammarTitle(matchTitle);
-    onTabChange('referencia');
-    onReferenceSubTabChange('guia');
+    onTabChange('revisao');
+    onReviewSubTabChange('guia');
   };
 
   const handleJumpToBrainstormCategory = (category: BrainstormCategory, starterHint?: string) => {
@@ -679,30 +689,47 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
       {/* Body hidden cleanly when shaded into title strip */}
       {(!expanded || !isShaded) && (
       <>
-      {/* Unified 6-Tab Primary Bar (Workflow-Grouped, 3x2 docked / 6x1 expanded) */}
+      {/* Unified 4-Tab Primary Bar (Plan · Live · Citations & Bibliography · Review & Jury) */}
       <div
-        className={expanded ? 'grid grid-cols-6 border-b shrink-0' : 'grid grid-cols-3 border-b shrink-0'}
+        className="grid grid-cols-4 border-b shrink-0"
         style={{ borderColor: 'var(--border-hairline)' }}
         role="tablist"
         aria-label={pick('Secções do assistente', 'Assistant sections')}
       >
         {(
           [
-            { id: 'planejar', label: t('tabPlan') },
-            { id: 'live', label: t('tabLive') },
-            { id: 'argumentar', label: t('tabArgue') },
-            { id: 'referencia', label: t('tabReference') },
-            { id: 'citacoes', label: t('tabCitations') },
+            {
+              id: 'planejar',
+              label: t('tabPlan'),
+              title: pick('Planejar: Fases, Bússola, Ideias, 20Q e Esquemas', 'Plan: Phases, Compass, Ideas, 20Q & Schemes'),
+            },
+            {
+              id: 'live',
+              label: expanded ? pick('Ao Vivo & Argumentar', 'Live & Argue') : t('tabLive'),
+              title: pick('Ao Vivo: Coach de parágrafo, Argumentar, Conectivos & Fichas', 'Live: Paragraph Coach, Argue, Connectors & Notes'),
+            },
+            {
+              id: 'citacoes',
+              label: expanded ? pick('Citações & Bibliografia', 'Citations & Bibliography') : t('tabCitations'),
+              title: pick('Citações, Bibliografia & Fichamento Zettelkasten', 'Citations, Bibliography & Zettelkasten Notes'),
+            },
             {
               id: 'revisao',
-              label: totalAlertCount > 0 ? `${t('tabReviewJury')} (${totalAlertCount})` : t('tabReviewJury'),
+              label:
+                totalAlertCount > 0
+                  ? `${expanded ? pick('Revisão & Banca', 'Review & Jury') : t('tabReviewJury')} (${totalAlertCount})`
+                  : expanded
+                  ? pick('Revisão & Banca', 'Review & Jury')
+                  : t('tabReviewJury'),
+              title: pick('Revisão, Normas, EQUATOR, Banca & Guia de Redação', 'Review, Standards, EQUATOR, Jury & Writing Guide'),
             },
-          ] as { id: AssistantTab; label: string }[]
+          ] as { id: AssistantTab; label: string; title: string }[]
         ).map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
+            title={tab.title}
             aria-selected={activeTab === tab.id}
             onClick={() => onTabChange(tab.id)}
             className={`py-2 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap px-1 truncate ${
@@ -1564,11 +1591,68 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
         </div>
       )}
 
-      {/* TAB 2: AO VIVO (Analisador & Sugestor Integrado ao Cursor) */}
+      {/* TAB 2: AO VIVO (Coach + Argumentar + Conectivos 64 + Fichas Zettelkasten rápidas) */}
       {activeTab === 'live' && (
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
-          {/* Style selector + 20Q bridge */}
-          <section className="space-y-1">
+        <div className="flex-1 flex flex-col min-h-0">
+          <div
+            className="px-3 pt-2.5 pb-2 border-b shrink-0"
+            style={{ borderColor: 'var(--border-hairline)' }}
+          >
+            <div
+              className="grid grid-cols-3 p-0.5 rounded-md border text-[11px]"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-hairline)',
+              }}
+              role="tablist"
+              aria-label={pick('Ferramentas ao vivo', 'Live writing tools')}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={liveSubTab === 'coach'}
+                onClick={() => onLiveSubTabChange('coach')}
+                className={`py-1.5 px-1.5 rounded font-semibold cursor-pointer transition-colors truncate ${
+                  liveSubTab === 'coach'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {pick('Coach', 'Coach')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={liveSubTab === 'argumentar'}
+                onClick={() => onLiveSubTabChange('argumentar')}
+                className={`py-1.5 px-1.5 rounded font-semibold cursor-pointer transition-colors truncate ${
+                  liveSubTab === 'argumentar'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {t('tabArgue')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={liveSubTab === 'conectivos'}
+                onClick={() => onLiveSubTabChange('conectivos')}
+                className={`py-1.5 px-1.5 rounded font-semibold cursor-pointer transition-colors truncate ${
+                  liveSubTab === 'conectivos'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {pick('Conectivos (64)', 'Connectors (64)')}
+              </button>
+            </div>
+          </div>
+
+          {liveSubTab === 'coach' && (
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+              {/* Style selector + 20Q bridge */}
+              <section className="space-y-1">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="liveStyleSelect"
@@ -1681,10 +1765,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               </h4>
               <button
                 type="button"
-                onClick={() => {
-                  onTabChange('referencia');
-                  onReferenceSubTabChange('conectivos');
-                }}
+                onClick={() => onLiveSubTabChange('conectivos')}
                 className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
                 {pick('Ver todos (64)', 'View all (64)')}
@@ -1885,6 +1966,73 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             </section>
           )}
 
+          {/* Quick Zettelkasten Notes Bridge inside Ao Vivo */}
+          {readingNotes.length > 0 && (
+            <section className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1">
+                  <GitFork className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
+                  <span>{pick('Fichas Zettelkasten ao lado', 'Zettelkasten Notes at Hand')}</span>
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTabChange('citacoes');
+                    onCitationsSubTabChange?.('fichamento');
+                  }}
+                  className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                >
+                  {pick('Abrir rede →', 'Open network →')}
+                </button>
+              </div>
+              <div className="space-y-1">
+                {readingNotes.slice(0, 3).map((note) => {
+                  const connected = getConnectedNotes(readingNotes, note.id);
+                  const ref = citations.find((c) => c.citeKey === note.citeKey);
+                  return (
+                    <button
+                      key={note.id}
+                      type="button"
+                      onClick={() =>
+                        onInsertHtml(
+                          buildZettelSynthesisHtml({
+                            note,
+                            connectedNotes: connected,
+                            citationRef: ref,
+                            style: projectConfig.citationStyle,
+                          })
+                        )
+                      }
+                      className="w-full text-left p-2 rounded border hover:border-[var(--accent-ink)] transition-colors cursor-pointer flex items-start justify-between gap-2"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                      title={pick('Inserir ficha com citação no cursor', 'Insert note with citation at cursor')}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-semibold text-[var(--accent-ink)] flex items-center gap-1">
+                          {note.zettelCode && <span className="font-code">{note.zettelCode}</span>}
+                          <span>@{note.citeKey}</span>
+                          {connected.length > 0 && (
+                            <span className="text-[var(--text-subtle)]">
+                              · {connected.length} ↔
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-[var(--text-ink)] line-clamp-2">
+                          {note.title ? `${note.title} — ` : ''}
+                          {note.quoteText}
+                        </span>
+                      </div>
+                      <Plus className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0 mt-0.5" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           <LiveCoachAcademicBlock
             config={projectConfig}
             currentTitle={currentTitle}
@@ -1898,26 +2046,38 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               onTabChange('planejar');
               onPlanningSubTabChange('fases');
             }}
-            onOpenArgueTab={() => onTabChange('argumentar')}
+            onOpenArgueTab={() => onLiveSubTabChange('argumentar')}
           />
+            </div>
+          )}
+
+          {liveSubTab === 'argumentar' && (
+            <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+              <ArgumentationPanel
+                activeParagraphText={activeParagraphText}
+                precedingHeading={precedingHeading}
+                headings={headings}
+                expanded={expanded}
+                onInsertHtml={onInsertHtml}
+                onInsertConnector={onInsertConnector}
+              />
+            </div>
+          )}
+
+          {liveSubTab === 'conectivos' && (
+            <ConnectorsReferencePanel
+              query={connectorQuery}
+              onQueryChange={setConnectorQuery}
+              filteredGroups={filteredGroups}
+              activeInfo={activeInfo}
+              onSelectInfo={setActiveInfo}
+              onInsertConnector={onInsertConnector}
+            />
+          )}
         </div>
       )}
 
-      {/* TAB: ARGUMENTAR (Walton + Toulmin + Raio-X + Modalizadores) */}
-      {activeTab === 'argumentar' && (
-        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
-          <ArgumentationPanel
-            activeParagraphText={activeParagraphText}
-            precedingHeading={precedingHeading}
-            headings={headings}
-            expanded={expanded}
-            onInsertHtml={onInsertHtml}
-            onInsertConnector={onInsertConnector}
-          />
-        </div>
-      )}
-
-      {/* TAB: CITAÇÕES & FICHAMENTO */}
+      {/* TAB 3: CITAÇÕES & FICHAMENTO ZETTELKASTEN */}
       {activeTab === 'citacoes' && (
         <div className="flex-1 overflow-y-auto p-3.5">
           <CitationsNotesPanel
@@ -1925,6 +2085,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             citations={citations}
             citationStyle={projectConfig.citationStyle}
             readingNotes={readingNotes}
+            initialSubTab={citationsSubTab}
             onChangeStyle={(style) =>
               onChangeProjectConfig((p) => ({ ...p, citationStyle: style }))
             }
@@ -1936,32 +2097,83 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             onDeduplicateCitations={onDeduplicateCitations}
             onInsertHtml={onInsertHtml}
             onAddNote={onAddReadingNote}
+            onUpdateNote={onUpdateReadingNote}
+            onLinkNotes={onLinkReadingNotes}
+            onUnlinkNotes={onUnlinkReadingNotes}
             onDeleteNote={onDeleteReadingNote}
           />
         </div>
       )}
 
-      {/* TAB 3: REVISÃO & BANCA (Diagnóstico Integrado + Auditoria + EQUATOR + Matriz + Júri) */}
+      {/* TAB 4: REVISÃO & BANCA (+ GUIA & GRAMÁTICA) */}
       {activeTab === 'revisao' && (
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-          <ReviewJuryPanel
-            config={projectConfig}
-            activeProfile={activeProfile}
-            currentTitle={currentTitle}
-            docHtml={docHtml}
-            outline={outline}
-            analysis={report}
-            citations={citations}
-            checkedIds={checkedChecklistIds}
-            checklistSectionLinks={checklistSectionLinks}
-            onToggleCheck={onToggleChecklistItem}
-            onSetSectionLink={onSetChecklistSectionLink}
-            onBulkSetSectionLinks={onBulkSetChecklistLinks}
-            onJumpToParagraph={onJumpToParagraph}
-            onJumpToOutlineIndex={onJumpToOutlineIndex}
-            onInsertPrismaDiagram={onInsertPrismaDiagram}
-            onChangeConfig={onChangeProjectConfig}
-          />
+        <div className="flex-1 flex flex-col min-h-0">
+          <div
+            className="px-3 pt-2.5 pb-2 border-b shrink-0"
+            style={{ borderColor: 'var(--border-hairline)' }}
+          >
+            <div
+              className="grid grid-cols-2 p-0.5 rounded-md border text-[11px]"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-hairline)',
+              }}
+              role="tablist"
+              aria-label={pick('Ferramentas de revisão e guia', 'Review and writing guide tools')}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={reviewSubTab === 'revisao'}
+                onClick={() => onReviewSubTabChange('revisao')}
+                className={`py-1.5 px-2 rounded font-semibold cursor-pointer transition-colors ${
+                  reviewSubTab === 'revisao'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {pick('Revisão & Banca', 'Review & Jury')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={reviewSubTab === 'guia'}
+                onClick={() => onReviewSubTabChange('guia')}
+                className={`py-1.5 px-2 rounded font-semibold cursor-pointer transition-colors ${
+                  reviewSubTab === 'guia'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {pick('Guia & Gramática', 'Guide & Grammar')}
+              </button>
+            </div>
+          </div>
+
+          {reviewSubTab === 'guia' ? (
+            <div className="flex-1 overflow-y-auto p-3.5">
+              <WritingGuidePanel highlightedGrammarTitle={highlightedGrammarTitle} />
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+              <ReviewJuryPanel
+                config={projectConfig}
+                activeProfile={activeProfile}
+                currentTitle={currentTitle}
+                docHtml={docHtml}
+                outline={outline}
+                analysis={report}
+                citations={citations}
+                checkedIds={checkedChecklistIds}
+                checklistSectionLinks={checklistSectionLinks}
+                onToggleCheck={onToggleChecklistItem}
+                onSetSectionLink={onSetChecklistSectionLink}
+                onBulkSetSectionLinks={onBulkSetChecklistLinks}
+                onJumpToParagraph={onJumpToParagraph}
+                onJumpToOutlineIndex={onJumpToOutlineIndex}
+                onInsertPrismaDiagram={onInsertPrismaDiagram}
+                onChangeConfig={onChangeProjectConfig}
+              />
           <section
             className="p-3 rounded-md border space-y-2"
             style={{
@@ -2211,276 +2423,6 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               </div>
             </section>
           )}
-        </div>
-      )}
-
-      {/* TAB 4: REFERÊNCIA (Conectivos 64 + Guia & Gramática) */}
-      {activeTab === 'referencia' && (
-        <div className="flex-1 flex flex-col min-h-0">
-          <div
-            className="px-3 pt-2.5 pb-2 border-b shrink-0"
-            style={{ borderColor: 'var(--border-hairline)' }}
-          >
-            <div
-              className="grid grid-cols-2 p-0.5 rounded-md border text-[11px]"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
-              role="tablist"
-              aria-label={pick('Acervo de referência', 'Reference library')}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={referenceSubTab === 'conectivos'}
-                onClick={() => onReferenceSubTabChange('conectivos')}
-                className={`py-1.5 px-2 rounded font-semibold cursor-pointer transition-colors ${
-                  referenceSubTab === 'conectivos'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
-                {pick('Conectivos (64)', 'Connectors (64)')}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={referenceSubTab === 'guia'}
-                onClick={() => onReferenceSubTabChange('guia')}
-                className={`py-1.5 px-2 rounded font-semibold cursor-pointer transition-colors ${
-                  referenceSubTab === 'guia'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
-                {pick('Guia & Gramática', 'Guide & Grammar')}
-              </button>
-            </div>
-          </div>
-
-          {referenceSubTab === 'conectivos' ? (
-            <div className="flex-1 flex flex-col min-h-0">
-              <div
-                className="p-3 border-b space-y-2 shrink-0"
-                style={{ borderColor: 'var(--border-hairline)' }}
-              >
-                <div className="relative">
-                  <Search
-                    className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-subtle)]"
-                    aria-hidden="true"
-                  />
-                  <label htmlFor="connectorSearch" className="sr-only">
-                    {pick('Filtrar partículas de ligação', 'Filter linking words')}
-                  </label>
-                  <input
-                    id="connectorSearch"
-                    type="text"
-                    value={connectorQuery}
-                    onChange={(e) => setConnectorQuery(e.target.value)}
-                    placeholder={pick('Filtrar 64 conectivos por palavra ou uso…', 'Filter 64 connectors by word or use…')}
-                    className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-hairline)',
-                      color: 'var(--text-ink)',
-                    }}
-                  />
-                </div>
-
-                {activeInfo && (
-                  <div
-                    id="connectorInfoPanel"
-                    className="p-2.5 rounded border text-[11.5px] space-y-1.5"
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--accent-ink)',
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="text-[var(--accent-ink)] text-xs">{activeInfo.term}</strong>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onInsertConnector(activeInfo.term)}
-                          className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
-                        >
-                          {pick('Inserir', 'Insert')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveInfo(null)}
-                          className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
-                        >
-                          {pick('Fechar', 'Close')}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* 1. Significado */}
-                    <div>
-                      <span className="font-semibold text-[var(--text-ink)]">{pick('Significado:', 'Meaning:')} </span>
-                      <span className="text-[var(--text-muted)]">{activeInfo.meaning}</span>
-                    </div>
-
-                    {/* 2. Exemplos de uso */}
-                    <div>
-                      <span className="font-semibold text-[var(--text-ink)] block">
-                        {pick('Exemplos de uso:', 'Usage examples:')}
-                      </span>
-                      <ul className="mt-0.5 space-y-1 pl-2 text-[var(--text-ink)] font-editorial-prose italic">
-                        {activeInfo.examples.map((ex, i) => (
-                          <li key={i}>“{ex}”</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* 3. Sinónimos */}
-                    <div>
-                      <span className="font-semibold text-[var(--text-ink)]">{pick('Sinónimos:', 'Synonyms:')} </span>
-                      <span className="text-[var(--text-muted)]">
-                        {activeInfo.synonyms.join(' · ')}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-3 space-y-2">
-                {filteredGroups.map((group, idx) => (
-                  <details
-                    key={group.id}
-                    open={idx < 2 || connectorQuery.trim().length > 0}
-                    className="rounded border"
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-hairline)',
-                    }}
-                  >
-                    <summary className="px-2.5 py-2 text-xs font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between">
-                      <span>{group.name}</span>
-                      <span className="font-code text-[10px] text-[var(--text-subtle)]">
-                        {group.items.length}
-                      </span>
-                    </summary>
-                    <div
-                      className="px-2 pb-2 pt-1 space-y-1 border-t"
-                      style={{ borderColor: 'var(--border-hairline)' }}
-                    >
-                      {group.items.map((item) => (
-                        <div
-                          key={item.term}
-                          className="flex items-center justify-between gap-1 rounded px-1.5 py-1 hover:bg-[var(--bg-surface)]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onInsertConnector(item.term)}
-                            className="text-left text-xs text-[var(--text-ink)] hover:text-[var(--accent-ink)] flex-1 min-w-0 truncate cursor-pointer"
-                            title={pick(`Inserir "${item.term}" no cursor`, `Insert "${item.term}" at cursor`)}
-                          >
-                            {item.term}
-                          </button>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              aria-label={pick(`Significado, exemplos e sinónimos de ${item.term}`, `Meaning, examples, and synonyms for ${item.term}`)}
-                              title={pick('Significado, exemplos e sinónimos', 'Meaning, examples, and synonyms')}
-                              onClick={() => setActiveInfo(item)}
-                              className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
-                            >
-                              <Info className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`${pick('Inserir', 'Insert')} ${item.term}`}
-                              title={pick('Inserir no cursor', 'Insert at cursor')}
-                              onClick={() => onInsertConnector(item.term)}
-                              className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-              <section className="space-y-2">
-                <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                  {pick('Lembretes Gramaticais do Guia', 'Guide Grammar Reminders')}
-                </h4>
-                <div className="space-y-2">
-                  {GRAMMAR_CARDS.map((card) => {
-                    const isHighlighted = highlightedGrammarTitle === card.title;
-                    return (
-                      <details
-                        key={card.title}
-                        open={isHighlighted || undefined}
-                        className="rounded border"
-                        style={{
-                          backgroundColor: 'var(--bg-elevated)',
-                          borderColor: isHighlighted
-                            ? 'var(--accent-ink)'
-                            : 'var(--border-hairline)',
-                        }}
-                      >
-                        <summary className="px-2.5 py-2 text-xs font-semibold text-[var(--text-ink)] cursor-pointer flex items-center justify-between">
-                          <span>{card.title}</span>
-                          <span className="font-code text-[10px] text-[var(--text-subtle)]">
-                            {card.chapter}
-                          </span>
-                        </summary>
-                        <div
-                          className="px-2.5 pb-2.5 pt-2 border-t text-[11.5px] space-y-1.5"
-                          style={{ borderColor: 'var(--border-hairline)' }}
-                        >
-                          <p className="text-[var(--text-muted)]">{card.summary}</p>
-                          <ul className="space-y-1 text-[var(--text-ink)] font-editorial-prose italic">
-                            {card.examples.map((ex) => (
-                              <li key={ex}>“{ex}”</li>
-                            ))}
-                          </ul>
-                        </div>
-                      </details>
-                    );
-                  })}
-                </div>
-              </section>
-
-              <section className="space-y-2">
-                <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1.5">
-                  <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{pick('12 Boas Práticas de Redação', '12 Writing Best Practices')}</span>
-                </h4>
-                <div className="space-y-1.5">
-                  {BEST_PRACTICES.map((tip, i) => (
-                    <div
-                      key={tip.id}
-                      className="p-2.5 rounded border text-xs space-y-1"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--border-hairline)',
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[var(--text-ink)]">
-                          {String(i + 1).padStart(2, '0')}. {tip.title}
-                        </span>
-                        <span className="font-code text-[10px] text-[var(--text-subtle)] shrink-0">
-                          {tip.chapter}
-                        </span>
-                      </div>
-                      <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
-                        {tip.detail}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
             </div>
           )}
         </div>
