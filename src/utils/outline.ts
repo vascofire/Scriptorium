@@ -1,4 +1,8 @@
 import type { InsertItemKind, OutlineNode, OutlineTargetKind } from '../types/editor';
+import {
+  computeEditorHeadingNumbering,
+  findManualPrefixPunctuationSpan,
+} from './sectionBreakPolicy';
 
 export const INDENT_PX_PER_LEVEL = 24;
 
@@ -646,6 +650,8 @@ export function countWordsInBlockRange(
 export interface OutlinePresentationItem {
   node: OutlineNode;
   displayLevel: number;
+  displayPrefix: string;
+  displayText: string;
 }
 
 export interface DocumentOutlinePresentation {
@@ -673,16 +679,58 @@ const OUTLINE_SECTION_KEYWORD_RX =
  */
 export function resolveDocumentOutlinePresentation(
   outline: OutlineNode[],
-  options: { workMode?: string; metaTitle?: string } = {}
+  options: {
+    workMode?: string;
+    metaTitle?: string;
+    numberedSections?: boolean;
+    isAbntNumbering?: boolean;
+  } = {}
 ): DocumentOutlinePresentation {
   const isWebArticle = options.workMode === 'web';
+  const headingNumbering = computeEditorHeadingNumbering(
+    outline.map((n) => ({ tagName: n.tagName, text: n.text })),
+    {
+      enabled: Boolean(options.numberedSections),
+      isAbnt: Boolean(options.isAbntNumbering),
+    }
+  );
+
+  const buildDisplayFields = (node: OutlineNode, idx: number) => {
+    if (node.kind !== 'heading') {
+      return { displayPrefix: '', displayText: node.text };
+    }
+    const entry = headingNumbering.get(idx);
+    let bodyText = node.text;
+    if (
+      options.numberedSections &&
+      options.isAbntNumbering &&
+      entry &&
+      !entry.isUnnumbered &&
+      entry.hasManualPrefix
+    ) {
+      const punctSpan = findManualPrefixPunctuationSpan(node.text);
+      if (punctSpan) {
+        bodyText = node.text.slice(0, punctSpan.start) + node.text.slice(punctSpan.end);
+      }
+    }
+    const displayPrefix = entry?.visualPrefix || '';
+    return {
+      displayPrefix,
+      displayText: displayPrefix ? `${displayPrefix}${bodyText}` : bodyText,
+    };
+  };
+
   if (isWebArticle) {
     return {
       isWebArticle: true,
       documentTitleText: null,
       documentTitleNodeIndex: null,
       primaryHeadingLevel: 1,
-      items: outline.map((node) => ({ node, displayLevel: node.level })),
+      items: outline.map((node, idx) => ({
+        node,
+        displayLevel: node.level,
+        ...buildDisplayFields(node, idx),
+      })),
     };
   }
 
@@ -734,9 +782,9 @@ export function resolveDocumentOutlinePresentation(
   const documentTitleText = titleFromNode || metaTitleClean || null;
 
   const items: OutlinePresentationItem[] = [];
-  for (const node of outline) {
+  outline.forEach((node, idx) => {
     if (documentTitleNodeIndex !== null && node.indexInParent === documentTitleNodeIndex) {
-      continue;
+      return;
     }
     const displayLevel =
       primaryHeadingLevel === 2
@@ -744,8 +792,12 @@ export function resolveDocumentOutlinePresentation(
           ? Math.max(1, node.level - 1)
           : Math.max(0, node.level - 1)
         : node.level;
-    items.push({ node, displayLevel });
-  }
+    items.push({
+      node,
+      displayLevel,
+      ...buildDisplayFields(node, idx),
+    });
+  });
 
   return {
     isWebArticle: false,

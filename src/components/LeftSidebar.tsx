@@ -61,6 +61,7 @@ interface LeftSidebarProps {
   isolatedHeadingIndex?: number | null;
   onToggleIsolateSection?: (node: OutlineNode) => void;
   numberedSections: boolean;
+  isAbntNumbering?: boolean;
   onToggleNumbered: (val: boolean) => void;
   files: StoredFileEntry[];
   currentFileId: string | null;
@@ -119,6 +120,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   isolatedHeadingIndex = null,
   onToggleIsolateSection,
   numberedSections,
+  isAbntNumbering = false,
   onToggleNumbered,
   files,
   currentFileId,
@@ -222,8 +224,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       resolveDocumentOutlinePresentation(outline, {
         workMode,
         metaTitle: documentTitle,
+        numberedSections,
+        isAbntNumbering,
       }),
-    [outline, workMode, documentTitle]
+    [outline, workMode, documentTitle, numberedSections, isAbntNumbering]
   );
 
   const effectiveSelectedNodeIndex =
@@ -550,9 +554,20 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                               ? 'font-medium'
                               : 'text-[var(--text-muted)] text-[11px]'
                           }`}
-                          title={node.text}
+                          title={item.displayText}
                         >
-                          {node.text}
+                          {item.displayPrefix ? (
+                            <>
+                              <span className="text-[var(--text-subtle)] font-normal">
+                                {item.displayPrefix}
+                              </span>
+                              <span>
+                                {item.displayText.slice(item.displayPrefix.length)}
+                              </span>
+                            </>
+                          ) : (
+                            item.displayText
+                          )}
                         </button>
 
                         {/* Action controls per node */}

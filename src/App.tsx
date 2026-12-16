@@ -2931,6 +2931,11 @@ export default function App() {
                 isolatedHeadingIndex={isolatedSectionInfo?.headingIndex ?? null}
                 onToggleIsolateSection={handleToggleIsolateSection}
                 numberedSections={numberedSections}
+                isAbntNumbering={
+                  isAcademicMode &&
+                  (activeProfile.standardFamily === 'abnt2024' ||
+                    activeProfile.standardFamily === 'abnt2011')
+                }
                 onToggleNumbered={(val) => {
                   setNumberedSections(val);
                   saveNumberedPreference(val);
@@ -3496,8 +3501,12 @@ export default function App() {
               : {}),
           }));
           if (isSwitchingProfile) {
+            const prevNumbered = numberedSections;
             setNumberedSections(prof.headings.numberedSections);
             saveNumberedPreference(prof.headings.numberedSections);
+            if (prof.headings.numberedSections !== prevNumbered) {
+              pmRef.current?.normalizeHeadingNumbering();
+            }
           }
           showToast(pickUi(`Perfil ativo: ${prof.shortName}`, `Active profile: ${prof.shortName}`));
         }}

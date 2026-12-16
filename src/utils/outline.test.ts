@@ -424,3 +424,103 @@ test('computeFocusActiveBlockIndices dims chapters on H1 title and isolates acti
     [1]
   );
 });
+
+test('resolveDocumentOutlinePresentation mirrors numberedSections state (standard & ABNT) in Estrutura items', () => {
+  const unnumberedOutline = [
+    {
+      id: 'node-0',
+      kind: 'heading' as const,
+      level: 1,
+      tagName: 'H1',
+      text: 'Mobilidade urbana sustentável',
+      excerpt: 'Mobilidade urbana sustentável',
+      indexInParent: 0,
+      hasChildren: true,
+    },
+    {
+      id: 'node-1',
+      kind: 'heading' as const,
+      level: 2,
+      tagName: 'H2',
+      text: 'Introdução',
+      excerpt: 'Introdução',
+      indexInParent: 1,
+      hasChildren: true,
+    },
+    {
+      id: 'node-2',
+      kind: 'body' as const,
+      level: 2,
+      tagName: 'P',
+      text: 'Texto de abertura.',
+      excerpt: 'Texto de abertura.',
+      indexInParent: 2,
+    },
+    {
+      id: 'node-3',
+      kind: 'heading' as const,
+      level: 3,
+      tagName: 'H3',
+      text: 'Objetivos específicos',
+      excerpt: 'Objetivos específicos',
+      indexInParent: 3,
+      hasChildren: false,
+    },
+    {
+      id: 'node-4',
+      kind: 'heading' as const,
+      level: 2,
+      tagName: 'H2',
+      text: 'Metodologia',
+      excerpt: 'Metodologia',
+      indexInParent: 4,
+      hasChildren: false,
+    },
+    {
+      id: 'node-5',
+      kind: 'heading' as const,
+      level: 2,
+      tagName: 'H2',
+      text: 'Referências',
+      excerpt: 'Referências',
+      indexInParent: 5,
+      hasChildren: false,
+    },
+  ];
+
+  // Numbering OFF: no prefixes added
+  const offState = resolveDocumentOutlinePresentation(unnumberedOutline, {
+    workMode: 'monografia',
+    metaTitle: 'Mobilidade urbana sustentável',
+    numberedSections: false,
+  });
+  assert.deepEqual(
+    offState.items.map((it) => it.displayText),
+    ['Introdução', 'Texto de abertura.', 'Objetivos específicos', 'Metodologia', 'Referências']
+  );
+
+  // Numbering ON (standard): adds "1. ", "1.1 ", "2. ", keeps Referências unnumbered
+  const onStandard = resolveDocumentOutlinePresentation(unnumberedOutline, {
+    workMode: 'monografia',
+    metaTitle: 'Mobilidade urbana sustentável',
+    numberedSections: true,
+    isAbntNumbering: false,
+  });
+  assert.deepEqual(
+    onStandard.items.map((it) => it.displayText),
+    ['1. Introdução', 'Texto de abertura.', '1.1 Objetivos específicos', '2. Metodologia', 'Referências']
+  );
+
+  // Numbering ON (ABNT NBR 6024): omits trailing dot on primary sections ("1 Introdução")
+  const onAbnt = resolveDocumentOutlinePresentation(unnumberedOutline, {
+    workMode: 'monografia',
+    metaTitle: 'Mobilidade urbana sustentável',
+    numberedSections: true,
+    isAbntNumbering: true,
+  });
+  assert.deepEqual(
+    onAbnt.items.map((it) => it.displayText),
+    ['1 Introdução', 'Texto de abertura.', '1.1 Objetivos específicos', '2 Metodologia', 'Referências']
+  );
+});
+
