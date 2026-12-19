@@ -248,7 +248,7 @@ export function generateLatexDocument(params: LatexExportParams): {
 
       const needsClearpage = shouldBreak && (!isAbnt || effLvl > 1 || isUnnumbered);
       if (needsClearpage) {
-        bodyBlocks.push('\\clearpage');
+        bodyBlocks.push(profile.pagination.doubleSided ? '\\cleardoublepage' : '\\clearpage');
       }
 
       const cmd = isAbnt
@@ -403,9 +403,12 @@ export function generateLatexDocument(params: LatexExportParams): {
     ? 'unsrt'
     : 'plain';
 
+  const doubleSided = Boolean(profile.pagination.doubleSided);
+  const pageBreakCmd = doubleSided ? '\\cleardoublepage' : '\\clearpage';
+
   const preamble = isAbnt
     ? [
-        `\\documentclass[${ptOpt},oneside,${paperOpt},english,portuguese]{abntex2}`,
+        `\\documentclass[${ptOpt},${doubleSided ? 'twoside,openright' : 'oneside'},${paperOpt},english,portuguese]{abntex2}`,
         '\\usepackage[utf8]{inputenc}',
         '\\usepackage[T1]{fontenc}',
         '\\usepackage{lmodern}',
@@ -526,7 +529,7 @@ export function generateLatexDocument(params: LatexExportParams): {
         '\\textual',
       ]
     : [
-        `\\documentclass[${ptOpt},${paperOpt}${isApa && profile.cover.enabled ? ',titlepage' : ''}]{article}`,
+        `\\documentclass[${ptOpt},${doubleSided ? 'twoside,' : ''}${paperOpt}${isApa && profile.cover.enabled ? ',titlepage' : ''}]{article}`,
         '\\usepackage[utf8]{inputenc}',
         '\\usepackage[T1]{fontenc}',
         `\\usepackage[top=${profile.page.marginTopCm}cm,bottom=${profile.page.marginBottomCm}cm,left=${profile.page.marginLeftCm}cm,right=${profile.page.marginRightCm}cm]{geometry}`,
@@ -624,7 +627,7 @@ export function generateLatexDocument(params: LatexExportParams): {
     if (sortedGlossary.length > 0) {
       postTextualTex.push(
         [
-          isAbnt ? '\\chapter*{Glossário}' : '\\clearpage\n\\section*{Glossário}',
+          isAbnt ? '\\chapter*{Glossário}' : `${pageBreakCmd}\n\\section*{Glossário}`,
           '\\begin{description}',
           ...sortedGlossary.map(
             (g) => `  \\item[${escTex(g.term)}] ${escTex(g.definition || '')}`
@@ -648,7 +651,7 @@ export function generateLatexDocument(params: LatexExportParams): {
       } else {
         postTextualTex.push(
           [
-            '\\clearpage',
+            pageBreakCmd,
             '\\appendix',
             ...normAppendices.map(
               (a) => `\\section{${escTex(a.title || `Apêndice ${a.label}`)}}\n${escTex(a.content)}`
@@ -672,7 +675,7 @@ export function generateLatexDocument(params: LatexExportParams): {
       } else {
         postTextualTex.push(
           [
-            '\\clearpage',
+            pageBreakCmd,
             '\\section*{Anexos}',
             ...normAnnexes.map(
               (a) => `\\subsection*{Anexo ${escTex(a.label)}${a.title ? ` — ${escTex(a.title)}` : ''}}\n${escTex(a.content)}`
@@ -684,7 +687,7 @@ export function generateLatexDocument(params: LatexExportParams): {
     if (indexEntries.length > 0) {
       postTextualTex.push(
         [
-          isAbnt ? '\\chapter*{Índice}' : '\\clearpage\n\\section*{Índice}',
+          isAbnt ? '\\chapter*{Índice}' : `${pageBreakCmd}\n\\section*{Índice}`,
           '\\begin{description}',
           ...indexEntries.map(
             (e) =>
@@ -701,7 +704,7 @@ export function generateLatexDocument(params: LatexExportParams): {
   const bibtex = generateBibtexFromLibrary(citations);
   const closing = [
     '',
-    ...(hasBib && !hasExistingReferencesSection ? ['\\clearpage'] : []),
+    ...(hasBib && !hasExistingReferencesSection ? [pageBreakCmd] : []),
     ...(hasBib && hasExistingReferencesSection
       ? [
           isAbnt

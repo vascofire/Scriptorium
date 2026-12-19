@@ -410,6 +410,7 @@ export interface InstitutionProfile {
     runningHeadText: string;
     keepHeadingsWithNext: boolean;
     widowOrphanControl: boolean;
+    doubleSided?: boolean;
   };
   cover: {
     enabled: boolean;
@@ -561,6 +562,29 @@ export interface JuryRubricCriterion {
   notes: string;
 }
 
+export type PicoFrameworkId = 'PICO' | 'PICOS' | 'PECO' | 'PCC';
+
+export interface PicoPccSpec {
+  framework: PicoFrameworkId;
+  population: string;
+  populationSynonyms?: string;
+  intervention: string;
+  interventionSynonyms?: string;
+  comparator?: string;
+  comparatorSynonyms?: string;
+  outcome: string;
+  outcomeSynonyms?: string;
+  studyDesign?: string;
+  concept?: string;
+  conceptSynonyms?: string;
+  context?: string;
+  contextSynonyms?: string;
+  timeframe?: string;
+  databases?: string;
+  inclusionCriteria?: string;
+  exclusionCriteria?: string;
+}
+
 export interface ProjectCompass {
   problem: string;
   researchQuestion: string;
@@ -571,6 +595,7 @@ export interface ProjectCompass {
   scopeBoundary: string;
   timeline?: TimelineStageItem[];
   juryRubrics?: JuryRubricCriterion[];
+  picoFramework?: PicoPccSpec;
 }
 
 export interface ProjectConfig {
@@ -585,6 +610,7 @@ export interface ProjectConfig {
   uiLocale: UiLocale;
   apaPaperSizeOverride?: 'A4' | 'Letter';
   primarySectionNewPageOverride?: boolean;
+  doubleSidedOverride?: boolean;
   academicMeta: AcademicMeta;
   compass: ProjectCompass;
 }

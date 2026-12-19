@@ -301,19 +301,30 @@ export default function App() {
       projectConfig.apaPaperSizeOverride
     );
     const styled = isAcademicMode ? applyAcademicStyleToProfile(base, activeAcademicStyle) : base;
-    return typeof projectConfig.primarySectionNewPageOverride === 'boolean'
+    const withBreaks =
+      typeof projectConfig.primarySectionNewPageOverride === 'boolean'
+        ? {
+            ...styled,
+            headings: {
+              ...styled.headings,
+              primarySectionNewPage: projectConfig.primarySectionNewPageOverride,
+            },
+          }
+        : styled;
+    return typeof projectConfig.doubleSidedOverride === 'boolean'
       ? {
-          ...styled,
-          headings: {
-            ...styled.headings,
-            primarySectionNewPage: projectConfig.primarySectionNewPageOverride,
+          ...withBreaks,
+          pagination: {
+            ...withBreaks.pagination,
+            doubleSided: projectConfig.doubleSidedOverride,
           },
         }
-      : styled;
+      : withBreaks;
   }, [
     projectConfig.profileId,
     projectConfig.apaPaperSizeOverride,
     projectConfig.primarySectionNewPageOverride,
+    projectConfig.doubleSidedOverride,
     customProfiles,
     isAcademicMode,
     activeAcademicStyle,
@@ -1033,6 +1044,7 @@ export default function App() {
               profileId: 'apa-7-professional',
               academicStyleId: resolveDefaultStyleIdForProfile('apa-7-professional'),
               primarySectionNewPageOverride: undefined,
+              doubleSidedOverride: undefined,
             }
           : projectConfig;
 
@@ -1624,8 +1636,6 @@ export default function App() {
     (req: NewDocumentCreationRequest) => {
       const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === req.modeId) || DEFAULT_WORK_MODES[0];
       const defaultProfile = resolveActiveProfile(modeDef.defaultProfileId, customProfiles);
-      const escapeHeadingHtml = (s: string) =>
-        s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
       const freshCompass = {
         problem: '',
@@ -1647,18 +1657,14 @@ export default function App() {
         mode: req.modeId,
       };
 
+      // Title stays exclusively in meta.title (never injected as <h1> into body),
+      // preventing duplicate titles in Cover/Title Page/Outline and section numbering collisions.
       let initialHtml = '';
       if (req.kind === 'template' && req.templateId) {
         const tpl = ARTICLE_TEMPLATES.find((t) => t.id === req.templateId);
         initialHtml =
           tpl?.html ||
-          `<h1>${pickUi('Novo artigo', 'New article')}</h1><p>${pickUi('Comece aqui a sua redação…', 'Start writing here…')}</p>`;
-        if (req.title) {
-          initialHtml = initialHtml.replace(
-            /<h1>[\s\S]*?<\/h1>/i,
-            `<h1>${escapeHeadingHtml(req.title)}</h1>`
-          );
-        }
+          `<p>${pickUi('Comece aqui a sua redação…', 'Start writing here…')}</p>`;
       } else if (req.useGuidedStructure) {
         initialHtml = buildAcademicSkeletonHtml({
           title: req.title || modeDef.name,
@@ -1668,10 +1674,7 @@ export default function App() {
           selectedTechniqueId: projectConfig.selectedTechniqueId,
         });
       } else {
-        const h1Title =
-          req.title ||
-          (req.modeId === 'livre' ? pickUi('Novo texto', 'New document') : modeDef.name);
-        initialHtml = `<h1>${escapeHeadingHtml(h1Title)}</h1><p>${pickUi('Comece aqui a sua redação…', 'Start writing here…')}</p>`;
+        initialHtml = `<p>${pickUi('Comece aqui a sua redação…', 'Start writing here…')}</p>`;
       }
 
       const nextConfig: ProjectConfig = {
@@ -1682,6 +1685,7 @@ export default function App() {
           projectConfig.academicStyleId || resolveDefaultStyleIdForProfile(defaultProfile.id),
         citationStyle: defaultProfile.defaultCitationStyle,
         primarySectionNewPageOverride: undefined,
+        doubleSidedOverride: undefined,
         compass: freshCompass,
       };
 
@@ -3180,6 +3184,14 @@ export default function App() {
               showToast(pickUi('Documento completo restaurado no editor', 'Full document restored in editor'));
             }}
             meta={meta}
+            onChangeDocTitle={(nextTitle) => {
+              if (meta.title === nextTitle) return;
+              const updated: DocumentMeta = { ...meta, title: nextTitle };
+              setMeta(updated);
+              setDirty(true);
+              setSaveStatus('draft');
+              scheduleAutosave(updated, docHtml);
+            }}
             projectConfig={projectConfig}
             activeProfile={activeProfile}
             activeAcademicStyle={activeAcademicStyle}
@@ -3504,20 +3516,63 @@ export default function App() {
         <EditorContextMenu
           menu={contextMenu}
           onClose={() => setContextMenu(null)}
-          onCut={() => document.execCommand('cut')}
-          onCopy={() => document.execCommand('copy')}
-          onPaste={async () => {
-            pmRef.current?.focus();
+          onCut={async () => {
+            const txt = pmRef.current?.getSelectedText() || '';
+            if (!txt) return;
             try {
-              const txt = await navigator.clipboard.readText();
-              if (txt) {
-                pmRef.current?.insertHtml(txt);
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(txt);
+                pmRef.current?.deleteSelection();
                 return;
               }
             } catch {
-              // fallback
+              // handled below
             }
-            document.execCommand('paste');
+            showToast(
+              pickUi(
+                'O navegador bloqueou o corte direto — prima Ctrl+X.',
+                'Browser blocked direct cut — press Ctrl+X.'
+              )
+            );
+          }}
+          onCopy={async () => {
+            const txt = pmRef.current?.getSelectedText() || '';
+            if (!txt) return;
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(txt);
+                return;
+              }
+            } catch {
+              // handled below
+            }
+            showToast(
+              pickUi(
+                'O navegador bloqueou a cópia direta — prima Ctrl+C.',
+                'Browser blocked direct copy — press Ctrl+C.'
+              )
+            );
+          }}
+          onPaste={async () => {
+            pmRef.current?.focus();
+            try {
+              if (navigator.clipboard && navigator.clipboard.readText) {
+                const txt = await navigator.clipboard.readText();
+                if (txt) {
+                  pmRef.current?.insertPlainText(txt);
+                  return;
+                }
+                return;
+              }
+            } catch {
+              // handled below
+            }
+            showToast(
+              pickUi(
+                'O navegador bloqueou a colagem direta — prima Ctrl+V.',
+                'Browser blocked direct paste — press Ctrl+V.'
+              )
+            );
           }}
           onExecCmd={execEditorCmd}
           onToggleInlineCode={handleToggleInlineCode}
@@ -3684,6 +3739,7 @@ export default function App() {
             profileId,
             citationStyle: prof.defaultCitationStyle,
             primarySectionNewPageOverride: undefined,
+            doubleSidedOverride: undefined,
             ...(isSwitchingProfile && !p.academicStyleId?.startsWith('custom-')
               ? { academicStyleId: nextDefaultStyleId }
               : {}),
@@ -3709,7 +3765,13 @@ export default function App() {
               : [...prev, profile];
           });
           setProjectConfig((p) =>
-            p.profileId === profile.id ? { ...p, primarySectionNewPageOverride: undefined } : p
+            p.profileId === profile.id
+              ? {
+                  ...p,
+                  primarySectionNewPageOverride: undefined,
+                  doubleSidedOverride: undefined,
+                }
+              : p
           );
         }}
         onDeleteCustomProfile={(profileId) => {
@@ -3719,6 +3781,7 @@ export default function App() {
               ...p,
               profileId: 'apa-7-student',
               primarySectionNewPageOverride: undefined,
+              doubleSidedOverride: undefined,
             }));
           }
         }}
@@ -3907,6 +3970,17 @@ export default function App() {
             };
           });
         }}
+        onChangeDoubleSided={(enabled) => {
+          setProjectConfig((p) => {
+            const baseProf = resolveActiveProfile(p.profileId, customProfiles);
+            const nextOverride =
+              enabled === Boolean(baseProf.pagination.doubleSided) ? undefined : enabled;
+            return {
+              ...p,
+              doubleSidedOverride: nextOverride,
+            };
+          });
+        }}
         onExportProjectZip={handleExportProjectZip}
         onPrint={handlePrint}
         onClose={() => setExportModalOpen(false)}
@@ -3971,6 +4045,8 @@ export default function App() {
             profileId: next.profileId,
             primarySectionNewPageOverride:
               next.profileId !== p.profileId ? undefined : p.primarySectionNewPageOverride,
+            doubleSidedOverride:
+              next.profileId !== p.profileId ? undefined : p.doubleSidedOverride,
             citationStyle: next.citationStyle,
             methodology: next.methodology,
             apaPaperSizeOverride: next.apaPaperSizeOverride,

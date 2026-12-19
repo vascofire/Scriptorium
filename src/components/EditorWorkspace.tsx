@@ -33,6 +33,8 @@ import {
   extractTopLevelHtmlBlocks,
   getPaperDimensionsPx,
   getPrintSheetConfig,
+  getSheetMarginsPx,
+  insertBlankVersoPagesForDuplex,
   paginateBlocksToPages,
 } from '../utils/pagedPreview';
 import { analyzeDocumentSectionStructure } from '../utils/sectionBreakPolicy';
@@ -59,6 +61,7 @@ interface EditorWorkspaceProps {
   isolatedSectionTitle?: string | null;
   onExitIsolation?: () => void;
   meta: DocumentMeta;
+  onChangeDocTitle?: (title: string) => void;
   projectConfig: ProjectConfig;
   activeProfile: InstitutionProfile;
   activeAcademicStyle?: AcademicStylePreset;
@@ -103,6 +106,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   isolatedSectionTitle = null,
   onExitIsolation,
   meta,
+  onChangeDocTitle,
   projectConfig,
   activeProfile,
   activeAcademicStyle,
@@ -143,6 +147,15 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const [currentSheetIdx, setCurrentSheetIdx] = useState(0);
 
   const isAcademicMode = !!DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode)?.isAcademic;
+  const showWebTitleBar = !isAcademicMode && !!onChangeDocTitle;
+  const webTitleRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = webTitleRef.current;
+    if (!el || !showWebTitleBar) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [meta.title, showWebTitleBar, view]);
   const academicCssVars = useMemo<React.CSSProperties>(() => {
     if (!isAcademicMode) return {};
     const t = activeProfile.typography;
@@ -279,9 +292,10 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const zoomRatio = Math.max(0.5, Math.min(2, zoom / 100));
   const isLetterPaper = activeProfile.page.size === 'Letter';
   const paperDims = useMemo(() => getPaperDimensionsPx(activeProfile), [activeProfile]);
+  const doubleSided = Boolean(activeProfile.pagination.doubleSided);
   const printConfig = useMemo(
-    () => getPrintSheetConfig(activeProfile.page.size),
-    [activeProfile.page.size]
+    () => getPrintSheetConfig(activeProfile.page.size, doubleSided),
+    [activeProfile.page.size, doubleSided]
   );
   const pagedLabels = uiLocale === 'en' ? DEFAULT_PAGED_LABELS_EN : DEFAULT_PAGED_LABELS_PT;
 
@@ -375,7 +389,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       Math.max(1.15, activeProfile.typography.lineSpacing || 1.5)
   );
 
-  const bodyPages = useMemo(
+  const rawBodyPages = useMemo(
     () =>
       paginateBlocksToPages(pagedBlocks, paperDims.contentHeightPx, measuredHeights, {
         widowOrphanControl: activeProfile.pagination.widowOrphanControl,
@@ -412,31 +426,52 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         (projectConfig.academicMeta.symbols || []).some((s) => s.symbol.trim().length > 0))
   );
 
-  const { preTextualPages, sheetNumberings, pageMaps } = useMemo(() => {
+  const { preTextualPages, bodyPages, hasCoverVerso, sheetNumberings, pageMaps } = useMemo(() => {
     const shortTitle =
       projectConfig.academicMeta.runningHeadShort ||
       activeProfile.pagination.runningHeadText ||
       '';
     const docTitle = meta.title || '';
+    const coverVerso = doubleSided && hasCoverSheet;
 
     if (!hasPreTextualSheet) {
+      const startBodyPhysical = (hasCoverSheet ? 1 : 0) + (coverVerso ? 1 : 0) + 1;
+      const duplexBodyPages = insertBlankVersoPagesForDuplex(
+        rawBodyPages,
+        startBodyPhysical,
+        doubleSided,
+        { ensureStartOdd: true, breakOddOnForceNewPage: true }
+      );
+      const blankBodyIndices = new Set<number>();
+      duplexBodyPages.forEach((p, idx) => {
+        if (p.isBlankVerso) blankBodyIndices.add(idx);
+      });
       const nums = buildSheetNumbering({
         hasCover: hasCoverSheet,
         hasPreTextual: false,
         preTextualPageCount: 0,
-        bodyPageCount: bodyPages.length,
+        bodyPageCount: duplexBodyPages.length,
         profile: activeProfile,
         shortTitle,
         docTitle,
+        doubleSided,
+        hasLeadingCoverVerso: coverVerso,
+        blankBodyPageIndices: blankBodyIndices,
       });
       const maps = computeDocumentPageMaps({
-        bodyPages,
+        bodyPages: duplexBodyPages,
         bodySheetNumberings: nums.filter((s) => s.kind === 'body'),
       });
-      return { preTextualPages: [], sheetNumberings: nums, pageMaps: maps };
+      return {
+        preTextualPages: [],
+        bodyPages: duplexBodyPages,
+        hasCoverVerso: coverVerso,
+        sheetNumberings: nums,
+        pageMaps: maps,
+      };
     }
 
-    // Pass 1: estimate pre-textual page count to lock body page numbers accurately
+    // Pass 1: estimate pre-textual & body page counts (with duplex blank versos) to lock page numbers
     const draftPreBlocks = buildPreTextualBlocks({
       profile: activeProfile,
       academicMeta: projectConfig.academicMeta,
@@ -454,17 +489,36 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       lineHeightPx: 22,
     });
 
+    const startBodyPhysical =
+      (hasCoverSheet ? 1 : 0) + (coverVerso ? 1 : 0) + draftPrePages.length + 1;
+    const duplexBodyPages = insertBlankVersoPagesForDuplex(
+      rawBodyPages,
+      startBodyPhysical,
+      doubleSided,
+      { ensureStartOdd: true, breakOddOnForceNewPage: true }
+    );
+    const blankBodyIndices = new Set<number>();
+    duplexBodyPages.forEach((p, idx) => {
+      if (p.isBlankVerso) blankBodyIndices.add(idx);
+    });
+
     const finalNums = buildSheetNumbering({
       hasCover: hasCoverSheet,
       hasPreTextual: true,
       preTextualPageCount: draftPrePages.length,
-      bodyPageCount: bodyPages.length,
+      bodyPageCount: duplexBodyPages.length,
       profile: activeProfile,
       shortTitle,
       docTitle,
+      doubleSided,
+      hasLeadingCoverVerso: coverVerso,
+      blankBodyPageIndices: blankBodyIndices,
     });
     const bodySheetNums = finalNums.filter((s) => s.kind === 'body');
-    const finalMaps = computeDocumentPageMaps({ bodyPages, bodySheetNumberings: bodySheetNums });
+    const finalMaps = computeDocumentPageMaps({
+      bodyPages: duplexBodyPages,
+      bodySheetNumberings: bodySheetNums,
+    });
 
     const finalPreBlocks = buildPreTextualBlocks({
       profile: activeProfile,
@@ -485,14 +539,17 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
 
     return {
       preTextualPages: finalPrePages,
+      bodyPages: duplexBodyPages,
+      hasCoverVerso: coverVerso,
       sheetNumberings: finalNums,
       pageMaps: finalMaps,
     };
   }, [
+    doubleSided,
     hasCoverSheet,
     hasPreTextualSheet,
     isAcademicMode,
-    bodyPages,
+    rawBodyPages,
     activeProfile,
     projectConfig.academicMeta,
     meta.title,
@@ -515,10 +572,15 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       bodySheetNumberings: sheetNumberings.filter((s) => s.kind === 'body'),
     });
     if (postBlocks.length === 0) return [];
-    return paginateBlocksToPages(postBlocks, paperDims.contentHeightPx, undefined, {
+    const rawPost = paginateBlocksToPages(postBlocks, paperDims.contentHeightPx, undefined, {
       widowOrphanControl: true,
       allowIntraBlockSplit: true,
       lineHeightPx: 22,
+    });
+    const startPostPhysical = sheetNumberings.length + 1;
+    return insertBlankVersoPagesForDuplex(rawPost, startPostPhysical, doubleSided, {
+      ensureStartOdd: true,
+      breakOddOnForceNewPage: true,
     });
   }, [
     isAcademicMode,
@@ -530,6 +592,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     docHtml,
     bodyPages,
     sheetNumberings,
+    doubleSided,
   ]);
 
   const totalSheetCount = sheetNumberings.length + postTextualPages.length;
@@ -863,33 +926,57 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 } as React.CSSProperties
               }
             >
-              <ProseMirrorEditor
-                ref={pmRef}
-                initialHtml={initialHtml}
-                focusMode={focusMode}
-                isolatedRange={isolatedRange}
-                numberedSections={numberedSections}
-                isAbntNumbering={
-                  isAcademicMode &&
-                  (activeProfile.standardFamily === 'abnt2024' ||
-                    activeProfile.standardFamily === 'abnt2011')
-                }
-                spellcheckEnabled={editorSettings.spellcheckEnabled}
-                inlineIssueHighlights={editorSettings.inlineIssueHighlights}
-                issues={issues}
-                citations={citations}
-                citationStyle={projectConfig.citationStyle}
-                onDocChange={onDocChange}
-                onSelectionContext={onSelectionContext}
-                onContextMenu={onEditorContextMenu}
-                onEditEquation={onEditEquation}
-                onEditChart={onEditChart}
-                onOpenCitationModal={onOpenCitationModal}
-                onEditCitationRef={onEditCitationRef}
-                className={`editor-page ${acadExtraClasses} ${
-                  numberedSections ? 'numbered' : ''
-                } ${focusMode ? 'focus-mode' : ''} ${view === 'split' ? 'split-view' : ''}`}
-              />
+              <div className={showWebTitleBar ? 'editor-paper-shell' : undefined}>
+                {showWebTitleBar && (
+                  <div
+                    className={`editor-title-sheet ${view === 'split' ? 'split-view' : ''}`}
+                  >
+                    <textarea
+                      ref={webTitleRef}
+                      rows={1}
+                      data-testid="web-doc-title-input"
+                      aria-label={pick('Título do documento', 'Document title')}
+                      placeholder={pick('Título do documento…', 'Document title…')}
+                      value={meta.title}
+                      onChange={(e) => onChangeDocTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          pmRef.current?.focus();
+                        }
+                      }}
+                      className="editor-title-input"
+                    />
+                  </div>
+                )}
+                <ProseMirrorEditor
+                  ref={pmRef}
+                  initialHtml={initialHtml}
+                  focusMode={focusMode}
+                  isolatedRange={isolatedRange}
+                  numberedSections={numberedSections}
+                  isAbntNumbering={
+                    isAcademicMode &&
+                    (activeProfile.standardFamily === 'abnt2024' ||
+                      activeProfile.standardFamily === 'abnt2011')
+                  }
+                  spellcheckEnabled={editorSettings.spellcheckEnabled}
+                  inlineIssueHighlights={editorSettings.inlineIssueHighlights}
+                  issues={issues}
+                  citations={citations}
+                  citationStyle={projectConfig.citationStyle}
+                  onDocChange={onDocChange}
+                  onSelectionContext={onSelectionContext}
+                  onContextMenu={onEditorContextMenu}
+                  onEditEquation={onEditEquation}
+                  onEditChart={onEditChart}
+                  onOpenCitationModal={onOpenCitationModal}
+                  onEditCitationRef={onEditCitationRef}
+                  className={`editor-page ${showWebTitleBar ? 'has-top-title' : ''} ${acadExtraClasses} ${
+                    numberedSections ? 'numbered' : ''
+                  } ${focusMode ? 'focus-mode' : ''} ${view === 'split' ? 'split-view' : ''}`}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -1155,17 +1242,21 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                     {/* Cover Sheet */}
                     {hasCoverSheet && (() => {
                       const sheetMeta = sheetNumberings[0];
+                      const side = sheetMeta?.side || 'odd';
+                      const margins = getSheetMarginsPx(paperDims, side, doubleSided);
+                      const outerPos = sheetMeta?.outerNumberPosition || sheetMeta?.numberPosition || 'top-right';
                       return (
                         <div
                           ref={(el) => {
                             sheetRefs.current[0] = el;
                           }}
                           data-paged-sheet="cover"
+                          data-page-side={side}
                           className={`mx-auto border shadow-md flex flex-col justify-between ${pagedPaperClass}`}
                           style={{
                             width: `${paperDims.paperWidthPx}px`,
                             minHeight: `${paperDims.paperHeightPx}px`,
-                            padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
+                            padding: `${paperDims.marginTopPx}px ${margins.right}px ${paperDims.marginBottomPx}px ${margins.left}px`,
                             fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
                             fontSize: `${activeProfile.typography.fontSizePt}pt`,
                             lineHeight: activeProfile.typography.lineSpacing,
@@ -1173,10 +1264,16 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                         >
                           <div>
                             <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-4 min-h-[18px]">
-                              <span>{sheetMeta?.runningHeadLabel || ''}</span>
                               <span>
-                                {sheetMeta?.numberPosition === 'top-right'
-                                  ? sheetMeta.pageNumberLabel
+                                {outerPos === 'top-left'
+                                  ? sheetMeta?.pageNumberLabel || ''
+                                  : sheetMeta?.runningHeadLabel || ''}
+                              </span>
+                              <span>
+                                {outerPos === 'top-left'
+                                  ? sheetMeta?.runningHeadLabel || ''
+                                  : outerPos === 'top-right'
+                                  ? sheetMeta?.pageNumberLabel || ''
                                   : ''}
                               </span>
                             </div>
@@ -1264,16 +1361,51 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                                 .filter(Boolean)
                                 .join(' · ')}
                             </div>
-                            {sheetMeta && sheetMeta.numberPosition !== 'top-right' && sheetMeta.pageNumberLabel && (
-                              <div
-                                className={`text-[10pt] text-slate-500 ${
-                                  sheetMeta.numberPosition === 'bottom-center' ? 'text-center' : 'text-right'
-                                }`}
-                              >
-                                {sheetMeta.pageNumberLabel}
-                              </div>
-                            )}
+                            {sheetMeta &&
+                              outerPos !== 'top-right' &&
+                              outerPos !== 'top-left' &&
+                              sheetMeta.pageNumberLabel && (
+                                <div
+                                  className={`text-[10pt] text-slate-500 ${
+                                    outerPos === 'bottom-center'
+                                      ? 'text-center'
+                                      : outerPos === 'bottom-left'
+                                      ? 'text-left'
+                                      : 'text-right'
+                                  }`}
+                                >
+                                  {sheetMeta.pageNumberLabel}
+                                </div>
+                              )}
                           </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Automatic Blank Verso after Cover (Duplex Printing) */}
+                    {hasCoverVerso && (() => {
+                      const margins = getSheetMarginsPx(paperDims, 'even', doubleSided);
+                      return (
+                        <div
+                          ref={(el) => {
+                            sheetRefs.current[1] = el;
+                          }}
+                          data-paged-sheet="cover-verso"
+                          data-page-side="even"
+                          data-paged-sheet-blank="true"
+                          className={`mx-auto border shadow-md flex items-center justify-center ${pagedPaperClass}`}
+                          style={{
+                            width: `${paperDims.paperWidthPx}px`,
+                            minHeight: `${paperDims.paperHeightPx}px`,
+                            padding: `${paperDims.marginTopPx}px ${margins.right}px ${paperDims.marginBottomPx}px ${margins.left}px`,
+                          }}
+                        >
+                          <span className="paged-blank-verso-notice">
+                            {pick(
+                              'Verso em branco — impressão frente e verso',
+                              'Blank verso — double-sided printing'
+                            )}
+                          </span>
                         </div>
                       );
                     })()}
@@ -1281,8 +1413,11 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                     {/* Paginated Pre-textual Sheets (Abstract, TOC with Page Numbers, Lists) */}
                     {hasPreTextualSheet &&
                       preTextualPages.map((prePage, prePageIdx) => {
-                        const preSheetIdx = (hasCoverSheet ? 1 : 0) + prePageIdx;
+                        const preSheetIdx = (hasCoverSheet ? 1 : 0) + (hasCoverVerso ? 1 : 0) + prePageIdx;
                         const sheetMeta = sheetNumberings[preSheetIdx];
+                        const side = sheetMeta?.side || ((preSheetIdx + 1) % 2 === 1 ? 'odd' : 'even');
+                        const margins = getSheetMarginsPx(paperDims, side, doubleSided);
+                        const outerPos = sheetMeta?.outerNumberPosition || sheetMeta?.numberPosition || 'top-right';
                         return (
                           <div
                             key={`pre-textual-${prePageIdx}`}
@@ -1291,11 +1426,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                             }}
                             onClick={handlePreTextualNavClick}
                             data-paged-sheet={`pre-textual-${prePageIdx + 1}`}
+                            data-page-side={side}
                             className={`mx-auto border shadow-md flex flex-col justify-between ${pagedPaperClass}`}
                             style={{
                               width: `${paperDims.paperWidthPx}px`,
                               minHeight: `${paperDims.paperHeightPx}px`,
-                              padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
+                              padding: `${paperDims.marginTopPx}px ${margins.right}px ${paperDims.marginBottomPx}px ${margins.left}px`,
                               fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
                               fontSize: `${activeProfile.typography.fontSizePt}pt`,
                               lineHeight: activeProfile.typography.lineSpacing,
@@ -1303,10 +1439,16 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                           >
                             <div className="space-y-4">
                               <div className="flex items-center justify-between text-[10pt] text-slate-500 min-h-[18px]">
-                                <span>{sheetMeta?.runningHeadLabel || runningHeadLabel}</span>
                                 <span>
-                                  {sheetMeta?.numberPosition === 'top-right'
-                                    ? sheetMeta.pageNumberLabel
+                                  {outerPos === 'top-left'
+                                    ? sheetMeta?.pageNumberLabel || ''
+                                    : sheetMeta?.runningHeadLabel || runningHeadLabel}
+                                </span>
+                                <span>
+                                  {outerPos === 'top-left'
+                                    ? sheetMeta?.runningHeadLabel || runningHeadLabel
+                                    : outerPos === 'top-right'
+                                    ? sheetMeta?.pageNumberLabel || ''
                                     : ''}
                                 </span>
                               </div>
@@ -1318,15 +1460,22 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                               ))}
                             </div>
 
-                            {sheetMeta && sheetMeta.numberPosition !== 'top-right' && sheetMeta.pageNumberLabel && (
-                              <div
-                                className={`text-[10pt] text-slate-500 pt-2 ${
-                                  sheetMeta.numberPosition === 'bottom-center' ? 'text-center' : 'text-right'
-                                }`}
-                              >
-                                {sheetMeta.pageNumberLabel}
-                              </div>
-                            )}
+                            {sheetMeta &&
+                              outerPos !== 'top-right' &&
+                              outerPos !== 'top-left' &&
+                              sheetMeta.pageNumberLabel && (
+                                <div
+                                  className={`text-[10pt] text-slate-500 pt-2 ${
+                                    outerPos === 'bottom-center'
+                                      ? 'text-center'
+                                      : outerPos === 'bottom-left'
+                                      ? 'text-left'
+                                      : 'text-right'
+                                  }`}
+                                >
+                                  {sheetMeta.pageNumberLabel}
+                                </div>
+                              )}
                           </div>
                         );
                       })}
@@ -1334,8 +1483,40 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                     {/* Paginated Body & References Sheets */}
                     {bodyPages.map((page) => {
                       const sheetIdx =
-                        (hasCoverSheet ? 1 : 0) + preTextualPages.length + page.bodyPageIndex;
+                        (hasCoverSheet ? 1 : 0) +
+                        (hasCoverVerso ? 1 : 0) +
+                        preTextualPages.length +
+                        page.bodyPageIndex;
                       const sheetMeta = sheetNumberings[sheetIdx];
+                      const side = sheetMeta?.side || ((sheetIdx + 1) % 2 === 1 ? 'odd' : 'even');
+                      const margins = getSheetMarginsPx(paperDims, side, doubleSided);
+                      const outerPos = sheetMeta?.outerNumberPosition || sheetMeta?.numberPosition || 'top-right';
+                      if (page.isBlankVerso) {
+                        return (
+                          <div
+                            key={`body-verso-${page.bodyPageIndex}`}
+                            ref={(el) => {
+                              sheetRefs.current[sheetIdx] = el;
+                            }}
+                            data-paged-sheet={`body-verso-${page.bodyPageIndex + 1}`}
+                            data-page-side={side}
+                            data-paged-sheet-blank="true"
+                            className={`mx-auto border shadow-md flex items-center justify-center ${pagedPaperClass}`}
+                            style={{
+                              width: `${paperDims.paperWidthPx}px`,
+                              minHeight: `${paperDims.paperHeightPx}px`,
+                              padding: `${paperDims.marginTopPx}px ${margins.right}px ${paperDims.marginBottomPx}px ${margins.left}px`,
+                            }}
+                          >
+                            <span className="paged-blank-verso-notice">
+                              {pick(
+                                'Verso em branco — impressão frente e verso',
+                                'Blank verso — double-sided printing'
+                              )}
+                            </span>
+                          </div>
+                        );
+                      }
                       return (
                         <div
                           key={`body-page-${page.bodyPageIndex}`}
@@ -1343,11 +1524,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                             sheetRefs.current[sheetIdx] = el;
                           }}
                           data-paged-sheet={`body-${page.bodyPageIndex + 1}`}
+                          data-page-side={side}
                           className={`mx-auto border shadow-md flex flex-col justify-between paged-body-preview ${pagedPaperClass}`}
                           style={{
                             width: `${paperDims.paperWidthPx}px`,
                             minHeight: `${paperDims.paperHeightPx}px`,
-                            padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
+                            padding: `${paperDims.marginTopPx}px ${margins.right}px ${paperDims.marginBottomPx}px ${margins.left}px`,
                             fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
                             fontSize: `${activeProfile.typography.fontSizePt}pt`,
                             lineHeight: activeProfile.typography.lineSpacing,
@@ -1355,10 +1537,16 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                         >
                           <div className="flex-1 flex flex-col">
                             <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-3 border-b border-slate-100 pb-1 min-h-[20px]">
-                              <span>{sheetMeta?.runningHeadLabel || ''}</span>
                               <span>
-                                {sheetMeta?.numberPosition === 'top-right'
-                                  ? sheetMeta.pageNumberLabel
+                                {outerPos === 'top-left'
+                                  ? sheetMeta?.pageNumberLabel || ''
+                                  : sheetMeta?.runningHeadLabel || ''}
+                              </span>
+                              <span>
+                                {outerPos === 'top-left'
+                                  ? sheetMeta?.runningHeadLabel || ''
+                                  : outerPos === 'top-right'
+                                  ? sheetMeta?.pageNumberLabel || ''
                                   : ''}
                               </span>
                             </div>
@@ -1411,22 +1599,31 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                             </div>
                           </div>
 
-                          {sheetMeta && sheetMeta.numberPosition !== 'top-right' && sheetMeta.pageNumberLabel && (
-                            <div
-                              className={`text-[10pt] text-slate-500 pt-2 ${
-                                sheetMeta.numberPosition === 'bottom-center' ? 'text-center' : 'text-right'
-                              }`}
-                            >
-                              {sheetMeta.pageNumberLabel}
-                            </div>
-                          )}
+                          {sheetMeta &&
+                            outerPos !== 'top-right' &&
+                            outerPos !== 'top-left' &&
+                            sheetMeta.pageNumberLabel && (
+                              <div
+                                className={`text-[10pt] text-slate-500 pt-2 ${
+                                  outerPos === 'bottom-center'
+                                    ? 'text-center'
+                                    : outerPos === 'bottom-left'
+                                    ? 'text-left'
+                                    : 'text-right'
+                                }`}
+                              >
+                                {sheetMeta.pageNumberLabel}
+                              </div>
+                            )}
                         </div>
                       );
                     })}
 
                     {/* Paginated Post-Textual Sheets (Glossário, Apêndices, Anexos, Índice) */}
                     {postTextualPages.map((page, pIdx) => {
-                      const bodyNums = sheetNumberings.filter((s) => s.kind === 'body');
+                      const bodyNums = sheetNumberings.filter(
+                        (s) => s.kind === 'body' && !s.isBlankVerso
+                      );
                       const lastBodyNum = Number(bodyNums[bodyNums.length - 1]?.pageNumberLabel || bodyPages.length);
                       const postNumLabel = Number.isFinite(lastBodyNum)
                         ? String(lastBodyNum + pIdx + 1)
@@ -1434,9 +1631,46 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                       const numPos = activeProfile.pagination.numberPosition;
                       const sheetIdx =
                         (hasCoverSheet ? 1 : 0) +
+                        (hasCoverVerso ? 1 : 0) +
                         preTextualPages.length +
                         bodyPages.length +
                         pIdx;
+                      const side: 'odd' | 'even' = (sheetIdx + 1) % 2 === 1 ? 'odd' : 'even';
+                      const margins = getSheetMarginsPx(paperDims, side, doubleSided);
+                      const outerPos =
+                        doubleSided && side === 'even'
+                          ? numPos === 'top-right'
+                            ? 'top-left'
+                            : numPos === 'bottom-right'
+                            ? 'bottom-left'
+                            : 'bottom-center'
+                          : numPos;
+                      if (page.isBlankVerso) {
+                        return (
+                          <div
+                            key={`post-verso-${pIdx}`}
+                            ref={(el) => {
+                              sheetRefs.current[sheetIdx] = el;
+                            }}
+                            data-paged-sheet={`post-verso-${pIdx + 1}`}
+                            data-page-side={side}
+                            data-paged-sheet-blank="true"
+                            className={`mx-auto border shadow-md flex items-center justify-center ${pagedPaperClass}`}
+                            style={{
+                              width: `${paperDims.paperWidthPx}px`,
+                              minHeight: `${paperDims.paperHeightPx}px`,
+                              padding: `${paperDims.marginTopPx}px ${margins.right}px ${paperDims.marginBottomPx}px ${margins.left}px`,
+                            }}
+                          >
+                            <span className="paged-blank-verso-notice">
+                              {pick(
+                                'Verso em branco — impressão frente e verso',
+                                'Blank verso — double-sided printing'
+                              )}
+                            </span>
+                          </div>
+                        );
+                      }
                       return (
                         <div
                           key={`post-page-${pIdx}`}
@@ -1444,11 +1678,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                             sheetRefs.current[sheetIdx] = el;
                           }}
                           data-paged-sheet={`post-${pIdx + 1}`}
+                          data-page-side={side}
                           className={`mx-auto border shadow-md flex flex-col justify-between paged-body-preview ${pagedPaperClass}`}
                           style={{
                             width: `${paperDims.paperWidthPx}px`,
                             minHeight: `${paperDims.paperHeightPx}px`,
-                            padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
+                            padding: `${paperDims.marginTopPx}px ${margins.right}px ${paperDims.marginBottomPx}px ${margins.left}px`,
                             fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
                             fontSize: `${activeProfile.typography.fontSizePt}pt`,
                             lineHeight: activeProfile.typography.lineSpacing,
@@ -1456,8 +1691,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                         >
                           <div className="flex-1 flex flex-col">
                             <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-3 border-b border-slate-100 pb-1 min-h-[20px]">
-                              <span />
-                              <span>{numPos === 'top-right' ? postNumLabel : ''}</span>
+                              <span>{outerPos === 'top-left' ? postNumLabel : ''}</span>
+                              <span>{outerPos === 'top-right' ? postNumLabel : ''}</span>
                             </div>
                             <div
                               lang={uiLocale === 'en' ? 'en' : 'pt'}
@@ -1473,10 +1708,14 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                               ))}
                             </div>
                           </div>
-                          {numPos !== 'top-right' && postNumLabel && (
+                          {outerPos !== 'top-right' && outerPos !== 'top-left' && postNumLabel && (
                             <div
                               className={`text-[10pt] text-slate-500 pt-2 ${
-                                numPos === 'bottom-center' ? 'text-center' : 'text-right'
+                                outerPos === 'bottom-center'
+                                  ? 'text-center'
+                                  : outerPos === 'bottom-left'
+                                  ? 'text-left'
+                                  : 'text-right'
                               }`}
                             >
                               {postNumLabel}

@@ -21,6 +21,7 @@ import {
   type MethodTwentyQAnswers,
 } from '../../utils/academicEngine';
 import { SourceTag } from '../SourceTag';
+import { PicoPccBuilderCard } from './PicoPccBuilderCard';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { getLocalizedMethodology, getLocalizedWorkMode } from '../../utils/i18n';
 
@@ -563,6 +564,15 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Construtor Guiado PICO / PCC (Revisão Sistemática & Escopo) */}
+      <PicoPccBuilderCard
+        config={config}
+        expanded={expanded}
+        onChangeConfig={onChangeConfig}
+        onInsertHtml={onInsertHtml}
+        className="lg:col-span-2"
+      />
 
       {/* Cronograma de Pesquisa */}
       <div

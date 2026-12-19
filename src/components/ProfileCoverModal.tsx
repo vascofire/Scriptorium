@@ -1279,6 +1279,22 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                     {pick('Manter títulos ligados ao parágrafo seguinte (evitar títulos órfãos)', 'Keep headings attached to next paragraph (prevent orphan headings)')}
                   </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draftProfile.pagination.doubleSided)}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          pagination: { ...draftProfile.pagination, doubleSided: e.target.checked },
+                        })
+                      }
+                    />
+                    {pick(
+                      'Impressão frente e verso (margens espelhadas e página ímpar automática)',
+                      'Double-sided printing (mirror margins & automatic odd-page starts)'
+                    )}
+                  </label>
                 </div>
               </div>
 

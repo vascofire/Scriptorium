@@ -274,20 +274,12 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   const handleCopyChecklistMarkdown = async () => {
     const md = formatChecklistSubmissionMarkdown(checklistEval, currentTitle);
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(md);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = md;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      }
+      if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+      await navigator.clipboard.writeText(md);
       setCopiedMarkdown(true);
       window.setTimeout(() => setCopiedMarkdown(false), 2200);
     } catch {
-      // Fallback ignored cleanly without breaking UI
+      // Clipboard access denied or unavailable; ignore without breaking UI
     }
   };
 

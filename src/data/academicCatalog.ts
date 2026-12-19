@@ -503,6 +503,14 @@ export const SOURCE_REFS: Record<string, SourceRef> = {
     status: 'verificado',
     verifiedDate: '2026-12-19',
   },
+  JBI_SCOPING_2020: {
+    id: 'src-jbi-scoping-2020',
+    type: 'guia',
+    citation: 'Peters, M. D. J., Godfrey, C., McInerney, P., Munn, Z., Tricco, A. C., & Khalil, H. (2020). Chapter 11: Scoping Reviews (2020 version). In E. Aromataris & Z. Munn (Eds.), JBI Manual for Evidence Synthesis. JBI. https://doi.org/10.46658/JBIMES-20-12',
+    edition: '2020',
+    status: 'verificado',
+    verifiedDate: '2026-12-19',
+  },
   UAN_FCS_TFC_2021: {
     id: 'src-uan-fcs-tfc-2021',
     type: 'guia',
@@ -1058,7 +1066,7 @@ export const DEFAULT_METHODOLOGIES: MethodologyDefinition[] = [
     analysisTechniques: [
       {
         id: 'arksey-omalley',
-        name: 'Framework de Scoping (Arksey & O\'Malley / JBI)',
+        name: 'Framework de Scoping (Arksey & O\'Malley)',
         summary: 'Mapeamento em 5 etapas obrigatórias + consulta opcional a stakeholders.',
         stages: [
           '1. Identificar a questão ampla de investigação segundo PCC.',
@@ -1068,6 +1076,20 @@ export const DEFAULT_METHODOLOGIES: MethodologyDefinition[] = [
           '5. Coligir, resumir e relatar os resultados destacando lacunas (e consulta opcional a especialistas).',
         ],
         sourceRef: SOURCE_REFS.ARKSEY_OMALLEY_2005,
+      },
+      {
+        id: 'jbi-scoping',
+        name: 'Protocolo JBI para Revisões de Escopo (PCC)',
+        summary: 'Guia metodológico do JBI Manual for Evidence Synthesis (2020) estruturado pela mnemónica PCC (População, Conceito, Contexto).',
+        stages: [
+          '1. Definir título, objetivo e questão de revisão segundo a mnemónica PCC (População, Conceito, Contexto).',
+          '2. Estabelecer critérios de elegibilidade explícitos (participantes, conceitos, contextos e tipos de fontes de evidência).',
+          '3. Desenvolver estratégia de busca em três passos (termos iniciais, busca completa nas bases e rastreio de referências).',
+          '4. Selecionar fontes de evidência com triagem independente (título/resumo e texto integral) e fluxo PRISMA-ScR.',
+          '5. Extrair e mapear os dados (data charting) em formulário padronizado alinhado aos objetivos.',
+          '6. Analisar e apresentar os resultados de forma descritiva (quadros, gráficos e lacunas) sem meta-análise de efetividade.',
+        ],
+        sourceRef: SOURCE_REFS.JBI_SCOPING_2020,
       },
     ],
     sourceRef: SOURCE_REFS.PRISMA_SCR,

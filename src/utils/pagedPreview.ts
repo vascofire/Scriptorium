@@ -59,6 +59,7 @@ export interface PaginatedBodyPage {
   blocks: PagedBlock[];
   usedHeightPx: number;
   footnotes: PageFootnoteItem[];
+  isBlankVerso?: boolean;
 }
 
 export interface PaginateOptions {
@@ -67,12 +68,23 @@ export interface PaginateOptions {
   lineHeightPx?: number;
 }
 
+export type OuterPageNumberPosition =
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right'
+  | 'bottom-center';
+
 export interface PageSheetNumbering {
   sheetIndex: number;
   kind: 'cover' | 'pre-textual' | 'body';
   pageNumberLabel: string;
   runningHeadLabel: string;
   numberPosition: PageNumberPosition;
+  outerNumberPosition?: OuterPageNumberPosition;
+  side?: 'odd' | 'even';
+  physicalPageNumber?: number;
+  isBlankVerso?: boolean;
 }
 
 export interface PagedDocumentLabels {
@@ -180,17 +192,88 @@ export interface PrintSheetConfig {
   cssPageRule: string;
 }
 
-export function getPrintSheetConfig(pageSize: 'A4' | 'Letter'): PrintSheetConfig {
+export function getPrintSheetConfig(
+  pageSize: 'A4' | 'Letter',
+  doubleSided = false
+): PrintSheetConfig {
   const isLetter = pageSize === 'Letter';
   const widthMm = isLetter ? 215.9 : 210;
   const heightMm = isLetter ? 279.4 : 297;
   const pageSizeCss = isLetter ? 'letter' : 'A4';
+  const cssPageRule = doubleSided
+    ? `@page { size: ${pageSizeCss} portrait; margin: 0; }\n@page :left { margin: 0; }\n@page :right { margin: 0; }`
+    : `@page { size: ${pageSizeCss} portrait; margin: 0; }`;
   return {
     pageSizeCss,
     widthMm,
     heightMm,
-    cssPageRule: `@page { size: ${pageSizeCss} portrait; margin: 0; }`,
+    cssPageRule,
   };
+}
+
+export function getSheetMarginsPx(
+  paperDims: PaperDimensionsPx,
+  side: 'odd' | 'even',
+  doubleSided: boolean
+): { left: number; right: number } {
+  if (doubleSided && side === 'even') {
+    return { left: paperDims.marginRightPx, right: paperDims.marginLeftPx };
+  }
+  return { left: paperDims.marginLeftPx, right: paperDims.marginRightPx };
+}
+
+export function getOuterNumberPosition(
+  position: PageNumberPosition,
+  side: 'odd' | 'even',
+  doubleSided: boolean
+): OuterPageNumberPosition {
+  if (!doubleSided || side === 'odd') {
+    return position;
+  }
+  if (position === 'top-right') return 'top-left';
+  if (position === 'bottom-right') return 'bottom-left';
+  return 'bottom-center';
+}
+
+export function insertBlankVersoPagesForDuplex(
+  pages: PaginatedBodyPage[],
+  startPhysicalSheet: number,
+  doubleSided: boolean,
+  options: { ensureStartOdd?: boolean; breakOddOnForceNewPage?: boolean } = {}
+): PaginatedBodyPage[] {
+  if (!doubleSided || pages.length === 0) return pages;
+  const ensureStartOdd = options.ensureStartOdd ?? true;
+  const breakOddOnForceNewPage = options.breakOddOnForceNewPage ?? true;
+
+  const out: PaginatedBodyPage[] = [];
+  let phys = Math.max(1, startPhysicalSheet);
+
+  pages.forEach((page, idx) => {
+    const startsForcedSection =
+      idx > 0 && Boolean(page.blocks[0]?.forceNewPageBefore);
+    const shouldStartOdd =
+      (idx === 0 && ensureStartOdd) ||
+      (startsForcedSection && breakOddOnForceNewPage);
+
+    if (shouldStartOdd && phys % 2 === 0) {
+      out.push({
+        bodyPageIndex: out.length,
+        blocks: [],
+        usedHeightPx: 0,
+        footnotes: [],
+        isBlankVerso: true,
+      });
+      phys += 1;
+    }
+
+    out.push({
+      ...page,
+      bodyPageIndex: out.length,
+    });
+    phys += 1;
+  });
+
+  return out;
 }
 
 const VOID_TAGS = new Set([
@@ -1928,6 +2011,10 @@ export function buildSheetNumbering(params: {
   profile: InstitutionProfile;
   shortTitle: string;
   docTitle: string;
+  doubleSided?: boolean;
+  hasLeadingCoverVerso?: boolean;
+  blankPreTextualIndices?: Set<number>;
+  blankBodyPageIndices?: Set<number>;
 }): PageSheetNumbering[] {
   const {
     hasCover,
@@ -1937,6 +2024,10 @@ export function buildSheetNumbering(params: {
     profile,
     shortTitle,
     docTitle,
+    doubleSided = Boolean(profile.pagination.doubleSided),
+    hasLeadingCoverVerso = false,
+    blankPreTextualIndices,
+    blankBodyPageIndices,
   } = params;
   const {
     coverNumbered,
@@ -1954,6 +2045,8 @@ export function buildSheetNumbering(params: {
   let sheetIdx = 0;
 
   if (hasCover) {
+    const physicalPageNumber = sheetIdx + 1;
+    const side: 'odd' | 'even' = physicalPageNumber % 2 === 1 ? 'odd' : 'even';
     const label = coverNumbered ? String(runningArabic) : '';
     if (coverCountsTowardNumbering) {
       runningArabic += 1;
@@ -1969,8 +2062,32 @@ export function buildSheetNumbering(params: {
         sheetIdx === 0
       ),
       numberPosition,
+      outerNumberPosition: getOuterNumberPosition(numberPosition, side, doubleSided),
+      side,
+      physicalPageNumber,
+      isBlankVerso: false,
     });
     sheetIdx += 1;
+
+    if (doubleSided && hasLeadingCoverVerso) {
+      const versoPhysical = sheetIdx + 1;
+      const versoSide: 'odd' | 'even' = versoPhysical % 2 === 1 ? 'odd' : 'even';
+      if (coverCountsTowardNumbering) {
+        runningArabic += 1;
+      }
+      sheets.push({
+        sheetIndex: sheetIdx,
+        kind: 'pre-textual',
+        pageNumberLabel: '',
+        runningHeadLabel: '',
+        numberPosition,
+        outerNumberPosition: getOuterNumberPosition(numberPosition, versoSide, doubleSided),
+        side: versoSide,
+        physicalPageNumber: versoPhysical,
+        isBlankVerso: true,
+      });
+      sheetIdx += 1;
+    }
   }
 
   const effectivePreCount =
@@ -1981,42 +2098,64 @@ export function buildSheetNumbering(params: {
       : 0;
 
   for (let p = 0; p < effectivePreCount; p += 1) {
+    const physicalPageNumber = sheetIdx + 1;
+    const side: 'odd' | 'even' = physicalPageNumber % 2 === 1 ? 'odd' : 'even';
+    const isBlank = Boolean(blankPreTextualIndices?.has(p));
     let label = '';
-    if (preTextualNumbering === 'roman-lower') {
-      label = toRomanLower(runningArabic);
-    } else if (preTextualNumbering === 'arabic-continuous') {
-      label = String(runningArabic);
+    if (!isBlank) {
+      if (preTextualNumbering === 'roman-lower') {
+        label = toRomanLower(runningArabic);
+      } else if (preTextualNumbering === 'arabic-continuous') {
+        label = String(runningArabic);
+      }
     }
     runningArabic += 1;
     sheets.push({
       sheetIndex: sheetIdx,
       kind: 'pre-textual',
       pageNumberLabel: label,
-      runningHeadLabel: resolveRunningHeadText(
-        runningHeadMode,
-        shortTitle,
-        docTitle,
-        sheetIdx === 0
-      ),
+      runningHeadLabel: isBlank
+        ? ''
+        : resolveRunningHeadText(
+            runningHeadMode,
+            shortTitle,
+            docTitle,
+            sheetIdx === 0
+          ),
       numberPosition,
+      outerNumberPosition: getOuterNumberPosition(numberPosition, side, doubleSided),
+      side,
+      physicalPageNumber,
+      isBlankVerso: isBlank,
     });
     sheetIdx += 1;
   }
 
+  let bodyLogicalCounter = 1;
   for (let b = 0; b < Math.max(1, bodyPageCount); b += 1) {
-    const num = bodyStartNumberAtOne ? b + 1 : runningArabic;
+    const physicalPageNumber = sheetIdx + 1;
+    const side: 'odd' | 'even' = physicalPageNumber % 2 === 1 ? 'odd' : 'even';
+    const isBlank = Boolean(blankBodyPageIndices?.has(b));
+    const num = bodyStartNumberAtOne ? bodyLogicalCounter : runningArabic;
+    bodyLogicalCounter += 1;
     runningArabic += 1;
     sheets.push({
       sheetIndex: sheetIdx,
       kind: 'body',
-      pageNumberLabel: String(num),
-      runningHeadLabel: resolveRunningHeadText(
-        runningHeadMode,
-        shortTitle,
-        docTitle,
-        sheetIdx === 0
-      ),
+      pageNumberLabel: isBlank ? '' : String(num),
+      runningHeadLabel: isBlank
+        ? ''
+        : resolveRunningHeadText(
+            runningHeadMode,
+            shortTitle,
+            docTitle,
+            sheetIdx === 0
+          ),
       numberPosition,
+      outerNumberPosition: getOuterNumberPosition(numberPosition, side, doubleSided),
+      side,
+      physicalPageNumber,
+      isBlankVerso: isBlank,
     });
     sheetIdx += 1;
   }

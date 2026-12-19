@@ -23,6 +23,7 @@ interface ExportModalProps {
   citations: import('../types/editor').CslReference[];
   activeWorkspace?: ProjectWorkspace | null;
   onChangePrimarySectionNewPage?: (enabled: boolean) => void;
+  onChangeDoubleSided?: (enabled: boolean) => void;
   onExportProjectZip?: () => Promise<void> | void;
   onPrint?: () => void;
   onClose: () => void;
@@ -41,6 +42,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   citations,
   activeWorkspace = null,
   onChangePrimarySectionNewPage,
+  onChangeDoubleSided,
   onExportProjectZip,
   onPrint,
   onClose,
@@ -59,6 +61,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [primarySectionNewPage, setPrimarySectionNewPage] = useState(
     profile.headings.primarySectionNewPage
   );
+  const [doubleSided, setDoubleSided] = useState(
+    Boolean(profile.pagination.doubleSided)
+  );
   const [exporting, setExporting] = useState(false);
 
   React.useEffect(() => {
@@ -66,7 +71,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setInsertPageBreaks(isArticleThesis);
     setIncludeArticleNotices(true);
     setPrimarySectionNewPage(profile.headings.primarySectionNewPage);
-  }, [open, isArticleThesis, profile.headings.primarySectionNewPage]);
+    setDoubleSided(Boolean(profile.pagination.doubleSided));
+  }, [
+    open,
+    isArticleThesis,
+    profile.headings.primarySectionNewPage,
+    profile.pagination.doubleSided,
+  ]);
 
   if (!open) return null;
 
@@ -123,7 +134,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     numberedSections ?? profile.headings.numberedSections;
   const effectiveProfile: InstitutionProfile =
     effectiveNumberedSections === profile.headings.numberedSections &&
-    primarySectionNewPage === profile.headings.primarySectionNewPage
+    primarySectionNewPage === profile.headings.primarySectionNewPage &&
+    doubleSided === Boolean(profile.pagination.doubleSided)
       ? profile
       : {
           ...profile,
@@ -131,6 +143,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             ...profile.headings,
             primarySectionNewPage,
             numberedSections: effectiveNumberedSections,
+          },
+          pagination: {
+            ...profile.pagination,
+            doubleSided,
           },
         };
 
@@ -284,6 +300,32 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     'Enabled by default in ABNT and NP ISO 690 so every chapter or major section begins on a new page (DOCX, LaTeX, Paged View, and Print/PDF). References always start on a new page.'
                   )}
             </p>
+            <div className="pt-1.5 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+              <label className="flex items-center gap-2 font-medium cursor-pointer text-[var(--text-ink)]">
+                <input
+                  type="checkbox"
+                  checked={doubleSided}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setDoubleSided(checked);
+                    onChangeDoubleSided?.(checked);
+                  }}
+                  className="accent-[var(--accent-ink)]"
+                />
+                <span>
+                  {pick(
+                    'Impressão frente e verso (margens espelhadas e página ímpar automática)',
+                    'Double-sided printing (mirror margins & automatic odd-page starts)'
+                  )}
+                </span>
+              </label>
+              <p className="text-[11px] text-[var(--text-muted)] pl-5 leading-relaxed mt-0.5">
+                {pick(
+                  'Espelha as margens interna/externa nas páginas pares, alinha os números nos cantos externos e insere verso em branco automático para que os capítulos e secções principais comecem sempre em página ímpar (DOCX, LaTeX twoside/openright, Vista Paginada e Impressão/PDF).',
+                  'Mirrors inner/outer margins on even pages, aligns page numbers to outer corners, and automatically inserts blank verso sheets so chapters and major sections always start on an odd page (DOCX, LaTeX twoside/openright, Paged View, and Print/PDF).'
+                )}
+              </p>
+            </div>
           </div>
 
           {activeWorkspace && (

@@ -5,10 +5,11 @@ import { JSDOM } from 'jsdom';
 import {
   BUILT_IN_PROFILES,
   DEFAULT_ACADEMIC_META,
+  DEFAULT_PROJECT_CONFIG,
   INITIAL_SAMPLE_CITATIONS,
 } from '../data/academicCatalog';
 import { INITIAL_SAMPLE_HTML } from '../data/editorialData';
-import { extractDocumentIndices } from './academicEngine';
+import { buildAcademicSkeletonHtml, extractDocumentIndices } from './academicEngine';
 import {
   analyzeDocumentSectionStructure,
   computeEditorHeadingNumbering,
@@ -649,6 +650,96 @@ test('Ponto 4 DOCX & Paged Preview: Folha de Rosto vs CIP, continuous ABNT numbe
     ['Introdução', 'Método']
   );
   assert.doesNotMatch(apaXml, /<w:pBdr>/);
+});
+
+test('buildAcademicSkeletonHtml omits document title H1 across modes and promotes primary sections to H1', () => {
+  const baseConfig = DEFAULT_PROJECT_CONFIG();
+  const title = 'Título Único Exclusivo da Capa';
+  const modes = [
+    'web',
+    'livre',
+    'monografia',
+    'dissertacao',
+    'artigo-cientifico',
+    'tese-artigos',
+    'relatorio-tecnico',
+    'protocolo-revisao',
+    'relato-caso',
+    'resumo-expandido',
+  ] as const;
+
+  for (const modeId of modes) {
+    const html = buildAcademicSkeletonHtml({
+      title,
+      modeId,
+      methodologyId: baseConfig.methodology,
+      compass: baseConfig.compass,
+    });
+    assert.equal(
+      html.includes(title),
+      false,
+      `${modeId} skeleton must not inject the document title into the body HTML`
+    );
+
+    const blocks = extractTopLevelHtmlBlocks(html).map((blk) => ({
+      tagName: blk.tagName,
+      text: blk.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+      isPageBreak: false,
+    }));
+    const plan = analyzeDocumentSectionStructure(blocks);
+    assert.equal(
+      plan.primaryHeadingLevel,
+      1,
+      `${modeId} skeleton should place primary sections directly at H1`
+    );
+    assert.equal(
+      plan.documentTitleBlockIndex,
+      null,
+      `${modeId} skeleton should not reserve any body block as a cover title`
+    );
+
+    const firstHeading = blocks.find((b) => /^H[1-6]$/i.test(b.tagName));
+    assert.ok(firstHeading, `${modeId} skeleton should contain at least one section heading`);
+    assert.equal(firstHeading.tagName.toUpperCase(), 'H1');
+  }
+
+  // Verify ABNT heading numbering never double-numbers or inserts the document title
+  const monoHtml = buildAcademicSkeletonHtml({
+    title,
+    modeId: 'monografia',
+    methodologyId: baseConfig.methodology,
+    compass: baseConfig.compass,
+  });
+  const monoBlocks = extractTopLevelHtmlBlocks(monoHtml).map((blk) => ({
+    tagName: blk.tagName,
+    text: blk.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    isPageBreak: false,
+  }));
+  const numbered = computeEditorHeadingNumbering(monoBlocks, { enabled: true, isAbnt: true });
+  const firstEntry = numbered.get(0);
+  assert.ok(firstEntry, 'Expected numbering metadata for first H1');
+  assert.equal(firstEntry.effectiveLevel, 1);
+  assert.equal(firstEntry.isDocTitle, false);
+  assert.equal(firstEntry.hasManualPrefix, true);
+  assert.equal(firstEntry.visualPrefix, '');
+
+  const webHtml = buildAcademicSkeletonHtml({
+    title,
+    modeId: 'web',
+    methodologyId: baseConfig.methodology,
+    compass: baseConfig.compass,
+  });
+  const webBlocks = extractTopLevelHtmlBlocks(webHtml).map((blk) => ({
+    tagName: blk.tagName,
+    text: blk.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    isPageBreak: false,
+  }));
+  const webNumbered = computeEditorHeadingNumbering(webBlocks, { enabled: true, isAbnt: false });
+  const firstWebHeadingIdx = webBlocks.findIndex((b) => b.tagName.toUpperCase() === 'H1');
+  const firstWebEntry = webNumbered.get(firstWebHeadingIdx);
+  assert.ok(firstWebEntry, 'Expected numbering metadata for first Web H1');
+  assert.equal(firstWebEntry.effectiveLevel, 1);
+  assert.equal(firstWebEntry.visualPrefix, '1. ');
 });
 
 

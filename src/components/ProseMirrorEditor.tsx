@@ -240,6 +240,9 @@ export interface ProseMirrorController {
   execCommand: (cmd: string, val?: string) => void;
   applyParagraphProps: (props: Partial<ParagraphPrecisionProps> | 'reset') => void;
   insertHtml: (html: string) => void;
+  insertPlainText: (text: string) => void;
+  getSelectedText: () => string;
+  deleteSelection: () => boolean;
   insertCitation: (params: {
     ref: CslReference;
     style: CitationStyleId;
@@ -2107,6 +2110,26 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           dispatch(tr);
         }
         view.focus();
+      },
+      insertPlainText: (text: string) => {
+        const view = viewRef.current;
+        if (!view || !text) return;
+        view.dispatch(view.state.tr.insertText(text).scrollIntoView());
+        view.focus();
+      },
+      getSelectedText: () => {
+        const view = viewRef.current;
+        if (!view) return '';
+        const { from, to, empty } = view.state.selection;
+        if (empty) return '';
+        return view.state.doc.textBetween(from, to, '\n');
+      },
+      deleteSelection: () => {
+        const view = viewRef.current;
+        if (!view || view.state.selection.empty) return false;
+        view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
+        view.focus();
+        return true;
       },
       insertCitation: ({ ref: cslRef, style, mode, locator, numericIndex, replaceRange }) => {
         const view = viewRef.current;

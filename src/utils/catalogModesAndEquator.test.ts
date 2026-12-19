@@ -156,7 +156,7 @@ test('expanded analysis techniques attach to methodologies and inject guided sta
     ['pesquisa-acao', ['thiollent']],
     ['design-science', ['peffers', 'hevner']],
     ['revisao-sistematica', ['cochrane', 'kitchenham']],
-    ['revisao-escopo', ['arksey-omalley']],
+    ['revisao-escopo', ['arksey-omalley', 'jbi-scoping']],
   ];
 
   for (const [methodId, techIds] of expected) {

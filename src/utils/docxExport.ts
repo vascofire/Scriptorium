@@ -188,76 +188,124 @@ function makeRunningHeaderFooter(
     });
 
   const isTopNumber = pagination.numberPosition === 'top-right';
+  const doubleSided = Boolean(pagination.doubleSided);
   const showNumberInThisSection =
     sectionKind === 'body' ||
     (sectionKind === 'cover' && pagination.coverNumbered) ||
     (sectionKind === 'pre' && pagination.preTextualNumbering !== 'none');
 
-  const buildHeaderParagraph = (firstPage = false) => {
-    const runs: TextRun[] = [];
+  const buildHeaderParagraph = (firstPage = false, isEvenPage = false) => {
+    const runningRuns: TextRun[] = [];
     if (pagination.runningHeadMode === 'apa6-prefix' && shortTitle) {
-      runs.push(
+      runningRuns.push(
         new TextRun({
-          text: firstPage ? `Running head: ${shortTitle}\t` : `${shortTitle}\t`,
+          text: firstPage ? `Running head: ${shortTitle}` : shortTitle,
           font: profile.typography.fontFamily,
           size: ptToHalfPt(Math.max(10, profile.typography.fontSizePt - 1)),
         })
       );
     } else if (pagination.runningHeadMode === 'apa7-professional' && shortTitle) {
-      runs.push(
+      runningRuns.push(
         new TextRun({
-          text: `${shortTitle}\t`,
+          text: shortTitle,
           font: profile.typography.fontFamily,
           size: ptToHalfPt(Math.max(10, profile.typography.fontSizePt - 1)),
         })
       );
     } else if (pagination.runningHeadMode === 'section-title' && sectionKind === 'body') {
-      runs.push(
+      runningRuns.push(
         new TextRun({
-          text: `${title.slice(0, 60)}\t`,
+          text: title.slice(0, 60),
           font: profile.typography.fontFamily,
           size: ptToHalfPt(10),
           italics: true,
         })
       );
     }
-    if (isTopNumber && showNumberInThisSection) {
+
+    const showNum = isTopNumber && showNumberInThisSection;
+    if (runningRuns.length === 0 && !showNum) return new Paragraph({ children: [] });
+
+    if (doubleSided && isEvenPage && showNum) {
+      const runs: TextRun[] = [pageNumRun()];
+      if (runningRuns.length > 0) {
+        runs.push(
+          new TextRun({
+            text: '\t',
+            font: profile.typography.fontFamily,
+            size: ptToHalfPt(10),
+          })
+        );
+        runs.push(...runningRuns);
+      }
+      return new Paragraph({
+        alignment: AlignmentType.LEFT,
+        children: runs,
+      });
+    }
+
+    const runs: TextRun[] = [];
+    if (runningRuns.length > 0) {
+      runs.push(...runningRuns);
+      if (showNum) {
+        runs.push(
+          new TextRun({
+            text: '\t',
+            font: profile.typography.fontFamily,
+            size: ptToHalfPt(10),
+          })
+        );
+      }
+    }
+    if (showNum) {
       runs.push(pageNumRun());
     }
-    if (runs.length === 0) return new Paragraph({ children: [] });
     return new Paragraph({
-      alignment: runs.length === 1 && isTopNumber ? AlignmentType.RIGHT : AlignmentType.RIGHT,
+      alignment: AlignmentType.RIGHT,
       children: runs,
     });
   };
 
-  const buildFooterParagraph = () => {
+  const buildFooterParagraph = (isEvenPage = false) => {
     if (isTopNumber || !showNumberInThisSection) return new Paragraph({ children: [] });
+    const align =
+      pagination.numberPosition === 'bottom-center'
+        ? AlignmentType.CENTER
+        : doubleSided && isEvenPage
+        ? AlignmentType.LEFT
+        : AlignmentType.RIGHT;
     return new Paragraph({
-      alignment:
-        pagination.numberPosition === 'bottom-center'
-          ? AlignmentType.CENTER
-          : AlignmentType.RIGHT,
+      alignment: align,
       children: [pageNumRun()],
     });
   };
 
   return {
-    titlePage: sectionKind === 'cover' && (!pagination.coverNumbered || pagination.runningHeadMode === 'apa6-prefix'),
+    titlePage:
+      sectionKind === 'cover' &&
+      (!pagination.coverNumbered || pagination.runningHeadMode === 'apa6-prefix'),
     headers: {
-      default: new Header({ children: [buildHeaderParagraph(false)] }),
+      default: new Header({ children: [buildHeaderParagraph(false, false)] }),
+      ...(doubleSided
+        ? { even: new Header({ children: [buildHeaderParagraph(false, true)] }) }
+        : {}),
       ...(sectionKind === 'cover'
         ? {
             first: new Header({
               children: [
-                pagination.coverNumbered ? buildHeaderParagraph(true) : new Paragraph({ children: [] }),
+                pagination.coverNumbered
+                  ? buildHeaderParagraph(true, false)
+                  : new Paragraph({ children: [] }),
               ],
             }),
           }
         : {}),
     },
     footers: {
-      default: new Footer({ children: [buildFooterParagraph()] }),
+      default: new Footer({ children: [buildFooterParagraph(false)] }),
+      ...(doubleSided
+        ? { even: new Footer({ children: [buildFooterParagraph(true)] }) }
+        : {}),
       ...(sectionKind === 'cover' && !pagination.coverNumbered
         ? { first: new Footer({ children: [new Paragraph({ children: [] })] }) }
         : {}),
@@ -552,6 +600,8 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     isAcademic &&
     (profile.pagination.coverNumbered || profile.pagination.preTextualNumbering !== 'none');
 
+  const doubleSided = Boolean(profile.pagination.doubleSided);
+  const bodyOddBreakIndices = new Set<number>();
   const sections: ISectionOptions[] = [];
 
   // -------------------------------------------------------------------------
@@ -1534,7 +1584,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       const preHF = makeRunningHeaderFooter(profile, meta, title, 'pre');
       sections.push({
         properties: {
-          type: SectionType.NEXT_PAGE,
+          type: doubleSided ? SectionType.ODD_PAGE : SectionType.NEXT_PAGE,
           page: {
             size: pageSizeTwips,
             margin: pageMargins,
@@ -1742,12 +1792,16 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             sectionPlan.breakHeadingIndices.has(elIdx)) ||
             isRefHeading);
 
+        if (doubleSided && shouldBreakBeforeHeading) {
+          bodyOddBreakIndices.add(bodyChildren.length);
+        }
+
         bodyChildren.push(
           new Paragraph({
             // Do not assign a Word TOC heading style when rendering a kept document title H1
             ...(!isDocTitleH1 ? { heading: headingMap[lvl] ?? HeadingLevel.HEADING_1 } : {}),
             keepNext: profile.pagination.keepHeadingsWithNext || isDocTitleH1,
-            pageBreakBefore: shouldBreakBeforeHeading,
+            pageBreakBefore: doubleSided ? false : shouldBreakBeforeHeading,
             alignment: headingAlign,
             ...(!isDocTitleH1 && lvl === 1 && profile.headings.h1BorderBottom
               ? {
@@ -2319,10 +2373,13 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     const postH1Pt = profile.typography.h1SizePt ?? profile.typography.fontSizePt + 1;
     const glossary = normalizeGlossaryList(meta.glossary);
     if (glossary.length > 0) {
+      if (doubleSided && bodyChildren.length > 0) {
+        bodyOddBreakIndices.add(bodyChildren.length);
+      }
       bodyChildren.push(
         new Paragraph({
           heading: HeadingLevel.HEADING_1,
-          pageBreakBefore: true,
+          pageBreakBefore: !doubleSided,
           alignment: AlignmentType.CENTER,
           spacing: { after: 200 },
           children: [
@@ -2364,10 +2421,13 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     ) => {
       blocks.forEach((blk) => {
         const headingText = `${prefix} ${blk.label}${blk.title ? ` — ${blk.title}` : ''}`;
+        if (doubleSided && bodyChildren.length > 0) {
+          bodyOddBreakIndices.add(bodyChildren.length);
+        }
         bodyChildren.push(
           new Paragraph({
             heading: HeadingLevel.HEADING_1,
-            pageBreakBefore: true,
+            pageBreakBefore: !doubleSided,
             alignment: AlignmentType.CENTER,
             spacing: { after: 200 },
             children: [
@@ -2409,10 +2469,13 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     const indexTerms = normalizeIndexTerms(meta.indexTerms);
     if (indexTerms.length > 0) {
       const indexEntries = buildSubjectIndexEntries(docHtml, indexTerms);
+      if (doubleSided && bodyChildren.length > 0) {
+        bodyOddBreakIndices.add(bodyChildren.length);
+      }
       bodyChildren.push(
         new Paragraph({
           heading: HeadingLevel.HEADING_1,
-          pageBreakBefore: true,
+          pageBreakBefore: !doubleSided,
           alignment: AlignmentType.CENTER,
           spacing: { after: 200 },
           children: [
@@ -2476,31 +2539,74 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     profile.pagination.preTextualNumbering !== 'roman-lower';
 
   const bodyHF = makeRunningHeaderFooter(profile, meta, title, 'body');
-  sections.push({
-    properties: {
-      type: sections.length > 0 ? SectionType.NEXT_PAGE : undefined,
-      page: {
-        size: pageSizeTwips,
-        margin: pageMargins,
-        pageNumbers: useContinuousBodyNumbering
-          ? {
-              formatType: NumberFormat.DECIMAL,
-            }
-          : {
-              start: bodyStartPage,
-              formatType: NumberFormat.DECIMAL,
-            },
+  const sortedOddBreaks = doubleSided
+    ? Array.from(bodyOddBreakIndices)
+        .filter((idx) => idx > 0 && idx < bodyChildren.length)
+        .sort((a, b) => a - b)
+    : [];
+
+  if (sortedOddBreaks.length === 0) {
+    sections.push({
+      properties: {
+        type:
+          sections.length > 0
+            ? doubleSided
+              ? SectionType.ODD_PAGE
+              : SectionType.NEXT_PAGE
+            : undefined,
+        page: {
+          size: pageSizeTwips,
+          margin: pageMargins,
+          pageNumbers: useContinuousBodyNumbering
+            ? {
+                formatType: NumberFormat.DECIMAL,
+              }
+            : {
+                start: bodyStartPage,
+                formatType: NumberFormat.DECIMAL,
+              },
+        },
       },
-    },
-    headers: bodyHF.headers,
-    footers: bodyHF.footers,
-    children: bodyChildren.length > 0 ? bodyChildren : [new Paragraph({ children: [] })],
-  });
+      headers: bodyHF.headers,
+      footers: bodyHF.footers,
+      children: bodyChildren.length > 0 ? bodyChildren : [new Paragraph({ children: [] })],
+    });
+  } else {
+    let cursor = 0;
+    const cuts = [...sortedOddBreaks, bodyChildren.length];
+    cuts.forEach((cutEnd, chunkIdx) => {
+      const chunk = bodyChildren.slice(cursor, cutEnd);
+      cursor = cutEnd;
+      if (chunk.length === 0) return;
+      const isFirstBodyChunk = chunkIdx === 0;
+      sections.push({
+        properties: {
+          type:
+            sections.length > 0
+              ? SectionType.ODD_PAGE
+              : undefined,
+          page: {
+            size: pageSizeTwips,
+            margin: pageMargins,
+            pageNumbers: isFirstBodyChunk
+              ? useContinuousBodyNumbering
+                ? { formatType: NumberFormat.DECIMAL }
+                : { start: bodyStartPage, formatType: NumberFormat.DECIMAL }
+              : { formatType: NumberFormat.DECIMAL },
+          },
+        },
+        headers: bodyHF.headers,
+        footers: bodyHF.footers,
+        children: chunk,
+      });
+    });
+  }
 
   const doc = new Document({
     creator: author || 'Scriptorium',
     title: title || 'Documento Académico',
     description: meta.abstractPt || '',
+    evenAndOddHeaderAndFooters: doubleSided,
     features: {
       updateFields: true,
     },
@@ -2526,7 +2632,23 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   });
 
   const ab = await Packer.toArrayBuffer(doc);
-  return new Uint8Array(ab);
+  const rawBytes = new Uint8Array(ab);
+  if (!doubleSided) {
+    return rawBytes;
+  }
+  const zip = await JSZip.loadAsync(rawBytes);
+  const settingsFile = zip.file('word/settings.xml');
+  if (settingsFile) {
+    let settingsXml = await settingsFile.async('string');
+    if (!/<w:mirrorMargins\b/i.test(settingsXml)) {
+      settingsXml = settingsXml.replace(
+        /<\/w:settings>/i,
+        '<w:mirrorMargins/></w:settings>'
+      );
+      zip.file('word/settings.xml', settingsXml);
+    }
+  }
+  return await zip.generateAsync({ type: 'uint8array' });
 }
 
 /**

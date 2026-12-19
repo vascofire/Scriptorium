@@ -466,13 +466,13 @@ export function syncCrossReferenceLabels(docHtml: string): string {
 }
 
 export function buildAcademicSkeletonHtml(params: {
-  title: string;
+  title?: string;
   modeId: WorkModeId;
   methodologyId: MethodologyId;
   compass: ProjectCompass;
   selectedTechniqueId?: string;
 }): string {
-  const { title, modeId, methodologyId, compass, selectedTechniqueId } = params;
+  const { modeId, methodologyId, compass, selectedTechniqueId } = params;
   const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === modeId) || DEFAULT_WORK_MODES[0];
   const methodDef =
     DEFAULT_METHODOLOGIES.find((m) => m.id === methodologyId) || DEFAULT_METHODOLOGIES[0];
@@ -483,28 +483,29 @@ export function buildAcademicSkeletonHtml(params: {
     if (!selectedTechnique) return [];
     const items = selectedTechnique.stages.map((st) => `<li>${st}</li>`).join('');
     return [
-      `<h3>Técnica de Análise: ${selectedTechnique.name}</h3>`,
+      `<h2>Técnica de Análise: ${selectedTechnique.name}</h2>`,
       `<p><em>${selectedTechnique.summary}</em></p>`,
       `<ul>${items}</ul>`,
     ];
   };
 
-  const safeTitle = title.trim() || `${modeDef.name}: Título da Investigação`;
-  const parts: string[] = [`<h1>${safeTitle}</h1>`];
+  // Document title lives exclusively in meta.title (used by Cover, Title Page,
+  // Approval Sheet, headers, APA 7 p. 2 fallback, and Web title field).
+  const parts: string[] = [];
 
   if (modeId === 'web' || modeId === 'livre') {
     parts.push(
       `<p>${compass.problem || '[Apresentação do tema e tese principal em frase clara e completa.]'}</p>`
     );
     modeDef.requiredSections.forEach((sec) => {
-      parts.push(`<h2>${sec}</h2>`);
+      parts.push(`<h1>${sec}</h1>`);
       parts.push(`<p>[Desenvolva a secção "${sec}" articulando evidências e exemplos concretos.]</p>`);
     });
     return parts.join('\n');
   }
 
   if (modeId === 'tese-artigos') {
-    parts.push(`<h2>1. Introdução Geral e Fio Condutor</h2>`);
+    parts.push(`<h1>1. Introdução Geral e Fio Condutor</h1>`);
     parts.push(
       `<p><strong>[Movimento 1 CARS — Território]</strong> Enquadre o problema macro da tese: ${compass.problem || '[descreva o problema científico transversal aos artigos]'}</p>`
     );
@@ -516,152 +517,152 @@ export function buildAcademicSkeletonHtml(params: {
     );
 
     [1, 2].forEach((n) => {
-      parts.push(`<h2>${n + 1}. Artigo ${n} — Estudo Empírico ${n === 1 ? 'I' : 'II'}</h2>`);
+      parts.push(`<h1>${n + 1}. Artigo ${n} — Estudo Empírico ${n === 1 ? 'I' : 'II'}</h1>`);
       parts.push(`<p><em>[Nota editorial: estado de submissão, periódico alvo, coautoria e DOI]</em></p>`);
-      parts.push(`<h3>Resumo</h3>`);
+      parts.push(`<h2>Resumo</h2>`);
       parts.push(`<p>[Síntese estruturada de objetivos, método, resultados e conclusão do Artigo ${n}.]</p>`);
-      parts.push(`<h3>Introdução</h3>`);
+      parts.push(`<h2>Introdução</h2>`);
       parts.push(`<p>[Delimite o objetivo específico e a lacuna própria deste manuscrito.]</p>`);
-      parts.push(`<h3>Métodos (${methodDef.name})</h3>`);
+      parts.push(`<h2>Métodos (${methodDef.name})</h2>`);
       parts.push(`<p>[Desenho, amostra, instrumentos e análise segundo ${methodDef.reportingGuidelineName}.]</p>`);
-      parts.push(`<h3>Resultados</h3>`);
+      parts.push(`<h2>Resultados</h2>`);
       parts.push(`<p>[Achados empíricos principais com tabelas, figuras e intervalos de confiança.]</p>`);
-      parts.push(`<h3>Discussão</h3>`);
+      parts.push(`<h2>Discussão</h2>`);
       parts.push(`<p>[Interpretação crítica, confronto com a literatura e limitações do Artigo ${n}.]</p>`);
     });
 
-    parts.push(`<h2>4. Discussão Geral Integrada</h2>`);
+    parts.push(`<h1>4. Discussão Geral Integrada</h1>`);
     parts.push(
       `<p>[Articule os achados convergentes e divergentes entre o Artigo 1 e o Artigo 2, confrontando a hipótese integradora (${compass.hypothesis || 'se aplicável'}) e implicações teóricas/práticas.]</p>`
     );
-    parts.push(`<h2>5. Conclusões Finais</h2>`);
+    parts.push(`<h1>5. Conclusões Finais</h1>`);
     parts.push(
       `<p>[Responda de forma sintética à questão central da tese e apresente contributos originais e agenda de investigação futura.]</p>`
     );
-    parts.push(`<h2>Referências</h2>`);
+    parts.push(`<h1>Referências</h1>`);
     parts.push(`<p>[Referências consolidadas de toda a compilação segundo a norma selecionada.]</p>`);
     return parts.join('\n');
   }
 
   if (modeId === 'relatorio-tecnico') {
-    parts.push(`<h2>1. Introdução</h2>`);
+    parts.push(`<h1>1. Introdução</h1>`);
     parts.push(
       `<p><strong>[Contexto e Demanda Técnica]</strong> Apresente o âmbito institucional do trabalho e o problema motivador: ${compass.problem || '[descreva o problema técnico ou científico abordado]'}</p>`
     );
     parts.push(
       `<p><strong>[Objetivos do Relatório]</strong> Este relatório visa ${compass.generalObjective || '[definir objetivo geral]'}. ${compass.researchQuestion ? `Questão orientadora: ${compass.researchQuestion}` : ''}</p>`
     );
-    parts.push(`<h2>2. Metodologia e Procedimentos (${methodDef.name})</h2>`);
+    parts.push(`<h1>2. Metodologia e Procedimentos (${methodDef.name})</h1>`);
     parts.push(
       `<p>Os procedimentos seguem abordagem ${methodDef.approach} (${methodDef.reportingGuidelineName}). ${compass.methodSummary || methodDef.summary}</p>`
     );
     methodDef.recommendedSections.forEach((sub) => {
-      parts.push(`<h3>${sub.title}</h3>`);
+      parts.push(`<h2>${sub.title}</h2>`);
       parts.push(`<p>[Guia: ${sub.prompt}]</p>`);
     });
     parts.push(...buildTechniqueBlock());
-    parts.push(`<h2>3. Desenvolvimento e Dados</h2>`);
+    parts.push(`<h1>3. Desenvolvimento e Dados</h1>`);
     parts.push(
       `<p>[Registe execuções técnicas, especificações de ensaios, medições obtidas e documentação de processo.]</p>`
     );
-    parts.push(`<h2>4. Resultados e Análise</h2>`);
+    parts.push(`<h1>4. Resultados e Análise</h1>`);
     parts.push(
       `<p>[Interprete os indicadores recolhidos face aos requisitos e parâmetros de referência estabelecidos.]</p>`
     );
-    parts.push(`<h2>5. Conclusões e Recomendações</h2>`);
+    parts.push(`<h1>5. Conclusões e Recomendações</h1>`);
     parts.push(
       `<p>[Sintetize o cumprimento dos objetivos e formule recomendações operacionais ou técnicas fundamentadas.]</p>`
     );
-    parts.push(`<h2>Referências</h2>`);
+    parts.push(`<h1>Referências</h1>`);
     parts.push(`<p>[Lista de normas técnicas e referências bibliográficas citadas segundo ABNT NBR 6023 / perfil ativo.]</p>`);
     return parts.join('\n');
   }
 
   if (modeId === 'protocolo-revisao') {
-    parts.push(`<h2>1. Introdução e Racional</h2>`);
+    parts.push(`<h1>1. Introdução e Racional</h1>`);
     parts.push(
       `<p><strong>[Justificação da Síntese (PRISMA-P)]</strong> Explique a relevância e lacuna de síntese prévia: ${compass.problem || '[enquadre o racional clínico, educativo ou científico]'}</p>`
     );
     parts.push(
       `<p><strong>[Registo do Protocolo]</strong> Registo prospetivo previsto em PROSPERO / OSF: [indicar código ou estado de submissão]. Objetivo geral: ${compass.generalObjective || '[sintetizar a evidência disponível sobre...]'}</p>`
     );
-    parts.push(`<h2>2. Questão e Elegibilidade (PICO/PCC)</h2>`);
+    parts.push(`<h1>2. Questão e Elegibilidade (PICO/PCC)</h1>`);
     parts.push(
       `<p>Questão estruturada: ${compass.researchQuestion || '[Formule em PICO (População, Intervenção, Comparador, Desfecho) ou PCC]'}</p>`
     );
     parts.push(
       `<p>[Especifique critérios explícitos de inclusão e exclusão (tipos de estudo, idioma, janela temporal).]</p>`
     );
-    parts.push(`<h2>3. Estratégia de Busca</h2>`);
+    parts.push(`<h1>3. Estratégia de Busca</h1>`);
     parts.push(
       `<p>[Liste todas as bases de dados (PubMed, Scopus, Web of Science, SciELO, literatura cinzenta) e apresente a string booleana completa para pelo menos uma base.]</p>`
     );
-    parts.push(`<h2>4. Seleção e Extração de Dados (${methodDef.name})</h2>`);
+    parts.push(`<h1>4. Seleção e Extração de Dados (${methodDef.name})</h1>`);
     parts.push(
       `<p>[Descreva gestão de referências, triagem independente por dois revisores, resolução de divergências e formulário de extração.]</p>`
     );
     parts.push(...buildTechniqueBlock());
-    parts.push(`<h2>5. Risco de Viés e Síntese Planeada</h2>`);
+    parts.push(`<h1>5. Risco de Viés e Síntese Planeada</h1>`);
     parts.push(
       `<p>[Indique instrumentos de risco de viés (ex.: RoB 2, ROBINS-I, JBI), plano de meta-análise ou síntese narrativa (SWiM) e avaliação de certeza da evidência (GRADE). Nota: protocolo prospetivo sem resultados finais.]</p>`
     );
-    parts.push(`<h2>Referências</h2>`);
+    parts.push(`<h1>Referências</h1>`);
     parts.push(`<p>[Referências citadas na fundamentação e nos instrumentos metodológicos do protocolo.]</p>`);
     return parts.join('\n');
   }
 
   if (modeId === 'relato-caso') {
-    parts.push(`<h2>1. Introdução Clínica / Contextual</h2>`);
+    parts.push(`<h1>1. Introdução Clínica / Contextual</h1>`);
     parts.push(
       `<p><strong>[Singularidade do Caso (CARE)]</strong> Explique por que razão este caso merece relato: ${compass.problem || '[descreva o fenómeno raro, apresentação atípica ou lição prática]'}</p>`
     );
-    parts.push(`<h2>2. Apresentação do Caso</h2>`);
+    parts.push(`<h1>2. Apresentação do Caso</h1>`);
     parts.push(
       `<p>[Apresente dados demográficos anonimizados, queixa/situação principal, antecedentes relevantes e achados iniciais de avaliação.]</p>`
     );
-    parts.push(`<h2>3. Linha Temporal e Intervenção</h2>`);
+    parts.push(`<h1>3. Linha Temporal e Intervenção</h1>`);
     parts.push(
       `<p>[Construa a linha temporal cronológica desde a admissão/diagnóstico até às intervenções aplicadas e seguimento.]</p>`
     );
     parts.push(...buildTechniqueBlock());
-    parts.push(`<h2>4. Discussão e Perspetiva</h2>`);
+    parts.push(`<h1>4. Discussão e Perspetiva</h1>`);
     parts.push(
       `<p>[Confronte os achados do caso com a literatura científica recente, declare pontos fortes, limitações e inclua, quando pertinente, a perspetiva do participante/paciente.]</p>`
     );
-    parts.push(`<h2>5. Considerações Finais e Consentimento</h2>`);
+    parts.push(`<h1>5. Considerações Finais e Consentimento</h1>`);
     parts.push(
       `<p>[Sintetize a principal aprendizagem clínica/prática e declare explicitamente a obtenção de consentimento informado livre e esclarecido e anonimização.]</p>`
     );
-    parts.push(`<h2>Referências</h2>`);
+    parts.push(`<h1>Referências</h1>`);
     parts.push(`<p>[Referências citadas no relato de caso segundo o estilo ativo.]</p>`);
     return parts.join('\n');
   }
 
   if (modeId === 'resumo-expandido') {
-    parts.push(`<h2>1. Introdução e Objetivos</h2>`);
+    parts.push(`<h1>1. Introdução e Objetivos</h1>`);
     parts.push(
       `<p><strong>[Contextualização e Lacuna]</strong> ${compass.problem || '[Enquadre o problema de forma concisa e direta.]'} <strong>[Objetivo]</strong> ${compass.generalObjective || '[Definir o objetivo principal desta comunicação]'}${compass.researchQuestion ? ` (${compass.researchQuestion})` : ''}.</p>`
     );
-    parts.push(`<h2>2. Metodologia (${methodDef.name})</h2>`);
+    parts.push(`<h1>2. Metodologia (${methodDef.name})</h1>`);
     parts.push(
       `<p>[Descreva de forma sintética o desenho (${methodDef.approach} · ${methodDef.reportingGuidelineName}), amostra/corpus, instrumentos e técnica de análise.]</p>`
     );
     parts.push(...buildTechniqueBlock());
-    parts.push(`<h2>3. Resultados e Discussão</h2>`);
+    parts.push(`<h1>3. Resultados e Discussão</h1>`);
     parts.push(
       `<p>[Apresente os principais achados quantitativos/qualitativos já articulados com a literatura essencial.]</p>`
     );
-    parts.push(`<h2>4. Conclusões</h2>`);
+    parts.push(`<h1>4. Conclusões</h1>`);
     parts.push(
       `<p>[Responda ao objetivo central e aponte o principal contributo prático ou teórico para o congresso.]</p>`
     );
-    parts.push(`<h2>Referências</h2>`);
+    parts.push(`<h1>Referências</h1>`);
     parts.push(`<p>[Lista enxuta das obras efetivamente citadas no resumo expandido.]</p>`);
     return parts.join('\n');
   }
 
   // Academic modes: guided CARS introduction + methodology recommended sections + discussion + conclusion
-  parts.push(`<h2>1. Introdução</h2>`);
+  parts.push(`<h1>1. Introdução</h1>`);
   parts.push(
     `<p><strong>[Movimento 1 CARS — Território]</strong> Contextualize a relevância do tema. ${compass.problem || ''}</p>`
   );
@@ -677,45 +678,45 @@ export function buildAcademicSkeletonHtml(params: {
   );
 
   if (modeId !== 'artigo-cientifico') {
-    parts.push(`<h2>2. Enquadramento Teórico e Estado da Arte</h2>`);
+    parts.push(`<h1>2. Enquadramento Teórico e Estado da Arte</h1>`);
     parts.push(
       `<p>[Organize por eixos conceptuais e confronte autores em vez de resumir um artigo por parágrafo. Utilize o Laboratório de Síntese Comparativa no separador Ao Vivo.]</p>`
     );
   }
 
   parts.push(
-    `<h2>${modeId === 'artigo-cientifico' ? '2' : '3'}. Metodologia (${methodDef.name})</h2>`
+    `<h1>${modeId === 'artigo-cientifico' ? '2' : '3'}. Metodologia (${methodDef.name})</h1>`
   );
   parts.push(
     `<p>Adota-se uma abordagem ${methodDef.approach} segundo as diretrizes de relato <strong>${methodDef.reportingGuidelineName}</strong>. ${compass.methodSummary || methodDef.summary}</p>`
   );
   methodDef.recommendedSections.forEach((sub) => {
-    parts.push(`<h3>${sub.title}</h3>`);
+    parts.push(`<h2>${sub.title}</h2>`);
     parts.push(`<p>[Guia: ${sub.prompt}]</p>`);
   });
   parts.push(...buildTechniqueBlock());
 
   if (modeId === 'projeto-pesquisa') {
-    parts.push(`<h2>4. Cronograma e Viabilidade</h2>`);
+    parts.push(`<h1>4. Cronograma e Viabilidade</h1>`);
     parts.push(
       `<p>[Detalhe as etapas trimestrais/mensais previstas, recursos necessários e considerações éticas.]</p>`
     );
   } else {
-    parts.push(`<h2>${modeId === 'artigo-cientifico' ? '3' : '4'}. Resultados</h2>`);
+    parts.push(`<h1>${modeId === 'artigo-cientifico' ? '3' : '4'}. Resultados</h1>`);
     parts.push(
       `<p>[Apresente os achados de forma objetiva, articulando tabelas, gráficos e citações de evidências.]</p>`
     );
-    parts.push(`<h2>${modeId === 'artigo-cientifico' ? '4' : '5'}. Discussão</h2>`);
+    parts.push(`<h1>${modeId === 'artigo-cientifico' ? '4' : '5'}. Discussão</h1>`);
     parts.push(
       `<p>[Confronte os resultados com o estado da arte, avalie hipóteses (${compass.hypothesis || 'se aplicável'}) e declare limitações metodológicas.]</p>`
     );
-    parts.push(`<h2>${modeId === 'artigo-cientifico' ? '5' : '6'}. Conclusões</h2>`);
+    parts.push(`<h1>${modeId === 'artigo-cientifico' ? '5' : '6'}. Conclusões</h1>`);
     parts.push(
       `<p>[Responda diretamente à pergunta de investigação (${compass.researchQuestion || 'questão central'}) e sintetize o cumprimento de cada objetivo específico.]</p>`
     );
   }
 
-  parts.push(`<h2>Referências</h2>`);
+  parts.push(`<h1>Referências</h1>`);
   parts.push(`<p>[As referências citadas no texto serão compiladas e formatadas aqui segundo a norma escolhida.]</p>`);
 
   return parts.join('\n');

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CslReference, ReadingNoteCard } from '../types/editor';
 import {
+  buildZettelGraphLayout,
   buildZettelSynthesisHtml,
   collectZettelTags,
   filterReadingNotes,
@@ -167,3 +168,72 @@ test('buildZettelSynthesisHtml emits citation node and optional synthesis paragr
   assert.match(html, /Articulação entre fichas:/);
   assert.match(html, /Espaço público ativo \(@gehl2013\)/);
 });
+
+test('buildZettelGraphLayout handles empty and single-note networks cleanly', () => {
+  const empty = buildZettelGraphLayout([]);
+  assert.deepEqual(empty.nodes, []);
+  assert.deepEqual(empty.edges, []);
+  assert.equal(empty.isolatedCount, 0);
+  assert.equal(empty.connectedComponents, 0);
+
+  const single = buildZettelGraphLayout([sampleNotes()[0]], { width: 320, height: 220 });
+  assert.equal(single.nodes.length, 1);
+  assert.equal(single.nodes[0].x, 160);
+  assert.equal(single.nodes[0].y, 110);
+  assert.equal(single.nodes[0].isIsolated, true);
+  assert.equal(single.isolatedCount, 1);
+  assert.equal(single.connectedComponents, 1);
+});
+
+test('buildZettelGraphLayout deduplicates bidirectional edges, recovers legacy one-way links, counts clusters, and respects filter matches', () => {
+  const notes = linkNotesBidirectionally(sampleNotes(), 'n1', 'n2');
+  notes.push({
+    id: 'n4',
+    citeKey: 'mendes2024',
+    kind: 'comentario',
+    zettelCode: 'Z4',
+    title: 'Nota legada unidirecional',
+    quoteText: 'Ligação apenas de ida para n2.',
+    comment: '',
+    tags: ['legado'],
+    linkedNoteIds: ['n2'], // one-way legacy link to n2
+    createdAt: 4000,
+  });
+
+  const layout = buildZettelGraphLayout(notes, {
+    width: 360,
+    height: 240,
+    padding: 34,
+    matchedIds: new Set(['n1', 'n2']),
+  });
+
+  // Edges: (n1-n2) + (n2-n4) = 2 undirected edges; n3 is isolated
+  assert.equal(layout.edges.length, 2);
+  assert.equal(layout.isolatedCount, 1);
+  assert.equal(layout.connectedComponents, 2);
+
+  const n2 = layout.nodes.find((n) => n.id === 'n2')!;
+  const n3 = layout.nodes.find((n) => n.id === 'n3')!;
+  assert.equal(n2.degree, 2);
+  assert.equal(n3.degree, 0);
+  assert.equal(n3.isIsolated, true);
+  assert.equal(n2.isMatch, true);
+  assert.equal(n3.isMatch, false);
+  assert.ok(n2.radius > n3.radius);
+
+  // All nodes stay strictly inside padded bounds
+  for (const node of layout.nodes) {
+    assert.ok(node.x >= 34 && node.x <= 326, `node ${node.id} x out of bounds: ${node.x}`);
+    assert.ok(node.y >= 34 && node.y <= 206, `node ${node.id} y out of bounds: ${node.y}`);
+  }
+
+  // Deterministic across repeated invocations
+  const layout2 = buildZettelGraphLayout(notes, {
+    width: 360,
+    height: 240,
+    padding: 34,
+    matchedIds: new Set(['n1', 'n2']),
+  });
+  assert.deepEqual(layout2.nodes, layout.nodes);
+});
+

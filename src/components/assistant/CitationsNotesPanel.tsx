@@ -47,6 +47,7 @@ import {
 } from '../../utils/zettelkasten';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { getLocalizedCslShortLabel } from '../../utils/i18n';
+import { ZettelGraphCard } from './ZettelGraphCard';
 
 export type CitationsSubTab = 'bib' | 'fichamento';
 
@@ -874,8 +875,8 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   {pick('Rede Zettelkasten', 'Zettelkasten Network')}
                 </span>
                 <span className="font-code text-[10.5px]">
-                  {readingNotes.length} {pick('fichas', 'notes')} · {totalZettelLinks}{' '}
-                  {pick('ligações ↔', 'links ↔')}
+                  {readingNotes.length} {readingNotes.length === 1 ? pick('ficha', 'note') : pick('fichas', 'notes')} · {totalZettelLinks}{' '}
+                  {totalZettelLinks === 1 ? pick('ligação ↔', 'link ↔') : pick('ligações ↔', 'links ↔')}
                 </span>
               </div>
 
@@ -961,6 +962,18 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 </div>
               )}
             </div>
+          )}
+
+          {/* Interactive SVG Zettelkasten Graph */}
+          {readingNotes.length > 0 && (
+            <ZettelGraphCard
+              notes={readingNotes}
+              matchedNoteIds={new Set(filteredNotes.map((n) => n.id))}
+              hasActiveFilter={Boolean(zettelQuery || zettelKindFilter !== 'all' || zettelTagFilter)}
+              onFocusNote={handleJumpToConnectedNote}
+              onLinkNotes={onLinkNotes}
+              onInsertSynthesis={handleInsertNoteIntoDoc}
+            />
           )}
 
           {/* Reading Notes List */}

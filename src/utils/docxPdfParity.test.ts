@@ -12,6 +12,7 @@ import {
   DEFAULT_PROJECT_CONFIG,
 } from '../data/academicCatalog';
 import { exportDocxViaAst } from './docxExport';
+import { generateLatexDocument } from './latexExport';
 import {
   buildPostTextualBlocks,
   buildPreTextualBlocks,
@@ -354,3 +355,82 @@ test('Pacote .ZIP multi-ficheiro: round-trip de figuras/, anexos/, imagens inlin
     'Ficheiros de anexos/ não devem entrar como secções do corpo'
   );
 });
+
+test('Duplex (frente e verso): DOCX gera mirrorMargins, evenAndOddHeaders e oddPage; LaTeX gera twoside,openright e cleardoublepage', async () => {
+  const abnt = BUILT_IN_PROFILES.find((p) => p.id === 'abnt-2024') || BUILT_IN_PROFILES[0];
+  const duplexProfile = {
+    ...abnt,
+    headings: {
+      ...abnt.headings,
+      primarySectionNewPage: true,
+    },
+    pagination: {
+      ...abnt.pagination,
+      doubleSided: true,
+    },
+  };
+  const docHtml = [
+    '<h1>Introdução</h1>',
+    '<p>Primeiro capítulo do trabalho em impressão frente e verso.</p>',
+    '<h1>Metodologia</h1>',
+    '<p>Segundo capítulo que deve iniciar em página ímpar.</p>',
+  ].join('\n');
+
+  const bytes = await exportDocxViaAst({
+    title: 'Dissertação Frente e Verso',
+    author: 'Autor Teste',
+    docHtml,
+    markdownDocument: '',
+    profile: duplexProfile,
+    meta: {
+      ...DEFAULT_ACADEMIC_META(),
+      abstractPt: 'Resumo de validação frente e verso.',
+    },
+    citationStyle: 'abnt-2023',
+    citations: [],
+    modeId: 'dissertacao',
+  });
+
+  const zip = await JSZip.loadAsync(bytes);
+  const docXml = (await zip.file('word/document.xml')?.async('string')) || '';
+  const settingsXml = (await zip.file('word/settings.xml')?.async('string')) || '';
+
+  assert.match(settingsXml, /<w:mirrorMargins\b/, 'DOCX deve conter w:mirrorMargins em settings.xml');
+  assert.match(settingsXml, /<w:evenAndOddHeaders\b/, 'DOCX deve conter w:evenAndOddHeaders em settings.xml');
+  const oddPageMatches = docXml.match(/<w:type\s+w:val="oddPage"\/>/g) || [];
+  assert.ok(
+    oddPageMatches.length >= 2,
+    `DOCX duplex deve gerar quebras de secção oddPage para pré-textuais, corpo e capítulos (encontrados: ${oddPageMatches.length})`
+  );
+
+  // LaTeX ABNT (abntex2) duplex
+  const latexAbnt = generateLatexDocument({
+    title: 'Dissertação Frente e Verso',
+    author: 'Autor Teste',
+    docHtml,
+    profile: duplexProfile,
+    meta: { ...DEFAULT_ACADEMIC_META(), abstractPt: 'Resumo.' },
+    citationStyle: 'abnt-2023',
+    citations: [],
+  });
+  assert.match(latexAbnt.tex, /\\documentclass\[[^\]]*twoside,openright[^\]]*\]\{abntex2\}/);
+
+  // LaTeX article (APA) duplex
+  const apa = BUILT_IN_PROFILES.find((p) => p.id === 'apa-7-student') || BUILT_IN_PROFILES[0];
+  const latexApa = generateLatexDocument({
+    title: 'Artigo Frente e Verso',
+    author: 'Autor Teste',
+    docHtml: '<h1>Introdução</h1><p>Texto.</p><h1>Referências</h1><p>Ref.</p>',
+    profile: {
+      ...apa,
+      headings: { ...apa.headings, primarySectionNewPage: true },
+      pagination: { ...apa.pagination, doubleSided: true },
+    },
+    meta: DEFAULT_ACADEMIC_META(),
+    citationStyle: 'apa-7',
+    citations: [],
+  });
+  assert.match(latexApa.tex, /\\documentclass\[[^\]]*twoside[^\]]*\]\{article\}/);
+  assert.match(latexApa.tex, /\\cleardoublepage/);
+});
+

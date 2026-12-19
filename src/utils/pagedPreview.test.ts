@@ -8,7 +8,11 @@ import {
   computeDocumentPageMaps,
   DEFAULT_PAGED_LABELS_EN,
   extractTopLevelHtmlBlocks,
+  getOuterNumberPosition,
   getPaperDimensionsPx,
+  getPrintSheetConfig,
+  getSheetMarginsPx,
+  insertBlankVersoPagesForDuplex,
   paginateBlocksToPages,
   toRomanLower,
 } from './pagedPreview';
@@ -376,5 +380,99 @@ test('buildPreTextualBlocks emits Folha de Rosto/CIP, Folha de Aprovação, Resu
   assert.match(prePages[5].blocks.map((b) => b.html).join(''), /List of Tables/);
   assert.match(prePages[6].blocks.map((b) => b.html).join(''), /Table of Contents/);
 });
+
+test('duplex printing mirrors margins, moves page numbers to outer corners, and emits @page :left/:right', () => {
+  const dims = getPaperDimensionsPx(abntProfile);
+  const oddMargins = getSheetMarginsPx(dims, 'odd', true);
+  const evenMargins = getSheetMarginsPx(dims, 'even', true);
+  assert.equal(oddMargins.left, dims.marginLeftPx);
+  assert.equal(oddMargins.right, dims.marginRightPx);
+  assert.equal(evenMargins.left, dims.marginRightPx);
+  assert.equal(evenMargins.right, dims.marginLeftPx);
+  assert.ok(dims.marginLeftPx > dims.marginRightPx);
+
+  assert.equal(getOuterNumberPosition('top-right', 'odd', true), 'top-right');
+  assert.equal(getOuterNumberPosition('top-right', 'even', true), 'top-left');
+  assert.equal(getOuterNumberPosition('bottom-right', 'even', true), 'bottom-left');
+  assert.equal(getOuterNumberPosition('bottom-center', 'even', true), 'bottom-center');
+  assert.equal(getOuterNumberPosition('top-right', 'even', false), 'top-right');
+
+  const simplexCss = getPrintSheetConfig('A4', false).cssPageRule;
+  const duplexCss = getPrintSheetConfig('A4', true).cssPageRule;
+  assert.doesNotMatch(simplexCss, /@page :left/);
+  assert.match(duplexCss, /@page :left/);
+  assert.match(duplexCss, /@page :right/);
+});
+
+test('duplex insertBlankVersoPagesForDuplex starts body and major sections on odd physical pages without visible verso numbers', () => {
+  const blocks = buildPagedBlocks({
+    bodyHtml: '<h1>Introdução</h1><p>Texto 1</p><h1>Metodologia</h1><p>Texto 2</p><h1>Referências</h1><p>REF 2024.</p>',
+    contentWidthPx: 520,
+    profile: {
+      ...abntProfile,
+      headings: { ...abntProfile.headings, primarySectionNewPage: true },
+      pagination: { ...abntProfile.pagination, doubleSided: true },
+    },
+  });
+  const rawPages = paginateBlocksToPages(blocks, 800, {
+    'blk-0': 40,
+    'blk-1': 80,
+    'blk-2': 40,
+    'blk-3': 80,
+    'blk-4': 40,
+    'blk-5': 80,
+  });
+  assert.equal(rawPages.length, 3);
+
+  // Start on physical page 2 (even) -> should prepend blank verso so Intro lands on physical 3 (odd),
+  // then blank verso on physical 4 so Metodologia lands on physical 5 (odd),
+  // then blank verso on physical 6 so Referências lands on physical 7 (odd).
+  const duplexPages = insertBlankVersoPagesForDuplex(rawPages, 2, true);
+  assert.equal(duplexPages.length, 6);
+  assert.equal(duplexPages[0].isBlankVerso, true);
+  assert.equal(duplexPages[1].blocks[0].tagName, 'H1');
+  assert.equal(duplexPages[2].isBlankVerso, true);
+  assert.equal(duplexPages[3].blocks[0].tagName, 'H1');
+  assert.equal(duplexPages[4].isBlankVerso, true);
+  assert.equal(duplexPages[5].blocks[0].tagName, 'H1');
+
+  const blankIndices = new Set(duplexPages.map((p, i) => (p.isBlankVerso ? i : -1)).filter((i) => i >= 0));
+  const numbering = buildSheetNumbering({
+    hasCover: true,
+    hasPreTextual: false,
+    preTextualPageCount: 0,
+    bodyPageCount: duplexPages.length,
+    profile: {
+      ...abntProfile,
+      pagination: {
+        ...abntProfile.pagination,
+        doubleSided: true,
+        coverNumbered: false,
+        preTextualNumbering: 'none',
+        bodyStartNumberAtOne: true,
+      },
+    },
+    shortTitle: '',
+    docTitle: 'Tese',
+    doubleSided: true,
+    hasLeadingCoverVerso: false,
+    blankBodyPageIndices: blankIndices,
+  });
+
+  // Physical sheets: 1=cover, 2=verso(blank), 3=intro(odd), 4=verso(blank), 5=metodologia(odd), 6=verso(blank), 7=refs(odd)
+  assert.equal(numbering[0].side, 'odd');
+  assert.equal(numbering[1].isBlankVerso, true);
+  assert.equal(numbering[1].pageNumberLabel, '');
+  assert.equal(numbering[2].side, 'odd');
+  assert.equal(numbering[2].physicalPageNumber, 3);
+  assert.equal(numbering[2].pageNumberLabel, '2');
+  assert.equal(numbering[3].isBlankVerso, true);
+  assert.equal(numbering[3].pageNumberLabel, '');
+  assert.equal(numbering[4].side, 'odd');
+  assert.equal(numbering[4].physicalPageNumber, 5);
+  assert.equal(numbering[6].side, 'odd');
+  assert.equal(numbering[6].physicalPageNumber, 7);
+});
+
 
 
