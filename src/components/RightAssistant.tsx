@@ -1,10 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
-  AlertTriangle,
-  ArrowDown,
-  ArrowRight,
-  ArrowUp,
   BrainCircuit,
   CheckCircle2,
   ChevronDown,
@@ -21,9 +16,6 @@ import {
   Maximize2,
   Minimize2,
   Plus,
-  RotateCcw,
-  Sparkles,
-  Trash2,
   Wand2,
   X,
 } from 'lucide-react';
@@ -61,12 +53,16 @@ import {
 } from '../utils/writingAssistant';
 import { buildZettelSynthesisHtml, getConnectedNotes } from '../utils/zettelkasten';
 import { ArgumentationPanel } from './assistant/ArgumentationPanel';
+import { BrainstormPanel } from './assistant/BrainstormPanel';
 import { CitationsNotesPanel, type CitationsSubTab } from './assistant/CitationsNotesPanel';
 import { CompassMethodPanel } from './assistant/CompassMethodPanel';
 import { ConnectorsReferencePanel } from './assistant/ConnectorsReferencePanel';
 import { LiveCoachAcademicBlock } from './assistant/LiveCoachAcademicBlock';
 import { PhaseFlowPanel } from './assistant/PhaseFlowPanel';
+import { ReviewDiagnosticsBlock } from './assistant/ReviewDiagnosticsBlock';
 import { ReviewJuryPanel } from './assistant/ReviewJuryPanel';
+import { SchemesWorkshopPanel } from './assistant/SchemesWorkshopPanel';
+import { TwentyQPanel } from './assistant/TwentyQPanel';
 import { WritingGuidePanel } from './assistant/WritingGuidePanel';
 import { SourceTag } from './SourceTag';
 import { useUiLocale } from '../contexts/UiLocaleContext';
@@ -941,666 +937,83 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
               {/* SUB-TAB 1A: IDEIAS (Brainstorming + Ordem Ideal de Apresentação) */}
               {planningSubTab === 'ideias' && (
-                <div className={useWideGrid ? 'grid grid-cols-2 gap-5 items-start' : 'space-y-3.5'}>
-                  <div className="space-y-3.5">
-                    <section className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <label
-                          htmlFor="brainstormTopicInput"
-                          className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1"
-                        >
-                          <Lightbulb className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
-                          <span>{pick('Tema ou assunto a explorar', 'Topic or subject to explore')}</span>
-                        </label>
-                        {currentTitle && (
-                          <button
-                            type="button"
-                            onClick={() => setBrainstormTopic(currentTitle)}
-                            className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
-                          >
-                            {pick('Usar título atual', 'Use current title')}
-                          </button>
-                        )}
-                      </div>
-                      <input
-                        id="brainstormTopicInput"
-                        type="text"
-                        value={brainstormTopic}
-                        onChange={(e) => setBrainstormTopic(e.target.value)}
-                        placeholder={pick('Ex.: Os desafios da mobilidade urbana', 'E.g.: The challenges of urban mobility')}
-                        className="w-full px-2.5 py-1.5 rounded border text-xs"
-                        style={{
-                          backgroundColor: 'var(--bg-elevated)',
-                          borderColor: 'var(--border-strong)',
-                          color: 'var(--text-ink)',
-                        }}
-                      />
-                    </section>
-
-                    {/* Sequencing Strategy Selector */}
-                    <section
-                      className="p-2.5 rounded border space-y-1.5"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--border-hairline)',
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-[var(--text-ink)] flex items-center gap-1.5">
-                          <ListOrdered className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
-                          <span>{pick('Ordem ideal de apresentação', 'Ideal presentation order')}</span>
-                        </span>
-                        <select
-                          aria-label={pick('Critério de ordenação das sugestões', 'Suggestion ordering criterion')}
-                          value={ideaOrderMode}
-                          onChange={(e) => setIdeaOrderMode(e.target.value as 'active' | 'auto')}
-                          className="px-2 py-0.5 rounded border text-[10.5px] cursor-pointer"
-                          style={{
-                            backgroundColor: 'var(--bg-paper)',
-                            borderColor: 'var(--border-hairline)',
-                            color: 'var(--text-ink)',
-                          }}
-                        >
-                          <option value="active">{pick('Seguir estilo ativo', 'Follow active style')}</option>
-                          <option value="auto">{pick('Inferir pelos cartões', 'Infer from cards')}</option>
-                        </select>
-                      </div>
-                      <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-                        {idealCardOrder.rationale}
-                      </p>
-                    </section>
-
-                    {/* Ordered Guided Provocation Angles */}
-                    <section className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                          {pick(
-                            `Sugestões na ordem recomendada (1º ao ${brainstormPrompts.length}º)`,
-                            `Suggestions in recommended order (1 to ${brainstormPrompts.length})`
-                          )}
-                        </h4>
-                      </div>
-                      <div className="grid grid-cols-1 gap-1.5">
-                        {brainstormPrompts.map((p) => (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => {
-                              setIdeaCategory(p.category);
-                              setIdeaText(p.starter);
-                            }}
-                            className="w-full text-left p-2.5 rounded border hover:border-[var(--accent-ink)] transition-colors cursor-pointer"
-                            style={{
-                              backgroundColor: 'var(--bg-elevated)',
-                              borderColor: p.fromDiagnostic
-                                ? 'var(--warn-ink)'
-                                : 'var(--border-hairline)',
-                            }}
-                          >
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="text-[11px] font-semibold text-[var(--accent-ink)]">
-                                <span className="font-code mr-1.5 text-[var(--text-ink)]">
-                                  {uiLocale === 'en' ? `#${p.orderIndex}` : `${p.orderIndex}º`}
-                                </span>
-                                {p.label}
-                              </span>
-                              <span className="text-[10px] font-code text-[var(--text-subtle)] shrink-0">
-                                {BRAINSTORM_CATEGORY_META[p.category].badge}
-                                {p.covered ? pick(' · ✓ No mural', ' · ✓ On board') : ''}
-                              </span>
-                            </div>
-                            {p.fromDiagnostic && (
-                              <div className="text-[10px] font-semibold text-[var(--warn-ink)] mt-0.5">
-                                {pick('Recomendado pela Revisão do texto atual', 'Recommended by current text Review')}
-                              </div>
-                            )}
-                            <p className="text-[11px] text-[var(--text-ink)] mt-0.5 leading-snug">
-                              {p.question}
-                            </p>
-                            <p className="text-[10.5px] text-[var(--text-subtle)] mt-1 leading-snug">
-                              {pick('Porquê nesta posição:', 'Why in this position:')} {p.orderRationale}
-                            </p>
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                  </div>
-
-                  <div className="space-y-3.5">
-                    {/* Quick Idea Card Composer */}
-                <form
-                  onSubmit={handleAddIdeaCard}
-                  className="p-2.5 rounded-md border space-y-2"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    borderColor: 'var(--border-strong)',
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="ideaCategorySelect"
-                      className="text-[11px] font-semibold text-[var(--text-ink)]"
-                    >
-                      {pick('Novo cartão de ideia', 'New idea card')}
-                    </label>
-                    <select
-                      id="ideaCategorySelect"
-                      value={ideaCategory}
-                      onChange={(e) => setIdeaCategory(e.target.value as BrainstormCategory)}
-                      className="px-2 py-1 rounded border text-[11px] cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--bg-paper)',
-                        borderColor: 'var(--border-hairline)',
-                        color: 'var(--text-ink)',
-                      }}
-                    >
-                      {(Object.keys(BRAINSTORM_CATEGORY_META) as BrainstormCategory[]).map((cat) => (
-                        <option key={cat} value={cat}>
-                          {BRAINSTORM_CATEGORY_META[cat].label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <textarea
-                    id="ideaTextInput"
-                    rows={2}
-                    value={ideaText}
-                    onChange={(e) => setIdeaText(e.target.value)}
-                    placeholder={pick('Registe uma tese, razão, causa, facto público ou contraponto…', 'Record a thesis, reason, cause, public fact, or counterpoint…')}
-                    className="w-full px-2.5 py-1.5 rounded border text-xs resize-y"
-                    style={{
-                      backgroundColor: 'var(--bg-paper)',
-                      borderColor: 'var(--border-hairline)',
-                      color: 'var(--text-ink)',
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={!ideaText.trim()}
-                    className="w-full py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{pick('Adicionar cartão ao mural', 'Add card to board')}</span>
-                  </button>
-                </form>
-
-                {/* Collected Idea Cards + Ideal Sequence Optimizer */}
-                <section className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                      {pick('Mural de ideias', 'Idea board')} ({brainstormCards.length})
-                    </h4>
-                    {brainstormCards.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setBrainstormCards([])}
-                        className="text-[10.5px] text-[var(--danger-ink)] hover:underline cursor-pointer"
-                      >
-                        {pick('Limpar mural', 'Clear board')}
-                      </button>
-                    )}
-                  </div>
-
-                  {brainstormCards.length === 0 ? (
-                    <p
-                      className="text-[11px] text-[var(--text-subtle)] p-2.5 rounded border border-dashed"
-                      style={{ borderColor: 'var(--border-hairline)' }}
-                    >
-                      {pick(
-                        'Clique numa sugestão ordenada acima ou escreva ideias para organizar a sequência do artigo antes de redigir.',
-                        'Click an ordered suggestion above or write ideas to organize the article sequence before drafting.'
-                      )}
-                    </p>
-                  ) : (
-                    <>
-                      {/* Ideal Presentation Order Sequence Summary */}
-                      {idealCardOrder.sequenceSteps.length > 0 && (
-                        <div
-                          className="p-2.5 rounded border space-y-1.5 text-[11px]"
-                          style={{
-                            backgroundColor: 'var(--bg-elevated)',
-                            borderColor: idealCardOrder.changed
-                              ? 'var(--accent-ink)'
-                              : 'var(--border-hairline)',
-                          }}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-[var(--text-ink)]">
-                              {pick('Sequência sugerida', 'Suggested sequence')} ({idealCardOrder.schemeTitle.split('(')[0].trim()})
-                            </span>
-                            {!idealCardOrder.changed && (
-                              <span className="font-code text-[10px] text-[var(--ok-ink)]">
-                                {pick('✓ Ordem ideal', '✓ Ideal order')}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[var(--text-muted)] leading-relaxed font-medium">
-                            {idealCardOrder.sequenceSteps
-                              .map((st, idx) => `${idx + 1}. ${st.label}${st.count > 1 ? ` (${st.count})` : ''}`)
-                              .join(' → ')}
-                          </div>
-                          {idealCardOrder.changed && (
-                            <button
-                              type="button"
-                              onClick={handleApplyIdealOrder}
-                              className="mt-1 w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--accent-soft)]"
-                              style={{
-                                borderColor: 'var(--accent-ink)',
-                                color: 'var(--accent-ink)',
-                              }}
-                            >
-                              <ListOrdered className="w-3.5 h-3.5" />
-                              <span>{pick('Aplicar ordem ideal ao mural', 'Apply ideal order to board')}</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="space-y-1.5">
-                        {brainstormCards.map((card, idx) => {
-                          const idealPos = idealRankById.get(card.id) ?? idx + 1;
-                          const isOutOfOrder = idealPos !== idx + 1;
-                          return (
-                            <div
-                              key={card.id}
-                              className="p-2.5 rounded border text-xs space-y-1"
-                              style={{
-                                backgroundColor: 'var(--bg-elevated)',
-                                borderColor: 'var(--border-hairline)',
-                              }}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="text-[10.5px] font-semibold text-[var(--accent-ink)]">
-                                  <span className="font-code text-[var(--text-subtle)] mr-1.5">
-                                    #{idx + 1}
-                                  </span>
-                                  <span>{BRAINSTORM_CATEGORY_META[card.category].badge}</span>
-                                  {isOutOfOrder && (
-                                    <span className="ml-1.5 font-normal text-[var(--warn-ink)]">
-                                      {pick(`· ideal ${idealPos}º`, `· ideal #${idealPos}`)}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-0.5">
-                                  <button
-                                    type="button"
-                                    disabled={idx === 0}
-                                    onClick={() => handleMoveIdeaCard(idx, -1)}
-                                    aria-label={pick('Mover ideia para cima', 'Move idea up')}
-                                    className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer"
-                                  >
-                                    <ArrowUp className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={idx === brainstormCards.length - 1}
-                                    onClick={() => handleMoveIdeaCard(idx, 1)}
-                                    aria-label={pick('Mover ideia para baixo', 'Move idea down')}
-                                    className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer"
-                                  >
-                                    <ArrowDown className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setBrainstormCards((prev) =>
-                                        prev.filter((c) => c.id !== card.id)
-                                      )
-                                    }
-                                    aria-label={pick('Remover cartão de ideia', 'Remove idea card')}
-                                    className="p-0.5 rounded text-[var(--text-subtle)] hover:text-[var(--danger-ink)] cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              </div>
-                              <p className="text-[11.5px] text-[var(--text-ink)] leading-snug">
-                                {card.text}
-                              </p>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div
-                        className="p-2.5 rounded border space-y-2"
-                        style={{
-                          backgroundColor: 'var(--bg-canvas)',
-                          borderColor: 'var(--border-strong)',
-                        }}
-                      >
-                        <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-                          {brainstormSchemeSuggestion.reason}
-                        </p>
-                        <div className="space-y-1.5">
-                          <button
-                            type="button"
-                            onClick={handleBuildBrainstormDraft}
-                            className="w-full py-2 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
-                            style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
-                          >
-                            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{pick('Gerar rascunho na ordem ideal', 'Generate draft in ideal order')}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleSendIdeasToSchemeBuilder}
-                            className="w-full py-1.5 px-3 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
-                            style={{
-                              borderColor: 'var(--border-strong)',
-                              color: 'var(--text-ink)',
-                            }}
-                          >
-                            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{pick('Preencher Oficina de Esquemas', 'Fill Outlines Workshop')}</span>
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </section>
-                  </div>
-                </div>
+                <BrainstormPanel
+                  useWideGrid={useWideGrid}
+                  currentTitle={currentTitle}
+                  brainstormTopic={brainstormTopic}
+                  setBrainstormTopic={setBrainstormTopic}
+                  ideaOrderMode={ideaOrderMode}
+                  setIdeaOrderMode={setIdeaOrderMode}
+                  idealCardOrder={idealCardOrder}
+                  idealRankById={idealRankById}
+                  brainstormPrompts={brainstormPrompts}
+                  ideaCategory={ideaCategory}
+                  setIdeaCategory={setIdeaCategory}
+                  ideaText={ideaText}
+                  setIdeaText={setIdeaText}
+                  brainstormCards={brainstormCards}
+                  brainstormSchemeReason={brainstormSchemeSuggestion.reason}
+                  onAddIdeaCard={handleAddIdeaCard}
+                  onMoveIdeaCard={handleMoveIdeaCard}
+                  onRemoveIdeaCard={(id) =>
+                    setBrainstormCards((prev) => prev.filter((c) => c.id !== id))
+                  }
+                  onClearBoard={() => setBrainstormCards([])}
+                  onApplyIdealOrder={handleApplyIdealOrder}
+                  onBuildBrainstormDraft={handleBuildBrainstormDraft}
+                  onSendIdeasToSchemeBuilder={handleSendIdeasToSchemeBuilder}
+                />
               )}
 
-            {/* SUB-TAB 1B: MOTOR 20Q */}
-            {planningSubTab === '20q' && (
-              <div className={useWideGrid ? 'grid grid-cols-2 gap-5 items-start' : 'space-y-3'}>
-                <div
-                  className="p-3 rounded-md border space-y-2.5"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    borderColor: 'var(--border-strong)',
+              {/* SUB-TAB 1B: MOTOR 20Q */}
+              {planningSubTab === '20q' && (
+                <TwentyQPanel
+                  useWideGrid={useWideGrid}
+                  answeredCount={twentyQResult.answeredCount}
+                  hasHistory={twentyQHistory.length > 0}
+                  nextQuestion={nextQuestion}
+                  candidates={twentyQResult.candidates}
+                  onAnswer={handleAnswer20Q}
+                  onUndo={handleUndo20Q}
+                  onReset={handleReset20Q}
+                  onApplyTarget={onApplyTwentyQTarget}
+                  onOpenInWorkshop={(targetId) => {
+                    onStyleChange(targetId);
+                    setSelectedSchemeId(targetId);
+                    onPlanningSubTabChange('esquemas');
                   }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-code text-[10.5px] font-semibold text-[var(--accent-ink)]">
-                      {pick('MOTOR 20Q · PERGUNTA', '20Q ENGINE · QUESTION')} {twentyQResult.answeredCount + (nextQuestion ? 1 : 0)}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {twentyQHistory.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={handleUndo20Q}
-                          className="text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
-                        >
-                          {pick('Voltar', 'Back')}
-                        </button>
-                      )}
-                      {twentyQResult.answeredCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={handleReset20Q}
-                          className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
-                          title={pick('Reiniciar questionário 20Q', 'Restart 20Q questionnaire')}
-                          aria-label={pick('Reiniciar questionário 20Q', 'Restart 20Q questionnaire')}
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                />
+              )}
 
-                  {nextQuestion ? (
-                    <>
-                      <h4 className="text-xs font-semibold text-[var(--text-ink)] leading-snug">
-                        {nextQuestion.text}
-                      </h4>
-                      <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-                        {nextQuestion.hint}
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5 pt-1">
-                        {(
-                          [
-                            { ans: 'sim', label: pick('Sim', 'Yes') },
-                            { ans: 'parcial', label: pick('Parcialmente', 'Partially') },
-                            { ans: 'nao', label: pick('Não', 'No') },
-                            { ans: 'incerto', label: pick('Não sei', 'Not sure') },
-                          ] as { ans: TwentyQAnswer; label: string }[]
-                        ).map((opt) => (
-                          <button
-                            key={opt.ans}
-                            type="button"
-                            onClick={() => handleAnswer20Q(nextQuestion.id, opt.ans)}
-                            className="py-1.5 px-2.5 rounded border text-xs font-medium hover:bg-[var(--accent-soft)] hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)] cursor-pointer transition-colors"
-                            style={{
-                              borderColor: 'var(--border-hairline)',
-                              color: 'var(--text-ink)',
-                            }}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="text-xs space-y-1.5">
-                      <p className="font-semibold text-[var(--ok-ink)]">
-                        {pick('Diagnóstico 20Q concluído!', '20Q Diagnosis complete!')}
-                      </p>
-                      <p className="text-[11px] text-[var(--text-muted)]">
-                        {pick(
-                          'A estrutura mais indicada está em 1º lugar abaixo. Ative-a no Ao Vivo, abra na Oficina ou gere a estrutura no editor.',
-                          'The best-matched structure is ranked #1 below. Activate it in Live Coach, open it in the Workshop, or generate the outline in the editor.'
-                        )}
-                      </p>
-                    </div>
-                  )}
-                </div>
+              {/* SUB-TAB 1C: OFICINA DOS 14 ESQUEMAS */}
+              {planningSubTab === 'esquemas' && (
+                <SchemesWorkshopPanel
+                  useWideGrid={useWideGrid}
+                  selectedSchemeId={selectedSchemeId}
+                  selectedScheme={selectedScheme}
+                  schemeValues={schemeValues}
+                  brainstormCardCount={brainstormCards.length}
+                  onSelectScheme={(nextId) => {
+                    setSelectedSchemeId(nextId);
+                    setSchemeValues({});
+                    onStyleChange(nextId);
+                  }}
+                  onChangeFieldValue={(key, value) =>
+                    setSchemeValues((prev) => ({ ...prev, [key]: value }))
+                  }
+                  onImportFromBoard={() =>
+                    setSchemeValues(
+                      mapBrainstormCardsToSchemeFields(
+                        brainstormTopic || currentTitle,
+                        idealCardOrder.orderedCards,
+                        selectedSchemeId
+                      )
+                    )
+                  }
+                  onGenerateScheme={handleGenerateScheme}
+                />
+              )}
 
-                {/* Ranked Candidates */}
-                <div className="space-y-2">
-                  <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                    {pick('Estruturas mais indicadas (14 modelos disponíveis)', 'Best-matched structures (14 models available)')}
-                  </h4>
-                  {twentyQResult.candidates.slice(0, 3).map((cand, idx) => (
-                    <div
-                      key={cand.id}
-                      className="p-2.5 rounded border space-y-1.5 text-xs"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: idx === 0 ? 'var(--accent-ink)' : 'var(--border-hairline)',
-                      }}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-semibold text-[var(--text-ink)]">
-                            {idx + 1}. {cand.title}
-                          </div>
-                          <div className="text-[10.5px] text-[var(--text-subtle)]">
-                            {cand.subtitle}
-                          </div>
-                        </div>
-                        <span className="font-code text-[11px] font-semibold text-[var(--accent-ink)] shrink-0">
-                          {cand.probability}%
-                        </span>
-                      </div>
-
-                      <div
-                        className="w-full h-1.5 rounded-full overflow-hidden"
-                        style={{ backgroundColor: 'var(--bg-canvas)' }}
-                      >
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${Math.max(6, cand.probability)}%`,
-                            backgroundColor: 'var(--accent-ink)',
-                          }}
-                        />
-                      </div>
-
-                      <p className="text-[11px] text-[var(--text-muted)] leading-snug">{cand.why}</p>
-
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          onClick={() => onApplyTwentyQTarget(cand.id, 'style')}
-                          className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
-                          style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
-                        >
-                          {pick('Ativar guia ao vivo', 'Activate live guide')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onStyleChange(cand.id);
-                            setSelectedSchemeId(cand.id);
-                            onPlanningSubTabChange('esquemas');
-                          }}
-                          className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
-                          style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
-                        >
-                          {pick('Editar na Oficina', 'Edit in Workshop')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onApplyTwentyQTarget(cand.id, 'draft')}
-                          className="px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer hover:opacity-90"
-                          style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
-                        >
-                          {pick('Gerar estrutura', 'Generate structure')}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* SUB-TAB 1C: OFICINA DOS 14 ESQUEMAS */}
-            {planningSubTab === 'esquemas' && (
-              <div className={useWideGrid ? 'grid grid-cols-2 gap-5 items-start' : 'space-y-3.5'}>
-                <div className="space-y-3">
-                  <div>
-                    <label
-                      htmlFor="schemeSelector"
-                      className="block text-[11px] font-semibold text-[var(--text-subtle)] mb-1"
-                    >
-                      {pick('Escolha o esquema estrutural (14 modelos):', 'Choose structural outline (14 models):')}
-                    </label>
-                    <select
-                      id="schemeSelector"
-                      value={selectedSchemeId}
-                      onChange={(e) => {
-                        const nextId = e.target.value as SchemeId;
-                        setSelectedSchemeId(nextId);
-                        setSchemeValues({});
-                        onStyleChange(nextId);
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--border-strong)',
-                        color: 'var(--text-ink)',
-                      }}
-                    >
-                      {DISSERTATION_SCHEMES.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.number} — {s.title}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div
-                    className="p-3 rounded border space-y-2 text-xs"
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-hairline)',
-                    }}
-                  >
-                    <div className="text-[11px] font-medium text-[var(--accent-ink)]">
-                      {selectedScheme.chapter}
-                    </div>
-                    <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
-                      {selectedScheme.whenToUse}
-                    </p>
-                    <ul
-                      className="space-y-1 pt-1 border-t text-[11px] text-[var(--text-ink)]"
-                      style={{ borderColor: 'var(--border-hairline)' }}
-                    >
-                      {selectedScheme.structure.map((step, idx) => (
-                        <li key={idx} className="flex items-start gap-1.5">
-                          <Layers className="w-3 h-3 mt-0.5 text-[var(--text-subtle)] shrink-0" />
-                          <span>{step}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  {brainstormCards.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSchemeValues(
-                          mapBrainstormCardsToSchemeFields(
-                            brainstormTopic || currentTitle,
-                            idealCardOrder.orderedCards,
-                            selectedSchemeId
-                          )
-                        )
-                      }
-                      className="w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
-                      style={{
-                        borderColor: 'var(--border-strong)',
-                        color: 'var(--accent-ink)',
-                      }}
-                    >
-                      <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>
-                        {pick(
-                          `Importar ideias do mural (${brainstormCards.length}) para os campos`,
-                          `Import board ideas (${brainstormCards.length}) into fields`
-                        )}
-                      </span>
-                    </button>
-                  )}
-
-                  <form onSubmit={handleGenerateScheme} className="space-y-2.5">
-                    {selectedScheme.fields.map((field) => (
-                      <div key={field.key}>
-                        <label
-                          htmlFor={`scheme-${field.key}`}
-                          className="block text-[11px] font-medium text-[var(--text-ink)] mb-1"
-                        >
-                          {field.label}
-                        </label>
-                        <textarea
-                          id={`scheme-${field.key}`}
-                          rows={field.key === 'title' ? 1 : 2}
-                          value={schemeValues[field.key] || ''}
-                          onChange={(e) =>
-                            setSchemeValues((prev) => ({ ...prev, [field.key]: e.target.value }))
-                          }
-                          placeholder={field.placeholder}
-                          className="w-full px-2.5 py-1.5 rounded border text-xs resize-y"
-                          style={{
-                            backgroundColor: 'var(--bg-paper)',
-                            borderColor: 'var(--border-hairline)',
-                            color: 'var(--text-ink)',
-                          }}
-                        />
-                      </div>
-                    ))}
-
-                    <button
-                      type="submit"
-                      className="w-full py-2 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
-                      style={{
-                        backgroundColor: 'var(--accent-ink)',
-                        color: '#FFFFFF',
-                      }}
-                    >
-                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{pick('Gerar rascunho estruturado no editor', 'Generate structured draft in editor')}</span>
-                    </button>
-                  </form>
-                </div>
-              </div>
-            )}
             </div>
           </div>
         </div>
@@ -2221,292 +1634,20 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 onInsertPrismaDiagram={onInsertPrismaDiagram}
                 onChangeConfig={onChangeProjectConfig}
               />
-          <section
-            className="p-3 rounded-md border space-y-2"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-hairline)',
-            }}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-[11px] font-medium text-[var(--text-subtle)]">
-                  {pick('Esquema identificado · Confiança', 'Detected outline · Confidence')} {report.detectedScheme.confidence}
-                </div>
-                <h3 className="text-xs font-semibold text-[var(--text-ink)] mt-0.5">
-                  {report.detectedScheme.label}
-                </h3>
-              </div>
-              <Compass className="w-4 h-4 text-[var(--accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
-            </div>
-            <p className="text-[11.5px] leading-relaxed text-[var(--text-muted)]">
-              {report.detectedScheme.reason}
-            </p>
-            {report.detectedScheme.id !== styleIdToSchemeId(activeStyleId) && (
-              <button
-                type="button"
-                onClick={() => onStyleChange(report.detectedScheme.id)}
-                className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer inline-flex items-center gap-1"
-              >
-                <span>{pick('Ativar este estilo no Ao Vivo e Ideias', 'Activate this style in Live Coach & Ideas')}</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            )}
-            <div
-              className="pt-2 border-t grid grid-cols-2 gap-2 text-[11px]"
-              style={{ borderColor: 'var(--border-hairline)' }}
-            >
-              <div>
-                <span className="text-[var(--text-subtle)] block">{pick('Coesão ao Tema', 'Theme Cohesion')}</span>
-                <span className="font-code font-medium text-[var(--text-ink)]">
-                  {report.themeEval.keywordCoveragePct}%
-                </span>
-              </div>
-              <div>
-                <span className="text-[var(--text-subtle)] block">{pick('Pessoa gramatical', 'Grammatical person')}</span>
-                <span className="font-code font-medium text-[var(--text-ink)]">
-                  {report.personVoice.firstPluralCount} plural · {report.personVoice.firstSingularCount} sing.
-                </span>
-              </div>
-            </div>
-          </section>
-
-          <section className="space-y-1.5">
-            <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-              {pick('Título vs. Tema (Cap. VII)', 'Title vs. Theme (Ch. VII)')}
-            </h4>
-            <div
-              className="p-2.5 rounded border text-[11.5px] space-y-1"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-hairline)',
-              }}
-            >
-              <div className="flex items-center gap-1.5 font-medium text-[var(--text-ink)]">
-                {report.titleEval.hasVerbWarning || !report.titleEval.hasTitle ? (
-                  <AlertTriangle className="w-3.5 h-3.5 text-[var(--warn-ink)] shrink-0" />
-                ) : (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0" />
-                )}
-                <span>{report.titleEval.message}</span>
-              </div>
-              <p className="text-[var(--text-muted)]">{report.themeEval.message}</p>
-              <p className="font-code text-[10.5px] text-[var(--text-subtle)]">
-                {report.structureEval.summary}
-              </p>
-            </div>
-          </section>
-
-          <section className="space-y-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-              <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] whitespace-nowrap">
-                {pick('Revisão Cap. XIV & Gramática', 'Review Ch. XIV & Grammar')}
-              </h4>
-              <span className="font-code text-[10.5px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
-                {errorCount} {pick('crítico(s)', 'critical')} · {warnCount} {pick('alerta(s)', 'warning(s)')}
-              </span>
-            </div>
-
-            {report.issues.length === 0 ? (
-              <div
-                className="p-3 rounded border text-xs flex items-start gap-2"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-hairline)',
-                }}
-              >
-                <CheckCircle2 className="w-4 h-4 text-[var(--ok-ink)] shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-[var(--text-ink)]">
-                    {pick('Texto alinhado às Técnicas de Redação', 'Text aligned with Composition Standards')}
-                  </p>
-                  <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
-                    {pick(
-                      'Sem desvios de registo, 1ª pessoa do singular ou erros gramaticais críticos detetados.',
-                      'No register shifts, 1st-person singular, or critical grammar issues detected.'
-                    )}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {report.issues.map((issue) => {
-                  const isUnilateral = /absolutos|contraponto|counterpoint/i.test(issue.title);
-                  const isGrammar = issue.category === 'gramatica';
-                  const whyKey = `rev-${issue.id}`;
-                  const showWhy = Boolean(expandedWhyIds[whyKey]);
-                  return (
-                    <article
-                      key={issue.id}
-                      className="p-2.5 rounded border text-xs space-y-1.5"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--border-hairline)',
-                      }}
-                    >
-                      <div className="flex items-start gap-1.5">
-                        {issue.severity === 'error' ? (
-                          <AlertCircle
-                            className="w-3.5 h-3.5 text-[var(--danger-ink)] shrink-0 mt-0.5"
-                            aria-label={pick('Crítico', 'Critical')}
-                          />
-                        ) : issue.severity === 'warning' ? (
-                          <AlertTriangle
-                            className="w-3.5 h-3.5 text-[var(--warn-ink)] shrink-0 mt-0.5"
-                            aria-label={pick('Alerta', 'Warning')}
-                          />
-                        ) : (
-                          <Info
-                            className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0 mt-0.5"
-                            aria-label={pick('Sugestão', 'Suggestion')}
-                          />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[10.5px] text-[var(--text-subtle)]">
-                            {issue.ruleRef}
-                          </div>
-                          <h5 className="font-semibold text-[var(--text-ink)] leading-snug">
-                            {issue.title}
-                          </h5>
-                        </div>
-                      </div>
-
-                      <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
-                        {issue.detail}
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        {typeof issue.paragraphIndex === 'number' && (
-                          <button
-                            type="button"
-                            onClick={() => onJumpToParagraph(issue.paragraphIndex!)}
-                            className="px-2 py-0.5 rounded border text-[11px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
-                            style={{ borderColor: 'var(--border-hairline)' }}
-                          >
-                            {pick(`Ir ao parágrafo ${issue.paragraphIndex + 1}`, `Go to paragraph ${issue.paragraphIndex + 1}`)}
-                          </button>
-                        )}
-
-                        {issue.fixAction && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onApplyQuickFix(issue.fixAction!.find, issue.fixAction!.replace)
-                            }
-                            className="px-2 py-0.5 rounded text-[11px] font-medium flex items-center gap-1 cursor-pointer"
-                            style={{
-                              backgroundColor: 'var(--accent-soft)',
-                              color: 'var(--accent-ink)',
-                            }}
-                          >
-                            <Wand2 className="w-3 h-3" aria-hidden="true" />
-                            <span>{issue.fixAction.label}</span>
-                          </button>
-                        )}
-
-                        {isUnilateral && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleJumpToBrainstormCategory(
-                                'contraponto',
-                                pick(
-                                  'Por outro lado, importa ponderar limitações e outros ângulos antes de concluir.',
-                                  'On the other hand, it is worth weighing limitations and alternative angles before concluding.'
-                                )
-                              )
-                            }
-                            className="px-2 py-0.5 rounded border text-[11px] font-medium text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer"
-                            style={{ borderColor: 'var(--accent-ink)' }}
-                          >
-                            {pick('Gerar contraponto em Ideias →', 'Generate counterpoint in Ideas →')}
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => toggleWhy(whyKey)}
-                          aria-expanded={showWhy}
-                          className="px-1.5 py-0.5 rounded border text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
-                          style={{ borderColor: 'var(--border-hairline)' }}
-                        >
-                          {pick('Porquê?', 'Why?')}
-                        </button>
-
-                        {isGrammar && (
-                          <button
-                            type="button"
-                            onClick={() => handleJumpToRuleInGuia(issue.ruleRef)}
-                            className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
-                          >
-                            {pick('Ver regra no Guia →', 'View rule in Guide →')}
-                          </button>
-                        )}
-                      </div>
-
-                      {showWhy && (
-                        <div
-                          className="p-2 rounded border text-[10.5px] space-y-1"
-                          style={{
-                            backgroundColor: 'var(--bg-canvas)',
-                            borderColor: 'var(--border-hairline)',
-                          }}
-                        >
-                          <div className="font-semibold text-[var(--text-ink)]">
-                            {pick('Critério:', 'Criterion:')} {issue.ruleRef}
-                          </div>
-                          {issue.excerpt && (
-                            <p className="text-[var(--text-muted)] italic">
-                              {pick('Trecho sinalizado:', 'Flagged excerpt:')} “{issue.excerpt}”
-                            </p>
-                          )}
-                          <div className="text-[10px] text-[var(--text-subtle)]">
-                            <SourceTag
-                              src={resolveIssueSourceRef(issue.ruleRef)}
-                              prefix={pick('Fonte: ', 'Source: ')}
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {report.repetitions.length > 0 && (
-            <section className="space-y-1.5">
-              <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-                {pick('Radar de Repetições & Sinónimos (Cap. XIV)', 'Repetition & Synonym Radar (Ch. XIV)')}
-              </h4>
-              <div
-                className="p-2.5 rounded border divide-y text-xs"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-hairline)',
-                }}
-              >
-                {report.repetitions.map((rep) => (
-                  <div
-                    key={rep.word}
-                    className="py-1.5 first:pt-0 last:pb-0"
-                    style={{ borderColor: 'var(--border-hairline)' }}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-[var(--text-ink)]">{rep.word}</span>
-                      <span className="font-code text-[11px] text-[var(--warn-ink)]">
-                        {rep.count}x
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      {pick('Sinónimos:', 'Synonyms:')} {rep.synonyms.join(', ')}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+              <ReviewDiagnosticsBlock
+                report={report}
+                activeStyleId={activeStyleId}
+                errorCount={errorCount}
+                warnCount={warnCount}
+                expandedWhyIds={expandedWhyIds}
+                toggleWhy={toggleWhy}
+                resolveIssueSourceRef={resolveIssueSourceRef}
+                onStyleChange={onStyleChange}
+                onJumpToParagraph={onJumpToParagraph}
+                onApplyQuickFix={onApplyQuickFix}
+                onJumpToBrainstormCategory={handleJumpToBrainstormCategory}
+                onJumpToRuleInGuia={handleJumpToRuleInGuia}
+              />
             </div>
           )}
         </div>

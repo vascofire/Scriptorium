@@ -7,10 +7,10 @@ Rastreabilidade: 59 entradas em `SOURCE_REFS` (59 `verificado`, 0 `a_confirmar`;
 
 ## Fase 0 · Fundamentos
 - ✔ Pacote `scriptorium`, dependências limpas, runner de testes (`npm test`), CI em `.github/workflows/ci.yml`, `sourceRef` com estados `verificado`/`a_confirmar`.
-- ✔ Livro integral removido de `public/assets/aistudio/` (cópia de referência apenas em `docs/fontes/`).
+- ✔ Ficheiros de referência descartados de `docs/fontes/` e `public/assets/aistudio/` (5 ficheiros sem referências no código removidos).
 - ✔ Interface bilingue PT/EN ativa via `UiLocaleContext` (pt-PT por defeito, AO90 / pré-AO90).
 - ✔ Zero ocorrências de `document.execCommand` em `src/` (substituídas por Clipboard API e métodos ProseMirror).
-- ◐ `App.tsx` (4 010 linhas) e `RightAssistant.tsx` (2 532 linhas) ainda podem ser mais subdivididos em hooks/subcomponentes; `public/assets/aistudio/` ainda contém 2 PDFs de referência, cópia do plano e 1 imagem (livro integral já movido para `docs/fontes/`).
+- ✔ Refatoração modular aplicada: `RightAssistant.tsx` reduzido de **2 533 → 1 673 linhas** (extraídos `BrainstormPanel`, `TwentyQPanel`, `SchemesWorkshopPanel` e `ReviewDiagnosticsBlock`) e `App.tsx` reduzido de **4 087 → 3 492 linhas** (extraídos os hooks `useProjectWorkspaces` e `useCitationsAndNotes`).
 
 ## Fase 1 · Editor, Modos, Perfis e Pré-textuais
 - ✔ Editor ProseMirror (também no modo Web), citações, notas de rodapé, equações, gráficos científicos, quebras de página e **criação de documentos uniformizada (Opção A)**: o título fica exclusivamente em `meta.title`, `buildAcademicSkeletonHtml` e `App.tsx` `onCreate` já não injetam `<h1>` de título no corpo (secções primárias arrancam diretamente em `<h1>`), e os modos Web/Livre apresentam um campo de título editável acima da folha fora da numeração `H1..H6`.
