@@ -71,6 +71,7 @@ import type {
   TwentyQTargetId,
   VersionSnapshot,
   ViewMode,
+  WorkspaceAssetFolder,
   WorkspaceSectionRole,
   WritingAnalysisReport,
   WritingStyleId,
@@ -116,6 +117,7 @@ import {
 import { extractTopLevelHtmlBlocks } from './utils/pagedPreview';
 import {
   addArticleChapterToWorkspace,
+  addAssetToWorkspace,
   addSectionToWorkspace,
   applyAcademicStyleToProfile,
   applyApaPaperSizeOverride,
@@ -134,6 +136,8 @@ import {
   loadProjectWorkspaces,
   loadReadingNotes,
   moveSectionInWorkspace,
+  parseProjectBundleZipBytes,
+  removeAssetFromWorkspace,
   renameSectionInWorkspace,
   resolveActiveAcademicStyle,
   resolveActiveProfile,
@@ -1290,6 +1294,64 @@ export default function App() {
     [activeSection?.id, activeWorkspace, loadIntoEditor, meta, pickUi, showToast]
   );
 
+  const handleAddWorkspaceAsset = useCallback(
+    (folder: WorkspaceAssetFolder, file: File) => {
+      if (!activeWorkspace) return;
+      const MAX_BYTES = 2 * 1024 * 1024;
+      if (file.size > MAX_BYTES) {
+        showToast(
+          pickUi(
+            'Ficheiro demasiado grande para o projeto local (máx. 2 MB).',
+            'File too large for local project storage (max 2 MB).'
+          )
+        );
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!dataUrl) return;
+        setWorkspaces((prev) =>
+          prev.map((w) =>
+            w.id === activeWorkspace.id
+              ? addAssetToWorkspace(w, {
+                  folder,
+                  filename: file.name,
+                  mimeType: file.type,
+                  dataUrl,
+                  sizeBytes: file.size,
+                })
+              : w
+          )
+        );
+        showToast(
+          pickUi(
+            `Adicionado a ${folder}/: ${file.name}`,
+            `Added to ${folder}/: ${file.name}`
+          )
+        );
+      };
+      reader.onerror = () => {
+        showToast(
+          pickUi('Não foi possível ler o ficheiro selecionado.', 'Could not read the selected file.')
+        );
+      };
+      reader.readAsDataURL(file);
+    },
+    [activeWorkspace, pickUi, showToast]
+  );
+
+  const handleRemoveWorkspaceAsset = useCallback(
+    (assetId: string) => {
+      if (!activeWorkspace) return;
+      setWorkspaces((prev) =>
+        prev.map((w) => (w.id === activeWorkspace.id ? removeAssetFromWorkspace(w, assetId) : w))
+      );
+      showToast(pickUi('Ficheiro removido da pasta do projeto.', 'File removed from project folder.'));
+    },
+    [activeWorkspace, pickUi, showToast]
+  );
+
   const handleExportProjectZip = useCallback(async () => {
     if (!activeWorkspace) return;
     const flushed = flushActiveWorkspaceSection();
@@ -1307,6 +1369,58 @@ export default function App() {
     URL.revokeObjectURL(url);
     showToast(pickUi(`Pacote do projeto exportado: ${filename}`, `Project bundle exported: ${filename}`));
   }, [activeWorkspace, flushActiveWorkspaceSection, pickUi, showToast]);
+
+  const handleImportProjectZip = useCallback(
+    async (file: File) => {
+      try {
+        const buffer = await file.arrayBuffer();
+        const { workspace: imported, warnings } = await parseProjectBundleZipBytes(
+          buffer,
+          file.name
+        );
+        const flushed = flushActiveWorkspaceSection();
+        setWorkspaces([imported, ...flushed]);
+        workspaceHydratingRef.current = true;
+        setActiveWorkspaceId(imported.id);
+        setProjectConfig(imported.projectConfig);
+        setCitations(imported.citations);
+        setReadingNotes(imported.readingNotes);
+        setCheckedChecklistIds(imported.checkedChecklistIds);
+        setChecklistSectionLinks(imported.checklistSectionLinks);
+        const firstSec = imported.sections[0];
+        const wsMeta: DocumentMeta = {
+          ...DEFAULT_META(),
+          title: firstSec.title,
+          mode: imported.projectConfig.mode,
+        };
+        setMeta(wsMeta);
+        setCurrentFile(null);
+        loadIntoEditor(markdownToHtml(firstSec.content || `# ${firstSec.title}`), wsMeta, false);
+        setDirty(false);
+        setSaveStatus('saved');
+        queueMicrotask(() => {
+          workspaceHydratingRef.current = false;
+        });
+        const warnSuffix =
+          warnings.length > 0
+            ? pickUi(` (${warnings.length} aviso(s))`, ` (${warnings.length} warning(s))`)
+            : '';
+        showToast(
+          pickUi(
+            `Projeto importado: "${imported.name}" (${imported.sections.length} secções, ${imported.citations.length} ref.)${warnSuffix}`,
+            `Project imported: "${imported.name}" (${imported.sections.length} sections, ${imported.citations.length} refs)${warnSuffix}`
+          )
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : pickUi('Não foi possível importar o ficheiro .ZIP.', 'Could not import .ZIP file.');
+        showToast(msg);
+      }
+    },
+    [flushActiveWorkspaceSection, loadIntoEditor, pickUi, showToast]
+  );
 
   const execEditorCmd = useCallback((cmd: string, value?: string) => {
     pmRef.current?.execCommand(cmd, value);
@@ -3030,6 +3144,9 @@ export default function App() {
                 onMoveWorkspaceSection={handleMoveWorkspaceSection}
                 onDeleteWorkspaceSection={handleDeleteWorkspaceSection}
                 onExportProjectZip={handleExportProjectZip}
+                onImportProjectZip={handleImportProjectZip}
+                onAddWorkspaceAsset={handleAddWorkspaceAsset}
+                onRemoveWorkspaceAsset={handleRemoveWorkspaceAsset}
                 onOpenExportModal={() => setExportModalOpen(true)}
               />
             </div>
@@ -3611,6 +3728,47 @@ export default function App() {
             pickUi(
               'Dados institucionais e capa atualizados',
               'Institutional details & cover updated'
+            )
+          );
+        }}
+        customAcademicStyles={customAcademicStyles}
+        juryRubrics={projectConfig.compass.juryRubrics}
+        onImportCatalogPack={(pack) => {
+          if (pack.profiles.length > 0) {
+            setCustomProfiles((prev) => {
+              const merged = [...prev];
+              for (const p of pack.profiles) {
+                const idx = merged.findIndex((item) => item.id === p.id);
+                if (idx >= 0) merged[idx] = p;
+                else merged.push(p);
+              }
+              return merged;
+            });
+          }
+          if (pack.academicStyles && pack.academicStyles.length > 0) {
+            setCustomAcademicStyles((prev) => {
+              const merged = [...prev];
+              for (const s of pack.academicStyles!) {
+                const idx = merged.findIndex((item) => item.id === s.id);
+                if (idx >= 0) merged[idx] = s;
+                else merged.push(s);
+              }
+              return merged;
+            });
+          }
+          if (pack.juryRubrics && pack.juryRubrics.length > 0) {
+            setProjectConfig((prev) => ({
+              ...prev,
+              compass: {
+                ...prev.compass,
+                juryRubrics: pack.juryRubrics,
+              },
+            }));
+          }
+          showToast(
+            pickUi(
+              `Pacote importado (${pack.profiles.length} perfil(is))`,
+              `Catalog pack imported (${pack.profiles.length} profile(s))`
             )
           );
         }}

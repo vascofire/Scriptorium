@@ -4,14 +4,29 @@ import { BUILT_IN_PROFILES, PRESET_INSIGNIA_SVGS } from '../data/academicCatalog
 import type {
   AcademicMeta,
   AcronymEntry,
+  GlossaryEntry,
   InsigniaLayout,
   InstitutionProfile,
   PageNumberPosition,
+  PostTextualBlock,
   PreTextualNumbering,
   RunningHeadMode,
+  SymbolEntry,
 } from '../types/editor';
-import { extractAcronymsFromHtml, normalizeAcronymList } from '../utils/academicEngine';
-import { parseImportedProfileJson } from '../utils/projectStorage';
+import {
+  extractAcronymsFromHtml,
+  extractSymbolsFromHtml,
+  formatPostTextualLetterLabel,
+  normalizeAcronymList,
+  normalizeGlossaryList,
+  normalizeIndexTerms,
+  normalizePostTextualBlocks,
+  normalizeSymbolList,
+} from '../utils/academicEngine';
+import {
+  buildCatalogPackJson,
+  parseImportedCatalogPackJson,
+} from '../utils/projectStorage';
 import { SourceTag } from './SourceTag';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 
@@ -30,6 +45,9 @@ interface ProfileCoverModalProps {
   onSaveCustomProfile: (profile: InstitutionProfile) => void;
   onDeleteCustomProfile: (profileId: string) => void;
   onSaveAcademicMeta: (meta: AcademicMeta) => void;
+  customAcademicStyles?: import('../types/editor').AcademicStylePreset[];
+  juryRubrics?: import('../types/editor').JuryRubricCriterion[];
+  onImportCatalogPack?: (pack: import('../utils/projectStorage').ScriptoriumCatalogPack) => void;
 }
 
 export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
@@ -47,12 +65,16 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
   onSaveCustomProfile,
   onDeleteCustomProfile,
   onSaveAcademicMeta,
+  customAcademicStyles,
+  juryRubrics,
+  onImportCatalogPack,
 }) => {
   const { pick } = useUiLocale();
   const [tab, setTab] = useState<'perfil' | 'insignias' | 'paginacao' | 'metadados'>('perfil');
   const [draftProfile, setDraftProfile] = useState<InstitutionProfile>(activeProfile);
   const [draftMeta, setDraftMeta] = useState<AcademicMeta>(academicMeta);
   const [kwInput, setKwInput] = useState(academicMeta.keywords.join(', '));
+  const [indexTermsInput, setIndexTermsInput] = useState((academicMeta.indexTerms || []).join(', '));
   const [feedback, setFeedback] = useState<string | null>(null);
   const importJsonRef = useRef<HTMLInputElement | null>(null);
   const templateDocxRef = useRef<HTMLInputElement | null>(null);
@@ -62,6 +84,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
       setDraftProfile(activeProfile);
       setDraftMeta(academicMeta);
       setKwInput(academicMeta.keywords.join(', '));
+      setIndexTermsInput((academicMeta.indexTerms || []).join(', '));
       setFeedback(null);
     }
   }, [open, activeProfile, academicMeta]);
@@ -127,7 +150,13 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
   const handleApplyAndSave = () => {
     const cleanMeta: AcademicMeta = {
       ...draftMeta,
+      errata: (draftMeta.errata || '').trim(),
       acronyms: normalizeAcronymList(draftMeta.acronyms),
+      symbols: normalizeSymbolList(draftMeta.symbols),
+      glossary: normalizeGlossaryList(draftMeta.glossary),
+      appendices: normalizePostTextualBlocks(draftMeta.appendices),
+      annexes: normalizePostTextualBlocks(draftMeta.annexes),
+      indexTerms: normalizeIndexTerms(indexTermsInput.split(/[,;\n]/)),
       keywords: kwInput
         .split(/[,;]/)
         .map((s) => s.trim())
@@ -178,6 +207,29 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
     a.download = `${draftProfile.shortName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.profile.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportCatalogPack = () => {
+    const customOnly = allProfiles.filter((p) => !p.isBuiltIn);
+    const profilesToExport = customOnly.length > 0 ? customOnly : [draftProfile];
+    const json = buildCatalogPackJson({
+      profiles: profilesToExport,
+      academicStyles: customAcademicStyles,
+      juryRubrics,
+    });
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'scriptorium-catalog.catalog.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setFeedback(
+      pick(
+        `Pacote exportado com ${profilesToExport.length} perfil(is)!`,
+        `Catalog pack exported with ${profilesToExport.length} profile(s)!`
+      )
+    );
   };
 
   return (
@@ -274,8 +326,8 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                   </h3>
                   <p className="text-[11px] text-[var(--text-muted)]">
                     {pick(
-                      'APA 7.ª (atual) e APA 6.ª (legado) estão incluídas em prioridade, além de ABNT 2024/2011 e Norma Portuguesa (NP ISO 690:2024).',
-                      'APA 7th (current) and APA 6th (legacy) are prioritized alongside ABNT 2024/2011 and Portuguese Standard (NP ISO 690:2024).'
+                      'APA 7.ª/6.ª, ABNT 2024/2011, NP ISO 690:2024, Revistas e perfis de Angola (UAN FCS/DGAP e UCAN ISUP JP II).',
+                      'APA 7th/6th, ABNT 2024/2011, NP ISO 690:2024, Journals, and Angola profiles (UAN FCS/DGAP & UCAN ISUP JP II).'
                     )}
                   </p>
                 </div>
@@ -306,6 +358,18 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={handleExportCatalogPack}
+                    title={pick(
+                      'Exportar pacote completo (perfis personalizados, estilos e rubricas)',
+                      'Export full catalog pack (custom profiles, styles, and rubrics)'
+                    )}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded border cursor-pointer hover:bg-[var(--bg-elevated)]"
+                    style={{ borderColor: 'var(--border-hairline)' }}
+                  >
+                    <Download className="w-3.5 h-3.5" /> {pick('Exportar Pacote', 'Export Pack')}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => importJsonRef.current?.click()}
                     className="flex items-center gap-1 px-2.5 py-1.5 rounded border cursor-pointer hover:bg-[var(--bg-elevated)]"
                     style={{ borderColor: 'var(--border-hairline)' }}
@@ -321,16 +385,34 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       const f = e.target.files?.[0];
                       if (!f) return;
                       f.text().then((txt) => {
-                        const parsed = parseImportedProfileJson(txt);
-                        if (parsed) {
-                          onSaveCustomProfile(parsed);
-                          onSelectProfile(parsed.id, parsed);
-                          setDraftProfile(parsed);
+                        const pack = parseImportedCatalogPackJson(txt);
+                        if (!pack) {
                           setFeedback(
-                            pick(`Perfil "${parsed.name}" importado!`, `Profile "${parsed.name}" imported!`)
+                            pick(
+                              'Ficheiro JSON inválido. Use um .profile.json ou .catalog.json.',
+                              'Invalid JSON file. Use a .profile.json or .catalog.json.'
+                            )
                           );
+                          return;
                         }
+                        if (onImportCatalogPack) {
+                          onImportCatalogPack(pack);
+                        } else {
+                          pack.profiles.forEach((p) => onSaveCustomProfile(p));
+                        }
+                        if (pack.profiles.length > 0) {
+                          const first = pack.profiles[0];
+                          onSelectProfile(first.id, first);
+                          setDraftProfile(first);
+                        }
+                        setFeedback(
+                          pick(
+                            `Importado: ${pack.profiles.length} perfil(is)${pack.academicStyles?.length ? `, ${pack.academicStyles.length} estilo(s)` : ''}${pack.juryRubrics?.length ? `, ${pack.juryRubrics.length} critério(s) de rubrica` : ''}.`,
+                            `Imported: ${pack.profiles.length} profile(s)${pack.academicStyles?.length ? `, ${pack.academicStyles.length} style(s)` : ''}${pack.juryRubrics?.length ? `, ${pack.juryRubrics.length} rubric criterion(a)` : ''}.`
+                          )
+                        );
                       });
+                      e.target.value = '';
                     }}
                   />
                 </div>
@@ -615,7 +697,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                     {pick('Lista de Figuras / Tabelas', 'List of Figures / Tables')}
                   </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer sm:col-span-2">
+                  <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(draftProfile.cover.includeListOfAcronyms)}
@@ -627,6 +709,32 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       }
                     />
                     {pick('Lista de Abreviaturas e Siglas', 'List of Abbreviations and Acronyms')}
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draftProfile.cover.includeListOfSymbols)}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          cover: { ...draftProfile.cover, includeListOfSymbols: e.target.checked },
+                        })
+                      }
+                    />
+                    {pick('Lista de Símbolos', 'List of Symbols')}
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draftProfile.cover.includeSpine)}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          cover: { ...draftProfile.cover, includeSpine: e.target.checked },
+                        })
+                      }
+                    />
+                    {pick('Lombada (ABNT NBR 12225)', 'Spine (ABNT NBR 12225)')}
                   </label>
                 </div>
 
@@ -1493,6 +1601,351 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     ))}
                   </div>
                 )}
+              </div>
+
+              {/* Errata (optional ABNT pre-textual element) */}
+              <div
+                className="md:col-span-2 p-3.5 rounded-lg border space-y-2"
+                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+              >
+                <div className="font-semibold text-xs">
+                  {pick('Errata (Opcional — Pré-textual)', 'Errata (Optional — Pre-textual)')}
+                </div>
+                <textarea
+                  rows={2}
+                  value={draftMeta.errata || ''}
+                  onChange={(e) => setDraftMeta((prev) => ({ ...prev, errata: e.target.value }))}
+                  placeholder={pick(
+                    'Ex.: Folha 12, linha 8 — onde se lê "média arimética", leia-se "média aritmética".',
+                    'E.g.: Page 12, line 8 — replace "arithmatic" with "arithmetic".'
+                  )}
+                  className="w-full p-2 rounded border"
+                  style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                />
+              </div>
+
+              {/* Automatic List of Symbols */}
+              <div
+                className="md:col-span-2 p-3.5 rounded-lg border space-y-2.5"
+                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-xs">
+                      {pick('Lista de Símbolos', 'List of Symbols')} (
+                      {(draftMeta.symbols || []).filter((s) => s.symbol.trim()).length})
+                    </h3>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {pick(
+                        'Ative a opção "Lista de Símbolos" na aba Capa e Insígnias para incluir na prévia e exportação.',
+                        'Enable "List of Symbols" in the Cover & Insignia tab to include in preview and export.'
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = extractSymbolsFromHtml(docHtml, draftMeta.symbols || []);
+                        setDraftMeta((prev) => ({ ...prev, symbols: res.merged }));
+                        setFeedback(
+                          res.detected.length > 0
+                            ? pick(
+                                `${res.detected.length} símbolo(s) detetado(s) nas equações/texto.`,
+                                `${res.detected.length} symbol(s) detected in equations/text.`
+                              )
+                            : pick(
+                                'Nenhum símbolo matemático encontrado no texto atual.',
+                                'No math symbols found in current manuscript text.'
+                              )
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                      style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      {pick('Detetar símbolos nas equações', 'Detect symbols in equations')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextList: SymbolEntry[] = [
+                          ...(draftMeta.symbols || []),
+                          { symbol: '', description: '' },
+                        ];
+                        setDraftMeta((prev) => ({ ...prev, symbols: nextList }));
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                      style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {pick('Adicionar símbolo', 'Add symbol')}
+                    </button>
+                  </div>
+                </div>
+                {(draftMeta.symbols || []).length > 0 && (
+                  <div className="space-y-1.5">
+                    {(draftMeta.symbols || []).map((entry, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={entry.symbol}
+                          aria-label={pick(`Símbolo ${idx + 1}`, `Symbol ${idx + 1}`)}
+                          placeholder="α"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraftMeta((prev) => ({
+                              ...prev,
+                              symbols: (prev.symbols || []).map((item, i) =>
+                                i === idx ? { ...item, symbol: val } : item
+                              ),
+                            }));
+                          }}
+                          className="w-20 shrink-0 px-2 py-1.5 rounded border font-semibold text-center"
+                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                        />
+                        <input
+                          type="text"
+                          value={entry.description}
+                          aria-label={pick(`Descrição do símbolo ${idx + 1}`, `Symbol description ${idx + 1}`)}
+                          placeholder={pick('Significado / unidade', 'Meaning / unit')}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraftMeta((prev) => ({
+                              ...prev,
+                              symbols: (prev.symbols || []).map((item, i) =>
+                                i === idx ? { ...item, description: val } : item
+                              ),
+                            }));
+                          }}
+                          className="flex-1 min-w-0 px-2 py-1.5 rounded border"
+                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftMeta((prev) => ({
+                              ...prev,
+                              symbols: (prev.symbols || []).filter((_, i) => i !== idx),
+                            }))
+                          }
+                          aria-label={pick(`Remover símbolo ${entry.symbol || idx + 1}`, `Remove symbol ${entry.symbol || idx + 1}`)}
+                          className="p-1.5 rounded border text-red-700 hover:bg-red-50 cursor-pointer shrink-0"
+                          style={{ borderColor: 'var(--border-hairline)' }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Post-textual: Glossary */}
+              <div
+                className="md:col-span-2 p-3.5 rounded-lg border space-y-2.5"
+                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-xs">
+                    {pick('Glossário (Pós-textual)', 'Glossary (Post-textual)')} (
+                    {(draftMeta.glossary || []).filter((g) => g.term.trim()).length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextList: GlossaryEntry[] = [
+                        ...(draftMeta.glossary || []),
+                        { term: '', definition: '' },
+                      ];
+                      setDraftMeta((prev) => ({ ...prev, glossary: nextList }));
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                    style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {pick('Adicionar termo', 'Add term')}
+                  </button>
+                </div>
+                {(draftMeta.glossary || []).map((entry, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={entry.term}
+                      placeholder={pick('Termo', 'Term')}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setDraftMeta((prev) => ({
+                          ...prev,
+                          glossary: (prev.glossary || []).map((item, i) =>
+                            i === idx ? { ...item, term: val } : item
+                          ),
+                        }));
+                      }}
+                      className="w-36 shrink-0 px-2 py-1.5 rounded border font-semibold"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    />
+                    <input
+                      type="text"
+                      value={entry.definition}
+                      placeholder={pick('Definição breve', 'Brief definition')}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setDraftMeta((prev) => ({
+                          ...prev,
+                          glossary: (prev.glossary || []).map((item, i) =>
+                            i === idx ? { ...item, definition: val } : item
+                          ),
+                        }));
+                      }}
+                      className="flex-1 min-w-0 px-2 py-1.5 rounded border"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraftMeta((prev) => ({
+                          ...prev,
+                          glossary: (prev.glossary || []).filter((_, i) => i !== idx),
+                        }))
+                      }
+                      aria-label={pick(`Remover termo ${entry.term || idx + 1}`, `Remove term ${entry.term || idx + 1}`)}
+                      className="p-1.5 rounded border text-red-700 hover:bg-red-50 cursor-pointer shrink-0"
+                      style={{ borderColor: 'var(--border-hairline)' }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Post-textual: Appendices & Annexes */}
+              {(['appendices', 'annexes'] as const).map((field) => {
+                const isAppendix = field === 'appendices';
+                const list = draftMeta[field] || [];
+                const headingLabel = isAppendix
+                  ? pick('Apêndices (Autoria própria — Pós-textual)', 'Appendices (Author-created — Post-textual)')
+                  : pick('Anexos (Documentos externos — Pós-textual)', 'Annexes (External documents — Post-textual)');
+                const prefix = isAppendix ? pick('APÊNDICE', 'APPENDIX') : pick('ANEXO', 'ANNEX');
+                return (
+                  <div
+                    key={field}
+                    className="md:col-span-2 p-3.5 rounded-lg border space-y-2.5"
+                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-semibold text-xs">
+                        {headingLabel} ({list.length})
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next: PostTextualBlock[] = [
+                            ...list,
+                            {
+                              id: `${field}-${Date.now()}`,
+                              label: formatPostTextualLetterLabel(list.length),
+                              title: '',
+                              content: '',
+                            },
+                          ];
+                          setDraftMeta((prev) => ({ ...prev, [field]: next }));
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                        style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        {isAppendix ? pick('Adicionar apêndice', 'Add appendix') : pick('Adicionar anexo', 'Add annex')}
+                      </button>
+                    </div>
+                    {list.map((blk, idx) => {
+                      const letter = blk.label || formatPostTextualLetterLabel(idx);
+                      return (
+                        <div
+                          key={blk.id || idx}
+                          className="p-2.5 rounded border space-y-1.5"
+                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold shrink-0">
+                              {prefix} {letter}
+                            </span>
+                            <input
+                              type="text"
+                              value={blk.title}
+                              placeholder={pick('Título do bloco', 'Block title')}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDraftMeta((prev) => ({
+                                  ...prev,
+                                  [field]: (prev[field] || []).map((item, i) =>
+                                    i === idx ? { ...item, title: val } : item
+                                  ),
+                                }));
+                              }}
+                              className="flex-1 min-w-0 px-2 py-1 rounded border"
+                              style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDraftMeta((prev) => ({
+                                  ...prev,
+                                  [field]: (prev[field] || []).filter((_, i) => i !== idx),
+                                }))
+                              }
+                              aria-label={pick(`Remover ${prefix} ${letter}`, `Remove ${prefix} ${letter}`)}
+                              className="p-1.5 rounded border text-red-700 hover:bg-red-50 cursor-pointer shrink-0"
+                              style={{ borderColor: 'var(--border-hairline)' }}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={blk.content}
+                            placeholder={pick('Conteúdo textual ou descrição...', 'Text content or description...')}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftMeta((prev) => ({
+                                ...prev,
+                                [field]: (prev[field] || []).map((item, i) =>
+                                  i === idx ? { ...item, content: val } : item
+                                ),
+                              }));
+                            }}
+                            className="w-full p-2 rounded border"
+                            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+
+              {/* Post-textual: Subject Index */}
+              <div
+                className="md:col-span-2 p-3.5 rounded-lg border space-y-2"
+                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+              >
+                <div className="font-semibold text-xs">
+                  {pick('Índice Remissivo (Pós-textual)', 'Subject Index (Post-textual)')}
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {pick(
+                    'Indique termos separados por vírgula ou quebra de linha; a prévia paginada calcula as páginas automaticamente.',
+                    'Enter terms separated by commas or newlines; paged preview resolves page numbers automatically.'
+                  )}
+                </p>
+                <textarea
+                  rows={2}
+                  value={indexTermsInput}
+                  onChange={(e) => setIndexTermsInput(e.target.value)}
+                  placeholder={pick('Ex.: mobilidade urbana, coesão territorial, transporte público', 'E.g.: urban mobility, territorial cohesion, public transit')}
+                  className="w-full p-2 rounded border"
+                  style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                />
               </div>
             </div>
           )}

@@ -420,6 +420,8 @@ export interface InstitutionProfile {
     includeListOfFigures: boolean;
     includeListOfTables: boolean;
     includeListOfAcronyms?: boolean;
+    includeSpine?: boolean;
+    includeListOfSymbols?: boolean;
     insigniaLayout: InsigniaLayout;
     insigniaHeightCm: number;
     countryInsigniaDataUrl?: string;
@@ -484,6 +486,23 @@ export interface AcronymEntry {
   expansion: string;
 }
 
+export interface SymbolEntry {
+  symbol: string;
+  description: string;
+}
+
+export interface GlossaryEntry {
+  term: string;
+  definition: string;
+}
+
+export interface PostTextualBlock {
+  id: string;
+  label?: string;
+  title: string;
+  content: string;
+}
+
 export interface AcademicMeta {
   institution: string;
   faculty: string;
@@ -500,10 +519,16 @@ export interface AcademicMeta {
   keywords: string[];
   abstractPt: string;
   abstractEn: string;
+  errata?: string;
   dedication: string;
   acknowledgments: string;
   epigraph: string;
   acronyms?: AcronymEntry[];
+  symbols?: SymbolEntry[];
+  glossary?: GlossaryEntry[];
+  appendices?: PostTextualBlock[];
+  annexes?: PostTextualBlock[];
+  indexTerms?: string[];
   runningHeadShort: string;
   orcid: string;
   authorNote: string;
@@ -1172,6 +1197,18 @@ export interface ProjectSectionFile {
   articleMeta?: ArticleChapterMeta;
 }
 
+export type WorkspaceAssetFolder = 'figuras' | 'anexos';
+
+export interface WorkspaceAssetFile {
+  id: string;
+  folder: WorkspaceAssetFolder;
+  filename: string;
+  mimeType: string;
+  dataUrl: string;
+  sizeBytes: number;
+  addedAt: number;
+}
+
 export interface ProjectWorkspace {
   id: string;
   name: string;
@@ -1184,6 +1221,7 @@ export interface ProjectWorkspace {
   readingNotes: ReadingNoteCard[];
   checkedChecklistIds: Record<string, boolean>;
   checklistSectionLinks: ChecklistSectionLinkMap;
+  assets?: WorkspaceAssetFile[];
 }
 
 export interface SessionGoalState {

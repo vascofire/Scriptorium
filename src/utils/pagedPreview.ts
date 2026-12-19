@@ -5,7 +5,14 @@ import type {
   RunningHeadMode,
 } from '../types/editor';
 import type { DocumentIndices } from './academicEngine';
-import { normalizeAcronymList } from './academicEngine';
+import {
+  buildSubjectIndexEntries,
+  normalizeAcronymList,
+  normalizeGlossaryList,
+  normalizeIndexTerms,
+  normalizePostTextualBlocks,
+  normalizeSymbolList,
+} from './academicEngine';
 import {
   analyzeDocumentSectionStructure,
   getHeadingLevelFromTag,
@@ -76,6 +83,13 @@ export interface PagedDocumentLabels {
   listOfFigures: string;
   listOfTables: string;
   listOfAcronyms?: string;
+  listOfSymbols?: string;
+  spine?: string;
+  errata?: string;
+  glossary?: string;
+  appendixPrefix?: string;
+  annexPrefix?: string;
+  index?: string;
   dedication?: string;
   acknowledgments?: string;
   epigraph?: string;
@@ -91,6 +105,13 @@ export const DEFAULT_PAGED_LABELS_PT: PagedDocumentLabels = {
   listOfFigures: 'Lista de Figuras',
   listOfTables: 'Lista de Tabelas',
   listOfAcronyms: 'Lista de Abreviaturas e Siglas',
+  listOfSymbols: 'Lista de Símbolos',
+  spine: 'Lombada (ABNT NBR 12225)',
+  errata: 'Errata',
+  glossary: 'Glossário',
+  appendixPrefix: 'APÊNDICE',
+  annexPrefix: 'ANEXO',
+  index: 'Índice',
   dedication: 'Dedicatória',
   acknowledgments: 'Agradecimentos',
   epigraph: 'Epígrafe',
@@ -106,6 +127,13 @@ export const DEFAULT_PAGED_LABELS_EN: PagedDocumentLabels = {
   listOfFigures: 'List of Figures',
   listOfTables: 'List of Tables',
   listOfAcronyms: 'List of Abbreviations and Acronyms',
+  listOfSymbols: 'List of Symbols',
+  spine: 'Spine (ABNT NBR 12225)',
+  errata: 'Errata',
+  glossary: 'Glossary',
+  appendixPrefix: 'APPENDIX',
+  annexPrefix: 'ANNEX',
+  index: 'Index',
   dedication: 'Dedication',
   acknowledgments: 'Acknowledgments',
   epigraph: 'Epigraph',
@@ -1288,6 +1316,30 @@ export function buildPreTextualBlocks(params: {
   const safeTitle = (docTitle || '').trim() || 'Título do Trabalho Académico';
   const safeAuthor = (docAuthor || '').trim() || 'Autor(a) do Trabalho';
 
+  if (includeFormalFrontMatter && profile.cover.includeSpine) {
+    const spineTitle = labels.spine || 'Lombada (ABNT NBR 12225)';
+    const spineText = [safeAuthor, safeTitle, academicMeta.year || ''].filter(Boolean).join('  ·  ');
+    const html = [
+      '<div class="flex flex-col items-center justify-between" style="min-height: 700px; padding: 24px 0;">',
+      `<div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">${escapeHtml(spineTitle)}</div>`,
+      '<div style="border: 1px dashed #94a3b8; width: 46px; min-height: 520px; display: flex; align-items: center; justify-content: center; padding: 14px 4px; background: rgba(248,250,252,0.7);">',
+      `<span style="writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.78em; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap;">${escapeHtml(spineText)}</span>`,
+      '</div>',
+      `<div class="text-[11px] text-slate-500 text-center max-w-[380px]">${escapeHtml(academicMeta.institution || '')}${academicMeta.year ? ` — ${escapeHtml(academicMeta.year)}` : ''}</div>`,
+      '</div>',
+    ].join('');
+    blocks.push({
+      id: 'pre-spine',
+      tagName: 'DIV',
+      html,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: false,
+      estimatedHeightPx: 720,
+      footnotes: [],
+    });
+  }
+
   if (
     includeFormalFrontMatter &&
     (profile.cover.includeCatalogCardSpace || profile.cover.includeApprovalSheet)
@@ -1323,6 +1375,35 @@ export function buildPreTextualBlocks(params: {
       forceNewPageBefore: blocks.length > 0,
       keepWithNext: false,
       estimatedHeightPx: 760,
+      footnotes: [],
+    });
+  }
+
+  const errataText = (academicMeta.errata || '').trim();
+  if (includeFormalFrontMatter && errataText) {
+    const errataTitle = labels.errata || 'Errata';
+    const refLine = `${safeAuthor}. ${safeTitle}. ${[academicMeta.city, academicMeta.year].filter(Boolean).join(', ')}.`;
+    const errataParas = errataText
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => `<p style="text-indent: 0; margin: 0 0 6pt 0;">${escapeHtml(l)}</p>`)
+      .join('');
+    const html = [
+      '<div class="space-y-4 pt-6">',
+      `<h2 class="font-bold text-center${profile.headings.h1Uppercase ? ' uppercase' : ''}">${escapeHtml(errataTitle)}</h2>`,
+      `<p class="text-xs text-slate-600" style="text-indent: 0; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">${escapeHtml(refLine)}</p>`,
+      `<div class="text-sm pt-2">${errataParas}</div>`,
+      '</div>',
+    ].join('');
+    blocks.push({
+      id: 'pre-errata',
+      tagName: 'DIV',
+      html,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: false,
+      estimatedHeightPx: estimateBlockHeightPx('P', html, contentWidthPx, fontSizePt, lineSpacing) + 40,
       footnotes: [],
     });
   }
@@ -1446,41 +1527,6 @@ export function buildPreTextualBlocks(params: {
     });
   }
 
-  if (profile.cover.includeToc && indices.toc.length > 0) {
-    blocks.push({
-      id: 'pre-toc-heading',
-      tagName: 'H2',
-      html: `<h2 class="font-bold text-center mb-2">${escapeHtml(labels.toc)}</h2>`,
-      isPageBreak: false,
-      forceNewPageBefore: blocks.length > 0,
-      keepWithNext: true,
-      estimatedHeightPx: 42,
-      footnotes: [],
-    });
-
-    const listItems = indices.toc
-      .map((item, i) => {
-        const pg = pageMaps.tocPageMap[i] || '';
-        const pad = Math.max(0, (item.level - 1) * 16);
-        const numSpan = item.numberLabel
-          ? `<span class="font-semibold mr-2">${escapeHtml(item.numberLabel)}</span>`
-          : '';
-        return `<li style="padding-left: ${pad}px;" data-toc-heading-index="${i}"><div class="paged-toc-row"><span class="paged-toc-title">${numSpan}<span>${escapeHtml(item.title)}</span></span><span class="paged-toc-dots" aria-hidden="true"></span>${pg ? `<span class="paged-toc-page font-code">${escapeHtml(pg)}</span>` : ''}</div></li>`;
-      })
-      .join('');
-    const listHtml = `<ul class="paged-toc-list space-y-1 text-sm">${listItems}</ul>`;
-    blocks.push({
-      id: 'pre-toc-list',
-      tagName: 'UL',
-      html: listHtml,
-      isPageBreak: false,
-      forceNewPageBefore: false,
-      keepWithNext: false,
-      estimatedHeightPx: Math.max(40, indices.toc.length * 24 + 16),
-      footnotes: [],
-    });
-  }
-
   if (profile.cover.includeListOfFigures && indices.figures.length > 0) {
     blocks.push({
       id: 'pre-fig-heading',
@@ -1569,6 +1615,256 @@ export function buildPreTextualBlocks(params: {
       forceNewPageBefore: false,
       keepWithNext: false,
       estimatedHeightPx: Math.max(32, sortedAcronyms.length * 22 + 14),
+      footnotes: [],
+    });
+  }
+
+  const sortedSymbols = normalizeSymbolList(academicMeta.symbols);
+  if (profile.cover.includeListOfSymbols && sortedSymbols.length > 0) {
+    const symTitle = labels.listOfSymbols || 'Lista de Símbolos';
+    blocks.push({
+      id: 'pre-sym-heading',
+      tagName: 'H3',
+      html: `<h3 class="font-bold text-center text-sm mt-3 mb-2${profile.headings.h1Uppercase ? ' uppercase' : ''}">${escapeHtml(symTitle)}</h3>`,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: true,
+      estimatedHeightPx: 34,
+      footnotes: [],
+    });
+
+    const symItems = sortedSymbols
+      .map(
+        (item) =>
+          `<li class="flex items-baseline gap-3"><span class="font-semibold inline-block min-w-[60px] shrink-0">${escapeHtml(item.symbol)}</span><span>${escapeHtml(item.description || '—')}</span></li>`
+      )
+      .join('');
+    blocks.push({
+      id: 'pre-sym-list',
+      tagName: 'UL',
+      html: `<ul class="text-xs space-y-1.5" style="list-style: none; padding-left: 0; margin: 0;">${symItems}</ul>`,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      estimatedHeightPx: Math.max(32, sortedSymbols.length * 22 + 14),
+      footnotes: [],
+    });
+  }
+
+  if (profile.cover.includeToc && indices.toc.length > 0) {
+    blocks.push({
+      id: 'pre-toc-heading',
+      tagName: 'H2',
+      html: `<h2 class="font-bold text-center mb-2">${escapeHtml(labels.toc)}</h2>`,
+      isPageBreak: false,
+      forceNewPageBefore: blocks.length > 0,
+      keepWithNext: true,
+      estimatedHeightPx: 42,
+      footnotes: [],
+    });
+
+    const listItems = indices.toc
+      .map((item, i) => {
+        const pg = pageMaps.tocPageMap[i] || '';
+        const pad = Math.max(0, (item.level - 1) * 16);
+        const numSpan = item.numberLabel
+          ? `<span class="font-semibold mr-2">${escapeHtml(item.numberLabel)}</span>`
+          : '';
+        return `<li style="padding-left: ${pad}px;" data-toc-heading-index="${i}"><div class="paged-toc-row"><span class="paged-toc-title">${numSpan}<span>${escapeHtml(item.title)}</span></span><span class="paged-toc-dots" aria-hidden="true"></span>${pg ? `<span class="paged-toc-page font-code">${escapeHtml(pg)}</span>` : ''}</div></li>`;
+      })
+      .join('');
+    const listHtml = `<ul class="paged-toc-list space-y-1 text-sm">${listItems}</ul>`;
+    blocks.push({
+      id: 'pre-toc-list',
+      tagName: 'UL',
+      html: listHtml,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      estimatedHeightPx: Math.max(40, indices.toc.length * 24 + 16),
+      footnotes: [],
+    });
+  }
+
+  return blocks;
+}
+
+export function buildPostTextualBlocks(params: {
+  profile: InstitutionProfile;
+  academicMeta: AcademicMeta;
+  labels: PagedDocumentLabels;
+  contentWidthPx: number;
+  docHtml: string;
+  bodyPages?: PaginatedBodyPage[];
+  bodySheetNumberings?: PageSheetNumbering[];
+}): PagedBlock[] {
+  const {
+    profile,
+    academicMeta,
+    labels,
+    contentWidthPx,
+    docHtml,
+    bodyPages = [],
+    bodySheetNumberings = [],
+  } = params;
+  const fontSizePt = profile.typography.fontSizePt || 12;
+  const lineSpacing = profile.typography.lineSpacing || 1.5;
+  const upperCls = profile.headings.h1Uppercase ? ' uppercase' : '';
+  const blocks: PagedBlock[] = [];
+
+  const glossary = normalizeGlossaryList(academicMeta.glossary);
+  if (glossary.length > 0) {
+    const gTitle = labels.glossary || 'Glossário';
+    blocks.push({
+      id: 'post-glossary-heading',
+      tagName: 'H2',
+      html: `<h2 class="font-bold text-center mb-3${upperCls}">${escapeHtml(gTitle)}</h2>`,
+      isPageBreak: false,
+      forceNewPageBefore: true,
+      keepWithNext: true,
+      estimatedHeightPx: 42,
+      footnotes: [],
+    });
+    const gItems = glossary
+      .map(
+        (entry) =>
+          `<p style="text-indent: 0; margin: 0 0 8pt 0;"><strong>${escapeHtml(entry.term)}:</strong> ${escapeHtml(entry.definition || '—')}</p>`
+      )
+      .join('');
+    blocks.push({
+      id: 'post-glossary-list',
+      tagName: 'DIV',
+      html: `<div class="text-sm">${gItems}</div>`,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      estimatedHeightPx: estimateBlockHeightPx('P', gItems, contentWidthPx, fontSizePt, lineSpacing) + 20,
+      footnotes: [],
+    });
+  }
+
+  const appendices = normalizePostTextualBlocks(academicMeta.appendices);
+  const appendixPrefix = labels.appendixPrefix || 'APÊNDICE';
+  appendices.forEach((app, idx) => {
+    const fullTitle = `${appendixPrefix} ${app.label}${app.title ? ` — ${app.title}` : ''}`;
+    const paras = app.content
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => `<p class="text-justify">${escapeHtml(l)}</p>`)
+      .join('');
+    blocks.push({
+      id: `post-appendix-${idx}-heading`,
+      tagName: 'H2',
+      html: `<h2 class="font-bold text-center mb-3${upperCls}">${escapeHtml(fullTitle)}</h2>`,
+      isPageBreak: false,
+      forceNewPageBefore: true,
+      keepWithNext: true,
+      estimatedHeightPx: 44,
+      footnotes: [],
+    });
+    if (paras) {
+      blocks.push({
+        id: `post-appendix-${idx}-body`,
+        tagName: 'DIV',
+        html: `<div>${paras}</div>`,
+        isPageBreak: false,
+        forceNewPageBefore: false,
+        keepWithNext: false,
+        estimatedHeightPx: estimateBlockHeightPx('P', paras, contentWidthPx, fontSizePt, lineSpacing) + 16,
+        footnotes: [],
+      });
+    }
+  });
+
+  const annexes = normalizePostTextualBlocks(academicMeta.annexes);
+  const annexPrefix = labels.annexPrefix || 'ANEXO';
+  annexes.forEach((anx, idx) => {
+    const fullTitle = `${annexPrefix} ${anx.label}${anx.title ? ` — ${anx.title}` : ''}`;
+    const paras = anx.content
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => `<p class="text-justify">${escapeHtml(l)}</p>`)
+      .join('');
+    blocks.push({
+      id: `post-annex-${idx}-heading`,
+      tagName: 'H2',
+      html: `<h2 class="font-bold text-center mb-3${upperCls}">${escapeHtml(fullTitle)}</h2>`,
+      isPageBreak: false,
+      forceNewPageBefore: true,
+      keepWithNext: true,
+      estimatedHeightPx: 44,
+      footnotes: [],
+    });
+    if (paras) {
+      blocks.push({
+        id: `post-annex-${idx}-body`,
+        tagName: 'DIV',
+        html: `<div>${paras}</div>`,
+        isPageBreak: false,
+        forceNewPageBefore: false,
+        keepWithNext: false,
+        estimatedHeightPx: estimateBlockHeightPx('P', paras, contentWidthPx, fontSizePt, lineSpacing) + 16,
+        footnotes: [],
+      });
+    }
+  });
+
+  const indexTerms = normalizeIndexTerms(academicMeta.indexTerms);
+  if (indexTerms.length > 0) {
+    const idxTitle = labels.index || 'Índice';
+    const entries = buildSubjectIndexEntries(docHtml, indexTerms);
+    const pageByTerm = new Map<string, string[]>();
+    if (bodyPages.length > 0) {
+      entries.forEach((entry) => {
+        const escaped = entry.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const rx = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu');
+        const foundPages: string[] = [];
+        bodyPages.forEach((pg, pIdx) => {
+          const textBlob = pg.blocks
+            .map((b) => b.html.replace(/<[^>]+>/g, ' '))
+            .join(' ');
+          if (rx.test(textBlob)) {
+            const label = bodySheetNumberings[pIdx]?.pageNumberLabel || String(pIdx + 1);
+            if (!foundPages.includes(label)) foundPages.push(label);
+          }
+        });
+        pageByTerm.set(entry.term, foundPages);
+      });
+    }
+
+    blocks.push({
+      id: 'post-index-heading',
+      tagName: 'H2',
+      html: `<h2 class="font-bold text-center mb-3${upperCls}">${escapeHtml(idxTitle)}</h2>`,
+      isPageBreak: false,
+      forceNewPageBefore: true,
+      keepWithNext: true,
+      estimatedHeightPx: 42,
+      footnotes: [],
+    });
+
+    const idxItems = entries
+      .map((entry) => {
+        const pages = pageByTerm.get(entry.term) || [];
+        const rightMeta =
+          pages.length > 0
+            ? pages.join(', ')
+            : entry.count > 0
+            ? `${entry.count}×`
+            : '—';
+        return `<li><div class="paged-toc-row"><span class="paged-toc-title">${escapeHtml(entry.term)}</span><span class="paged-toc-dots" aria-hidden="true"></span><span class="paged-toc-page font-code">${escapeHtml(rightMeta)}</span></div></li>`;
+      })
+      .join('');
+    blocks.push({
+      id: 'post-index-list',
+      tagName: 'UL',
+      html: `<ul class="paged-toc-list text-sm space-y-1" style="list-style: none; padding-left: 0; margin: 0;">${idxItems}</ul>`,
+      isPageBreak: false,
+      forceNewPageBefore: false,
+      keepWithNext: false,
+      estimatedHeightPx: Math.max(36, entries.length * 22 + 16),
       footnotes: [],
     });
   }

@@ -44,7 +44,15 @@ import {
   formatInlineCitation,
   sortBibliography,
 } from './citations';
-import { extractDocumentIndices, normalizeAcronymList } from './academicEngine';
+import {
+  buildSubjectIndexEntries,
+  extractDocumentIndices,
+  normalizeAcronymList,
+  normalizeGlossaryList,
+  normalizeIndexTerms,
+  normalizePostTextualBlocks,
+  normalizeSymbolList,
+} from './academicEngine';
 import { buildDocxMathFromLatex } from './mathOmml';
 import { svgStringToPngBytes } from './mathSvg';
 import {
@@ -844,14 +852,20 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   // Section 2: Pre-textual pages (Folha de Rosto, Aprovação, Resumo, Abstract, TOC, Lists)
   // -------------------------------------------------------------------------
   const sortedAcronyms = normalizeAcronymList(meta.acronyms);
+  const sortedSymbols = normalizeSymbolList(meta.symbols);
+  const hasSpine = Boolean(profile.cover.includeSpine);
+  const hasErrata = Boolean((meta.errata || '').trim());
   const hasDedication = Boolean((meta.dedication || '').trim());
   const hasAcknowledgments = Boolean((meta.acknowledgments || '').trim());
   const hasEpigraph = Boolean((meta.epigraph || '').trim());
   const hasAcronymsList = Boolean(profile.cover.includeListOfAcronyms && sortedAcronyms.length > 0);
+  const hasSymbolsList = Boolean(profile.cover.includeListOfSymbols && sortedSymbols.length > 0);
 
   if (
     isAcademic &&
-    (profile.cover.includeCatalogCardSpace ||
+    (hasSpine ||
+      hasErrata ||
+      profile.cover.includeCatalogCardSpace ||
       profile.cover.includeApprovalSheet ||
       hasDedication ||
       hasAcknowledgments ||
@@ -860,13 +874,66 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       profile.cover.includeToc ||
       (profile.cover.includeListOfFigures && preIndices.figures.length > 0) ||
       (profile.cover.includeListOfTables && preIndices.tables.length > 0) ||
-      hasAcronymsList)
+      hasAcronymsList ||
+      hasSymbolsList)
   ) {
     const preGroups: (Paragraph | TableOfContents)[][] = [];
     const contentWidthTwips = Math.max(
       4000,
       pageSizeTwips.width - pageMargins.left - pageMargins.right
     );
+
+    if (hasSpine) {
+      const spineLine = [author || 'Autor(a)', title || 'Título do Trabalho', meta.year || '']
+        .filter(Boolean)
+        .join('  ·  ');
+      preGroups.push([
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 360 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase
+                ? 'LOMBADA (ABNT NBR 12225)'
+                : 'Lombada (ABNT NBR 12225)',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(profile.typography.fontSizePt + 1),
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 480, after: 240 },
+          border: {
+            top: { style: BorderStyle.DASHED, size: 6, color: '64748B' },
+            bottom: { style: BorderStyle.DASHED, size: 6, color: '64748B' },
+            left: { style: BorderStyle.DASHED, size: 6, color: '64748B' },
+            right: { style: BorderStyle.DASHED, size: 6, color: '64748B' },
+          },
+          children: [
+            new TextRun({
+              text: spineLine,
+              bold: true,
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(profile.typography.fontSizePt),
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new TextRun({
+              text: `${meta.institution || ''}${meta.year ? ` — ${meta.year}` : ''}`,
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(Math.max(9, profile.typography.fontSizePt - 2)),
+              color: '475569',
+            }),
+          ],
+        }),
+      ]);
+    }
 
     if (profile.cover.includeCatalogCardSpace || profile.cover.includeApprovalSheet) {
       const folhaDeRosto: Paragraph[] = [
@@ -946,6 +1013,57 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         );
       }
       preGroups.push(folhaDeRosto);
+    }
+
+    if (hasErrata) {
+      const errataLines = (meta.errata || '')
+        .trim()
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const errataRef = `${author || 'Autor'}. ${title || 'Título do trabalho'}. ${[meta.city, meta.year].filter(Boolean).join(', ')}.`;
+      preGroups.push([
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 240 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'ERRATA' : 'Errata',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(profile.typography.fontSizePt + 1),
+            }),
+          ],
+        }),
+        new Paragraph({
+          spacing: { after: 200 },
+          border: {
+            bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+          },
+          children: [
+            new TextRun({
+              text: errataRef,
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(Math.max(9, profile.typography.fontSizePt - 1)),
+              color: '475569',
+            }),
+          ],
+        }),
+        ...errataLines.map(
+          (line) =>
+            new Paragraph({
+              spacing: { after: 120, line: Math.round(profile.typography.lineSpacing * 240) },
+              children: [
+                new TextRun({
+                  text: line,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+        ),
+      ]);
     }
 
     if (profile.cover.includeApprovalSheet) {
@@ -1172,28 +1290,6 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       ]);
     }
 
-    if (profile.cover.includeToc) {
-      preGroups.push([
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 200 },
-          children: [
-            new TextRun({
-              text: profile.headings.h1Uppercase ? 'SUMÁRIO' : 'Sumário',
-              bold: true,
-              font: profile.typography.headingFontFamily,
-              color: '000000',
-              size: ptToHalfPt(profile.typography.fontSizePt + 1),
-            }),
-          ],
-        }),
-        new TableOfContents('Sumário', {
-          hyperlink: true,
-          headingStyleRange: '1-3',
-        }),
-      ]);
-    }
-
     if (profile.cover.includeListOfFigures && preIndices.figures.length > 0) {
       preGroups.push([
         new Paragraph({
@@ -1332,6 +1428,76 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       ]);
     }
 
+    if (hasSymbolsList) {
+      preGroups.push([
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 240 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'LISTA DE SÍMBOLOS' : 'Lista de Símbolos',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(profile.typography.fontSizePt + 1),
+            }),
+          ],
+        }),
+        ...sortedSymbols.map(
+          (item) =>
+            new Paragraph({
+              spacing: { after: 80 },
+              tabStops: [
+                {
+                  type: TabStopType.LEFT,
+                  position: cmToTwips(2.5),
+                },
+              ],
+              children: [
+                new TextRun({
+                  text: item.symbol,
+                  bold: true,
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+                new TextRun({
+                  children: [new Tab()],
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+                new TextRun({
+                  text: item.description || '—',
+                  font: profile.typography.fontFamily,
+                  size: ptToHalfPt(profile.typography.fontSizePt),
+                }),
+              ],
+            })
+        ),
+      ]);
+    }
+
+    if (profile.cover.includeToc) {
+      preGroups.push([
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'SUMÁRIO' : 'Sumário',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(profile.typography.fontSizePt + 1),
+            }),
+          ],
+        }),
+        new TableOfContents('Sumário', {
+          hyperlink: true,
+          headingStyleRange: '1-3',
+        }),
+      ]);
+    }
+
     const preChildren: (Paragraph | TableOfContents)[] = [];
     preGroups.forEach((group, idx) => {
       if (idx > 0) {
@@ -1355,8 +1521,16 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       const extraAcrSheets = hasAcronymsList
         ? Math.max(0, Math.ceil(sortedAcronyms.length / 28) - 1)
         : 0;
+      const extraSymSheets = hasSymbolsList
+        ? Math.max(0, Math.ceil(sortedSymbols.length / 28) - 1)
+        : 0;
       preTextualEstimatedSheetCount =
-        preGroups.length + extraTocSheets + extraFigSheets + extraTblSheets + extraAcrSheets;
+        preGroups.length +
+        extraTocSheets +
+        extraFigSheets +
+        extraTblSheets +
+        extraAcrSheets +
+        extraSymSheets;
       const preHF = makeRunningHeaderFooter(profile, meta, title, 'pre');
       sections.push({
         properties: {
@@ -2138,6 +2312,159 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         })
       );
     });
+  }
+
+  // Post-textual ABNT sections: Glossário, Apêndices, Anexos, Índice
+  if (isAcademic) {
+    const postH1Pt = profile.typography.h1SizePt ?? profile.typography.fontSizePt + 1;
+    const glossary = normalizeGlossaryList(meta.glossary);
+    if (glossary.length > 0) {
+      bodyChildren.push(
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          pageBreakBefore: true,
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'GLOSSÁRIO' : 'Glossário',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(postH1Pt),
+            }),
+          ],
+        })
+      );
+      glossary.forEach((entry) => {
+        bodyChildren.push(
+          new Paragraph({
+            spacing: { after: 100, line: Math.round(profile.typography.lineSpacing * 240) },
+            children: [
+              new TextRun({
+                text: `${entry.term}: `,
+                bold: true,
+                font: profile.typography.fontFamily,
+                size: ptToHalfPt(profile.typography.fontSizePt),
+              }),
+              new TextRun({
+                text: entry.definition || '—',
+                font: profile.typography.fontFamily,
+                size: ptToHalfPt(profile.typography.fontSizePt),
+              }),
+            ],
+          })
+        );
+      });
+    }
+
+    const pushPostBlocks = (
+      blocks: ReturnType<typeof normalizePostTextualBlocks>,
+      prefix: string
+    ) => {
+      blocks.forEach((blk) => {
+        const headingText = `${prefix} ${blk.label}${blk.title ? ` — ${blk.title}` : ''}`;
+        bodyChildren.push(
+          new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            pageBreakBefore: true,
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 200 },
+            children: [
+              new TextRun({
+                text: headingText,
+                bold: true,
+                font: profile.typography.headingFontFamily,
+                color: '000000',
+                size: ptToHalfPt(postH1Pt),
+              }),
+            ],
+          })
+        );
+        blk.content
+          .split(/\n+/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .forEach((line) => {
+            bodyChildren.push(
+              new Paragraph({
+                alignment: AlignmentType.JUSTIFIED,
+                spacing: { after: 120, line: Math.round(profile.typography.lineSpacing * 240) },
+                children: [
+                  new TextRun({
+                    text: line,
+                    font: profile.typography.fontFamily,
+                    size: ptToHalfPt(profile.typography.fontSizePt),
+                  }),
+                ],
+              })
+            );
+          });
+      });
+    };
+
+    pushPostBlocks(normalizePostTextualBlocks(meta.appendices), 'APÊNDICE');
+    pushPostBlocks(normalizePostTextualBlocks(meta.annexes), 'ANEXO');
+
+    const indexTerms = normalizeIndexTerms(meta.indexTerms);
+    if (indexTerms.length > 0) {
+      const indexEntries = buildSubjectIndexEntries(docHtml, indexTerms);
+      bodyChildren.push(
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          pageBreakBefore: true,
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [
+            new TextRun({
+              text: profile.headings.h1Uppercase ? 'ÍNDICE' : 'Índice',
+              bold: true,
+              font: profile.typography.headingFontFamily,
+              color: '000000',
+              size: ptToHalfPt(postH1Pt),
+            }),
+          ],
+        })
+      );
+      indexEntries.forEach((entry) => {
+        const metaText =
+          entry.sections.length > 0
+            ? `${entry.count}× (${entry.sections.slice(0, 3).join('; ')})`
+            : entry.count > 0
+            ? `${entry.count}×`
+            : '—';
+        bodyChildren.push(
+          new Paragraph({
+            spacing: { after: 80 },
+            tabStops: [
+              {
+                type: TabStopType.RIGHT,
+                position: Math.max(4000, pageSizeTwips.width - pageMargins.left - pageMargins.right),
+                leader: LeaderType.DOT,
+              },
+            ],
+            children: [
+              new TextRun({
+                text: entry.term,
+                font: profile.typography.fontFamily,
+                size: ptToHalfPt(profile.typography.fontSizePt),
+              }),
+              new TextRun({
+                children: [new Tab()],
+                font: profile.typography.fontFamily,
+                size: ptToHalfPt(profile.typography.fontSizePt),
+              }),
+              new TextRun({
+                text: metaText,
+                font: profile.typography.fontFamily,
+                size: ptToHalfPt(Math.max(9, profile.typography.fontSizePt - 1)),
+                color: '475569',
+              }),
+            ],
+          })
+        );
+      });
+    }
   }
 
   const bodyStartPage = profile.pagination.bodyStartNumberAtOne

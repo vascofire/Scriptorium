@@ -25,6 +25,8 @@ import {
   detectAndParseBibContent,
   ensureUniqueCiteKey,
   exportBibTeX,
+  exportCslJson,
+  exportRIS,
   fetchBibUrlFeed,
   fetchCrossrefByDoi,
   fetchOpenAlexWork,
@@ -566,15 +568,28 @@ export const CitationModal: React.FC<CitationModalProps> = ({
     }
   };
 
-  const handleDownloadBib = () => {
-    const bib = exportBibTeX(citations);
-    const blob = new Blob([bib], { type: 'text/plain;charset=utf-8' });
+  const triggerBibDownload = (content: string, filename: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'referencias.bib';
+    a.download = filename;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadBib = () => {
+    triggerBibDownload(exportBibTeX(citations), 'referencias.bib', 'application/x-bibtex;charset=utf-8');
+  };
+
+  const handleDownloadRis = () => {
+    triggerBibDownload(exportRIS(citations), 'referencias.ris', 'application/x-research-info-systems;charset=utf-8');
+  };
+
+  const handleDownloadCslJson = () => {
+    triggerBibDownload(exportCslJson(citations), 'referencias.json', 'application/json;charset=utf-8');
   };
 
   const handleConfirmDelete = (ref: CslReference) => {
@@ -1492,7 +1507,21 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                       onClick={handleDownloadBib}
                       className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
-                      <Download className="w-3 h-3" /> {pick('Exportar Biblioteca (.bib)', 'Export Library (.bib)')}
+                      <Download className="w-3 h-3" /> {pick('.bib', '.bib')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadRis}
+                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" /> {pick('.ris', '.ris')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadCslJson}
+                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" /> {pick('CSL-JSON', 'CSL-JSON')}
                     </button>
                   </div>
                 </div>

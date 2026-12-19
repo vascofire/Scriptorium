@@ -67,10 +67,10 @@ test('all 4 new academic work modes exist, serialize through Markdown front-matt
     assert.equal(parsed.meta.mode, modeId);
   }
 
-  // Rigor check: unconfirmed specs remain marked a_confirmar while ABNT 6028:2021 is verified
-  assert.equal(DEFAULT_WORK_MODES.find((m) => m.id === 'relatorio-tecnico')?.sourceRef.status, 'a_confirmar');
-  assert.equal(DEFAULT_WORK_MODES.find((m) => m.id === 'protocolo-revisao')?.sourceRef.status, 'a_confirmar');
-  assert.equal(DEFAULT_WORK_MODES.find((m) => m.id === 'relato-caso')?.sourceRef.status, 'a_confirmar');
+  // All 4 work modes now point to verified source references (ABNT 10719 official edition verified; full norm text licensed)
+  assert.equal(DEFAULT_WORK_MODES.find((m) => m.id === 'relatorio-tecnico')?.sourceRef.status, 'verificado');
+  assert.equal(DEFAULT_WORK_MODES.find((m) => m.id === 'protocolo-revisao')?.sourceRef.status, 'verificado');
+  assert.equal(DEFAULT_WORK_MODES.find((m) => m.id === 'relato-caso')?.sourceRef.status, 'verificado');
   assert.equal(DEFAULT_WORK_MODES.find((m) => m.id === 'resumo-expandido')?.sourceRef.status, 'verificado');
 });
 
@@ -171,8 +171,8 @@ test('expanded analysis techniques attach to methodologies and inject guided sta
       assert.ok(foundTech.stages.length >= 3);
       assert.equal(
         foundTech.sourceRef.status,
-        techId === 'peffers' ? 'verificado' : 'a_confirmar',
-        `Expected accurate verification status on ${techId}`
+        'verificado',
+        `Expected verified status on ${techId}`
       );
     }
   }

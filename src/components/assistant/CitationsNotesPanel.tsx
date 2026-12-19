@@ -3,8 +3,10 @@ import {
   AlertCircle,
   BookMarked,
   CheckCircle2,
+  Download,
   FilePlus2,
   GitFork,
+  GripVertical,
   Hash,
   Link2,
   Pencil,
@@ -24,6 +26,9 @@ import type {
 } from '../../types/editor';
 import {
   computeCitationOrderIndexMap,
+  exportBibTeX,
+  exportCslJson,
+  exportRIS,
   extractCitedKeysFromHtml,
   findLibraryDuplicateGroups,
   formatBibliographyEntryHtml,
@@ -281,13 +286,13 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
     resetNoteForm();
   };
 
-  const handleInsertNoteIntoDoc = (
+  const buildNoteHtml = (
     note: ReadingNoteCard,
     includeConnectedSynthesis = false
-  ) => {
+  ): string => {
     const ref = citations.find((c) => c.citeKey === note.citeKey);
     const connected = getConnectedNotes(readingNotes, note.id);
-    const html = buildZettelSynthesisHtml({
+    return buildZettelSynthesisHtml({
       note,
       connectedNotes: connected,
       citationRef: ref,
@@ -297,7 +302,36 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
         : 1,
       includeConnectedSynthesis,
     });
-    onInsertHtml(html);
+  };
+
+  const handleInsertNoteIntoDoc = (
+    note: ReadingNoteCard,
+    includeConnectedSynthesis = false
+  ) => {
+    onInsertHtml(buildNoteHtml(note, includeConnectedSynthesis));
+  };
+
+  const triggerTextDownload = (content: string, filename: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportLibrary = (format: 'bib' | 'ris' | 'json') => {
+    if (sortedRefs.length === 0) return;
+    if (format === 'bib') {
+      triggerTextDownload(exportBibTeX(sortedRefs), 'referencias.bib', 'application/x-bibtex;charset=utf-8');
+    } else if (format === 'ris') {
+      triggerTextDownload(exportRIS(sortedRefs), 'referencias.ris', 'application/x-research-info-systems;charset=utf-8');
+    } else {
+      triggerTextDownload(exportCslJson(sortedRefs), 'referencias.json', 'application/json;charset=utf-8');
+    }
   };
 
   const handleJumpToConnectedNote = (targetId: string) => {
@@ -422,6 +456,44 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   : pick('Verificar DOIs e Retratações', 'Verify DOIs & Retractions')}
               </span>
             </button>
+            <div className="flex items-center gap-1" role="group" aria-label={pick('Exportar biblioteca', 'Export library')}>
+              <button
+                type="button"
+                disabled={sortedRefs.length === 0}
+                onClick={() => handleExportLibrary('bib')}
+                title={pick('Exportar biblioteca em BibTeX (.bib)', 'Export library as BibTeX (.bib)')}
+                aria-label={pick('Exportar .BIB', 'Export .BIB')}
+                className="px-2 py-1 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40"
+                style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-ink)' }}
+              >
+                <Download className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
+                <span>.BIB</span>
+              </button>
+              <button
+                type="button"
+                disabled={sortedRefs.length === 0}
+                onClick={() => handleExportLibrary('ris')}
+                title={pick('Exportar biblioteca em RIS (.ris)', 'Export library as RIS (.ris)')}
+                aria-label={pick('Exportar .RIS', 'Export .RIS')}
+                className="px-2 py-1 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40"
+                style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-ink)' }}
+              >
+                <Download className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
+                <span>.RIS</span>
+              </button>
+              <button
+                type="button"
+                disabled={sortedRefs.length === 0}
+                onClick={() => handleExportLibrary('json')}
+                title={pick('Exportar biblioteca em CSL-JSON (.json)', 'Export library as CSL-JSON (.json)')}
+                aria-label={pick('Exportar .JSON (CSL-JSON)', 'Export .JSON (CSL-JSON)')}
+                className="px-2 py-1 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40"
+                style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-ink)' }}
+              >
+                <Download className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
+                <span>.JSON</span>
+              </button>
+            </div>
           </div>
 
           {doiAuditSummary && (
@@ -920,8 +992,22 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   ref={(el) => {
                     noteCardRefs.current[n.id] = el;
                   }}
+                  draggable
+                  onDragStart={(e) => {
+                    const html = buildNoteHtml(n, false);
+                    e.dataTransfer.setData('application/x-scriptorium-note-html', html);
+                    e.dataTransfer.setData(
+                      'text/plain',
+                      `${n.quoteText}${n.comment ? `\n\n${n.comment}` : ''}`
+                    );
+                    e.dataTransfer.effectAllowed = 'copy';
+                  }}
+                  title={pick(
+                    'Arraste para o editor para inserir esta ficha com citação',
+                    'Drag into the editor to insert this note with citation'
+                  )}
                   data-testid={`zettel-card-${n.id}`}
-                  className="p-2.5 rounded border space-y-1.5 transition-shadow"
+                  className="p-2.5 rounded border space-y-1.5 transition-shadow cursor-grab active:cursor-grabbing"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: isFocused ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -930,6 +1016,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <GripVertical className="w-3 h-3 text-[var(--text-subtle)] shrink-0" aria-hidden="true" />
                       {n.zettelCode && (
                         <span
                           className="px-1.5 py-0.5 rounded font-code font-bold text-[10px]"

@@ -24,6 +24,7 @@ import {
 } from '../utils/citations';
 import {
   buildPagedBlocks,
+  buildPostTextualBlocks,
   buildPreTextualBlocks,
   buildSheetNumbering,
   computeDocumentPageMaps,
@@ -393,7 +394,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const hasCoverSheet = activeProfile.cover.enabled;
   const hasPreTextualSheet = Boolean(
     (isAcademicMode &&
-      (activeProfile.cover.includeCatalogCardSpace ||
+      (activeProfile.cover.includeSpine ||
+        Boolean(projectConfig.academicMeta.errata?.trim()) ||
+        activeProfile.cover.includeCatalogCardSpace ||
         activeProfile.cover.includeApprovalSheet ||
         Boolean(projectConfig.academicMeta.dedication?.trim()) ||
         Boolean(projectConfig.academicMeta.acknowledgments?.trim()) ||
@@ -404,7 +407,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       (activeProfile.cover.includeListOfFigures && indices.figures.length > 0) ||
       (activeProfile.cover.includeListOfTables && indices.tables.length > 0) ||
       (activeProfile.cover.includeListOfAcronyms &&
-        (projectConfig.academicMeta.acronyms || []).some((a) => a.acronym.trim().length > 0))
+        (projectConfig.academicMeta.acronyms || []).some((a) => a.acronym.trim().length > 0)) ||
+      (activeProfile.cover.includeListOfSymbols &&
+        (projectConfig.academicMeta.symbols || []).some((s) => s.symbol.trim().length > 0))
   );
 
   const { preTextualPages, sheetNumberings, pageMaps } = useMemo(() => {
@@ -498,7 +503,36 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     paperDims.contentHeightPx,
   ]);
 
-  const totalSheetCount = sheetNumberings.length;
+  const postTextualPages = useMemo(() => {
+    if (!isAcademicMode) return [];
+    const postBlocks = buildPostTextualBlocks({
+      profile: activeProfile,
+      academicMeta: projectConfig.academicMeta,
+      labels: pagedLabels,
+      contentWidthPx: paperDims.contentWidthPx,
+      docHtml,
+      bodyPages,
+      bodySheetNumberings: sheetNumberings.filter((s) => s.kind === 'body'),
+    });
+    if (postBlocks.length === 0) return [];
+    return paginateBlocksToPages(postBlocks, paperDims.contentHeightPx, undefined, {
+      widowOrphanControl: true,
+      allowIntraBlockSplit: true,
+      lineHeightPx: 22,
+    });
+  }, [
+    isAcademicMode,
+    activeProfile,
+    projectConfig.academicMeta,
+    pagedLabels,
+    paperDims.contentWidthPx,
+    paperDims.contentHeightPx,
+    docHtml,
+    bodyPages,
+    sheetNumberings,
+  ]);
+
+  const totalSheetCount = sheetNumberings.length + postTextualPages.length;
 
   useEffect(() => {
     if (showPagedActive) {
@@ -1028,6 +1062,17 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                             : `${pick('Pág.', 'Page')} ${i + 1} — ${pick('Corpo', 'Body')}${sh.pageNumberLabel ? ` (${sh.pageNumberLabel})` : ''}`}
                         </option>
                       ))}
+                      {postTextualPages.map((_, pIdx) => {
+                        const i = sheetNumberings.length + pIdx;
+                        const bodyNums = sheetNumberings.filter((s) => s.kind === 'body');
+                        const lastBodyNum = Number(bodyNums[bodyNums.length - 1]?.pageNumberLabel || bodyPages.length);
+                        const lbl = Number.isFinite(lastBodyNum) ? String(lastBodyNum + pIdx + 1) : '';
+                        return (
+                          <option key={`post-opt-${pIdx}`} value={i}>
+                            {`${pick('Pág.', 'Page')} ${i + 1} — ${pick('Pós-textuais', 'Post-textual')}${lbl ? ` (${lbl})` : ''}`}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                 </div>
@@ -1373,6 +1418,68 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                               }`}
                             >
                               {sheetMeta.pageNumberLabel}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {/* Paginated Post-Textual Sheets (Glossário, Apêndices, Anexos, Índice) */}
+                    {postTextualPages.map((page, pIdx) => {
+                      const bodyNums = sheetNumberings.filter((s) => s.kind === 'body');
+                      const lastBodyNum = Number(bodyNums[bodyNums.length - 1]?.pageNumberLabel || bodyPages.length);
+                      const postNumLabel = Number.isFinite(lastBodyNum)
+                        ? String(lastBodyNum + pIdx + 1)
+                        : '';
+                      const numPos = activeProfile.pagination.numberPosition;
+                      const sheetIdx =
+                        (hasCoverSheet ? 1 : 0) +
+                        preTextualPages.length +
+                        bodyPages.length +
+                        pIdx;
+                      return (
+                        <div
+                          key={`post-page-${pIdx}`}
+                          ref={(el) => {
+                            sheetRefs.current[sheetIdx] = el;
+                          }}
+                          data-paged-sheet={`post-${pIdx + 1}`}
+                          className={`mx-auto border shadow-md flex flex-col justify-between paged-body-preview ${pagedPaperClass}`}
+                          style={{
+                            width: `${paperDims.paperWidthPx}px`,
+                            minHeight: `${paperDims.paperHeightPx}px`,
+                            padding: `${paperDims.marginTopPx}px ${paperDims.marginRightPx}px ${paperDims.marginBottomPx}px ${paperDims.marginLeftPx}px`,
+                            fontFamily: resolveAcademicFontCss(activeProfile.typography.fontFamily),
+                            fontSize: `${activeProfile.typography.fontSizePt}pt`,
+                            lineHeight: activeProfile.typography.lineSpacing,
+                          }}
+                        >
+                          <div className="flex-1 flex flex-col">
+                            <div className="flex items-center justify-between text-[10pt] text-slate-500 mb-3 border-b border-slate-100 pb-1 min-h-[20px]">
+                              <span />
+                              <span>{numPos === 'top-right' ? postNumLabel : ''}</span>
+                            </div>
+                            <div
+                              lang={uiLocale === 'en' ? 'en' : 'pt'}
+                              className="prose-paged flex-1 flex flex-col"
+                              style={academicCssVars}
+                            >
+                              {page.blocks.map((blk) => (
+                                <div
+                                  key={blk.id}
+                                  className="flow-root"
+                                  dangerouslySetInnerHTML={{ __html: blk.html }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          {numPos !== 'top-right' && postNumLabel && (
+                            <div
+                              className={`text-[10pt] text-slate-500 pt-2 ${
+                                numPos === 'bottom-center' ? 'text-center' : 'text-right'
+                              }`}
+                            >
+                              {postNumLabel}
                             </div>
                           )}
                         </div>

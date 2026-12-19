@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import {
   BUILT_IN_PROFILES,
+  DEFAULT_ACADEMIC_META,
   DEFAULT_ACADEMIC_STYLE_PRESETS,
   DEFAULT_PROJECT_CONFIG,
   DEFAULT_WORK_MODES,
@@ -18,8 +19,11 @@ import type {
   ProjectWorkspace,
   ReadingNoteCard,
   SessionGoalState,
+  WorkspaceAssetFile,
+  WorkspaceAssetFolder,
   WorkspaceSectionRole,
 } from '../types/editor';
+import { formatPostTextualLetterLabel } from './academicEngine';
 import { generateBibtexFromLibrary } from './latexExport';
 import { markdownToHtml } from './markdown';
 
@@ -46,9 +50,25 @@ export function loadProjectConfig(): ProjectConfig {
       academicMeta: {
         ...base.academicMeta,
         ...(parsed.academicMeta || {}),
+        errata: typeof parsed.academicMeta?.errata === 'string' ? parsed.academicMeta.errata : '',
         acronyms: Array.isArray(parsed.academicMeta?.acronyms)
           ? parsed.academicMeta.acronyms
           : base.academicMeta.acronyms,
+        symbols: Array.isArray(parsed.academicMeta?.symbols)
+          ? parsed.academicMeta.symbols
+          : base.academicMeta.symbols,
+        glossary: Array.isArray(parsed.academicMeta?.glossary)
+          ? parsed.academicMeta.glossary
+          : base.academicMeta.glossary,
+        appendices: Array.isArray(parsed.academicMeta?.appendices)
+          ? parsed.academicMeta.appendices
+          : base.academicMeta.appendices,
+        annexes: Array.isArray(parsed.academicMeta?.annexes)
+          ? parsed.academicMeta.annexes
+          : base.academicMeta.annexes,
+        indexTerms: Array.isArray(parsed.academicMeta?.indexTerms)
+          ? parsed.academicMeta.indexTerms
+          : base.academicMeta.indexTerms,
       },
       compass: { ...base.compass, ...(parsed.compass || {}) },
     };
@@ -303,6 +323,110 @@ export function parseImportedProfileJson(raw: string): InstitutionProfile | null
   }
 }
 
+export interface ScriptoriumCatalogPack {
+  format: 'scriptorium-catalog-pack';
+  version: 1;
+  exportedAt: string;
+  profiles: InstitutionProfile[];
+  academicStyles?: AcademicStylePreset[];
+  juryRubrics?: import('../types/editor').JuryRubricCriterion[];
+}
+
+export function buildCatalogPackJson(input: {
+  profiles: InstitutionProfile[];
+  academicStyles?: AcademicStylePreset[];
+  juryRubrics?: import('../types/editor').JuryRubricCriterion[];
+}): string {
+  const pack: ScriptoriumCatalogPack = {
+    format: 'scriptorium-catalog-pack',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    profiles: input.profiles.map((p) => ({ ...p, isBuiltIn: false })),
+    ...(input.academicStyles && input.academicStyles.length > 0
+      ? { academicStyles: input.academicStyles }
+      : {}),
+    ...(input.juryRubrics && input.juryRubrics.length > 0
+      ? { juryRubrics: input.juryRubrics }
+      : {}),
+  };
+  return JSON.stringify(pack, null, 2);
+}
+
+export function parseImportedCatalogPackJson(raw: string): ScriptoriumCatalogPack | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<ScriptoriumCatalogPack & InstitutionProfile>;
+    if (!parsed || typeof parsed !== 'object') return null;
+
+    // Aceita também um perfil único (.profile.json) dentro do mesmo importador
+    if (parsed.format !== 'scriptorium-catalog-pack') {
+      const single = parseImportedProfileJson(raw);
+      if (!single) return null;
+      return {
+        format: 'scriptorium-catalog-pack',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        profiles: [single],
+      };
+    }
+
+    const base = BUILT_IN_PROFILES[0];
+    const now = Date.now();
+    const rawProfiles = Array.isArray(parsed.profiles) ? parsed.profiles : [];
+    const validProfiles: InstitutionProfile[] = [];
+    rawProfiles.forEach((entry, idx) => {
+      if (!entry || !entry.name || !entry.page || !entry.typography) return;
+      validProfiles.push({
+        ...base,
+        ...entry,
+        id:
+          typeof entry.id === 'string' && entry.id.startsWith('custom-')
+            ? `${entry.id}-${idx}`
+            : `custom-${now}-${idx}`,
+        isBuiltIn: false,
+        page: { ...base.page, ...entry.page },
+        typography: { ...base.typography, ...entry.typography },
+        headings: { ...base.headings, ...(entry.headings || {}) },
+        pagination: { ...base.pagination, ...(entry.pagination || {}) },
+        cover: { ...base.cover, ...(entry.cover || {}) },
+        limits: entry.limits ? { ...entry.limits } : undefined,
+      });
+    });
+
+    const validStyles = Array.isArray(parsed.academicStyles)
+      ? parsed.academicStyles.filter(
+          (s): s is AcademicStylePreset =>
+            Boolean(s && typeof s.id === 'string' && typeof s.name === 'string')
+        )
+      : undefined;
+
+    const validRubrics = Array.isArray(parsed.juryRubrics)
+      ? parsed.juryRubrics.filter(
+          (r) => Boolean(r && typeof r.id === 'string' && typeof r.criterion === 'string')
+        )
+      : undefined;
+
+    if (
+      validProfiles.length === 0 &&
+      (!validStyles || validStyles.length === 0) &&
+      (!validRubrics || validRubrics.length === 0)
+    ) {
+      return null;
+    }
+
+    return {
+      format: 'scriptorium-catalog-pack',
+      version: 1,
+      exportedAt:
+        typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+      profiles: validProfiles,
+      ...(validStyles && validStyles.length > 0 ? { academicStyles: validStyles } : {}),
+      ...(validRubrics && validRubrics.length > 0 ? { juryRubrics: validRubrics } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function applyApaPaperSizeOverride(
   profile: InstitutionProfile,
   override?: 'A4' | 'Letter'
@@ -439,6 +563,72 @@ export function createProjectWorkspace(params: {
   };
 }
 
+function sanitizeAssetFilename(raw: string): string {
+  const parts = (raw || 'ficheiro').trim().split('.');
+  const ext = parts.length > 1 ? parts.pop()!.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() : '';
+  const base = parts
+    .join('.')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'ficheiro';
+  return ext ? `${base}.${ext}` : base;
+}
+
+function dataUrlToUint8Array(dataUrl: string): { bytes: Uint8Array; mimeType: string } | null {
+  const m = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataUrl || '');
+  if (!m) return null;
+  const mimeType = m[1] || 'application/octet-stream';
+  const isBase64 = Boolean(m[2]);
+  const payload = m[3] || '';
+  if (isBase64) {
+    try {
+      const bin = atob(payload.replace(/\s+/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      return { bytes, mimeType };
+    } catch {
+      return null;
+    }
+  }
+  return { bytes: new TextEncoder().encode(decodeURIComponent(payload)), mimeType };
+}
+
+function uint8ArrayToDataUrl(bytes: Uint8Array, mimeType: string): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return `data:${mimeType};base64,${btoa(binary)}`;
+}
+
+function guessMimeTypeFromFilename(filename: string): string {
+  const lower = filename.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  if (lower.endsWith('.md')) return 'text/markdown';
+  if (lower.endsWith('.txt')) return 'text/plain';
+  if (lower.endsWith('.csv')) return 'text/csv';
+  if (lower.endsWith('.json')) return 'application/json';
+  return 'application/octet-stream';
+}
+
+function extFromMimeType(mimeType: string): string {
+  const m = mimeType.toLowerCase();
+  if (m.includes('png')) return 'png';
+  if (m.includes('jpeg') || m.includes('jpg')) return 'jpg';
+  if (m.includes('webp')) return 'webp';
+  if (m.includes('gif')) return 'gif';
+  if (m.includes('svg')) return 'svg';
+  return 'bin';
+}
+
 export async function buildProjectBundleZipBytes(
   workspace: ProjectWorkspace
 ): Promise<{ bytes: Uint8Array; filename: string }> {
@@ -449,6 +639,8 @@ export async function buildProjectBundleZipBytes(
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '') || 'projeto-scriptorium';
+
+  const attachedAssets = Array.isArray(workspace.assets) ? workspace.assets : [];
 
   zip.file(
     'scriptorium.project.json',
@@ -466,6 +658,14 @@ export async function buildProjectBundleZipBytes(
           sectionRole: s.sectionRole,
           articleMeta: s.articleMeta,
         })),
+        assets: attachedAssets.map((a) => ({
+          id: a.id,
+          folder: a.folder,
+          filename: a.filename,
+          mimeType: a.mimeType,
+          sizeBytes: a.sizeBytes,
+          addedAt: a.addedAt,
+        })),
         checkedChecklistIds: workspace.checkedChecklistIds,
         checklistSectionLinks: workspace.checklistSectionLinks,
       },
@@ -475,12 +675,75 @@ export async function buildProjectBundleZipBytes(
   );
 
   const secFolder = zip.folder('secoes');
+  const figFolder = zip.folder('figuras');
+  const annexFolder = zip.folder('anexos');
+  const usedFigNames = new Set<string>();
+  const usedAnnexNames = new Set<string>();
+
   [...workspace.sections]
     .sort((a, b) => a.order - b.order)
     .forEach((sec, idx) => {
-      const fname = sec.filename || `${String(idx + 1).padStart(2, '0')}-secao.md`;
+      const fname = sec.filename || `${String(idx + 1).padStart(2, '0')}-${slugifySectionTitle(sec.title)}.md`;
       secFolder?.file(fname, sec.content || '');
     });
+
+  // Exporta ficheiros anexados em figuras/ e anexos/
+  attachedAssets.forEach((asset) => {
+    const decoded = dataUrlToUint8Array(asset.dataUrl);
+    if (!decoded) return;
+    const cleanName = sanitizeAssetFilename(asset.filename);
+    if (asset.folder === 'figuras') {
+      figFolder?.file(cleanName, decoded.bytes);
+      usedFigNames.add(cleanName.toLowerCase());
+    } else {
+      annexFolder?.file(cleanName, decoded.bytes);
+      usedAnnexNames.add(cleanName.toLowerCase());
+    }
+  });
+
+  // Extrai automaticamente imagens inline (data:image/...) das secções para figuras/
+  let inlineFigCount = 0;
+  const inlineImgRx = /data:(image\/[a-zA-Z0-9+.-]+);base64,[A-Za-z0-9+/=]+/g;
+  const seenInlineUris = new Set<string>();
+  [...workspace.sections]
+    .sort((a, b) => a.order - b.order)
+    .forEach((sec) => {
+      const matches = (sec.content || '').match(inlineImgRx) || [];
+      matches.forEach((uri) => {
+        if (seenInlineUris.has(uri)) return;
+        seenInlineUris.add(uri);
+        const decoded = dataUrlToUint8Array(uri);
+        if (!decoded) return;
+        inlineFigCount += 1;
+        const ext = extFromMimeType(decoded.mimeType);
+        const autoName = `figura-inline-${String(inlineFigCount).padStart(2, '0')}.${ext}`;
+        if (!usedFigNames.has(autoName)) {
+          figFolder?.file(autoName, decoded.bytes);
+          usedFigNames.add(autoName);
+        }
+      });
+    });
+
+  // Exporta apêndices e anexos estruturados do projeto em anexos/*.md
+  const meta = workspace.projectConfig.academicMeta;
+  (meta.appendices || []).forEach((item, idx) => {
+    if (!item.title.trim() && !item.content.trim()) return;
+    const letter = formatPostTextualLetterLabel(idx).toLowerCase();
+    const fname = `apendice-${letter}-${slugifySectionTitle(item.title || 'item')}.md`;
+    if (!usedAnnexNames.has(fname)) {
+      annexFolder?.file(fname, `# APÊNDICE ${formatPostTextualLetterLabel(idx)} — ${item.title}\n\n${item.content}\n`);
+      usedAnnexNames.add(fname);
+    }
+  });
+  (meta.annexes || []).forEach((item, idx) => {
+    if (!item.title.trim() && !item.content.trim()) return;
+    const letter = formatPostTextualLetterLabel(idx).toLowerCase();
+    const fname = `anexo-${letter}-${slugifySectionTitle(item.title || 'item')}.md`;
+    if (!usedAnnexNames.has(fname)) {
+      annexFolder?.file(fname, `# ANEXO ${formatPostTextualLetterLabel(idx)} — ${item.title}\n\n${item.content}\n`);
+      usedAnnexNames.add(fname);
+    }
+  });
 
   zip.file('referencias.json', JSON.stringify(workspace.citations, null, 2));
   zip.file('referencias.bib', generateBibtexFromLibrary(workspace.citations));
@@ -488,6 +751,327 @@ export async function buildProjectBundleZipBytes(
 
   const bytes = await zip.generateAsync({ type: 'uint8array' });
   return { bytes, filename: `${safeName}.zip` };
+}
+
+export interface ParsedProjectBundleResult {
+  workspace: ProjectWorkspace;
+  warnings: string[];
+}
+
+export async function parseProjectBundleZipBytes(
+  data: Uint8Array | ArrayBuffer,
+  fallbackName = 'Projeto Importado'
+): Promise<ParsedProjectBundleResult> {
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(data);
+  } catch {
+    throw new Error('O ficheiro selecionado não é um arquivo .ZIP válido.');
+  }
+
+  const warnings: string[] = [];
+  const now = Date.now();
+  const findEntry = (relativePath: string) => {
+    const normalized = relativePath.toLowerCase();
+    return (
+      Object.values(zip.files).find(
+        (f) => !f.dir && f.name.replace(/^\/+/, '').toLowerCase() === normalized
+      ) ||
+      Object.values(zip.files).find(
+        (f) => !f.dir && f.name.toLowerCase().endsWith(`/${normalized}`)
+      )
+    );
+  };
+
+  let manifest: Partial<{
+    id: string;
+    name: string;
+    updatedAt: number;
+    projectConfig: ProjectConfig;
+    sections: Array<{
+      id?: string;
+      order?: number;
+      title?: string;
+      filename?: string;
+      sectionRole?: WorkspaceSectionRole;
+      articleMeta?: ArticleChapterMeta;
+    }>;
+    assets: Array<{
+      id?: string;
+      folder?: WorkspaceAssetFolder;
+      filename?: string;
+      mimeType?: string;
+      sizeBytes?: number;
+      addedAt?: number;
+    }>;
+    checkedChecklistIds: Record<string, boolean>;
+    checklistSectionLinks: ChecklistSectionLinkMap;
+  }> | null = null;
+
+  const manifestEntry = findEntry('scriptorium.project.json');
+  if (manifestEntry) {
+    try {
+      manifest = JSON.parse(await manifestEntry.async('string'));
+    } catch {
+      warnings.push('scriptorium.project.json inválido; a reconstruir secções a partir dos ficheiros .md.');
+    }
+  } else {
+    warnings.push('scriptorium.project.json não encontrado; secções reconstruídas automaticamente.');
+  }
+
+  const baseConfig = DEFAULT_PROJECT_CONFIG();
+  const incomingConfig = manifest?.projectConfig;
+  const projectConfig: ProjectConfig = incomingConfig
+    ? {
+        ...baseConfig,
+        ...incomingConfig,
+        academicMeta: {
+          ...DEFAULT_ACADEMIC_META(),
+          ...(incomingConfig.academicMeta || {}),
+          errata:
+            typeof incomingConfig.academicMeta?.errata === 'string'
+              ? incomingConfig.academicMeta.errata
+              : '',
+          acronyms: Array.isArray(incomingConfig.academicMeta?.acronyms)
+            ? incomingConfig.academicMeta.acronyms
+            : [],
+          symbols: Array.isArray(incomingConfig.academicMeta?.symbols)
+            ? incomingConfig.academicMeta.symbols
+            : [],
+          glossary: Array.isArray(incomingConfig.academicMeta?.glossary)
+            ? incomingConfig.academicMeta.glossary
+            : [],
+          appendices: Array.isArray(incomingConfig.academicMeta?.appendices)
+            ? incomingConfig.academicMeta.appendices
+            : [],
+          annexes: Array.isArray(incomingConfig.academicMeta?.annexes)
+            ? incomingConfig.academicMeta.annexes
+            : [],
+          indexTerms: Array.isArray(incomingConfig.academicMeta?.indexTerms)
+            ? incomingConfig.academicMeta.indexTerms
+            : [],
+        },
+        compass: {
+          ...baseConfig.compass,
+          ...(incomingConfig.compass || {}),
+        },
+      }
+    : baseConfig;
+
+  const sectionEntries = Object.values(zip.files)
+    .filter((f) => !f.dir && /\.md$/i.test(f.name) && /(^|\/)secoes\//i.test(f.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const fallbackMdEntries =
+    sectionEntries.length > 0
+      ? sectionEntries
+      : Object.values(zip.files)
+          .filter(
+            (f) =>
+              !f.dir &&
+              /\.md$/i.test(f.name) &&
+              !f.name.startsWith('__MACOSX/') &&
+              !/(^|\/)anexos\//i.test(f.name)
+          )
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+  const readSectionContent = async (filename?: string): Promise<string | null> => {
+    if (!filename) return null;
+    const hit =
+      findEntry(`secoes/${filename}`) ||
+      findEntry(filename) ||
+      fallbackMdEntries.find((e) => e.name.toLowerCase().endsWith(`/${filename.toLowerCase()}`));
+    if (!hit) return null;
+    return hit.async('string');
+  };
+
+  let sections: ProjectSectionFile[] = [];
+  if (Array.isArray(manifest?.sections) && manifest.sections.length > 0) {
+    for (let idx = 0; idx < manifest.sections.length; idx += 1) {
+      const metaSec = manifest.sections[idx];
+      const fname = metaSec.filename || `${String(idx + 1).padStart(2, '0')}-secao.md`;
+      const content = (await readSectionContent(fname)) ?? '';
+      if (!content && !findEntry(`secoes/${fname}`)) {
+        warnings.push(`Ficheiro de secção ausente no .ZIP: ${fname}`);
+      }
+      sections.push({
+        id: metaSec.id || `sec-imp-${now}-${idx + 1}`,
+        order: typeof metaSec.order === 'number' ? metaSec.order : idx + 1,
+        title: (metaSec.title || '').trim() || fname.replace(/^\d+-/, '').replace(/\.md$/i, ''),
+        filename: fname,
+        content,
+        updatedAt: now,
+        ...(metaSec.sectionRole ? { sectionRole: metaSec.sectionRole } : {}),
+        ...(metaSec.articleMeta ? { articleMeta: metaSec.articleMeta } : {}),
+      });
+    }
+    sections.sort((a, b) => a.order - b.order);
+  } else {
+    for (let idx = 0; idx < fallbackMdEntries.length; idx += 1) {
+      const entry = fallbackMdEntries[idx];
+      const baseName = entry.name.split('/').pop() || `secao-${idx + 1}.md`;
+      const content = await entry.async('string');
+      const headingMatch = /^#\s+(.+)$/m.exec(content);
+      const title = headingMatch
+        ? headingMatch[1].trim()
+        : baseName.replace(/^\d+[-_]?/, '').replace(/\.md$/i, '').replace(/[-_]+/g, ' ').trim() ||
+          `Secção ${idx + 1}`;
+      sections.push({
+        id: `sec-imp-${now}-${idx + 1}`,
+        order: idx + 1,
+        title,
+        filename: baseName,
+        content,
+        updatedAt: now,
+      });
+    }
+  }
+
+  if (sections.length === 0) {
+    throw new Error('O arquivo .ZIP não contém nenhuma secção Markdown (.md) para importar.');
+  }
+
+  let citations: CslReference[] = [];
+  const refsJsonEntry = findEntry('referencias.json');
+  if (refsJsonEntry) {
+    try {
+      const parsed = JSON.parse(await refsJsonEntry.async('string'));
+      if (Array.isArray(parsed)) {
+        citations = parsed as CslReference[];
+      }
+    } catch {
+      warnings.push('referencias.json inválido; ignorado na importação.');
+    }
+  }
+
+  let readingNotes: ReadingNoteCard[] = [];
+  const notesEntry = findEntry('fichamento-notas.json');
+  if (notesEntry) {
+    try {
+      const parsed = JSON.parse(await notesEntry.async('string'));
+      if (Array.isArray(parsed)) {
+        readingNotes = parsed as ReadingNoteCard[];
+      }
+    } catch {
+      warnings.push('fichamento-notas.json inválido; ignorado na importação.');
+    }
+  }
+
+  // Restaura ficheiros das pastas figuras/ e anexos/
+  const importedAssets: WorkspaceAssetFile[] = [];
+  const manifestAssetMap = new Map<string, { id?: string; mimeType?: string; addedAt?: number }>();
+  if (Array.isArray(manifest?.assets)) {
+    manifest.assets.forEach((ma) => {
+      if (ma?.folder && ma?.filename) {
+        manifestAssetMap.set(`${ma.folder}/${ma.filename.toLowerCase()}`, ma);
+      }
+    });
+  }
+
+  const assetEntries = Object.values(zip.files).filter(
+    (f) => !f.dir && !f.name.startsWith('__MACOSX/') && /(^|\/)(figuras|anexos)\//i.test(f.name)
+  );
+  for (let idx = 0; idx < assetEntries.length; idx += 1) {
+    const entry = assetEntries[idx];
+    const match = /(?:^|\/)(figuras|anexos)\/(.+)$/i.exec(entry.name);
+    if (!match) continue;
+    const folder = match[1].toLowerCase() as WorkspaceAssetFolder;
+    const baseName = match[2].split('/').pop() || match[2];
+    if (!baseName) continue;
+    // Ignora ficheiros .md gerados automaticamente a partir de apêndices/anexos já no manifest
+    if (
+      folder === 'anexos' &&
+      /^(apendice|anexo)-[a-z]+-.*\.md$/i.test(baseName) &&
+      !manifestAssetMap.has(`${folder}/${baseName.toLowerCase()}`)
+    ) {
+      continue;
+    }
+    // Ignora figuras inline já presentes nas secções se não constarem em manifest.assets
+    if (
+      folder === 'figuras' &&
+      /^figura-inline-\d+\./i.test(baseName) &&
+      !manifestAssetMap.has(`${folder}/${baseName.toLowerCase()}`)
+    ) {
+      continue;
+    }
+    const bytes = await entry.async('uint8array');
+    const metaInfo = manifestAssetMap.get(`${folder}/${baseName.toLowerCase()}`);
+    const mimeType = metaInfo?.mimeType || guessMimeTypeFromFilename(baseName);
+    importedAssets.push({
+      id: metaInfo?.id || `asset-imp-${now}-${idx + 1}`,
+      folder,
+      filename: baseName,
+      mimeType,
+      dataUrl: uint8ArrayToDataUrl(bytes, mimeType),
+      sizeBytes: bytes.byteLength,
+      addedAt: typeof metaInfo?.addedAt === 'number' ? metaInfo.addedAt : now,
+    });
+  }
+
+  const workspace: ProjectWorkspace = {
+    id: `proj-imp-${now}-${Math.random().toString(36).slice(2, 6)}`,
+    name: (manifest?.name || '').trim() || fallbackName.replace(/\.zip$/i, '') || 'Projeto Importado',
+    createdAt: now,
+    updatedAt: now,
+    projectConfig,
+    activeSectionId: sections[0].id,
+    sections,
+    citations,
+    readingNotes,
+    checkedChecklistIds:
+      manifest?.checkedChecklistIds && typeof manifest.checkedChecklistIds === 'object'
+        ? manifest.checkedChecklistIds
+        : {},
+    checklistSectionLinks:
+      manifest?.checklistSectionLinks && typeof manifest.checklistSectionLinks === 'object'
+        ? manifest.checklistSectionLinks
+        : {},
+    ...(importedAssets.length > 0 ? { assets: importedAssets } : {}),
+  };
+
+  return { workspace, warnings };
+}
+
+export function addAssetToWorkspace(
+  workspace: ProjectWorkspace,
+  asset: {
+    folder: WorkspaceAssetFolder;
+    filename: string;
+    mimeType: string;
+    dataUrl: string;
+    sizeBytes?: number;
+  }
+): ProjectWorkspace {
+  const now = Date.now();
+  const existing = Array.isArray(workspace.assets) ? workspace.assets : [];
+  const cleanName = sanitizeAssetFilename(asset.filename);
+  const decoded = dataUrlToUint8Array(asset.dataUrl);
+  const nextItem: WorkspaceAssetFile = {
+    id: `asset-${now}-${Math.random().toString(36).slice(2, 6)}`,
+    folder: asset.folder,
+    filename: cleanName,
+    mimeType: asset.mimeType || decoded?.mimeType || guessMimeTypeFromFilename(cleanName),
+    dataUrl: asset.dataUrl,
+    sizeBytes: asset.sizeBytes ?? decoded?.bytes.byteLength ?? 0,
+    addedAt: now,
+  };
+  return {
+    ...workspace,
+    updatedAt: now,
+    assets: [...existing, nextItem],
+  };
+}
+
+export function removeAssetFromWorkspace(
+  workspace: ProjectWorkspace,
+  assetId: string
+): ProjectWorkspace {
+  const existing = Array.isArray(workspace.assets) ? workspace.assets : [];
+  return {
+    ...workspace,
+    updatedAt: Date.now(),
+    assets: existing.filter((a) => a.id !== assetId),
+  };
 }
 
 function slugifySectionTitle(name: string, fallback = 'secao'): string {

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_JURY_RUBRICS,
+  UCAN_ISUP_JURY_RUBRICS,
   DEFAULT_METHODOLOGIES,
   DEFAULT_WORK_MODES,
   REPORTING_CHECKLISTS,
@@ -936,15 +937,28 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                 <ClipboardCheck className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <span>{pick('Rubricas da Banca', 'Jury Rubrics')} ({rubricSummary.readinessPct}%)</span>
               </div>
-              <button
-                type="button"
-                onClick={() => updateRubrics(() => DEFAULT_JURY_RUBRICS)}
-                title={pick('Repor rubricas padrão', 'Reset default rubrics')}
-                className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] inline-flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>{pick('Repor', 'Reset')}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => updateRubrics(() => UCAN_ISUP_JURY_RUBRICS.map((r) => ({ ...r })))}
+                  title={pick(
+                    'Carregar rubrica oficial UCAN · ISUP JP II (20 valores)',
+                    'Load official UCAN · ISUP JP II rubric (20 points)'
+                  )}
+                  className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                >
+                  {pick('UCAN (20 val.)', 'UCAN (20 pts)')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateRubrics(() => DEFAULT_JURY_RUBRICS)}
+                  title={pick('Repor rubricas padrão', 'Reset default rubrics')}
+                  className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>{pick('Repor', 'Reset')}</span>
+                </button>
+              </div>
             </div>
 
             <div className="space-y-1.5">

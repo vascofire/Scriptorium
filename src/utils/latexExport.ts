@@ -6,7 +6,15 @@ import type {
   InstitutionProfile,
 } from '../types/editor';
 import { exportBibTeX } from './citations';
-import { extractDocumentIndices, normalizeAcronymList } from './academicEngine';
+import {
+  buildSubjectIndexEntries,
+  extractDocumentIndices,
+  normalizeAcronymList,
+  normalizeGlossaryList,
+  normalizeIndexTerms,
+  normalizePostTextualBlocks,
+  normalizeSymbolList,
+} from './academicEngine';
 import {
   analyzeDocumentSectionStructure,
   getHeadingLevelFromTag,
@@ -375,6 +383,13 @@ export function generateLatexDocument(params: LatexExportParams): {
   const keywordsTex = meta.keywords.map(escTex).join('; ');
   const approvalNoteTex = `${meta.course ? `${escTex(meta.course)} — ` : ''}Trabalho académico apresentado à ${escTex(meta.institution || 'Instituição')}${meta.advisor ? `, sob orientação de ${escTex(meta.advisor)}` : ''}.`;
   const sortedAcronyms = normalizeAcronymList(meta.acronyms);
+  const sortedSymbols = normalizeSymbolList(meta.symbols);
+  const sortedGlossary = normalizeGlossaryList(meta.glossary);
+  const normAppendices = normalizePostTextualBlocks(meta.appendices);
+  const normAnnexes = normalizePostTextualBlocks(meta.annexes);
+  const indexTerms = normalizeIndexTerms(meta.indexTerms);
+  const indexEntries = buildSubjectIndexEntries(docHtml, indexTerms);
+  const errataTex = (meta.errata || '').trim();
   const dedicationTex = (meta.dedication || '').trim();
   const acknowledgmentsTex = (meta.acknowledgments || '').trim();
   const epigraphTex = (meta.epigraph || '').trim();
@@ -406,9 +421,24 @@ export function generateLatexDocument(params: LatexExportParams): {
         meta.institution ? `\\instituicao{${escTex(meta.institution)}}` : '',
         meta.advisor ? `\\orientador{${escTex(meta.advisor)}}` : '',
         '\\begin{document}',
+        profile.cover.enabled && profile.cover.includeSpine
+          ? [
+              '% Lombada (ABNT NBR 12225)',
+              `% ${escTex([author || 'Autor(a)', title || 'Título do Trabalho', meta.year || ''].filter(Boolean).join(' · '))}`,
+            ].join('\n')
+          : '',
         profile.cover.enabled ? '\\imprimircapa' : '',
         profile.cover.enabled && (profile.cover.includeCatalogCardSpace || profile.cover.includeApprovalSheet)
           ? '\\imprimirfolhaderosto'
+          : '',
+        errataTex
+          ? [
+              '\\begin{errata}',
+              `  ${escTex(author || 'Autor(a)')}. ${escTex(title || 'Título do Trabalho')}. ${escTex([meta.city, meta.year].filter(Boolean).join(', '))}.`,
+              '',
+              `  ${escTex(errataTex)}`,
+              '\\end{errata}',
+            ].join('\n')
           : '',
         profile.cover.enabled && profile.cover.includeCatalogCardSpace
           ? [
@@ -483,6 +513,15 @@ export function generateLatexDocument(params: LatexExportParams): {
               '\\end{siglas}',
             ].join('\n')
           : '',
+        profile.cover.includeListOfSymbols && sortedSymbols.length > 0
+          ? [
+              '\\begin{simbolos}',
+              ...sortedSymbols.map(
+                (s) => `  \\item[$ ${escTex(s.symbol)} $] ${escTex(s.description || '')}`
+              ),
+              '\\end{simbolos}',
+            ].join('\n')
+          : '',
         profile.cover.includeToc ? '\\pdfbookmark[0]{\\contentsname}{toc}\n\\tableofcontents*\n\\cleardoublepage' : '',
         '\\textual',
       ]
@@ -503,7 +542,13 @@ export function generateLatexDocument(params: LatexExportParams): {
         `\\date{${escTex(meta.year || '')}}`,
         '',
         '\\begin{document}',
+        profile.cover.enabled && profile.cover.includeSpine
+          ? `% Lombada (ABNT NBR 12225): ${escTex([author || 'Autor(a)', title || 'Título do Trabalho', meta.year || ''].filter(Boolean).join(' · '))}`
+          : '',
         profile.cover.enabled ? '\\maketitle' : '',
+        errataTex
+          ? `\\clearpage\n\\section*{Errata}\n${escTex(errataTex)}\n\\newpage`
+          : '',
         dedicationTex
           ? [
               '\\clearpage',
@@ -553,7 +598,105 @@ export function generateLatexDocument(params: LatexExportParams): {
               '\\newpage',
             ].join('\n')
           : '',
+        profile.cover.includeListOfSymbols && sortedSymbols.length > 0
+          ? [
+              '\\section*{Lista de Símbolos}',
+              '\\begin{description}',
+              ...sortedSymbols.map(
+                (s) => `  \\item[${escTex(s.symbol)}] ${escTex(s.description || '')}`
+              ),
+              '\\end{description}',
+              '\\newpage',
+            ].join('\n')
+          : '',
       ];
+
+  const hasPostTextual =
+    sortedGlossary.length > 0 ||
+    normAppendices.length > 0 ||
+    normAnnexes.length > 0 ||
+    indexEntries.length > 0;
+  const postTextualTex: string[] = [];
+  if (hasPostTextual) {
+    if (isAbnt) {
+      postTextualTex.push('\\postextual');
+    }
+    if (sortedGlossary.length > 0) {
+      postTextualTex.push(
+        [
+          isAbnt ? '\\chapter*{Glossário}' : '\\clearpage\n\\section*{Glossário}',
+          '\\begin{description}',
+          ...sortedGlossary.map(
+            (g) => `  \\item[${escTex(g.term)}] ${escTex(g.definition || '')}`
+          ),
+          '\\end{description}',
+        ].join('\n')
+      );
+    }
+    if (normAppendices.length > 0) {
+      if (isAbnt) {
+        postTextualTex.push(
+          [
+            '\\begin{apendicesenv}',
+            '\\partapendices',
+            ...normAppendices.map(
+              (a) => `\\chapter{${escTex(a.title || `Apêndice ${a.label}`)}}\n${escTex(a.content)}`
+            ),
+            '\\end{apendicesenv}',
+          ].join('\n')
+        );
+      } else {
+        postTextualTex.push(
+          [
+            '\\clearpage',
+            '\\appendix',
+            ...normAppendices.map(
+              (a) => `\\section{${escTex(a.title || `Apêndice ${a.label}`)}}\n${escTex(a.content)}`
+            ),
+          ].join('\n')
+        );
+      }
+    }
+    if (normAnnexes.length > 0) {
+      if (isAbnt) {
+        postTextualTex.push(
+          [
+            '\\begin{anexosenv}',
+            '\\partanexos',
+            ...normAnnexes.map(
+              (a) => `\\chapter{${escTex(a.title || `Anexo ${a.label}`)}}\n${escTex(a.content)}`
+            ),
+            '\\end{anexosenv}',
+          ].join('\n')
+        );
+      } else {
+        postTextualTex.push(
+          [
+            '\\clearpage',
+            '\\section*{Anexos}',
+            ...normAnnexes.map(
+              (a) => `\\subsection*{Anexo ${escTex(a.label)}${a.title ? ` — ${escTex(a.title)}` : ''}}\n${escTex(a.content)}`
+            ),
+          ].join('\n')
+        );
+      }
+    }
+    if (indexEntries.length > 0) {
+      postTextualTex.push(
+        [
+          isAbnt ? '\\chapter*{Índice}' : '\\clearpage\n\\section*{Índice}',
+          '\\begin{description}',
+          ...indexEntries.map(
+            (e) =>
+              `  \\item[${escTex(e.term)}] ${
+                e.count > 0 ? `${e.count} ocorrência(s)` : '—'
+              }`
+          ),
+          '\\end{description}',
+        ].join('\n')
+      );
+    }
+  }
 
   const bibtex = generateBibtexFromLibrary(citations);
   const closing = [
@@ -568,6 +711,7 @@ export function generateLatexDocument(params: LatexExportParams): {
       : []),
     `\\bibliographystyle{${bibStyle}}`,
     hasBib ? '\\bibliography{referencias}' : '% \\bibliography{referencias}',
+    ...postTextualTex,
     '\\end{document}',
   ];
 

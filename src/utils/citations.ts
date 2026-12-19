@@ -277,6 +277,9 @@ function formatAuthorsForReferenceList(authors: CslAuthor[], style: CitationStyl
 
   if (style === 'ieee') {
     if (authors.length === 1) return formatSingle(authors[0]);
+    if (authors.length === 2) {
+      return `${formatSingle(authors[0])} and ${formatSingle(authors[1])}`;
+    }
     if (authors.length <= 6) {
       const head = authors.slice(0, -1).map(formatSingle).join(', ');
       return `${head}, and ${formatSingle(authors[authors.length - 1])}`;
@@ -1167,6 +1170,59 @@ export function exportRIS(refs: CslReference[]): string {
       return lines.join('\n');
     })
     .join('\n\n');
+}
+
+export function exportCslJson(refs: CslReference[]): string {
+  const toCslDate = (year?: string) => {
+    const clean = (year || '').trim();
+    const match = /\b(\d{4})\b/.exec(clean);
+    if (!match) return undefined;
+    return { 'date-parts': [[Number(match[1])]] };
+  };
+
+  const toCslAuthors = (authors: CslAuthor[]) =>
+    authors.map((a) =>
+      a.literal
+        ? { literal: a.literal }
+        : {
+            ...(a.family ? { family: a.family } : {}),
+            ...(a.given ? { given: a.given } : {}),
+          }
+    );
+
+  const items = refs.map((r) => {
+    const item: Record<string, unknown> = {
+      id: r.citeKey || r.id,
+      'citation-key': r.citeKey,
+      type: r.type,
+      title: r.title,
+    };
+    if (r.authors.length > 0) item.author = toCslAuthors(r.authors);
+    if (r.editors) {
+      item.editor = r.editors
+        .split(';')
+        .map((e) => e.trim())
+        .filter(Boolean)
+        .map((literal) => ({ literal }));
+    }
+    const issued = toCslDate(r.issuedYear);
+    if (issued) item.issued = issued;
+    if (r.containerTitle) item['container-title'] = r.containerTitle;
+    if (r.publisher) item.publisher = r.publisher;
+    if (r.publisherPlace) item['publisher-place'] = r.publisherPlace;
+    if (r.volume) item.volume = r.volume;
+    if (r.issue) item.issue = r.issue;
+    if (r.pages) item.page = r.pages;
+    if (r.edition) item.edition = r.edition;
+    if (r.section) item.section = r.section;
+    if (r.doi) item.DOI = r.doi;
+    if (r.isbn) item.ISBN = r.isbn;
+    if (r.url) item.URL = r.url;
+    if (r.accessedDate) item.accessed = { raw: r.accessedDate };
+    return item;
+  });
+
+  return JSON.stringify(items, null, 2);
 }
 
 function mapExternalWorkType(rawType?: string): CslItemType {

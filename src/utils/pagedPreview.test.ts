@@ -372,9 +372,9 @@ test('buildPreTextualBlocks emits Folha de Rosto/CIP, Folha de Aprovação, Resu
   assert.match(prePages[1].blocks[0].html, /FOLHA DE APROVAÇÃO/);
   assert.match(prePages[2].blocks[0].html, /Resumo do trabalho/);
   assert.match(prePages[3].blocks[0].html, />Abstract</);
-  assert.match(prePages[4].blocks.map((b) => b.html).join(''), /Table of Contents/);
-  assert.match(prePages[5].blocks.map((b) => b.html).join(''), /List of Figures/);
-  assert.match(prePages[6].blocks.map((b) => b.html).join(''), /List of Tables/);
+  assert.match(prePages[4].blocks.map((b) => b.html).join(''), /List of Figures/);
+  assert.match(prePages[5].blocks.map((b) => b.html).join(''), /List of Tables/);
+  assert.match(prePages[6].blocks.map((b) => b.html).join(''), /Table of Contents/);
 });
 
 

@@ -18,6 +18,8 @@ import {
   FolderKanban,
   FolderOpen,
   History,
+  Image as ImageIcon,
+  Paperclip,
   Pencil,
   Plus,
   Trash2,
@@ -30,6 +32,7 @@ import type {
   OutlineNode,
   ProjectWorkspace,
   StoredFileEntry,
+  WorkspaceAssetFolder,
   WorkspaceSectionRole,
 } from '../types/editor';
 import {
@@ -99,6 +102,9 @@ interface LeftSidebarProps {
   onMoveWorkspaceSection?: (sectionId: string, dir: 'up' | 'down') => void;
   onDeleteWorkspaceSection?: (sectionId: string) => void;
   onExportProjectZip?: () => void;
+  onImportProjectZip?: (file: File) => void;
+  onAddWorkspaceAsset?: (folder: WorkspaceAssetFolder, file: File) => void;
+  onRemoveWorkspaceAsset?: (assetId: string) => void;
   onOpenExportModal?: () => void;
 }
 
@@ -152,6 +158,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onMoveWorkspaceSection,
   onDeleteWorkspaceSection,
   onExportProjectZip,
+  onImportProjectZip,
+  onAddWorkspaceAsset,
+  onRemoveWorkspaceAsset,
   onOpenExportModal,
 }) => {
   const { pick, t, uiLocale } = useUiLocale();
@@ -166,6 +175,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const [importSourceFileId, setImportSourceFileId] = useState('');
   const [editingSecId, setEditingSecId] = useState<string | null>(null);
   const [editingSecTitle, setEditingSecTitle] = useState('');
+  const zipInputRef = React.useRef<HTMLInputElement | null>(null);
+  const figurasInputRef = React.useRef<HTMLInputElement | null>(null);
+  const anexosInputRef = React.useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (requestedTab && tabSignal) {
@@ -911,22 +923,50 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             className="p-3 border-b space-y-2.5 shrink-0 text-xs"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 font-semibold text-[var(--text-ink)]">
                 <FolderKanban className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <span>{pick('Projetos Multi-Ficheiro', 'Multi-File Projects')}</span>
               </div>
-              {activeWorkspace && onSelectWorkspace && (
-                <button
-                  type="button"
-                  onClick={() => onSelectWorkspace(null)}
-                  className="px-2 py-0.5 rounded border text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
-                  style={{ borderColor: 'var(--border-hairline)' }}
-                  title={pick('Voltar ao modo de ficheiro avulso', 'Return to standalone document mode')}
-                >
-                  {pick('Sair do projeto', 'Exit project')}
-                </button>
-              )}
+              <div className="flex items-center gap-1">
+                {onImportProjectZip && (
+                  <>
+                    <input
+                      ref={zipInputRef}
+                      type="file"
+                      accept=".zip,application/zip"
+                      className="hidden"
+                      aria-label={pick('Selecionar pacote .ZIP de projeto', 'Select project .ZIP bundle')}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) onImportProjectZip(file);
+                        e.target.value = '';
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => zipInputRef.current?.click()}
+                      className="px-2 py-0.5 rounded border text-[10.5px] font-medium flex items-center gap-1 hover:bg-[var(--bg-elevated)] cursor-pointer"
+                      style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
+                      title={pick('Importar pacote .ZIP de projeto Scriptorium', 'Import Scriptorium project .ZIP bundle')}
+                    >
+                      <Upload className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
+                      <span>{pick('Importar .ZIP', 'Import .ZIP')}</span>
+                    </button>
+                  </>
+                )}
+                {activeWorkspace && onSelectWorkspace && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectWorkspace(null)}
+                    className="px-2 py-0.5 rounded border text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                    style={{ borderColor: 'var(--border-hairline)' }}
+                    title={pick('Voltar ao modo de ficheiro avulso', 'Return to standalone document mode')}
+                  >
+                    {pick('Sair do projeto', 'Exit project')}
+                  </button>
+                )}
+              </div>
             </div>
 
             {workspaces.length > 0 && onSelectWorkspace && (
@@ -1588,6 +1628,220 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     </button>
                   </form>
                 )}
+
+                {(() => {
+                  const allAssets = Array.isArray(activeWorkspace.assets)
+                    ? activeWorkspace.assets
+                    : [];
+                  const figuraAssets = allAssets.filter((a) => a.folder === 'figuras');
+                  const anexoAssets = allAssets.filter((a) => a.folder === 'anexos');
+                  const structuredAppendicesCount = (
+                    activeWorkspace.projectConfig.academicMeta?.appendices || []
+                  ).filter((a) => a.title.trim() || a.content.trim()).length;
+                  const structuredAnnexesCount = (
+                    activeWorkspace.projectConfig.academicMeta?.annexes || []
+                  ).filter((a) => a.title.trim() || a.content.trim()).length;
+                  const totalStructuredAnexos =
+                    structuredAppendicesCount + structuredAnnexesCount;
+
+                  const formatAssetSize = (bytes: number) => {
+                    if (!bytes || bytes < 1024) return `${Math.max(1, bytes || 0)} B`;
+                    return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
+                  };
+
+                  return (
+                    <div
+                      className="rounded border p-2 space-y-2 mt-2"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                          {pick('Pastas do pacote .ZIP', 'Bundle .ZIP folders')}
+                        </span>
+                        <span className="text-[10.5px] font-mono text-[var(--text-muted)]">
+                          {allAssets.length} {pick('fich.', 'files')}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--text-ink)]">
+                            <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+                            <span className="font-mono">figuras/</span>
+                            <span className="text-[10.5px] text-[var(--text-muted)]">
+                              ({figuraAssets.length})
+                            </span>
+                          </div>
+                          {onAddWorkspaceAsset && (
+                            <>
+                              <input
+                                ref={figurasInputRef}
+                                type="file"
+                                accept="image/*,.svg"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) onAddWorkspaceAsset('figuras', f);
+                                  e.target.value = '';
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => figurasInputRef.current?.click()}
+                                aria-label={pick('Adicionar figura à pasta figuras/', 'Add figure to figuras/')}
+                                title={pick('Adicionar imagem (máx. 2 MB)', 'Add image (max 2 MB)')}
+                                className="px-1.5 py-0.5 rounded border text-[10.5px] flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                                style={{
+                                  borderColor: 'var(--border-hairline)',
+                                  color: 'var(--accent-ink)',
+                                }}
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                        {figuraAssets.length === 0 ? (
+                          <div className="text-[10.5px] text-[var(--text-muted)] pl-5">
+                            {pick(
+                              'Imagens inline são extraídas automaticamente no .ZIP.',
+                              'Inline images are auto-extracted into the .ZIP.'
+                            )}
+                          </div>
+                        ) : (
+                          <ul className="space-y-1 pl-4">
+                            {figuraAssets.map((asset) => (
+                              <li
+                                key={asset.id}
+                                className="flex items-center justify-between gap-1.5 text-[11px] rounded px-1.5 py-1 border"
+                                style={{
+                                  backgroundColor: 'var(--bg-elevated)',
+                                  borderColor: 'var(--border-hairline)',
+                                }}
+                              >
+                                <span
+                                  className="truncate font-mono text-[var(--text-ink)]"
+                                  title={asset.filename}
+                                >
+                                  {asset.filename}
+                                </span>
+                                <span className="flex items-center gap-1 shrink-0 text-[10px] text-[var(--text-muted)]">
+                                  <span>{formatAssetSize(asset.sizeBytes)}</span>
+                                  {onRemoveWorkspaceAsset && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onRemoveWorkspaceAsset(asset.id)}
+                                      aria-label={pick(`Remover ${asset.filename}`, `Remove ${asset.filename}`)}
+                                      className="p-0.5 rounded cursor-pointer hover:text-red-500"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      <div
+                        className="border-t pt-2 space-y-1"
+                        style={{ borderColor: 'var(--border-hairline)' }}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--text-ink)]">
+                            <Paperclip className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+                            <span className="font-mono">anexos/</span>
+                            <span className="text-[10.5px] text-[var(--text-muted)]">
+                              ({anexoAssets.length}
+                              {totalStructuredAnexos > 0 ? ` + ${totalStructuredAnexos}` : ''})
+                            </span>
+                          </div>
+                          {onAddWorkspaceAsset && (
+                            <>
+                              <input
+                                ref={anexosInputRef}
+                                type="file"
+                                accept=".pdf,.doc,.docx,.txt,.md,.csv,.json,image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) onAddWorkspaceAsset('anexos', f);
+                                  e.target.value = '';
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => anexosInputRef.current?.click()}
+                                aria-label={pick('Adicionar ficheiro à pasta anexos/', 'Add file to anexos/')}
+                                title={pick('Adicionar anexo (máx. 2 MB)', 'Add annex (max 2 MB)')}
+                                className="px-1.5 py-0.5 rounded border text-[10.5px] flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                                style={{
+                                  borderColor: 'var(--border-hairline)',
+                                  color: 'var(--accent-ink)',
+                                }}
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                        {totalStructuredAnexos > 0 && (
+                          <div className="text-[10.5px] text-[var(--text-muted)] pl-5">
+                            {pick(
+                              `${structuredAppendicesCount} apêndice(s) e ${structuredAnnexesCount} anexo(s) estruturados incluídos no .ZIP.`,
+                              `${structuredAppendicesCount} structured appendix(es) and ${structuredAnnexesCount} annex(es) included in .ZIP.`
+                            )}
+                          </div>
+                        )}
+                        {anexoAssets.length === 0 ? (
+                          <div className="text-[10.5px] text-[var(--text-muted)] pl-5">
+                            {pick(
+                              'Nenhum ficheiro anexado ainda.',
+                              'No attached files yet.'
+                            )}
+                          </div>
+                        ) : (
+                          <ul className="space-y-1 pl-4">
+                            {anexoAssets.map((asset) => (
+                              <li
+                                key={asset.id}
+                                className="flex items-center justify-between gap-1.5 text-[11px] rounded px-1.5 py-1 border"
+                                style={{
+                                  backgroundColor: 'var(--bg-elevated)',
+                                  borderColor: 'var(--border-hairline)',
+                                }}
+                              >
+                                <span
+                                  className="truncate font-mono text-[var(--text-ink)]"
+                                  title={asset.filename}
+                                >
+                                  {asset.filename}
+                                </span>
+                                <span className="flex items-center gap-1 shrink-0 text-[10px] text-[var(--text-muted)]">
+                                  <span>{formatAssetSize(asset.sizeBytes)}</span>
+                                  {onRemoveWorkspaceAsset && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onRemoveWorkspaceAsset(asset.id)}
+                                      aria-label={pick(`Remover ${asset.filename}`, `Remove ${asset.filename}`)}
+                                      className="p-0.5 rounded cursor-pointer hover:text-red-500"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </>
             )}
           </div>

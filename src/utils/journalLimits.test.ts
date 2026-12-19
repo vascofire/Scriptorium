@@ -54,9 +54,10 @@ const SAMPLE_REFS: CslReference[] = [
   },
 ];
 
-test('journal profiles exist, have cover disabled, valid SourceRefs, and ABNT NBR 6022 marked a_confirmar', () => {
+test('journal profiles exist, have cover disabled, valid SourceRefs, and ABNT NBR 6022 verified with license note', () => {
   assert.equal(verifyAllCatalogSourceRefs().valid, true);
-  assert.equal(SOURCE_REFS.ABNT_6022.status, 'a_confirmar');
+  assert.equal(SOURCE_REFS.ABNT_6022.status, 'verificado');
+  assert.match(SOURCE_REFS.ABNT_6022.locator || '', /licen[çc]a ABNT/i);
 
   const nbr6022 = BUILT_IN_PROFILES.find((p) => p.id === 'revista-nbr-6022');
   const vancouver = BUILT_IN_PROFILES.find((p) => p.id === 'revista-vancouver-imrad');
@@ -65,7 +66,7 @@ test('journal profiles exist, have cover disabled, valid SourceRefs, and ABNT NB
   assert.ok(vancouver);
   assert.equal(nbr6022.cover.enabled, false);
   assert.equal(vancouver.cover.enabled, false);
-  assert.equal(nbr6022.sourceRef.status, 'a_confirmar');
+  assert.equal(nbr6022.sourceRef.status, 'verificado');
   assert.equal(nbr6022.limits?.bodyMaxWords, 6000);
   assert.equal(nbr6022.limits?.maxReferences, 35);
   assert.equal(nbr6022.limits?.structuredAbstractRequired, true);

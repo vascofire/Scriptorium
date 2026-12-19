@@ -14,16 +14,19 @@ import type {
   ChecklistLinkStatus,
   ChecklistSectionLinkMap,
   CslReference,
+  GlossaryEntry,
   InstitutionProfile,
   JuryQuestion,
   JuryRubricCriterion,
   MethodologyId,
   OutlineNode,
+  PostTextualBlock,
   ProjectCompass,
   ProjectConfig,
   ReportingChecklistEvaluation,
   ReportingChecklistPreset,
   SourceRef,
+  SymbolEntry,
   TimelineStageItem,
   WorkModeId,
   WritingAnalysisReport,
@@ -2077,4 +2080,263 @@ export function extractAcronymsFromHtml(
   return { detected, merged };
 }
 
+const LATEX_SYMBOL_MAP: Record<string, { glyph: string; defaultDesc: string }> = {
+  alpha: { glyph: 'α', defaultDesc: 'Letra grega alfa' },
+  beta: { glyph: 'β', defaultDesc: 'Letra grega beta' },
+  gamma: { glyph: 'γ', defaultDesc: 'Letra grega gama' },
+  Gamma: { glyph: 'Γ', defaultDesc: 'Letra grega gama maiúscula' },
+  delta: { glyph: 'δ', defaultDesc: 'Letra grega delta' },
+  Delta: { glyph: 'Δ', defaultDesc: 'Variação / diferença' },
+  epsilon: { glyph: 'ε', defaultDesc: 'Letra grega épsilon / erro' },
+  varepsilon: { glyph: 'ε', defaultDesc: 'Letra grega épsilon / erro' },
+  zeta: { glyph: 'ζ', defaultDesc: 'Letra grega zeta' },
+  eta: { glyph: 'η', defaultDesc: 'Letra grega eta / eficiência' },
+  theta: { glyph: 'θ', defaultDesc: 'Parâmetro / ângulo teta' },
+  Theta: { glyph: 'Θ', defaultDesc: 'Letra grega teta maiúscula' },
+  kappa: { glyph: 'κ', defaultDesc: 'Letra grega capa' },
+  lambda: { glyph: 'λ', defaultDesc: 'Comprimento de onda / parâmetro lambda' },
+  Lambda: { glyph: 'Λ', defaultDesc: 'Letra grega lambda maiúscula' },
+  mu: { glyph: 'μ', defaultDesc: 'Média populacional / micro' },
+  nu: { glyph: 'ν', defaultDesc: 'Graus de liberdade / frequência' },
+  xi: { glyph: 'ξ', defaultDesc: 'Letra grega csi' },
+  pi: { glyph: 'π', defaultDesc: 'Constante pi' },
+  Pi: { glyph: 'Π', defaultDesc: 'Produtório' },
+  rho: { glyph: 'ρ', defaultDesc: 'Densidade / coeficiente de correlação' },
+  sigma: { glyph: 'σ', defaultDesc: 'Desvio-padrão populacional' },
+  Sigma: { glyph: 'Σ', defaultDesc: 'Somatório' },
+  tau: { glyph: 'τ', defaultDesc: 'Constante de tempo / tau' },
+  phi: { glyph: 'φ', defaultDesc: 'Ângulo / função fi' },
+  varphi: { glyph: 'φ', defaultDesc: 'Ângulo / função fi' },
+  Phi: { glyph: 'Φ', defaultDesc: 'Fluxo / função de distribuição normal' },
+  chi: { glyph: 'χ', defaultDesc: 'Estatística qui-quadrado' },
+  psi: { glyph: 'ψ', defaultDesc: 'Função psi' },
+  Psi: { glyph: 'Ψ', defaultDesc: 'Função psi maiúscula' },
+  omega: { glyph: 'ω', defaultDesc: 'Frequência angular / ômega' },
+  Omega: { glyph: 'Ω', defaultDesc: 'Ohm / espaço amostral' },
+  nabla: { glyph: '∇', defaultDesc: 'Operador gradiente / nabla' },
+  partial: { glyph: '∂', defaultDesc: 'Derivada parcial' },
+  infty: { glyph: '∞', defaultDesc: 'Infinito' },
+  sum: { glyph: '∑', defaultDesc: 'Somatório' },
+  prod: { glyph: '∏', defaultDesc: 'Produtório' },
+  int: { glyph: '∫', defaultDesc: 'Integral' },
+  pm: { glyph: '±', defaultDesc: 'Mais ou menos' },
+  approx: { glyph: '≈', defaultDesc: 'Aproximadamente igual' },
+  leq: { glyph: '≤', defaultDesc: 'Menor ou igual' },
+  geq: { glyph: '≥', defaultDesc: 'Maior ou igual' },
+  neq: { glyph: '≠', defaultDesc: 'Diferente de' },
+  times: { glyph: '×', defaultDesc: 'Produto / multiplicação' },
+  in: { glyph: '∈', defaultDesc: 'Pertence a' },
+};
 
+const UNICODE_MATH_SYMBOLS = new Set(
+  Object.values(LATEX_SYMBOL_MAP).map((item) => item.glyph)
+);
+
+export function normalizeSymbolList(entries: SymbolEntry[] | undefined): SymbolEntry[] {
+  if (!Array.isArray(entries)) return [];
+  const byKey = new Map<string, SymbolEntry>();
+  entries.forEach((item) => {
+    const symbol = (item?.symbol || '').trim();
+    if (!symbol) return;
+    const description = (item?.description || '').trim();
+    const existing = byKey.get(symbol);
+    if (!existing || description) {
+      byKey.set(symbol, { symbol, description });
+    }
+  });
+  return Array.from(byKey.values()).sort((a, b) =>
+    a.symbol.localeCompare(b.symbol, 'pt', { sensitivity: 'base' })
+  );
+}
+
+export function extractSymbolsFromHtml(
+  docHtml: string,
+  existingSymbols: SymbolEntry[] = []
+): {
+  detected: Array<{ symbol: string; inferredDescription: string }>;
+  merged: SymbolEntry[];
+} {
+  const detectedMap = new Map<string, string>();
+  const rawHtml = docHtml || '';
+
+  // 1) Scan LaTeX attributes on equation/math nodes
+  const latexAttrRe = /data-latex="([^"]+)"/gi;
+  let match: RegExpExecArray | null;
+  while ((match = latexAttrRe.exec(rawHtml)) !== null) {
+    const latex = match[1]
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"');
+    const cmdRe = /\\([A-Za-z]+)/g;
+    let cmdMatch: RegExpExecArray | null;
+    while ((cmdMatch = cmdRe.exec(latex)) !== null) {
+      const info = LATEX_SYMBOL_MAP[cmdMatch[1]];
+      if (info && !detectedMap.has(info.glyph)) {
+        detectedMap.set(info.glyph, info.defaultDesc);
+      }
+    }
+    for (const ch of latex) {
+      if (UNICODE_MATH_SYMBOLS.has(ch) && !detectedMap.has(ch)) {
+        const mapped = Object.values(LATEX_SYMBOL_MAP).find((v) => v.glyph === ch);
+        detectedMap.set(ch, mapped?.defaultDesc || '');
+      }
+    }
+  }
+
+  // 2) Scan plain text for Greek/math Unicode symbols
+  const plain = rawHtml
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ');
+  for (const ch of plain) {
+    if (UNICODE_MATH_SYMBOLS.has(ch) && !detectedMap.has(ch)) {
+      const mapped = Object.values(LATEX_SYMBOL_MAP).find((v) => v.glyph === ch);
+      detectedMap.set(ch, mapped?.defaultDesc || '');
+    }
+  }
+
+  const detected = Array.from(detectedMap.entries())
+    .map(([symbol, inferredDescription]) => ({ symbol, inferredDescription }))
+    .sort((a, b) => a.symbol.localeCompare(b.symbol, 'pt', { sensitivity: 'base' }));
+
+  const existingMap = new Map<string, SymbolEntry>();
+  normalizeSymbolList(existingSymbols).forEach((entry) => {
+    existingMap.set(entry.symbol, entry);
+  });
+  detected.forEach((d) => {
+    const existing = existingMap.get(d.symbol);
+    if (!existing) {
+      existingMap.set(d.symbol, { symbol: d.symbol, description: d.inferredDescription });
+    } else if (!existing.description.trim() && d.inferredDescription) {
+      existingMap.set(d.symbol, { symbol: existing.symbol, description: d.inferredDescription });
+    }
+  });
+
+  return {
+    detected,
+    merged: normalizeSymbolList(Array.from(existingMap.values())),
+  };
+}
+
+export function normalizeGlossaryList(entries: GlossaryEntry[] | undefined): GlossaryEntry[] {
+  if (!Array.isArray(entries)) return [];
+  const byKey = new Map<string, GlossaryEntry>();
+  entries.forEach((item) => {
+    const term = (item?.term || '').trim();
+    if (!term) return;
+    const definition = (item?.definition || '').trim();
+    const key = term.toLocaleLowerCase('pt');
+    const existing = byKey.get(key);
+    if (!existing || definition) {
+      byKey.set(key, { term, definition });
+    }
+  });
+  return Array.from(byKey.values()).sort((a, b) =>
+    a.term.localeCompare(b.term, 'pt', { sensitivity: 'base' })
+  );
+}
+
+export function formatPostTextualLetterLabel(index: number): string {
+  if (!Number.isFinite(index) || index < 0) return 'A';
+  let n = Math.floor(index);
+  let label = '';
+  while (n >= 0) {
+    label = String.fromCharCode(65 + (n % 26)) + label;
+    n = Math.floor(n / 26) - 1;
+  }
+  return label;
+}
+
+export function normalizePostTextualBlocks(
+  blocks: PostTextualBlock[] | undefined
+): Array<PostTextualBlock & { label: string }> {
+  if (!Array.isArray(blocks)) return [];
+  return blocks
+    .filter((b) => Boolean((b?.title || '').trim() || (b?.content || '').trim()))
+    .map((b, idx) => ({
+      id: (b.id || `post-${idx + 1}`).trim(),
+      label: (b.label || '').trim() || formatPostTextualLetterLabel(idx),
+      title: (b.title || '').trim(),
+      content: (b.content || '').trim(),
+    }));
+}
+
+export function normalizeIndexTerms(terms: string[] | undefined): string[] {
+  if (!Array.isArray(terms)) return [];
+  const seen = new Map<string, string>();
+  terms.forEach((raw) => {
+    const term = (raw || '').trim();
+    if (!term) return;
+    const key = term.toLocaleLowerCase('pt');
+    if (!seen.has(key)) seen.set(key, term);
+  });
+  return Array.from(seen.values()).sort((a, b) =>
+    a.localeCompare(b, 'pt', { sensitivity: 'base' })
+  );
+}
+
+export interface SubjectIndexEntry {
+  term: string;
+  count: number;
+  sections: string[];
+}
+
+function escapeRegExpForIndex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function buildSubjectIndexEntries(
+  docHtml: string,
+  terms: string[] | undefined
+): SubjectIndexEntry[] {
+  const cleanTerms = normalizeIndexTerms(terms);
+  if (cleanTerms.length === 0) return [];
+
+  const blocks: Array<{ isHeading: boolean; text: string }> = [];
+  const html = (docHtml || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ');
+  const blockRe = /<(h[1-6]|p|li|blockquote|td|th)[^>]*>([\s\S]*?)<\/\1>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = blockRe.exec(html)) !== null) {
+    const tag = match[1].toLowerCase();
+    const text = match[2]
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!text) continue;
+    blocks.push({ isHeading: tag.startsWith('h'), text });
+  }
+
+  return cleanTerms.map((term) => {
+    const escaped = escapeRegExpForIndex(term);
+    const rx = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu');
+    let count = 0;
+    const sectionSet = new Set<string>();
+    let currentSection = '';
+    blocks.forEach((blk) => {
+      if (blk.isHeading) {
+        currentSection = blk.text;
+      }
+      const hits = blk.text.match(rx);
+      if (hits && hits.length > 0) {
+        count += hits.length;
+        if (currentSection) {
+          sectionSet.add(currentSection);
+        }
+      }
+    });
+    return {
+      term,
+      count,
+      sections: Array.from(sectionSet),
+    };
+  });
+}

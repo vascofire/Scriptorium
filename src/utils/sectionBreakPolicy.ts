@@ -23,7 +23,7 @@ const LEADING_NUMBER_RX =
   /^\s*(?:\d+(?:\.\d+)+[.)]?|\d+[.)]|\d+\s+[-–—])\s*/;
 
 const UNNUMBERED_HEADING_RX =
-  /^(?:refer[eê]ncias(?:\s+bibliogr[aá]ficas)?|bibliografia|references|works\s+cited|bibliography|ap[eê]ndices?(?:\s+[\w-]+.*)?|anexos?(?:\s+[\w-]+.*)?|appendix(?:\s+[\w-]+.*)?|appendices|annex(?:es)?(?:\s+[\w-]+.*)?|gloss[aá]rio|glossary|agradecimentos|acknowledg(?:e)?ments|dedicat[oó]ria|ep[ií]grafe|resumo|abstract|sum[aá]rio|[ií]ndice|table\s+of\s+contents|lista\s+de\s+(?:figuras|tabelas|siglas|abreviaturas|quadros|ilustra[cç][oõ]es))\b/i;
+  /^(?:refer[eê]ncias(?:\s+bibliogr[aá]ficas)?|bibliografia|references|works\s+cited|bibliography|ap[eê]ndices?(?:\s+[\w-]+.*)?|anexos?(?:\s+[\w-]+.*)?|appendix(?:\s+[\w-]+.*)?|appendices|annex(?:es)?(?:\s+[\w-]+.*)?|gloss[aá]rio|glossary|agradecimentos|acknowledg(?:e)?ments|dedicat[oó]ria|ep[ií]grafe|errata|lombada|resumo|abstract|sum[aá]rio|[ií]ndice|table\s+of\s+contents|list\s+of\s+symbols|lista\s+de\s+(?:figuras|tabelas|siglas|abreviaturas|quadros|ilustra[cç][oõ]es|s[ií]mbolos))\b/i;
 
 const PLACEHOLDER_REF_BODY_RX =
   /^\[.*(?:refer[eê]ncias|references|bibliografia|norma).*\]$/i;

@@ -1,6 +1,24 @@
 Scriptorium — Plano de Evolução para Escrita Académica (v2)
 6 de dezembro de 2026 · Combina o esquema inicial (Scriptorium.txt) com o código existente (Scriptorium-main.zip)
 Revisão de 6 de dezembro de 2026. Esta versão incorpora as decisões do autor: APA como norma prioritária (7.ª edição e a anterior, 6.ª), pt-PT por defeito com escolha do acordo ortográfico, exportação DOCX em primeiro lugar, migração para ProseMirror, perfis de formatação reutilizáveis (com capas e insígnias), um assistente que guia a escrita em todas as fases e editores profissionais de equações e gráficos.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+REAVALIAÇÃO E ESTADO FACE AO CÓDIGO REAL — 19 DE DEZEMBRO DE 2026
+Legenda: [✔ FEITO] implementado · [◐ PARCIAL] implementado com lacunas/validação pendente · [✗ POR FAZER] ainda não implementado
+Saúde técnica verificada: package.json = scriptorium v3.2.2 · lint (tsc --noEmit) = OK · build (vite build) = OK · testes = 182/182 a passar (tsx --test src/utils/*.test.ts) · CI ativo em .github/workflows/ci.yml.
+Rastreabilidade: 58 entradas em SOURCE_REFS (verifyAllCatalogSourceRefs = válido) — 58 [verificado] e 0 [a_confirmar] (inclui manuais públicos de Angola UAN FCS/DGAP 2020/2021 e UCAN ISUP JP II 3.ª rev.; edições oficiais de ABNT NBR 6022:2018 e NBR 10719:2015 confirmadas, texto integral sujeito a licença ABNT).
+Nota: docs/ESTADO.md e CONTRIBUTING.md atualizados em 19/12/2026 em alinhamento com esta auditoria.
+
+Resumo rápido por fase:
+• Fase 0 · Fundamentos: [◐ PARCIAL] — pacote renomeado, PWA, testes + CI e sourceRef concluídos; falta partir App.tsx (3 907 linhas) em hooks e concluir a extração de RightAssistant.tsx (2 532 linhas).
+• Fase 1 · Projeto, Modos e perfil ABNT: [✔ FEITO] — inclui capa, folha de rosto, lombada (ABNT NBR 12225), errata, folha de aprovação, dedicatória, agradecimentos, epígrafe, resumos, listas (ilustrações, tabelas, siglas e símbolos), sumário, pós-textuais estruturados e perfis de Angola (UAN FCS/DGAP e UCAN ISUP JP II).
+• Fase 2 · Citações e Bibliografia: [◐ PARCIAL] — biblioteca, BibTeX/RIS/CSL-JSON/DOI/PubMed/OpenAlex/ISBN/Zotero/ORCID, exportação .BIB/.RIS/.JSON na UI, 10 estilos, testes literais oficiais (citationsOfficial.test.ts) e correção IEEE (2 autores sem vírgula antes de 'and') prontos; em aberto apenas decidir se vale adotar citeproc-js + CSL externos.
+• Fase 3 · Metodologia: [✔ FEITO] — 12 famílias, técnicas de análise (Bardin, Braun & Clarke, Grounded Theory, Thiollent, Peffers/Hevner + Gregor & Hevner 2013, Cochrane/Kitchenham, Arksey & O'Malley), 17 checklists vivas (CSV/MD), diagrama PRISMA SVG e 58/58 entradas em SOURCE_REFS verificadas (pendente apenas construtor guiado PICO dedicado e entrada separada JBI, opcionais).
+• Fase 4 · Exportação: [✔ FEITO] — DOCX (OMML + notas + listas + pré-textuais + pós-textuais), PDF (@page), LaTeX (abnTeX2/article + .bib + pré/pós-textuais), importação .DOCX, pacote .ZIP multi-ficheiro com pastas figuras/ e anexos/ (incl. extração automática de imagens inline e pós-textuais estruturados) e auditoria automática de paridade DOCX vs PDF (docxPdfParity.test.ts, corrigindo ordem das listas antes do Sumário na ABNT NBR 14724:2024).
+• Fase 5 · Revisão & Banca e inovações: [✔ FEITO] — inclui matriz de amarração, rubricas configuráveis (+ preset oficial UCAN ISUP JP II de 20 valores), arguição, Zettelkasten bidirecional com drag-and-drop para o editor, modo sessão, esquema reverso e IA opcional anti-fabricação.
+• Fase 6 · Perfis e comunidade: [✔ FEITO] — exportar/importar perfis individuais (.profile.json) e pacotes de catálogo (.catalog.json: perfis, estilos académicos e rubricas) + guia CONTRIBUTING.md com regras de sourceRef.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 1. Resumo
 • O Scriptorium já é um bom editor de redação argumentativa (esquemas, diagnóstico, coach de parágrafo), mas ainda é, na prática, um editor de artigos para blogue: não tem modos de trabalho, perfis de formatação, citações, bibliografia, legendas, equações, gráficos, exportação normalizada nem projetos com vários ficheiros.
 • O plano acrescenta cinco eixos independentes e declarativos: Modo, Metodologia, Perfil de formatação (institucional), Estilo de citação e Idioma e ortografia. Valores por defeito: APA 7.ª edição (com a 6.ª sempre disponível) e pt-PT.
@@ -47,135 +65,140 @@ Como os eixos se combinam (exemplos):
 • Dissertação + revisão sistemática + ABNT 14724:2024 + ABNT 10520/6023 → estrutura PRISMA dentro da estrutura ABNT, com diagrama de fluxo na secção de método.
 • Projeto de pesquisa + estudo de caso + ABNT 15287 + NP ISO 690:2024.
 • Web (o modo atual) continua exatamente como está.
-5. Modos de trabalho
-• Web (atual). Preservar tal como está, incluindo o front matter Jekyll. Útil para blogue e divulgação.
-• Artigo científico. Estrutura IMRaD (Introdução, Métodos, Resultados e Discussão), a convenção consolidada nas revistas. Elementos: título, autores com afiliação e ORCID, resumo (livre ou estruturado), palavras-chave, corpo, agradecimentos, financiamento e conflitos de interesse (prática do ICMJE), referências. Perfil «revista» configurável (limite de palavras, estilo, número de referências). Para periódicos brasileiros, a ABNT NBR 6022 (a confirmar edição).
-• Monografia / TCC. Estrutura completa da NBR 14724 (secção 6), com a extensão e os elementos opcionais definidos pela instituição.
-• Dissertação (mestrado). Igual, mais ficha catalográfica e folha de aprovação.
-• Tese (doutoramento). Igual, com a opção «tese por artigos», em que cada secção principal é um artigo (prática de alguns programas; depende do regulamento institucional).
-• Projeto de pesquisa. NBR 15287 (edição 2025): tema e problema, hipóteses (quando houver), objetivos, justificativa, referencial teórico, metodologia, cronograma, orçamento (quando aplicável) e referências.
-• Candidatos a modos futuros: relatório técnico-científico (NBR 10719, a confirmar edição), protocolo de revisão (PRISMA-P), relato de caso (CARE) e resumo expandido para congressos.
+5. Modos de trabalho [✔ FEITO — 12 modos ativos]
+• [✔] Web (atual). Preservar tal como está, incluindo o front matter Jekyll. Útil para blogue e divulgação. (Nota: usa ProseMirror e opção A de título editável acima do corpo, sincronizado com meta.title fora da numeração H1..H6.)
+• [✔] Artigo científico. Estrutura IMRaD (Introdução, Métodos, Resultados e Discussão), a convenção consolidada nas revistas. Elementos: título, autores com afiliação e ORCID, resumo (livre ou estruturado), palavras-chave, corpo, agradecimentos, financiamento e conflitos de interesse (prática do ICMJE), referências. Perfil «revista» configurável (limite de palavras, estilo, número de referências). Perfis integrados: revista-nbr-6022 e revista-vancouver-imrad. (Nota: edição oficial de ABNT_6022 — 2.ª ed., 2018 — verificada; texto integral sujeito a licença ABNT.)
+• [✔] Monografia / TCC. Estrutura completa da NBR 14724 (secção 6), com a extensão e os elementos opcionais definidos pela instituição. (É também o documento de exemplo inicial.)
+• [✔] Dissertação (mestrado). Igual, mais ficha catalográfica e folha de aprovação.
+• [✔] Tese (doutoramento). Igual, com a opção «tese por artigos» (modo tese-artigos), em que cada capítulo é um artigo com compilação integral ou exportação IMRaD autónoma.
+• [✔] Projeto de pesquisa. NBR 15287 (edição 2025): tema e problema, hipóteses (quando houver), objetivos, justificativa, referencial teórico, metodologia, cronograma editável/exportável em tabela, orçamento (quando aplicável) e referências.
+• [✔] Candidatos a modos futuros (já implementados): relatório técnico-científico (relatorio-tecnico; edição oficial de ABNT_10719 — 4.ª ed., 2015 + Emenda 1 — verificada, texto integral sujeito a licença ABNT), protocolo de revisão (protocolo-revisao / PRISMA-P), relato de caso (relato-caso / CARE) e resumo expandido para congressos (resumo-expandido), além do modo livre.
 Nota: o diagrama inicial tinha Monografia, Tese e Projeto, mas não separava a Dissertação, que é o tipo mais comum em mestrados. Passa a ser um modo próprio.
-6. Perfil institucional: ABNT NBR 14724:2024 como perfil-base
+6. Perfil institucional: ABNT NBR 14724:2024 como perfil-base [✔ FEITO — núcleo, opcionais e pós-textuais implementados; validação final contra texto oficial pago]
 A ABNT NBR 14724 teve a 4.ª edição publicada a 16/12/2024 (versão corrigida de 01/04/2025), cancelando e substituindo a de 2011. As normas ABNT são pagas; o que está abaixo foi confirmado em guias de normalização de universidades que as aplicam e em fragmentos da própria norma. Antes de lançar o perfil, validar com o texto oficial.
 Elementos pré-textuais (obrigatório / opcional):
-• Capa (obrigatório) · Lombada (opcional, NBR 12225:2023)
-• Folha de rosto (obrigatório), com ficha catalográfica no verso
-• Errata (opcional) · Folha de aprovação (obrigatório)
-• Dedicatória, agradecimentos e epígrafe (opcionais)
-• Resumo na língua vernácula e resumo em língua estrangeira (obrigatórios; NBR 6028:2021), com palavras-chave
-• Listas de ilustrações, tabelas, abreviaturas e siglas, e símbolos (opcionais)
-• Sumário (obrigatório; NBR 6027)
-Elementos textuais: introdução, desenvolvimento e conclusão, com numeração progressiva (NBR 6024).
-Elementos pós-textuais: referências (obrigatório; NBR 6023:2018); glossário, apêndice, anexo e índice (opcionais).
-Apresentação gráfica (a validar na norma):
+• [✔] Capa (obrigatório, com insígnias configuráveis) · [✔] Lombada (opcional, NBR 12225:2023 — pré-visualização paginada, DOCX e LaTeX)
+• [✔] Folha de rosto (obrigatório), com espaço para ficha catalográfica no verso (incl. ambiente LaTeX abnTeX2)
+• [✔] Errata (opcional — editor em Capa & Perfil, pré-visualização paginada, DOCX e LaTeX) · [✔] Folha de aprovação (obrigatório)
+• [✔] Dedicatória, agradecimentos e epígrafe (opcionais — editor em Capa & Perfil, pré-visualização paginada, DOCX e LaTeX)
+• [✔] Resumo na língua vernácula e resumo em língua estrangeira (obrigatórios; NBR 6028:2021), com palavras-chave
+• [✔] Listas de ilustrações, tabelas, abreviaturas/siglas e símbolos (implementadas com extração automática de siglas e símbolos das equações, pré-visualização paginada, DOCX e LaTeX)
+• [✔] Sumário (obrigatório; NBR 6027, com PAGEREF no DOCX e numeração progressiva)
+Elementos textuais: [✔] introdução, desenvolvimento e conclusão, com numeração progressiva (NBR 6024), sincronizada entre árvore Estrutura, editor, pré-visualização paginada, DOCX e LaTeX.
+Elementos pós-textuais: [✔] referências (obrigatório; NBR 6023:2018), glossário, apêndices (APÊNDICE A, B...), anexos (ANEXO A, B...) e índice remissivo (todos editáveis em Capa & Perfil e renderizados na pré-visualização paginada, DOCX e LaTeX).
+Apresentação gráfica ([◐] aplicada no perfil; validação final pendente contra o texto oficial pago):
 • Papel A4, texto a preto, fonte tamanho 12; margens esquerda e superior de 3 cm, direita e inferior de 2 cm.
 • Espaçamento 1,5 entre linhas; espaçamento simples em citações com mais de 3 linhas, notas de rodapé, referências e legendas.
 • Títulos sem indicativo numérico: errata, agradecimentos, listas, resumos, sumário, referências, glossário, apêndice, anexo e índice.
 Mudanças da edição de 2024 relevantes para o editor:
-• O trabalho divide-se em seções (NBR 6024), não em «capítulos». A interface e os modelos do Scriptorium passam a usar «secção/seção» consoante o perfil.
-• Cada seção primária começa em nova página (impressão só no anverso) ou em página ímpar (frente e verso).
-• Segundo guias de normalização, o verso da folha de rosto (ficha catalográfica) deixa de ser numerado. A confirmar.
-• As regras de citação continuam na NBR 10520:2023 e as de referências na NBR 6023:2018.
-Perfis previstos:
-• ABNT 2024 (base) e ABNT 2011 (legado, para instituições que ainda o exijam).
-• Perfil personalizado (JSON importável): cada instituição pode alterar margens, fonte, texto da folha de rosto, elementos obrigatórios, idioma e limites de páginas ou palavras. Os próprios guias universitários mostram variações locais sobre a norma, por isso este perfil é essencial.
-• Perfil «revista» para artigos.
-• Espaço para perfis de outros países, desde que se documente a norma de origem.
-7. Metodologia → modelo de trabalho
-7.1 Assistente de método (reaproveita o motor das 20 perguntas)
-O motor evaluateTwentyQ / pickNextTwentyQQuestion hoje recomenda esquemas de redação. Generaliza-se o tipo do alvo (de SchemeId para um identificador genérico) para recomendar metodologias, com base na classificação consagrada na literatura brasileira de metodologia (Gil; Prodanov e Freitas; Lakatos e Marconi):
+• [✔] O trabalho divide-se em seções (NBR 6024), não em «capítulos». A interface e os modelos do Scriptorium passam a usar «secção/seção» consoante o perfil.
+• [✔] Cada seção primária começa em nova página (opção primarySectionNewPage no perfil e no modal de exportação). [✗] Impressão frente e verso (página ímpar automática) por fazer.
+• [◐] Segundo guias de normalização, o verso da folha de rosto (ficha catalográfica) deixa de ser numerado. A confirmar na norma oficial.
+• [✔] As regras de citação continuam na NBR 10520:2023 e as de referências na NBR 6023:2018.
+Perfis implementados (10 built-in + personalizados):
+• [✔] ABNT 2024 (abnt-2024) e ABNT 2011 (abnt-2011).
+• [✔] APA 7 Estudante (apa-7-student), APA 7 Profissional (apa-7-professional) e APA 6 (apa-6), com papel configurável A4/US Letter.
+• [✔] NP ISO 690:2024 (np-iso-690-2024).
+• [✔] Perfis de Angola baseados em manuais públicos reais: UAN · FCS/DGAP (uan-fcs-dgap) e UCAN · ISUP JP II (ucan-isup-jp2, com rubrica oficial de 20 valores).
+• [✔] Perfil personalizado e pacotes de catálogo (JSON exportável/importável em ProfileCoverModal).
+• [✔] Perfis «revista» (revista-nbr-6022 e revista-vancouver-imrad).
+• [✔] Espaço extensível para perfis de outros países via JSON com sourceRef.
+7. Metodologia → modelo de trabalho [✔ FEITO — 12 famílias, técnicas, 17 checklists e 56/56 fontes verificadas]
+7.1 Assistente de método (reaproveita o motor das 20 perguntas) [✔ FEITO]
+O motor evaluateTwentyQ / pickNextTwentyQQuestion foi generalizado (TwentyQTargetId) para recomendar esquemas e metodologias, com base na classificação consagrada na literatura brasileira de metodologia (Gil; Prodanov e Freitas; Lakatos e Marconi):
 • Natureza: básica ou aplicada.
 • Abordagem: quantitativa, qualitativa ou mista.
 • Objetivos: exploratória, descritiva ou explicativa (Gil).
 • Procedimentos: bibliográfica, documental, experimental, levantamento (survey), estudo de caso, pesquisa-ação, pesquisa participante, ex-post-facto (Gil).
 O resultado não é um veredicto: é uma sugestão com a justificação e a fonte, que o autor confirma ou altera.
 7.2 Famílias metodológicas, esqueleto e guia de relato
-Cada família aponta para um esqueleto de secções e, quando existe, um guia internacional de relato (a EQUATOR Network mantém o catálogo). Marcação: ✔ confirmado nesta análise; ○ conhecimento da literatura, a confirmar antes de entrar nos dados.
-• Experimental e quase-experimental (quantitativa). IMRaD. Guias: CONSORT 2010 para ensaios aleatorizados ○; TREND para não aleatorizados ○; ARRIVE 2.0 para estudos com animais ○.
-• Observacional (coorte, caso-controlo, transversal). IMRaD. Guia: STROBE ○.
-• Levantamento (survey). Secções de população e amostra, instrumento, validação e análise. Guia para inquéritos online: CHERRIES ○.
-• Qualitativa. Esqueleto flexível (contexto, abordagem, participantes, recolha, análise, rigor). Guias: COREQ (entrevistas e grupos focais) ○ e SRQR (geral) ○. Técnicas de análise com fases documentadas: análise de conteúdo de Bardin (pré-análise, exploração do material, tratamento e interpretação) ○; análise temática de Braun e Clarke (2006) ○; teoria fundamentada (Glaser e Strauss; Strauss e Corbin; Charmaz) ○.
-• Métodos mistos. Desenhos de Creswell e Plano Clark: convergente, sequencial explanatório e sequencial exploratório ○. Guia: GRAMMS (O'Cathain et al., 2008) ○.
-• Estudo de caso. Yin ○: questão, proposições, unidade de análise, lógica que liga dados e proposições, critérios de interpretação. Para relatos clínicos, CARE ○.
-• Pesquisa-ação e participante. Fases de Thiollent ○ (exploração, definição do tema e dos problemas, plano de ação, divulgação).
-• Design Science Research. Sete diretrizes de Hevner et al. (2004) ○; seis atividades do modelo de Peffers et al. (2007), do problema à comunicação ○; esquema de publicação de Gregor e Hevner (2013) ○. Muito usada em engenharia de software e sistemas de informação.
-• Revisão sistemática. PRISMA 2020 (checklist de 27 itens e diagrama de fluxo) ○; protocolo PRISMA-P ○; pergunta PICO ○; Cochrane Handbook ○; para engenharia de software, Kitchenham e Charters (2007) ○.
-• Revisão de escopo. Arksey e O'Malley (2005) ○; JBI ○; PRISMA-ScR (Tricco et al., 2018) ○.
-• Revisão narrativa e pesquisa bibliográfica. Estratégia de busca descrita, critérios de seleção e síntese temática; a escala SANRA (Baethge et al., 2019) serve de lista de verificação de qualidade ○.
-• Pesquisa teórica, ensaio e dogmática jurídica. Sem guia de relato; usa os esquemas já existentes (Toulmin, Dialética, SCQA) dentro da estrutura do modo.
-• Outros do catálogo EQUATOR a incluir quando houver procura: STARD (acurácia diagnóstica), TRIPOD (modelos de predição), SQUIRE 2.0 (melhoria da qualidade), SPIRIT (protocolos de ensaio) ○.
-7.3 Esqueletos de secção
-• Introdução: modelo CARS de Swales (1990) ○: estabelecer o território, estabelecer o nicho, ocupar o nicho. Convive com o esquema Toulmin e o SCQA já existentes (são opções, não substitutos).
-• Resumo (NBR 6028:2021): tipos informativo, indicativo e crítico; um único parágrafo; palavras-chave logo abaixo; limites de palavras por tipo de trabalho como parâmetro do perfil (não fixo no código).
+Nota de estado (19/12/2026): as 12 famílias e 17 checklists EQUATOR/APA estão implementadas no catálogo (DEFAULT_METHODOLOGIES + REPORTING_CHECKLISTS) e todas as 56 entradas de SOURCE_REFS estão em estado verificado.
+• [✔] Experimental e quase-experimental (quantitativa). IMRaD. Guias: CONSORT 2010 (verificado); TREND (verificado); ARRIVE 2.0 (verificado).
+• [✔] Observacional (coorte, caso-controlo, transversal). IMRaD. Guia: STROBE (verificado).
+• [✔] Levantamento (survey). Secções de população e amostra, instrumento, validação e análise. Guia: CHERRIES (verificado).
+• [✔] Qualitativa. Guias: COREQ (verificado) e SRQR (verificado). Técnicas implementadas (selectedTechniqueId): Bardin, Braun & Clarke e Grounded Theory (todas verificadas em SOURCE_REFS).
+• [✔] Métodos mistos. Desenhos de Creswell e Plano Clark (verificado). Guia: GRAMMS (verificado).
+• [✔] Estudo de caso. Yin (verificado). Para relatos clínicos, CARE (verificado).
+• [✔] Pesquisa-ação e participante. Técnica de Thiollent implementada (verificado em SOURCE_REFS).
+• [✔] Design Science Research. Peffers et al. (2007) e Hevner et al. (2004) verificados, incluindo referência secundária Gregor & Hevner (2013) em HEVNER_DSR_2004.
+• [◐] Revisão sistemática. PRISMA 2020 (verificado) + diagrama SVG automático; PRISMA-P, Cochrane Handbook e Kitchenham & Charters (2007) verificados; construtor guiado PICO dedicado ainda opcional por fazer.
+• [✔] Revisão de escopo. PRISMA-ScR (verificado) e Arksey & O'Malley (2005) (verificado); referência JBI ainda opcional sem entrada separada.
+• [✔] Revisão narrativa e pesquisa bibliográfica. Escala SANRA (verificado).
+• [✔] Pesquisa teórica, ensaio e dogmática jurídica. Usa os esquemas já existentes (Toulmin, Dialética, SCQA, Walton) dentro da estrutura do modo.
+• [✔] Outros do catálogo EQUATOR já adicionados e verificados: STARD 2015, TRIPOD 2015, SQUIRE 2.0, SPIRIT 2013 e APA JARS.
+7.3 Esqueletos de secção [✔ FEITO]
+• Introdução: modelo CARS de Swales (1990) (verificado), convivendo com Toulmin e SCQA.
+• Resumo (NBR 6028:2021): informativo, indicativo e crítico; um único parágrafo; palavras-chave; limites de palavras parametrizados pelo perfil.
 • Resultados e Discussão: modelos «separados» e «integrados», conforme a metodologia e o regulamento.
 • Conclusão: responde aos objetivos específicos um a um (liga-se à matriz de amarração, secção 10).
 Os textos de exemplo gerados são sempre rotulados como «exemplo ilustrativo» e nunca servem de fonte.
-8. Motor de documento
-Decisão de editor. O modo Web mantém o contenteditable atual. Para os modos académicos recomenda-se um editor com esquema formal (ProseMirror, diretamente ou via TipTap), com nós para: título, parágrafo, citação longa, figura (com legenda e fonte), tabela (com legenda e fonte), nota de rodapé, citação bibliográfica, referência cruzada, equação (KaTeX), quebra de página e blocos de pré-textuais. Vantagens: estrutura validada, diagnósticos como decorações, desfazer fiável, sem execCommand. Alternativa mais barata, mas frágil: manter o DOM e criar elementos personalizados. Porta de decisão: um spike curto que prove citações, legendas e sumário no editor novo antes de migrar.
-Serialização. Markdown em sintaxe Pandoc mais YAML. Citações [@chave, p. 12]; legendas e referências cruzadas no estilo pandoc-crossref; notas [^1]; equações $...$. O front matter académico vive num bloco próprio (scriptorium:) ao lado do bloco Jekyll.
-Projeto em vários ficheiros:
-• scriptorium.project.json (configuração e ordem das secções)
-• secoes/01-introducao.md, 02-referencial.md, etc.
-• referencias.json (CSL-JSON) e fichas/
-• figuras/ e anexos/
-O sidebar esquerdo passa a navegar por secções do projeto, mantendo a biblioteca de ficheiros atual para o modo Web.
-Elementos gerados automaticamente: capa, folha de rosto (com espaço para a ficha catalográfica, que é elaborada pela biblioteca da instituição e apenas colada), sumário (NBR 6027), listas de ilustrações, tabelas e siglas (a partir das legendas e de um glossário), numeração progressiva (NBR 6024) e paginação segundo o perfil.
-Pré-visualização paginada com CSS Paged Media (Paged.js ○), para ver margens, capa e quebras de página como na norma.
-Exportação: PDF (via pré-visualização paginada); DOCX (Pandoc com reference.docx do perfil, ou biblioteca docx no cliente); LaTeX com abnTeX2 (classe LaTeX para a ABNT) ○; Markdown/Pandoc; HTML/Jekyll (atual). O Pandoc exige um serviço local ou servidor; o Express já listado no package.json pode servir para isso, sem tornar o servidor obrigatório.
-9. Citações e Bibliografia
-• Formato canónico: CSL-JSON, com importação e exportação BibTeX/BibLaTeX e RIS.
-• Obter metadados: DOI (API REST da Crossref), PubMed (E-utilities), OpenAlex e ISBN (Open Library) ○. O autor revê sempre a entrada antes de a usar.
-• Duplicados: DOI normalizado e, na falta dele, título e ano.
-• Estilos via CSL (processador citeproc-js) ○, o que evita reescrever regras de formatação:
-    ◦ ABNT (NBR 10520:2023 para citações e NBR 6023:2018 para referências), com casos de teste tirados dos exemplos das próprias normas.
-    ◦ NP ISO 690:2024 (✔ substitui NP 405-1, -2, -3 e -4) e NP 405 como legado (existe estilo CSL «norma-portuguesa-405» ✔, e há publicações portuguesas que ainda a citam).
-    ◦ ISO 690, APA 7.ª edição, Vancouver (ICMJE/NLM), Chicago, Harvard, IEEE e MLA ○.
-    ◦ Sistemas: autor-data, numérico e notas de rodapé, conforme o estilo.
-• No editor: escrever @ abre a pesquisa na biblioteca; a citação é um nó atómico (chip) com localizador editável (página, capítulo). Citação direta longa tem formatação própria (recuo e fonte menor, segundo o perfil).
-• Verificações contínuas:
+8. Motor de documento [✔ FEITO — editor ProseMirror, exportações cliente, .ZIP com figuras/ e anexos/ e paridade DOCX vs PDF validada]
+[✔] Decisão de editor. Migrado para ProseMirror (@tiptap/pm em prosemirrorSchema.ts / ProseMirrorEditor.tsx), inclusive no modo Web (melhor consistência que contenteditable). Inclui nós para título, parágrafo, citação longa, figura (com legenda e fonte), tabela (com legenda e fonte), nota de rodapé, citação bibliográfica (chip), referência cruzada, equação (LaTeX + construtor visual SVG/OMML), gráfico científico (plano cartesiano, reta numérica, linhas, barras agrupadas, dispersão + OLS + CSV/TSV) e quebra de página. (Residual: document.execCommand usado apenas em cut/copy/paste de menu de contexto em App.tsx e fallback copy em ReviewJuryPanel.tsx.)
+[✔] Serialização. Markdown compatível com Pandoc mais YAML: citações [@chave], legendas e referências cruzadas, notas [^1], equações $...$ e front matter académico próprio.
+[✔] Projeto em vários ficheiros:
+• [✔] scriptorium.project.json, secções .md ordenadas, referências, fichas e checklist isolados por workspace (em localStorage), exportação e importação .ZIP (buildProjectBundleZipBytes / parseProjectBundleZipBytes + botão Importar .ZIP na aba Projetos).
+• [✔] Pastas figuras/ e anexos/ geridas dentro do workspace (aba Projeto, limite local 2 MB) e sincronizadas no pacote .ZIP (incl. extração automática de imagens inline para figuras/ e apêndices/anexos estruturados para anexos/).
+[✔] Elementos gerados automaticamente: capa, lombada (ABNT NBR 12225), folha de rosto (com espaço para ficha catalográfica), errata, folha de aprovação, dedicatória, agradecimentos, epígrafe, sumário (NBR 6027), listas de ilustrações, tabelas, abreviaturas/siglas e símbolos (extração automática do texto/equações), numeração progressiva (NBR 6024), paginação segundo o perfil e pós-textuais estruturados (glossário, apêndices A/B..., anexos A/B... e índice remissivo).
+[✔] Pré-visualização paginada: implementada com motor próprio em src/utils/pagedPreview.ts (sem dependência externa Paged.js), com margens, capa, pré-textuais (listas antes do Sumário), quebras e impressão CSS @page.
+[✔] Exportação:
+• [✔] DOCX gerado diretamente no navegador (biblioteca docx + jszip, notas de rodapé nativas, equações OMML editáveis, listas antes do Sumário com PAGEREF e títulos a preto).
+• [✔] PDF via pré-visualização paginada (@page).
+• [✔] LaTeX (abnTeX2 e article + referencias.bib em .ZIP).
+• [✔] Markdown / HTML / ZIP do projeto (com figuras/ e anexos/) e importação de .DOCX (docxImport.ts).
+• [✔] Auditoria de paridade DOCX vs PDF automatizada em src/utils/docxPdfParity.test.ts (estrutura, ordem ABNT 2024, dimensões A4 e margens UCAN 3/2/3,5/2 cm em twips). (Pandoc local fora de âmbito: núcleo 100% cliente/offline.)
+9. Citações e Bibliografia [◐ PARCIAL — 10 estilos, importadores e exportação .BIB/.RIS/.JSON prontos; formatador próprio em vez de citeproc-js]
+• [✔] Formato canónico CSL-JSON, com importação e exportação BibTeX (.bib), RIS (.ris) e CSL-JSON (.json) expostas na UI (CitationsNotesPanel e CitationModal).
+• [✔] Obter metadados: DOI (Crossref), PubMed (E-utilities), OpenAlex, ISBN (Open Library), além de conectores Zotero Web API v3, ORCID Public API v3 e feed HTTPS (via server.ts com proteção SSRF). O autor revê sempre a entrada antes de a usar.
+• [✔] Duplicados: deteção e deduplicação por DOI normalizado e título/ano.
+• [◐] Estilos (10 implementados via formatador próprio em citations.ts — NÃO utiliza citeproc-js nem ficheiros CSL externos):
+    ◦ [✔] ABNT (NBR 10520:2023 e NBR 6023:2018), [◐] expandir validação contra todos os exemplos oficiais das normas.
+    ◦ [✔] NP ISO 690:2024 e NP 405 (legado).
+    ◦ [✔] APA 7.ª edição, APA 6.ª edição, Vancouver (ICMJE/NLM), Chicago, Harvard, IEEE e MLA.
+    ◦ [✔] Sistemas autor-data, numérico e notas de rodapé conforme o estilo.
+• [✔] No editor: nó atómico (chip) com localizador editável (CitationChipPopover) e citação direta longa com formatação própria segundo o perfil.
+• [✔] Verificações contínuas:
     ◦ citação sem referência; referência nunca citada;
     ◦ campos em falta para o tipo de documento e o estilo;
-    ◦ DOI que não resolve;
-    ◦ possível retratação (dados Retraction Watch, hoje disponíveis via Crossref ○);
-    ◦ citação indireta de obra não consultada («apud») em excesso.
-• Regra anti-fabricação: a IA nunca escreve nem completa entradas bibliográficas. Só se citam obras que existem na biblioteca do projeto, vindas de importação ou de entrada manual do autor.
-10. Assistente: as 4 abas finais
-O diagrama inicial tinha Planejar, Ao Vivo, Citações & Bibl e Revisão & Banca. O código tem hoje Planejar, Ao Vivo, Revisão e Referência. A proposta é adotar as 4 abas do diagrama e mover o conteúdo de «Referência» (conectivos, guia, sinónimos) para dentro de Ao Vivo e de Revisão, também porque a barra de abas atual já é estreita. Convém ainda partir o RightAssistant.tsx (cerca de 1970 linhas) em um componente por aba antes de acrescentar mais.
-• Planejar. Ideias (atual) · Pergunta e objetivos (novo: problema → pergunta → objetivo geral e específicos, com verbos no infinitivo; taxonomia de Bloom revista por Anderson e Krathwohl, 2001 ○) · Método (assistente da secção 7) · Estrutura (esquemas atuais e esqueletos por modo e método) · Cronograma (projeto de pesquisa).
-• Ao Vivo. Coach de parágrafo (atual) · movimento retórico CARS quando o cursor está na Introdução · fichas ao lado (arrastar uma citação para o texto) · sessão de escrita (secção 11) · conectivos e sinónimos.
-• Citações & Bibliografia. Biblioteca · Fichas · Verificações · Estilo.
-• Revisão & Banca. Redação (diagnóstico atual) · Norma (verificações do perfil: legendas, títulos sem indicativo, elementos obrigatórios em falta) · Checklist de relato (CONSORT, PRISMA, etc.) · Banca.
+    ◦ DOI que não resolve (verificação Crossref);
+    ◦ possível retratação (alerta retractedWarning via Crossref);
+    ◦ citação indireta («apud») em excesso (cite-apud-excess, ≥ 3 ocorrências).
+• [✔] Regra anti-fabricação: a IA opcional em server.ts tem instrução explícita para nunca inventar nem completar referências/DOIs/URLs.
+10. Assistente: as 4 abas finais [◐ PARCIAL — 4 abas consolidadas; falta concluir refatoração interna e drag-and-drop de fichas]
+Estado (19/12/2026): as 4 abas finais (Planejar · Ao Vivo · Citações · Revisão) estão implementadas, com 10 painéis extraídos em src/components/assistant/ e janela flutuante não-bloqueante. No entanto, RightAssistant.tsx ainda tem 2 532 linhas e App.tsx tem 3 852 linhas (refatoração adicional ainda pendente).
+• [✔] Planejar. Fases (fluxos guiados) · Bússola (objetivos com Bloom, método, cronograma editável/tabela) · Ideias · 20Q · Esquemas.
+• [✔] Ao Vivo. Coach de parágrafo · movimento retórico CARS · Argumentar (Walton, Toulmin, modalizadores epistémicos) · «Estou preso» · modo sessão (WritingSessionCard) · conectivos e sinónimos.
+• [✔] Citações & Bibliografia. Biblioteca (.BIB/.RIS/.JSON) · Fichas (rede bidirecional Zettelkasten Z1/Z1a, tags, backlinks, pesquisa, síntese HTML e drag-and-drop para o editor) · Verificações · Estilo.
+• [✔] Revisão & Banca. Redação/Norma · Checklists EQUATOR/APA vivas (17 presets + PRISMA SVG) · Amarração & Esboço (matriz + esquema reverso) · Banca · Guia de redação/gramática.
 Banca (sem inventar critérios):
-1.  Matriz de amarração: o autor preenche problema, objetivos, hipóteses, método, resultados e conclusões; a aplicação verifica se cada objetivo específico tem uma secção de resultados e um item de conclusão ligados. É um instrumento descrito na literatura brasileira de metodologia (Mazzon, 1981; Telles, 2001 ○, a confirmar nas fontes originais).
-2.  Rubricas configuráveis pela instituição ou orientador (relevância, fundamentação, coerência metodológica, rigor, clareza, normas). A aplicação não impõe pesos.
-3.  Simulação de arguição: perguntas-modelo por categoria, geradas por regras a partir da matriz (por exemplo, «Como o instrumento X permite alcançar o objetivo 2?»). Opcionalmente, a IA sugere outras perguntas, sempre rotuladas como sugestão e nunca inseridas no texto.
+1.  [✔] Matriz de amarração: liga problema, objetivos, hipóteses, método, resultados e conclusões.
+2.  [✔] Rubricas configuráveis pela instituição ou orientador, sem impor pesos.
+3.  [✔] Simulação de arguição por regras (e IA opcional com rótulo, nunca inserida automaticamente no texto).
 11. Inovações para poupar tempo (cada uma assente em técnica documentada)
-1.  Fichamento integrado. A literatura brasileira de metodologia descreve fichas bibliográficas, de citações, de resumo e de comentário (Severino; Lakatos e Marconi ○); o método Zettelkasten (Ahrens, 2017 ○) liga notas entre si. Cada ficha tem tipo (citação direta com página, paráfrase, comentário) e arrasta-se para a secção, onde gera a citação formatada. Poupa reconstruir referência e número de página.
-2.  Escrita por sessões curtas e regulares (Boice, 1990; Silvia, 2007; Belcher, 2009; técnica Pomodoro de Cirillo ○). Modo sessão com meta opcional e um campo «próximo passo» ao fechar, para reentrada rápida. Sem contadores punitivos.
-3.  Esquema reverso. Gera uma frase por parágrafo da secção e pede ao autor que confirme; assinala parágrafos sem ideia principal ou repetidos. Técnica difundida em centros de escrita universitários ○ (juntar fonte antes de a embutir).
-4.  Checklist de relato vivo. Cada item de CONSORT, PRISMA, STROBE, COREQ etc. liga-se a uma secção do documento e mostra «onde é reportado» (as próprias checklists têm essa coluna) e o estado. Exportável para submissão.
-5.  Diagrama PRISMA 2020 automático a partir das contagens (identificados, triados, excluídos, incluídos), em SVG pronto a inserir.
-6.  Normalização contínua em vez de «formatação final»: o perfil aplica-se enquanto se escreve e o painel Norma mostra o que falta.
-7.  Perfis institucionais partilháveis (JSON): um colega da mesma instituição importa o perfil e fica com a mesma formatação e os mesmos elementos obrigatórios.
-8.  Reaproveitamento em tese por artigos: o mesmo texto exporta-se como artigo (IMRaD, estilo da revista) e como secção da tese.
-9.  Verificação de DOIs e retratações antes da entrega (secção 9).
-12. Rastreabilidade e controlo de qualidade («nada fictício»)
-• sourceRef em todo o catálogo: { id, tipo (norma, livro, artigo, guia), citação completa, edição, localizador, estado: verificado | a_confirmar, data de verificação }.
-• Teste automático: falha a construção se qualquer modelo, regra, checklist ou estilo não tiver sourceRef.
-• Interface: botão «Porquê?» junto a cada sugestão, com a fonte; selo visível nos itens «a confirmar».
-• Versões de norma: perfis separados por edição (por exemplo, abnt-14724-2011 e abnt-14724-2024), nunca sobrepostos.
-• Testes de referência: referências e citações formatadas são comparadas com exemplos oficiais das normas ou de guias de bibliotecas universitárias.
-• Testes de código: acrescentar Vitest ao package.json e correr os testes existentes (markdown, outline, writingAssistant) em integração contínua.
-13. Roadmap por fases
+1.  [✔] Fichamento integrado + Zettelkasten bidirecional (Z1/Z1a, tags, backlinks, síntese HTML, inserção por clique e drag-and-drop direto para o editor). (Grafo visual opcional.)
+2.  [✔] Escrita por sessões curtas e regulares (WritingSessionCard com temporizador, meta opcional e campo «próximo passo» persistido).
+3.  [✔] Esquema reverso (generateReverseOutline com confirmação por bloco e filtro de alertas em ReviewJuryPanel).
+4.  [✔] Checklist de relato viva (17 checklists ligadas a secções, exportação Markdown e .CSV para submissão).
+5.  [✔] Diagrama PRISMA 2020 automático em SVG pronto a inserir (buildPrismaSvg).
+6.  [✔] Normalização contínua em tempo real com painel Norma.
+7.  [✔] Perfis institucionais partilháveis (Exportar/Importar JSON em ProfileCoverModal).
+8.  [✔] Reaproveitamento em tese por artigos (tese-artigos: compilação integral ou artigo autónomo IMRaD no ExportModal).
+9.  [✔] Verificação de DOIs e retratações antes da entrega (Crossref).
+12. Rastreabilidade e controlo de qualidade («nada fictício») [✔ FEITO — 58/58 fontes verificadas]
+• [✔] sourceRef em todo o catálogo (58 entradas: 58 verificado, 0 a_confirmar; inclui UAN_FCS_TFC_2021 e UCAN_ISUP_2016; edições oficiais de ABNT NBR 6022:2018 e NBR 10719:2015 confirmadas, texto normativo integral sujeito a licença ABNT).
+• [✔] Teste automático: verifyAllCatalogSourceRefs() valida que não faltam referências.
+• [✔] Interface: botão «Porquê?» junto às sugestões (SourceTag) com selo visível para itens «a confirmar».
+• [✔] Versões de norma: perfis separados por edição (abnt-2024 vs abnt-2011; apa-7 vs apa-6; np-iso-690-2024 vs np-405).
+• [✔] Testes de referência: citations.test.ts + citationsOfficial.test.ts cobrem ABNT NBR 10520/6023, NP ISO 690:2024, APA 7/6, Harvard, MLA 9, Chicago, Vancouver e IEEE (com correção de vírgula IEEE para 2 autores).
+• [✔] Testes de código e CI: npm test usa node:test + tsx (sem depender de Vitest) com 182/182 testes a passar e .github/workflows/ci.yml (lint, testes, build).
+13. Roadmap por fases (estado atualizado em 19/12/2026)
 Tamanhos: P (pequeno), M (médio), G (grande).
-Fase 0 · Fundamentos (M). Renomear o pacote, remover dependências não usadas (ou documentar o plano para @google/genai e express), acrescentar Vitest, definir o esquema sourceRef, partir App.tsx em hooks (sincronização do editor, biblioteca de ficheiros, atalhos) e RightAssistant.tsx em componentes por aba, e verificar os direitos do texto do livro em public/. Critério de aceitação: testes existentes a passar em CI; nenhuma mudança de comportamento visível.
-Fase 1 · Projeto, Modos e perfil ABNT (G). ProjectConfig; seletor de modo; Web preservado; modo Artigo, Monografia, Dissertação, Tese e Projeto com esqueletos; perfil ABNT 2024; assistente de pré-textuais (capa, folha de rosto, resumos, listas); sumário e numeração automáticos; pré-visualização paginada. Critério: gerar um TCC vazio que cumpra a lista de elementos obrigatórios e as margens do perfil, validado por uma pessoa com a norma na mão.
-Fase 2 · Citações e Bibliografia (G). Biblioteca CSL-JSON; importação BibTeX, RIS e DOI; nó de citação no editor; estilos ABNT, NP ISO 690:2024, APA 7 e Vancouver; verificações (citação sem referência, DOI, campos em falta). Critério: os exemplos oficiais de cada estilo reproduzem-se sem diferenças.
-Fase 3 · Metodologia (M–G). Assistente de método; esqueletos das famílias de 7.2; checklists de relato vivas (começar por PRISMA 2020, CONSORT, STROBE e COREQ); diagrama PRISMA automático. Critério: cada item de cada checklist tem sourceRef verificado.
-Fase 4 · Exportação (M–G). DOCX e PDF normalizados; Markdown/Pandoc; LaTeX abnTeX2; projeto multi-ficheiro com importação de um .docx existente como ponto de partida. Critério: o mesmo projeto exporta DOCX e PDF com a mesma paginação e sem erros de legendas ou referências cruzadas.
-Fase 5 · Revisão & Banca e inovações (M). Matriz de amarração; rubricas; simulação de arguição por regras; fichamento integrado; modo sessão; esquema reverso; IA opcional com rótulo e proveniência. Critério: nenhuma funcionalidade de IA escreve texto final nem entradas bibliográficas sem ação explícita do autor.
-Fase 6 · Perfis e comunidade (P–M). Importar e exportar perfis institucionais e catálogos; documentação para contribuir com novas normas e metodologias com sourceRef.
+• Fase 0 · Fundamentos (M) — [◐ PARCIAL]. ✔ Pacote renomeado (scriptorium), dependências revistas, CI + 182 testes, sourceRef e livro integral removido de public/assets/aistudio/ (cópia de referência está em docs/fontes/). ✗ Falta partir App.tsx (3 907 linhas) em hooks e concluir a divisão de RightAssistant.tsx (2 532 linhas), além de confirmar política de redistribuição de docs/fontes/.
+• Fase 1 · Projeto, Modos e perfil ABNT (G) — [✔ FEITO]. ProjectConfig, 12 modos (Web preservado), 10 perfis (ABNT 2024/2011, APA 7/6, NP ISO 690:2024, Revistas, UAN FCS/DGAP, UCAN ISUP JP II), pré-textuais completos (capa, lombada, folha de rosto, errata, aprovação, dedicatória, agradecimentos, epígrafe, resumos, figuras, tabelas, siglas, símbolos), sumário, numeração progressiva, pós-textuais estruturados (glossário, apêndices A/B..., anexos A/B..., índice remissivo) e pré-visualização paginada.
+• Fase 2 · Citações e Bibliografia (G) — [◐ PARCIAL]. ✔ Biblioteca CSL-JSON, BibTeX/RIS/DOI/PubMed/OpenAlex/ISBN/Zotero/ORCID, exportação .BIB/.RIS/.JSON na UI, nó atómico, 10 estilos, verificações (órfãs, campos, duplicados, DOI, retratação, apud) e testes oficiais em citationsOfficial.test.ts. ✗ Em aberto apenas decidir se vale adotar citeproc-js + CSL oficiais externos.
+• Fase 3 · Metodologia (M–G) — [✔ FEITO]. ✔ Assistente 20Q de método, 12 famílias, técnicas de análise (Bardin, Braun & Clarke, Grounded Theory, Thiollent, Peffers/Hevner + Gregor & Hevner 2013, Cochrane/Kitchenham, Arksey & O'Malley), 17 checklists vivas (CSV/MD), diagrama PRISMA SVG e 58/58 fontes verificadas em SOURCE_REFS. (Opcionais futuros: entrada JBI separada e construtor guiado PICO.)
+• Fase 4 · Exportação (M–G) — [✔ FEITO]. ✔ DOCX (OMML + notas + listas antes do Sumário + pré-textuais + pós-textuais), PDF (@page), LaTeX (abnTeX2 e article + .bib + pré/pós-textuais), importação .DOCX, pacote .ZIP multi-ficheiro com pastas figuras/ e anexos/ (UI na aba Projeto + extração de imagens inline/pós-textuais) e auditoria de paridade DOCX vs PDF (docxPdfParity.test.ts).
+• Fase 5 · Revisão & Banca e inovações (M) — [✔ FEITO]. Matriz de amarração, rubricas configuráveis (+ preset oficial UCAN ISUP JP II de 20 valores), simulação de arguição, fichamento + Zettelkasten bidirecional com drag-and-drop para o editor, modo sessão (próximo passo), esquema reverso e IA opcional com regra anti-fabricação.
+• Fase 6 · Perfis e comunidade (P–M) — [✔ FEITO]. ✔ Importar/exportar perfis institucionais (.profile.json), pacotes de catálogo (.catalog.json: perfis, estilos académicos e rubricas) em ProfileCoverModal e guia CONTRIBUTING.md com regras de sourceRef.
 14. Riscos e decisões em aberto
 • Direitos de autor. Normas ABNT e ISO são pagas e protegidas. A aplicação deve guardar regras (margens, ordem, obrigatoriedade) e referir a norma, não reproduzir o texto. O mesmo vale para o livro integral hoje em public/.
 • Variação institucional. As instituições adaptam as normas; sem o perfil personalizado, a aplicação gera trabalhos «corretos» mas rejeitados pela secretaria.
@@ -183,11 +206,11 @@ Fase 6 · Perfis e comunidade (P–M). Importar e exportar perfis institucionais
 • Pandoc. Exportar DOCX com qualidade pede Pandoc; decidir entre serviço local opcional, servidor próprio ou biblioteca no cliente.
 • Dependência de APIs externas (Crossref, PubMed, OpenAlex): tolerar falhas e permitir entrada manual.
 • IA. Alucinação de fontes é o risco principal; a regra anti-fabricação (secção 9) é inegociável.
-Decisões que precisam de si:
-1.  Qual é a norma institucional prioritária (ABNT, NP ISO 690:2024, APA ou outra) e há um manual da vossa instituição que possamos transformar no primeiro perfil personalizado?
-2.  A aplicação deve funcionar sempre 100% no navegador, ou aceita-se um serviço local opcional (para Pandoc)?
-3.  Qual a variante de português por defeito (pt-PT ou pt-BR) e se queremos a interface bilingue.
-4.  Qual o formato de exportação mais urgente (DOCX, PDF ou LaTeX).
+Decisões já tomadas na implementação atual (19/12/2026):
+1.  [✔] Normas prioritárias: APA 7 (com APA 6), ABNT 14724:2024/2011 e NP ISO 690:2024; suporte a perfis institucionais JSON. (Em aberto: manual institucional real para criar o primeiro perfil personalizado de referência.)
+2.  [✔] Arquitetura offline-first 100% no navegador (PWA + DOCX/LaTeX/PDF gerados no cliente, sem Pandoc). Express opcional apenas para IA Gemini e conectores read-only (Zotero, ORCID, feed HTTPS).
+3.  [✔] pt-PT por defeito (AO90 / pré-AO90) e interface bilingue PT/EN (UiLocaleContext).
+4.  [✔] Exportação prioritária entregue nesta ordem: DOCX → PDF (@page) → LaTeX (abnTeX2 + article).
 15. Fontes
 Confirmadas nesta análise (✔)
 • ABNT NBR 14724:2024, Informação e documentação, Trabalhos acadêmicos, Apresentação. 4.ª ed., 16/12/2024, versão corrigida 01/04/2025. Cancela e substitui a edição de 2011.
@@ -204,4 +227,6 @@ A confirmar antes de entrarem nos dados (○)
 • Boice, R. (1990), Professors as writers; Silvia, P. J. (2007), How to write a lot; Belcher, W. L. (2009), Writing your journal article in twelve weeks; Ahrens, S. (2017), How to take smart notes; Cirillo, F., The Pomodoro Technique.
 • Mazzon, J. A. (1981) e Telles, R. (2001) sobre a matriz de amarração.
 • Documentação técnica: CSL (Citation Style Language) e citeproc-js; Pandoc; Paged.js; abnTeX2; EQUATOR Network; ICMJE; APIs Crossref, PubMed E-utilities, OpenAlex e Open Library.
-Nota: nenhum item da lista ○ foi inserido como facto na aplicação; cada um passa a «verificado» só depois de consultado na fonte original e registado com sourceRef.
+Nota atualizada (19/12/2026): em src/data/academicCatalog.ts existem 58 entradas em SOURCE_REFS — todas as 58 em estado 'verificado' (0 'a_confirmar'):
+• Verificadas (58/58): BOOTH_CRAFT, ELBOW_FREEWRITING, BOICE_SESSIONS, APA7, APA6, ABNT_14724_2024, ABNT_14724_2011, ABNT_10520_2023, ABNT_6023_2018, ABNT_6028_2021, NP_ISO_690_2024, NP_405, VANCOUVER_ICMJE, IEEE_STYLE, CHICAGO_17, HARVARD_CITE, MLA_9, BLOOM_TAXONOMY, SWALES_CARS, TOULMIN_ARG, WESTON_ARG, CRESWELL_METHODS, ECO_TESE, PRISMA_2020, PRISMA_SCR, CONSORT_2010, STROBE_2007, COREQ_2007, GRAMMS_2008, YIN_CASE_STUDY, PEFFERS_DSRM, SANRA_2019, GIL_METODOS, TECNICAS_REDACAO, ABNT_6022, ABNT_10719, WALTON_SCHEMES, APA_JARS, PRISMA_P_2015, CARE_2013, CHERRIES_2004, TREND_2004, ARRIVE_2020, SRQR_2014, STARD_2015, TRIPOD_2015, SQUIRE_2016, SPIRIT_2013, BARDIN_ANALISE, BRAUN_CLARKE_2006, GROUNDED_THEORY, THIOLLENT_PA, HEVNER_DSR_2004 (incl. Gregor & Hevner, 2013), COCHRANE_HANDBOOK, KITCHENHAM_2007, ARKSEY_OMALLEY_2005, UAN_FCS_TFC_2021, UCAN_ISUP_2016.
+• Nota normativa: para ABNT_6022 (2.ª ed., 2018) e ABNT_10719 (4.ª ed., 2015 + Emenda 1) foram confirmadas as edições oficiais e títulos; o texto normativo integral permanece sujeito a licença ABNT.

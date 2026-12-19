@@ -1710,6 +1710,50 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             }
             return false;
           },
+          dragover(v, event) {
+            const types = Array.from(event.dataTransfer?.types || []);
+            if (types.includes('application/x-scriptorium-note-html')) {
+              event.preventDefault();
+              if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+              const coords = v.posAtCoords({ left: event.clientX, top: event.clientY });
+              if (coords) {
+                try {
+                  v.dispatch(
+                    v.state.tr.setSelection(TextSelection.near(v.state.doc.resolve(coords.pos)))
+                  );
+                } catch {
+                  // ignore out-of-range coords
+                }
+              }
+              return true;
+            }
+            return false;
+          },
+          drop(v, event) {
+            const noteHtml = event.dataTransfer?.getData('application/x-scriptorium-note-html');
+            if (!noteHtml) return false;
+            event.preventDefault();
+            const fragDoc = parseHtmlToPmDoc(noteHtml);
+            const coords = v.posAtCoords({ left: event.clientX, top: event.clientY });
+            const { state } = v;
+            let tr = state.tr;
+            if (coords) {
+              try {
+                tr = tr.setSelection(TextSelection.near(state.doc.resolve(coords.pos)));
+              } catch {
+                // fall back to current selection
+              }
+            }
+            const firstChild = fragDoc.firstChild;
+            if (fragDoc.childCount === 1 && firstChild?.type.name === 'paragraph') {
+              tr = tr.replaceSelectionWith(firstChild.content as any, false);
+            } else {
+              tr = tr.replaceSelectionWith(fragDoc.content as any, false);
+            }
+            v.dispatch(tr.scrollIntoView());
+            v.focus();
+            return true;
+          },
         },
       });
 
