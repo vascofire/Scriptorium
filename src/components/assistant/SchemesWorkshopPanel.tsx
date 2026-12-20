@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, Lightbulb, Sparkles } from 'lucide-react';
+import { Compass, Layers, Lightbulb, Sparkles } from 'lucide-react';
 import { DISSERTATION_SCHEMES } from '../../data/editorialData';
 import type { SchemeDefinition, SchemeId } from '../../types/editor';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
@@ -10,9 +10,11 @@ interface SchemesWorkshopPanelProps {
   selectedScheme: SchemeDefinition;
   schemeValues: Record<string, string>;
   brainstormCardCount: number;
+  hasCompassData?: boolean;
   onSelectScheme: (nextId: SchemeId) => void;
   onChangeFieldValue: (key: string, value: string) => void;
   onImportFromBoard: () => void;
+  onImportFromCompass?: () => void;
   onGenerateScheme: (e: React.FormEvent) => void;
 }
 
@@ -22,9 +24,11 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
   selectedScheme,
   schemeValues,
   brainstormCardCount,
+  hasCompassData = false,
   onSelectScheme,
   onChangeFieldValue,
   onImportFromBoard,
+  onImportFromCompass,
   onGenerateScheme,
 }) => {
   const { pick } = useUiLocale();
@@ -86,24 +90,42 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
       </div>
 
       <div className="space-y-3">
-        {brainstormCardCount > 0 && (
-          <button
-            type="button"
-            onClick={onImportFromBoard}
-            className="w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
-            style={{
-              borderColor: 'var(--border-strong)',
-              color: 'var(--accent-ink)',
-            }}
-          >
-            <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>
-              {pick(
-                `Importar ideias do mural (${brainstormCardCount}) para os campos`,
-                `Import board ideas (${brainstormCardCount}) into fields`
-              )}
-            </span>
-          </button>
+        {(brainstormCardCount > 0 || (hasCompassData && onImportFromCompass)) && (
+          <div className="space-y-1.5">
+            {hasCompassData && onImportFromCompass && (
+              <button
+                type="button"
+                onClick={onImportFromCompass}
+                className="w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--accent-ink)',
+                }}
+              >
+                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{pick('Preencher campos com a Bússola', 'Fill fields from Compass')}</span>
+              </button>
+            )}
+            {brainstormCardCount > 0 && (
+              <button
+                type="button"
+                onClick={onImportFromBoard}
+                className="w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--accent-ink)',
+                }}
+              >
+                <Lightbulb className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {pick(
+                    `Importar ideias do mural (${brainstormCardCount}) para os campos`,
+                    `Import board ideas (${brainstormCardCount}) into fields`
+                  )}
+                </span>
+              </button>
+            )}
+          </div>
         )}
 
         <form onSubmit={onGenerateScheme} className="space-y-2.5">
@@ -138,9 +160,13 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
               backgroundColor: 'var(--accent-ink)',
               color: '#FFFFFF',
             }}
+            title={pick(
+              'Substitui o documento atual pelo esqueleto estruturado (pede confirmação se já houver texto)',
+              'Replaces the current document with the structured outline (asks confirmation if you already have text)'
+            )}
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{pick('Gerar rascunho estruturado no editor', 'Generate structured draft in editor')}</span>
+            <span>{pick('Substituir esqueleto no editor', 'Replace skeleton in editor')}</span>
           </button>
         </form>
       </div>

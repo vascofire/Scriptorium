@@ -41,6 +41,8 @@ interface BrainstormPanelProps {
   onApplyIdealOrder: () => void;
   onBuildBrainstormDraft: () => void;
   onSendIdeasToSchemeBuilder: () => void;
+  hasCompassData?: boolean;
+  onImportFromCompass?: () => void;
 }
 
 export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
@@ -66,6 +68,8 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
   onApplyIdealOrder,
   onBuildBrainstormDraft,
   onSendIdeasToSchemeBuilder,
+  hasCompassData = false,
+  onImportFromCompass,
 }) => {
   const { uiLocale, pick } = useUiLocale();
 
@@ -73,7 +77,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
     <div className={useWideGrid ? 'grid grid-cols-2 gap-5 items-start' : 'space-y-3.5'}>
       <div className="space-y-3.5">
         <section className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="brainstormTopicInput"
               className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1"
@@ -81,15 +85,30 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
               <Lightbulb className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
               <span>{pick('Tema ou assunto a explorar', 'Topic or subject to explore')}</span>
             </label>
-            {currentTitle && (
-              <button
-                type="button"
-                onClick={() => setBrainstormTopic(currentTitle)}
-                className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
-              >
-                {pick('Usar título atual', 'Use current title')}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {hasCompassData && onImportFromCompass && (
+                <button
+                  type="button"
+                  onClick={onImportFromCompass}
+                  className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                  title={pick(
+                    'Importar Problema, Hipótese e Objetivos da Bússola para o mural',
+                    'Import Problem, Hypothesis & Objectives from Compass to board'
+                  )}
+                >
+                  {pick('Importar da Bússola', 'Import from Compass')}
+                </button>
+              )}
+              {currentTitle && (
+                <button
+                  type="button"
+                  onClick={() => setBrainstormTopic(currentTitle)}
+                  className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  {pick('Usar título atual', 'Use current title')}
+                </button>
+              )}
+            </div>
           </div>
           <input
             id="brainstormTopicInput"
@@ -404,9 +423,13 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                     onClick={onBuildBrainstormDraft}
                     className="w-full py-2 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
                     style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
+                    title={pick(
+                      'Substitui o documento atual por um rascunho organizado na ordem ideal (pede confirmação se já houver texto)',
+                      'Replaces the current document with an ordered draft (asks confirmation if you already have text)'
+                    )}
                   >
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{pick('Gerar rascunho na ordem ideal', 'Generate draft in ideal order')}</span>
+                    <span>{pick('Substituir esboço na ordem ideal', 'Replace outline in ideal order')}</span>
                   </button>
                   <button
                     type="button"

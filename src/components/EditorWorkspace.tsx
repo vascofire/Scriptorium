@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Eye, FileCode2, Replace, Search, X } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Eye, FileCode2, FileText, MoveHorizontal, Replace, Search, X } from 'lucide-react';
 import type {
   AcademicStylePreset,
   ChartBuilderSpec,
@@ -44,6 +44,7 @@ import {
   type ProseMirrorController,
   type SelectionContextPayload,
 } from './ProseMirrorEditor';
+import type { FormatPainterMode } from '../utils/formatPainter';
 
 interface EditorWorkspaceProps {
   pmRef: React.RefObject<ProseMirrorController | null>;
@@ -86,8 +87,12 @@ interface EditorWorkspaceProps {
     replaceRange?: { from: number; to: number };
   }) => void;
   onEditCitationRef?: (ref: CslReference) => void;
+  citationRulesRevision?: number;
   activeBlockIndex?: number;
   onCalculatedPageCount?: (count: number) => void;
+  formatPainterMode?: FormatPainterMode;
+  onFormatPainterMouseApply?: () => void;
+  onFormatPainterShortcut?: (action: 'copy' | 'apply' | 'cancel') => boolean;
 }
 
 export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
@@ -128,8 +133,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   onEditChart,
   onOpenCitationModal,
   onEditCitationRef,
+  citationRulesRevision = 0,
   activeBlockIndex = 0,
   onCalculatedPageCount,
+  formatPainterMode = 'off',
+  onFormatPainterMouseApply,
+  onFormatPainterShortcut,
 }) => {
   const { pick, uiLocale } = useUiLocale();
   const [findQuery, setFindQuery] = useState('');
@@ -145,6 +154,30 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
   const [viewportWidthPx, setViewportWidthPx] = useState<number>(820);
   const [currentSheetIdx, setCurrentSheetIdx] = useState(0);
+  const [sheetWidthMode, setSheetWidthMode] = useState<'fluid' | 'sheet'>(() => {
+    try {
+      return localStorage.getItem('scriptorium-editor-width-mode') === 'sheet' ? 'sheet' : 'fluid';
+    } catch {
+      return 'fluid';
+    }
+  });
+  const toggleSheetWidthMode = () => {
+    setSheetWidthMode((prev) => {
+      const next = prev === 'fluid' ? 'sheet' : 'fluid';
+      try {
+        localStorage.setItem('scriptorium-editor-width-mode', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+  const isFluidSheet = sheetWidthMode === 'fluid';
+  const railWidthClass = isFluidSheet
+    ? view === 'split'
+      ? 'max-w-full'
+      : 'max-w-[1360px]'
+    : 'max-w-[var(--editor-max-width,794px)]';
 
   const isAcademicMode = !!DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode)?.isAcademic;
   const showWebTitleBar = !isAcademicMode && !!onChangeDocTitle;
@@ -247,7 +280,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       .filter((x): x is CslReference => !!x);
     const list = used.length > 0 ? used : citations;
     return sortBibliography(list, projectConfig.citationStyle, cited);
-  }, [docHtml, citations, projectConfig.citationStyle]);
+  }, [docHtml, citations, projectConfig.citationStyle, citationRulesRevision]);
 
   const handleCount = (q: string) => {
     setFindQuery(q);
@@ -316,7 +349,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       sortedRefs.map((ref, idx) =>
         formatBibliographyEntryHtml(ref, projectConfig.citationStyle, idx + 1)
       ),
-    [sortedRefs, projectConfig.citationStyle]
+    [sortedRefs, projectConfig.citationStyle, citationRulesRevision]
   );
 
   const pagedBlocks = useMemo(
@@ -807,14 +840,14 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         >
           {/* Discreet, paper-aligned section isolation bar above the scroll area (never overlaps paper text) */}
           {isolatedSectionTitle && onExitIsolation && (
-            <div className={`shrink-0 pt-2.5 pb-0.5 print:hidden ${view === 'split' ? 'px-3 sm:px-5' : 'px-4 sm:px-8'}`}>
+            <div className={`shrink-0 pt-2 pb-0.5 print:hidden ${view === 'split' ? 'px-2 sm:px-3' : 'px-2.5 sm:px-4'}`}>
               <div
                 data-testid="section-isolation-banner"
                 title={pick(
                   'Apenas esta secção está visível no editor. O documento completo, a estrutura à esquerda e a exportação permanecem intactos.',
                   'Only this section is shown in the editor. The full document, left outline, and exports remain intact.'
                 )}
-                className="max-w-[794px] mx-auto px-3 py-1 rounded-md border flex items-center justify-between gap-3 text-xs"
+                className={`${railWidthClass} mx-auto px-3 py-1 rounded-md border flex items-center justify-between gap-3 text-xs`}
                 style={{
                   backgroundColor: 'color-mix(in srgb, var(--bg-surface) 88%, var(--accent-soft))',
                   borderColor: 'color-mix(in srgb, var(--accent-ink) 30%, var(--border-hairline))',
@@ -851,40 +884,45 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           )}
 
           <div
-            className={`flex-1 min-h-0 overflow-y-auto ${
-              view === 'split' ? 'px-3 sm:px-5 py-4' : 'px-4 sm:px-8 py-6'
+            className={`editor-scroll-canvas flex-1 min-h-0 overflow-y-auto ${
+              view === 'split' ? 'px-2 sm:px-3 py-2.5' : 'px-2.5 sm:px-4 py-3'
             }`}
           >
-            {/* Quiet unboxed metadata & profile strip above paper */}
-            <div className="max-w-[794px] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-subtle)] print:hidden">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <span>{meta.category || pick('Geral', 'General')}</span>
-                <span aria-hidden="true">·</span>
-                <span>
+            {/* Quiet unboxed metadata & profile strip aligned to sheet width */}
+            <div
+              className={`${railWidthClass} mx-auto mb-2.5 editor-meta-strip text-xs text-[var(--text-subtle)] print:hidden`}
+            >
+              <div className="editor-meta-info">
+                <span className="shrink-0">{meta.category || pick('Geral', 'General')}</span>
+                <span aria-hidden="true" className="shrink-0">·</span>
+                <span className="shrink-0">
                   {activeProfile.shortName} ({activeProfile.page.size})
                 </span>
                 {isAcademicMode && activeAcademicStyle && (
                   <>
-                    <span aria-hidden="true">·</span>
-                    <span className="truncate max-w-[220px]" title={activeAcademicStyle.description}>
+                    <span aria-hidden="true" className="shrink-0">·</span>
+                    <span
+                      className="truncate max-w-[210px] 2xl:max-w-[280px]"
+                      title={activeAcademicStyle.description}
+                    >
                       {activeAcademicStyle.name}
                     </span>
                   </>
                 )}
-                <span aria-hidden="true">·</span>
-                <span>
+                <span aria-hidden="true" className="shrink-0">·</span>
+                <span className="shrink-0">
                   {projectConfig.orthography === 'ao90'
                     ? 'pt-PT · AO90'
                     : pick('pt-PT · Pré-AO90', 'pt-PT · Pre-AO90')}
                 </span>
                 {meta.tags.length > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="truncate max-w-[200px]">{meta.tags.join(', ')}</span>
-                  </>
+                  <span className="editor-meta-tags truncate max-w-[260px]" title={meta.tags.join(', ')}>
+                    <span aria-hidden="true" className="mr-2">·</span>
+                    {meta.tags.join(', ')}
+                  </span>
                 )}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
                 {isAcademicMode && onOpenAcademicStyleModal && (
                   <button
                     type="button"
@@ -908,6 +946,36 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 >
                   {pick('Editar metadados', 'Edit metadata')}
                 </button>
+                <span aria-hidden="true" className="text-[var(--border-strong)] select-none">|</span>
+                <button
+                  type="button"
+                  data-testid="toggle-sheet-width-btn"
+                  onClick={toggleSheetWidthMode}
+                  title={
+                    isFluidSheet
+                      ? pick(
+                          'Largura responsiva ativa — clique para fixar na largura de folha configurada nas Definições',
+                          'Responsive width active — click to switch to fixed sheet width from Settings'
+                        )
+                      : pick(
+                          'Largura fixa de folha ativa — clique para expandir fluidamente ao espaço disponível',
+                          'Fixed sheet width active — click to expand fluidly to available space'
+                        )
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--accent-ink)] cursor-pointer whitespace-nowrap transition-colors"
+                >
+                  {isFluidSheet ? (
+                    <>
+                      <FileText className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>{pick('Folha', 'Sheet')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <MoveHorizontal className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>{pick('Fluida', 'Fluid')}</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
 
@@ -926,10 +994,16 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 } as React.CSSProperties
               }
             >
-              <div className={showWebTitleBar ? 'editor-paper-shell' : undefined}>
+              <div
+                className={
+                  showWebTitleBar
+                    ? `editor-paper-shell ${isFluidSheet ? 'is-fluid' : ''} ${view === 'split' ? 'split-view' : ''}`
+                    : undefined
+                }
+              >
                 {showWebTitleBar && (
                   <div
-                    className={`editor-title-sheet ${view === 'split' ? 'split-view' : ''}`}
+                    className={`editor-title-sheet ${isFluidSheet ? 'is-fluid' : ''} ${view === 'split' ? 'split-view' : ''}`}
                   >
                     <textarea
                       ref={webTitleRef}
@@ -965,6 +1039,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   issues={issues}
                   citations={citations}
                   citationStyle={projectConfig.citationStyle}
+                  citationRulesRevision={citationRulesRevision}
                   onDocChange={onDocChange}
                   onSelectionContext={onSelectionContext}
                   onContextMenu={onEditorContextMenu}
@@ -972,7 +1047,10 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   onEditChart={onEditChart}
                   onOpenCitationModal={onOpenCitationModal}
                   onEditCitationRef={onEditCitationRef}
-                  className={`editor-page ${showWebTitleBar ? 'has-top-title' : ''} ${acadExtraClasses} ${
+                  formatPainterMode={formatPainterMode}
+                  onFormatPainterMouseApply={onFormatPainterMouseApply}
+                  onFormatPainterShortcut={onFormatPainterShortcut}
+                  className={`editor-page ${isFluidSheet ? 'is-fluid' : ''} ${showWebTitleBar ? 'has-top-title' : ''} ${acadExtraClasses} ${
                     numberedSections ? 'numbered' : ''
                   } ${focusMode ? 'focus-mode' : ''} ${view === 'split' ? 'split-view' : ''}`}
                 />

@@ -179,8 +179,12 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
                 onClick={() => onApplyTarget(cand.id, 'draft')}
                 className="px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer hover:opacity-90"
                 style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
+                title={pick(
+                  'Substitui o documento atual por esta estrutura (pede confirmação se já houver texto)',
+                  'Replaces the current document with this outline (asks confirmation if you already have text)'
+                )}
               >
-                {pick('Gerar estrutura', 'Generate structure')}
+                {pick('Substituir esqueleto', 'Replace skeleton')}
               </button>
             </div>
           </div>

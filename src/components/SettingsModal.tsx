@@ -14,13 +14,13 @@ import {
   X,
 } from 'lucide-react';
 import {
-  CITATION_STYLES_META as CITATION_STYLE_DEFS,
   DEFAULT_METHODOLOGIES,
   DEFAULT_WORK_MODES,
 } from '../data/academicCatalog';
 import { DISSERTATION_SCHEMES } from '../data/editorialData';
 import type {
   CitationStyleId,
+  CitationStylePreset,
   EditorFontFamilyId,
   EditorSettings,
   EquationFractionSize,
@@ -43,6 +43,7 @@ import {
   type SettingsCategoryId,
   VALID_EDITOR_FONTS,
 } from '../utils/appSettings';
+import { getAllCitationStylePresets } from '../utils/citations';
 import { clampZoom, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM } from '../utils/editorZoom';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 import { getLocalizedMethodology, getLocalizedWorkMode, pickLocale } from '../utils/i18n';
@@ -76,12 +77,14 @@ interface SettingsModalProps {
   open: boolean;
   initialSnapshot: UnifiedSettingsSnapshot;
   allProfiles: InstitutionProfile[];
+  allCitationStyles?: CitationStylePreset[];
   hasCentralFolder: boolean;
   fsSupported: boolean;
   onClose: () => void;
   onApply: (next: UnifiedSettingsSnapshot, closeAfter: boolean) => void;
   onOpenFolder: () => void;
   onOpenProfileModal: () => void;
+  onOpenCitationRulesModal?: () => void;
   onResetPanelWidths: () => void;
   onClearAutosaveDraft: () => void;
   onFactoryReset: () => void;
@@ -100,12 +103,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   initialSnapshot,
   allProfiles,
+  allCitationStyles,
   hasCentralFolder,
   fsSupported,
   onClose,
   onApply,
   onOpenFolder,
   onOpenProfileModal,
+  onOpenCitationRulesModal,
   onResetPanelWidths,
   onClearAutosaveDraft,
   onFactoryReset,
@@ -1109,7 +1114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className={selectCls}
                         style={controlStyle}
                       >
-                        {CITATION_STYLE_DEFS.map((s: { id: string; name: string }) => (
+                        {(allCitationStyles ?? getAllCitationStylePresets()).map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.name}
                           </option>
@@ -1195,17 +1200,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         'To configure margins in cm, cover insignia, Roman/Arabic front-matter numbering, or create custom profiles, open the Cover & Profile manager.'
                       )}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onApply(draft, true);
-                        onOpenProfileModal();
-                      }}
-                      className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
-                      style={controlStyle}
-                    >
-                      {pick('Abrir Capa & Perfil…', 'Open Cover & Profile…')}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onApply(draft, true);
+                          onOpenProfileModal();
+                        }}
+                        className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
+                        style={controlStyle}
+                      >
+                        {pick('Abrir Capa & Perfil…', 'Open Cover & Profile…')}
+                      </button>
+                      {onOpenCitationRulesModal && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onApply(draft, true);
+                            onOpenCitationRulesModal();
+                          }}
+                          className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
+                          style={controlStyle}
+                        >
+                          {pick('Regras de Citação…', 'Citation Rules…')}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </section>
               </div>

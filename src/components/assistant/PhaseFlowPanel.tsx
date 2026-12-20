@@ -14,9 +14,14 @@ import { CARS_MOVES, PHASE_WRITING_FLOWS } from '../../data/academicCatalog';
 import type { AcademicPhaseId, ProjectConfig } from '../../types/editor';
 import { detectActiveAcademicPhase, evaluatePhaseReadiness } from '../../utils/academicEngine';
 import { SourceTag } from '../SourceTag';
+import {
+  loadScopedPhaseMoves,
+  saveScopedPhaseMoves,
+} from '../../utils/assistantStorage';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface PhaseFlowPanelProps {
+  scopeKey?: string;
   config: ProjectConfig;
   headings: string[];
   paragraphs: string[];
@@ -27,6 +32,7 @@ interface PhaseFlowPanelProps {
 }
 
 export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
+  scopeKey = 'standalone',
   config,
   headings,
   paragraphs,
@@ -43,7 +49,26 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
 
   const [autoSyncCursor, setAutoSyncCursor] = useState(true);
   const [selectedPhaseId, setSelectedPhaseId] = useState<AcademicPhaseId>(detectedPhase);
-  const [checkedMovesByPhase, setCheckedMovesByPhase] = useState<Record<string, boolean>>({});
+  const [checkedMovesByPhase, setCheckedMovesByPhase] = useState<Record<string, boolean>>(() =>
+    loadScopedPhaseMoves(scopeKey)
+  );
+  const prevScopeRef = React.useRef(scopeKey);
+  const hydratedScopeRef = React.useRef(scopeKey);
+
+  useEffect(() => {
+    if (prevScopeRef.current !== scopeKey) {
+      prevScopeRef.current = scopeKey;
+      setCheckedMovesByPhase(loadScopedPhaseMoves(scopeKey));
+    }
+  }, [scopeKey]);
+
+  useEffect(() => {
+    if (hydratedScopeRef.current !== scopeKey) {
+      hydratedScopeRef.current = scopeKey;
+      return;
+    }
+    saveScopedPhaseMoves(scopeKey, checkedMovesByPhase);
+  }, [scopeKey, checkedMovesByPhase]);
 
   useEffect(() => {
     if (autoSyncCursor) {

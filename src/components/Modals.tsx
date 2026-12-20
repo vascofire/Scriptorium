@@ -986,6 +986,8 @@ interface ConfirmModalProps {
   message: string;
   excerpt?: string;
   isHeadingWithChildren?: boolean;
+  confirmLabel?: string;
+  confirmVariant?: 'danger' | 'accent';
   onConfirmSingle: () => void;
   onConfirmSection?: () => void;
   onClose: () => void;
@@ -996,6 +998,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   message,
   excerpt,
   isHeadingWithChildren,
+  confirmLabel,
+  confirmVariant = 'danger',
   onConfirmSingle,
   onConfirmSection,
   onClose,
@@ -1047,11 +1051,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               onClick={onConfirmSingle}
               className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer hover:opacity-90"
               style={{
-                backgroundColor: 'var(--danger-ink)',
+                backgroundColor:
+                  confirmVariant === 'accent' ? 'var(--accent-ink)' : 'var(--danger-ink)',
                 color: '#FFFFFF',
               }}
             >
-              {pick('Eliminar', 'Delete')}
+              {confirmLabel || pick('Eliminar', 'Delete')}
             </button>
           )}
         </div>

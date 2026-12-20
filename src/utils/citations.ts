@@ -1,10 +1,19 @@
 import type {
   CitationStyleId,
+  CitationStylePreset,
   CitationUsageIssue,
   CslAuthor,
   CslItemType,
   CslReference,
 } from '../types/editor';
+import {
+  BUILT_IN_CITATION_STYLE_PRESETS,
+  computePresetExamples,
+  formatBibliographyEntryHtmlFromPreset,
+  formatInlineCitationFromPreset,
+  normalizeCitationLocatorPure,
+  sortBibliographyFromPreset,
+} from './citationRulesEngine';
 
 export interface FormatCitationOptions {
   style: CitationStyleId;
@@ -16,287 +25,98 @@ export interface FormatCitationOptions {
   firstMention?: boolean;
 }
 
-function initialsFromGiven(given: string, dotted = true): string {
-  const parts = (given || '')
-    .trim()
-    .split(/[\s-]+/)
-    .filter(Boolean);
-  return parts
-    .map((p) => (dotted ? `${p[0].toUpperCase()}.` : p[0].toUpperCase()))
-    .join(dotted ? ' ' : '');
+const STORAGE_KEY_CUSTOM_CITATION_STYLES = 'scriptorium_v4_custom_citation_styles';
+let customPresetRegistry: CitationStylePreset[] = [];
+let hasLoadedCustomRegistryFromStorage = false;
+
+export function setCustomCitationStylePresets(presets: CitationStylePreset[]): void {
+  customPresetRegistry = Array.isArray(presets) ? presets : [];
+  hasLoadedCustomRegistryFromStorage = true;
 }
 
-function formatAuthorsInline(
-  authors: CslAuthor[],
-  style: CitationStyleId,
-  mode: 'parenthetical' | 'narrative',
-  firstMention = true
-): string {
-  if (!authors || authors.length === 0) return 'Autor desconhecido';
-
-  const getSurname = (a: CslAuthor, upper = false) => {
-    const raw = a.literal || a.family || a.given || 'Autor';
-    return upper ? raw.toUpperCase() : raw;
-  };
-
-  // ABNT NBR 10520 e NP ISO 690: apelido em maiúsculas dentro de parênteses.
-  const upper =
-    mode === 'parenthetical' &&
-    (style === 'np-iso-690-2024' || style === 'np-405' || style === 'abnt-2023');
-  const amp =
-    mode === 'parenthetical' && (style === 'apa-7' || style === 'apa-6' || style === 'np-405')
-      ? '&'
-      : style === 'abnt-2023' || style === 'np-iso-690-2024'
-      ? mode === 'parenthetical'
-        ? ';'
-        : 'e'
-      : style === 'harvard' || style === 'mla'
-      ? mode === 'parenthetical'
-        ? 'and'
-        : 'e'
-      : 'e';
-
-  if (authors.length === 1) {
-    return getSurname(authors[0], upper);
-  }
-
-  if (authors.length === 2) {
-    const a1 = getSurname(authors[0], upper);
-    const a2 = getSurname(authors[1], upper);
-    return amp === ';' ? `${a1}; ${a2}` : `${a1} ${amp} ${a2}`;
-  }
-
-  // 3 or more authors
-  if (style === 'apa-7' || style === 'harvard' || style === 'mla') {
-    return `${getSurname(authors[0], false)} et al.`;
-  }
-
-  if (style === 'apa-6') {
-    if (authors.length <= 5 && firstMention) {
-      const allButLast = authors
-        .slice(0, -1)
-        .map((a) => getSurname(a, false))
-        .join(', ');
-      const last = getSurname(authors[authors.length - 1], false);
-      return mode === 'parenthetical' ? `${allButLast}, & ${last}` : `${allButLast} e ${last}`;
-    }
-    return `${getSurname(authors[0], false)} et al.`;
-  }
-
-  if (style === 'abnt-2023' || style === 'np-iso-690-2024' || style === 'np-405') {
-    if (authors.length <= 3) {
-      if (mode === 'parenthetical') {
-        return authors.map((a) => getSurname(a, upper)).join('; ');
+export function getCustomCitationStylePresets(): CitationStylePreset[] {
+  if (!hasLoadedCustomRegistryFromStorage && typeof localStorage !== 'undefined') {
+    hasLoadedCustomRegistryFromStorage = true;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_CITATION_STYLES);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          customPresetRegistry = parsed;
+        }
       }
-      const allButLast = authors
-        .slice(0, -1)
-        .map((a) => getSurname(a, false))
-        .join(', ');
-      return `${allButLast} e ${getSurname(authors[authors.length - 1], false)}`;
+    } catch {
+      // ignore
     }
-    return `${getSurname(authors[0], upper)} et al.`;
   }
+  return customPresetRegistry;
+}
 
-  return `${getSurname(authors[0], upper)} et al.`;
+export function getAllCitationStylePresets(
+  extraCustomPresets?: CitationStylePreset[]
+): CitationStylePreset[] {
+  const customs = extraCustomPresets ?? getCustomCitationStylePresets();
+  return [...BUILT_IN_CITATION_STYLE_PRESETS, ...customs];
+}
+
+export function resolveCitationStylePreset(
+  style: CitationStyleId,
+  extraCustomPresets?: CitationStylePreset[]
+): CitationStylePreset {
+  const all = getAllCitationStylePresets(extraCustomPresets);
+  return all.find((p) => p.id === style) || BUILT_IN_CITATION_STYLE_PRESETS[0];
+}
+
+export function getCitationStyleSummaryInfo(
+  style: CitationStyleId,
+  extraCustomPresets?: CitationStylePreset[]
+): {
+  id: string;
+  name: string;
+  shortName: string;
+  system: 'autor-data' | 'numerico';
+  parentheticalExample: string;
+  narrativeExample: string;
+  keyRuleSummary: string;
+  isBuiltIn: boolean;
+} {
+  const preset = resolveCitationStylePreset(style, extraCustomPresets);
+  const examples =
+    preset.parentheticalExample && preset.narrativeExample && preset.isBuiltIn
+      ? {
+          parentheticalExample: preset.parentheticalExample,
+          narrativeExample: preset.narrativeExample,
+        }
+      : computePresetExamples(preset);
+  return {
+    id: preset.id,
+    name: preset.name,
+    shortName: preset.shortName,
+    system: preset.system,
+    parentheticalExample: examples.parentheticalExample,
+    narrativeExample: examples.narrativeExample,
+    keyRuleSummary: preset.description,
+    isBuiltIn: preset.isBuiltIn,
+  };
 }
 
 export function normalizeCitationLocator(raw?: string): string {
-  const clean = (raw || '').trim();
-  if (!clean) return '';
-
-  if (/^(cap\.|sec\.|secc?\.|§|f\.|fls?\.|par\.|fig\.|tab\.|n\.|v\.|vol\.)/i.test(clean)) {
-    return clean;
-  }
-
-  const stripped = clean.replace(/^(?:pp?|p[áa]gs?)\.?\s*/i, '').trim();
-  if (!stripped) return '';
-
-  const rangeMatch = stripped.match(/^([ivxlcdm\d]+)\s*(?:-|–|—|\ba\b)\s*([ivxlcdm\d]+)$/i);
-  if (rangeMatch) {
-    return `pp. ${rangeMatch[1]}–${rangeMatch[2]}`;
-  }
-  if (/^[ivxlcdm\d]+\s*(?:,|;)\s*[ivxlcdm\d]+(?:\s*(?:,|;|-|–)\s*[ivxlcdm\d]+)*$/i.test(stripped)) {
-    return `pp. ${stripped.replace(/\s*,\s*/g, ', ')}`;
-  }
-
-  if (/^(?:\d+|[ivxlcdm]+)$/i.test(stripped)) {
-    return `p. ${stripped}`;
-  }
-
-  return clean;
+  return normalizeCitationLocatorPure(raw);
 }
 
 export function formatInlineCitation(
   ref: CslReference,
   opts: FormatCitationOptions
 ): string {
-  const { style, mode, locator, numericIndex = 1, suppressAuthor, apudAuthor, firstMention = true } = opts;
-  const year = ref.issuedYear || 's.d.';
-  const loc = normalizeCitationLocator(locator);
-
-  if (style === 'vancouver') {
-    const base = loc ? `(${numericIndex}, ${loc})` : `(${numericIndex})`;
-    if (mode === 'narrative') {
-      const surname = formatAuthorsInline(ref.authors, 'apa-7', 'narrative', firstMention);
-      return `${surname} ${base}`;
-    }
-    return base;
-  }
-
-  if (style === 'ieee') {
-    const bracket = loc ? `[${numericIndex}, ${loc}]` : `[${numericIndex}]`;
-    return mode === 'narrative' ? `em ${bracket}` : bracket;
-  }
-
-  const authorText = formatAuthorsInline(ref.authors, style, mode, firstMention);
-  const apudPart = apudAuthor ? ` apud ${apudAuthor}` : '';
-
-  if (style === 'mla') {
-    const cleanLoc = loc.replace(/^pp?\.\s*/i, '');
-    if (mode === 'narrative') {
-      return cleanLoc ? `${authorText} (${cleanLoc})` : `${authorText}`;
-    }
-    if (suppressAuthor) return cleanLoc ? `(${cleanLoc})` : `(${year})`;
-    return cleanLoc ? `(${authorText}${apudPart} ${cleanLoc})` : `(${authorText}${apudPart})`;
-  }
-
-  if (style === 'chicago') {
-    const cleanLoc = loc.replace(/^pp?\.\s*/i, '');
-    if (mode === 'narrative') {
-      return cleanLoc ? `${authorText} (${year}, ${cleanLoc})` : `${authorText} (${year})`;
-    }
-    if (suppressAuthor) return cleanLoc ? `(${year}, ${cleanLoc})` : `(${year})`;
-    return cleanLoc ? `(${authorText}${apudPart} ${year}, ${cleanLoc})` : `(${authorText}${apudPart} ${year})`;
-  }
-
-  if (style === 'np-405') {
-    const cleanLoc = loc.replace(/^pp?\.\s*/i, '');
-    if (mode === 'narrative') {
-      return cleanLoc ? `${authorText} (${year}: ${cleanLoc})` : `${authorText} (${year})`;
-    }
-    if (suppressAuthor) return cleanLoc ? `(${year}: ${cleanLoc})` : `(${year})`;
-    return cleanLoc ? `(${authorText}${apudPart}, ${year}: ${cleanLoc})` : `(${authorText}${apudPart}, ${year})`;
-  }
-
-  // APA 7, APA 6, ABNT 2023, NP ISO 690:2024, Harvard
-  if (mode === 'narrative') {
-    return loc ? `${authorText} (${year}, ${loc})` : `${authorText} (${year})`;
-  }
-  if (suppressAuthor) {
-    return loc ? `(${year}, ${loc})` : `(${year})`;
-  }
-  return loc
-    ? `(${authorText}${apudPart}, ${year}, ${loc})`
-    : `(${authorText}${apudPart}, ${year})`;
-}
-
-function formatAuthorsForReferenceList(authors: CslAuthor[], style: CitationStyleId): string {
-  if (!authors || authors.length === 0) return 'Autor Desconhecido.';
-
-  const formatSingle = (a: CslAuthor): string => {
-    if (a.literal) return a.literal;
-    const fam = a.family || 'Autor';
-    const giv = (a.given || '').trim();
-    if (style === 'apa-7' || style === 'apa-6' || style === 'harvard') {
-      return giv ? `${fam}, ${initialsFromGiven(giv, true)}` : fam;
-    }
-    if (style === 'abnt-2023' || style === 'np-iso-690-2024' || style === 'np-405') {
-      return giv ? `${fam.toUpperCase()}, ${giv}` : fam.toUpperCase();
-    }
-    if (style === 'vancouver') {
-      return giv ? `${fam} ${initialsFromGiven(giv, false)}` : fam;
-    }
-    if (style === 'ieee') {
-      return giv ? `${initialsFromGiven(giv, true)} ${fam}` : fam;
-    }
-    return giv ? `${fam}, ${giv}` : fam;
-  };
-
-  if (style === 'apa-7') {
-    if (authors.length === 1) return formatSingle(authors[0]);
-    if (authors.length <= 20) {
-      const head = authors.slice(0, -1).map(formatSingle).join(', ');
-      return `${head}, & ${formatSingle(authors[authors.length - 1])}`;
-    }
-    const first19 = authors.slice(0, 19).map(formatSingle).join(', ');
-    return `${first19}, ... ${formatSingle(authors[authors.length - 1])}`;
-  }
-
-  if (style === 'harvard') {
-    if (authors.length === 1) return formatSingle(authors[0]);
-    if (authors.length <= 3) {
-      const head = authors.slice(0, -1).map(formatSingle).join(', ');
-      return `${head} and ${formatSingle(authors[authors.length - 1])}`;
-    }
-    return `${formatSingle(authors[0])} et al.`;
-  }
-
-  if (style === 'mla') {
-    const first = authors[0];
-    const firstStr = first.literal
-      ? first.literal
-      : first.given
-      ? `${first.family}, ${first.given}`
-      : first.family;
-    if (authors.length === 1) return firstStr;
-    if (authors.length === 2) {
-      const second = authors[1];
-      const secondStr = second.literal
-        ? second.literal
-        : second.given
-        ? `${second.given} ${second.family}`
-        : second.family;
-      return `${firstStr}, and ${secondStr}`;
-    }
-    return `${firstStr}, et al.`;
-  }
-
-  if (style === 'apa-6') {
-    if (authors.length === 1) return formatSingle(authors[0]);
-    if (authors.length <= 7) {
-      const head = authors.slice(0, -1).map(formatSingle).join(', ');
-      return `${head}, & ${formatSingle(authors[authors.length - 1])}`;
-    }
-    const first6 = authors.slice(0, 6).map(formatSingle).join(', ');
-    return `${first6}, ... ${formatSingle(authors[authors.length - 1])}`;
-  }
-
-  if (style === 'abnt-2023' || style === 'np-iso-690-2024' || style === 'np-405') {
-    if (authors.length <= 3) {
-      return authors.map(formatSingle).join('; ');
-    }
-    return `${formatSingle(authors[0])} et al.`;
-  }
-
-  if (style === 'vancouver') {
-    if (authors.length <= 6) {
-      return authors.map(formatSingle).join(', ');
-    }
-    return `${authors.slice(0, 6).map(formatSingle).join(', ')}, et al`;
-  }
-
-  if (style === 'ieee') {
-    if (authors.length === 1) return formatSingle(authors[0]);
-    if (authors.length === 2) {
-      return `${formatSingle(authors[0])} and ${formatSingle(authors[1])}`;
-    }
-    if (authors.length <= 6) {
-      const head = authors.slice(0, -1).map(formatSingle).join(', ');
-      return `${head}, and ${formatSingle(authors[authors.length - 1])}`;
-    }
-    return `${formatSingle(authors[0])} et al.`;
-  }
-
-  // Chicago
-  if (authors.length === 1) return formatSingle(authors[0]);
-  const head = authors.slice(0, -1).map(formatSingle).join(', ');
-  return `${head}, e ${formatSingle(authors[authors.length - 1])}`;
-}
-
-/** Garante um único ponto final (evita «et al..» e «Autor Desconhecido..»). */
-function endWithDot(text: string): string {
-  const t = text.trimEnd();
-  return t.endsWith('.') ? t : `${t}.`;
+  const preset = resolveCitationStylePreset(opts.style);
+  return formatInlineCitationFromPreset(ref, preset, {
+    mode: opts.mode,
+    locator: opts.locator,
+    numericIndex: opts.numericIndex,
+    suppressAuthor: opts.suppressAuthor,
+    apudAuthor: opts.apudAuthor,
+    firstMention: opts.firstMention,
+  });
 }
 
 export function formatBibliographyEntryHtml(
@@ -304,335 +124,8 @@ export function formatBibliographyEntryHtml(
   style: CitationStyleId,
   numericIndex = 1
 ): string {
-  const esc = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const stripTrailingDot = (s: string) => s.replace(/\.+$/, '').trim();
-  const cleanDoiId = ref.doi ? esc(ref.doi.replace(/^https?:\/\/doi\.org\//i, '')) : '';
-
-  const authorsStr = esc(formatAuthorsForReferenceList(ref.authors, style));
-  const year = esc(ref.issuedYear || 's.d.');
-  const title = esc(stripTrailingDot(ref.title || 'Sem título'));
-  const container = ref.containerTitle ? esc(ref.containerTitle) : '';
-  const editors = ref.editors ? esc(ref.editors) : '';
-  const section = ref.section ? esc(ref.section) : '';
-  const place = ref.publisherPlace ? esc(ref.publisherPlace) : '';
-  const pub = ref.publisher ? esc(ref.publisher) : '';
-  const vol = ref.volume ? esc(ref.volume) : '';
-  const issue = ref.issue ? esc(ref.issue) : '';
-  const pages = ref.pages ? esc(ref.pages) : '';
-  const edClean = ref.edition ? esc(stripTrailingDot(ref.edition)) : '';
-  const doiLink = cleanDoiId ? `https://doi.org/${cleanDoiId}` : '';
-  const url = ref.url ? esc(ref.url) : '';
-  const accessed = ref.accessedDate ? esc(ref.accessedDate) : '';
-  const type = ref.type || 'book';
-
-  const isPeriodical =
-    type === 'article-journal' || type === 'article-newspaper' || type === 'article-magazine';
-  const isPartOfBook = type === 'chapter' || type === 'entry-encyclopedia';
-
-  // Helper labels per work type for rich scholarly metadata
-  const containerFallback =
-    type === 'article-newspaper'
-      ? 'Jornal'
-      : type === 'article-magazine'
-      ? 'Revista'
-      : type === 'entry-encyclopedia'
-      ? 'Enciclopédia'
-      : type === 'paper-conference'
-      ? 'Anais do Congresso'
-      : type === 'preprint'
-      ? 'Repositório de Preprints'
-      : type === 'legislation'
-      ? 'Diário Oficial'
-      : 'Periódico';
-
-  const normalizeHtmlDots = (html: string) =>
-    html
-      .replace(/<\/i>\.\.(?!\.)/g, '</i>.')
-      .replace(/<\/b>\.\.(?!\.)/g, '</b>.')
-      .replace(/(^|[^.])\.\.(?!\.)/g, '$1.')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
-
-  if (style === 'apa-7' || style === 'apa-6') {
-    const isApa6 = style === 'apa-6';
-    const linkPart = doiLink
-      ? isApa6
-        ? ` doi:${cleanDoiId}`
-        : ` ${doiLink}`
-      : url
-      ? isApa6
-        ? ` Disponível em ${url}`
-        : ` ${url}`
-      : '';
-
-    if (isPeriodical) {
-      const volPart = vol ? `<i>${vol}</i>` : '';
-      const issuePart = issue ? `(${issue})` : '';
-      const pagesPart = pages ? `, ${pages}` : '';
-      const dateExtra =
-        (type === 'article-newspaper' || type === 'article-magazine') && edClean
-          ? `${year}, ${edClean}`
-          : year;
-      const journalName = container || (type === 'article-journal' ? '' : containerFallback);
-      const secPart = section ? ` (${section})` : '';
-      const journalBlock = journalName
-        ? `<i>${journalName}</i>${secPart}${volPart ? `, ${volPart}${issuePart}` : issue ? `, ${issue}` : ''}${pagesPart}.`
-        : '';
-      return normalizeHtmlDots(
-        `${authorsStr} (${dateExtra}). ${title}. ${journalBlock}${linkPart}`
-      );
-    }
-
-    if (isPartOfBook || type === 'paper-conference') {
-      const edBook = editors ? `${editors}, ` : '';
-      const containerName = container || containerFallback;
-      const detailParts = [edClean, pages ? `pp. ${pages}` : ''].filter(Boolean).join(', ');
-      const detailParens = detailParts ? ` (${detailParts})` : '';
-      const pubBlock = isApa6 && place && pub ? `${place}: ${pub}.` : pub ? `${pub}.` : '';
-      return normalizeHtmlDots(
-        `${authorsStr} (${year}). ${title}. Em ${edBook}<i>${containerName}</i>${detailParens}. ${pubBlock}${linkPart}`
-      );
-    }
-
-    const typeBracket =
-      type === 'thesis'
-        ? ` [${edClean || 'Dissertação ou Tese'}${pub ? `, ${pub}` : ''}]`
-        : type === 'software'
-        ? ` [${edClean || 'Software'}]`
-        : type === 'motion_picture'
-        ? ` [${edClean || 'Audiovisual'}]`
-        : type === 'preprint'
-        ? ` [Preprint${container ? ` · ${container}` : ''}]`
-        : type === 'report' && issue
-        ? ` (Relatório n.º ${issue})`
-        : type === 'patent' && issue
-        ? ` (Patente n.º ${issue})`
-        : type === 'legislation' && issue
-        ? ` (${issue})`
-        : type === 'interview'
-        ? ` [${edClean || 'Entrevista'}]`
-        : '';
-
-    const editionPart =
-      edClean && !['thesis', 'software', 'motion_picture', 'interview'].includes(type)
-        ? ` (${edClean})`
-        : '';
-    const extraContainer =
-      (type === 'webpage' || type === 'legislation' || type === 'motion_picture' || type === 'interview') &&
-      container
-        ? ` ${container}.`
-        : '';
-    const pubBlock = isApa6 && place && pub ? `${place}: ${pub}.` : pub ? `${pub}.` : '';
-    return normalizeHtmlDots(
-      `${authorsStr} (${year}). <i>${title}</i>${editionPart}${typeBracket}.${extraContainer} ${pubBlock}${linkPart}`
-    );
-  }
-
-  if (style === 'abnt-2023') {
-    const volPart = vol ? `, v. ${vol}` : '';
-    const issuePart = issue ? `, n. ${issue}` : '';
-    const pagesPart = pages ? `, p. ${pages}` : '';
-    const doiPart = doiLink ? ` DOI: ${doiLink}.` : '';
-    const urlPart = !doiLink && url ? ` Disponível em: ${url}.` : doiLink && url ? ` Disponível em: ${url}.` : '';
-    const accessPart = accessed ? ` Acesso em: ${accessed}.` : '';
-
-    if (isPeriodical) {
-      const containerTitle = container || containerFallback;
-      const secPart = section ? `, ${section}` : '';
-      const placePart = type !== 'article-journal' && place ? `, ${place}` : '';
-      const dateStr =
-        type !== 'article-journal' && edClean ? `${edClean}, ${year}` : year;
-      return normalizeHtmlDots(
-        `${endWithDot(authorsStr)} ${title}. <b>${containerTitle}</b>${placePart}${secPart}${volPart}${issuePart}${pagesPart}, ${dateStr}.${doiPart}${urlPart}${accessPart}`
-      );
-    }
-
-    if (isPartOfBook || type === 'paper-conference') {
-      const containerTitle = container || containerFallback;
-      const orgPart = editors ? `${editors}. ` : '';
-      const edPart = edClean ? ` ${edClean}.` : '';
-      const localPub = `${place || '[S.l.]'}: ${pub || '[s.n.]'}, ${year}.`;
-      return normalizeHtmlDots(
-        `${endWithDot(authorsStr)} ${title}. Em: ${orgPart}<b>${containerTitle}</b>.${edPart} ${localPub}${pagesPart ? ` ${pagesPart.replace(/^,\s*/, '')}.` : ''}${doiPart}${urlPart}${accessPart}`
-      );
-    }
-
-    if (type === 'thesis') {
-      const degreeStr = edClean || 'Dissertação / Tese';
-      return normalizeHtmlDots(
-        `${endWithDot(authorsStr)} <b>${title}</b>. ${year}. ${degreeStr} – ${pub || 'Instituição'}, ${place || '[S.l.]'}, ${year}.${urlPart}${accessPart}`
-      );
-    }
-
-    if (type === 'webpage' || type === 'legislation' || type === 'software' || type === 'motion_picture' || type === 'interview' || type === 'preprint' || type === 'patent' || type === 'report') {
-      const kindTag =
-        type === 'software'
-          ? ` ${edClean || '[Software]'}.`
-          : type === 'patent' && issue
-          ? ` Patente n.º ${issue}.`
-          : type === 'report' && issue
-          ? ` Relatório ${issue}.`
-          : type === 'preprint' && issue
-          ? ` Preprint ${issue}.`
-          : type === 'legislation' && issue
-          ? ` ${issue}.`
-          : edClean
-          ? ` ${edClean}.`
-          : '';
-      const contStr = container ? ` <b>${container}</b>,` : '';
-      const localPub = place || pub ? ` ${place ? `${place}: ` : ''}${pub || ''},` : '';
-      return normalizeHtmlDots(
-        `${endWithDot(authorsStr)} <b>${title}</b>.${kindTag}${contStr}${localPub} ${year}.${doiPart}${urlPart}${accessPart}`
-      );
-    }
-
-    const edPart = edClean ? ` ${edClean}.` : '';
-    const localPub = `${place || '[S.l.]'}: ${pub || '[s.n.]'}, ${year}.`;
-    const linkPart = doiPart || (url ? ` Disponível em: ${url}.` : '');
-    return normalizeHtmlDots(
-      `${endWithDot(authorsStr)} <b>${title}</b>.${edPart} ${localPub}${linkPart}${accessPart}`
-    );
-  }
-
-  if (style === 'np-iso-690-2024' || style === 'np-405') {
-    const accessPart = accessed ? ` [Consult. ${accessed}].` : '';
-    const linkPart = doiLink ? ` DOI ${doiLink}.` : url ? ` Disponível em: ${url}.` : '';
-    if (isPeriodical) {
-      const volIssue = vol ? `, ${vol}${issue ? `(${issue})` : ''}` : issue ? `, (${issue})` : '';
-      const pagesPart = pages ? `, ${pages}` : '';
-      const secPart = section ? ` (${section})` : '';
-      return normalizeHtmlDots(
-        `${authorsStr} – ${title}. <i>${container || containerFallback}</i>${secPart}. ${edClean || year}${volIssue}${pagesPart}.${accessPart}${linkPart}`
-      );
-    }
-    if (isPartOfBook || type === 'paper-conference') {
-      const orgPart = editors ? `${editors} – ` : '';
-      const pagesPart = pages ? `, p. ${pages}` : '';
-      const localPub = `${place ? `${place}: ` : ''}${pub || 's.n.'}, ${year}`;
-      return normalizeHtmlDots(
-        `${authorsStr} – ${title}. Em: ${orgPart}<i>${container || containerFallback}</i>. ${localPub}${pagesPart}.${accessPart}${linkPart}`
-      );
-    }
-    const extraMeta = edClean ? ` (${edClean})` : issue ? ` (${issue})` : '';
-    const localPub = `${place ? `${place}: ` : ''}${pub || container || 's.n.'}, ${year}.`;
-    return normalizeHtmlDots(
-      `${authorsStr} – <i>${title}</i>${extraMeta}. ${localPub}${accessPart}${linkPart}`
-    );
-  }
-
-  if (style === 'vancouver') {
-    const doiPart = cleanDoiId ? ` doi:${cleanDoiId}` : url ? ` Available from: ${url}` : '';
-    if (isPeriodical) {
-      const volIssue = vol ? `;${vol}${issue ? `(${issue})` : ''}` : '';
-      const pagesPart = pages ? `:${pages}` : '';
-      return normalizeHtmlDots(
-        `${numericIndex}. ${endWithDot(authorsStr)} ${title}. ${container || containerFallback}. ${year}${volIssue}${pagesPart}.${doiPart}`
-      );
-    }
-    if (isPartOfBook || type === 'paper-conference') {
-      return normalizeHtmlDots(
-        `${numericIndex}. ${endWithDot(authorsStr)} ${title}. In: ${editors ? `${editors}, ` : ''}${container || containerFallback}. ${place ? `${place}: ` : ''}${pub || 'Publisher'}; ${year}${pages ? `. p. ${pages}` : ''}.${doiPart}`
-      );
-    }
-    return normalizeHtmlDots(
-      `${numericIndex}. ${endWithDot(authorsStr)} ${title}${edClean ? ` [${edClean}]` : ''}. ${place ? `${place}: ` : ''}${pub || container || 'Publisher'}; ${year}.${doiPart}`
-    );
-  }
-
-  if (style === 'ieee') {
-    const doiPart = cleanDoiId ? `, doi: ${cleanDoiId}` : url ? `, [Online]. Available: ${url}` : '';
-    if (isPeriodical) {
-      const volPart = vol ? `, vol. ${vol}` : '';
-      const issuePart = issue ? `, no. ${issue}` : '';
-      const pagesPart = pages ? `, pp. ${pages}` : '';
-      return normalizeHtmlDots(
-        `[${numericIndex}] ${authorsStr}, "${title}," <i>${container || containerFallback}</i>${volPart}${issuePart}${pagesPart}, ${edClean || year}${doiPart}.`
-      );
-    }
-    if (isPartOfBook || type === 'paper-conference') {
-      const pagesPart = pages ? `, pp. ${pages}` : '';
-      return normalizeHtmlDots(
-        `[${numericIndex}] ${authorsStr}, "${title}," in <i>${container || containerFallback}</i>${place ? `, ${place}` : ''}${pub ? `: ${pub}` : ''}, ${year}${pagesPart}${doiPart}.`
-      );
-    }
-    return normalizeHtmlDots(
-      `[${numericIndex}] ${authorsStr}, <i>${title}</i>${edClean ? `, ${edClean}` : ''}. ${place ? `${place}: ` : ''}${pub || container || 'Publisher'}, ${year}${doiPart}.`
-    );
-  }
-
-  if (style === 'harvard') {
-    const linkPart = doiLink
-      ? ` Available at: ${doiLink}`
-      : url
-      ? ` Available at: ${url}${accessed ? ` (Accessed: ${accessed})` : ''}`
-      : '';
-    if (isPeriodical) {
-      const volIssue = vol ? `, ${vol}${issue ? `(${issue})` : ''}` : issue ? `, (${issue})` : '';
-      const pagesPart = pages ? `, pp. ${pages}` : '';
-      const dateOrIssue = type !== 'article-journal' && edClean ? `, ${edClean}` : '';
-      return normalizeHtmlDots(
-        `${authorsStr} (${year}) '${title}', <i>${container || containerFallback}</i>${dateOrIssue}${volIssue}${pagesPart}.${linkPart}`
-      );
-    }
-    if (isPartOfBook || type === 'paper-conference') {
-      const orgPart = editors ? `${editors} ` : '';
-      const pagesPart = pages ? `, pp. ${pages}` : '';
-      const pubPart = `${place ? `${place}: ` : ''}${pub || 'Publisher'}`;
-      return normalizeHtmlDots(
-        `${authorsStr} (${year}) '${title}', in ${orgPart}<i>${container || containerFallback}</i>. ${pubPart}${pagesPart}.${linkPart}`
-      );
-    }
-    const editionPart = edClean ? ` ${edClean}.` : '';
-    const pubPart = `${place ? `${place}: ` : ''}${pub || container || 'Publisher'}.`;
-    return normalizeHtmlDots(
-      `${authorsStr} (${year}) <i>${title}</i>.${editionPart} ${pubPart}${linkPart}`
-    );
-  }
-
-  if (style === 'mla') {
-    const linkPart = doiLink ? `, ${doiLink}` : url ? `, ${url}` : '';
-    const accessPart = accessed ? ` Accessed ${accessed}.` : '';
-    if (isPeriodical) {
-      const volPart = vol ? `, vol. ${vol}` : '';
-      const issuePart = issue ? `, no. ${issue}` : '';
-      const pagesPart = pages ? `, pp. ${pages}` : '';
-      return normalizeHtmlDots(
-        `${endWithDot(authorsStr)} "${title}." <i>${container || containerFallback}</i>${volPart}${issuePart}, ${edClean || year}${pagesPart}${linkPart}.${accessPart}`
-      );
-    }
-    if (isPartOfBook || type === 'paper-conference') {
-      const orgPart = editors ? `, edited by ${editors}` : '';
-      const pubPart = pub ? `, ${pub}` : '';
-      const pagesPart = pages ? `, pp. ${pages}` : '';
-      return normalizeHtmlDots(
-        `${endWithDot(authorsStr)} "${title}." <i>${container || containerFallback}</i>${orgPart}${pubPart}, ${year}${pagesPart}${linkPart}.${accessPart}`
-      );
-    }
-    const contPart = container ? `<i>${container}</i>, ` : '';
-    const pubPart = pub ? `${pub}, ` : '';
-    return normalizeHtmlDots(
-      `${endWithDot(authorsStr)} <i>${title}</i>. ${contPart}${pubPart}${year}${linkPart}.${accessPart}`
-    );
-  }
-
-  // Chicago
-  if (isPeriodical) {
-    const volIssue = vol ? ` ${vol}${issue ? `, n.º ${issue}` : ''}` : '';
-    const pagesPart = pages ? `: ${pages}` : '';
-    const linkPart = doiLink ? ` ${doiLink}` : url ? ` ${url}` : '';
-    return normalizeHtmlDots(
-      `${endWithDot(authorsStr)} ${year}. "${title}." <i>${container || containerFallback}</i>${edClean ? `, ${edClean}` : ''}${volIssue}${pagesPart}.${linkPart}`
-    );
-  }
-  if (isPartOfBook || type === 'paper-conference') {
-    return normalizeHtmlDots(
-      `${endWithDot(authorsStr)} ${year}. "${title}." Em <i>${container || containerFallback}</i>${editors ? `, org. ${editors}` : ''}${pages ? `, ${pages}` : ''}. ${place ? `${place}: ` : ''}${pub || ''}.${doiLink ? ` ${doiLink}` : url ? ` ${url}` : ''}`
-    );
-  }
-  return normalizeHtmlDots(
-    `${endWithDot(authorsStr)} ${year}. <i>${title}</i>. ${place ? `${place}: ` : ''}${pub || container || ''}.${doiLink ? ` ${doiLink}` : url ? ` ${url}` : ''}`
-  );
+  const preset = resolveCitationStylePreset(style);
+  return formatBibliographyEntryHtmlFromPreset(ref, preset, numericIndex);
 }
 
 export function formatBibliographyEntryText(
@@ -652,26 +145,8 @@ export function sortBibliography(
   style: CitationStyleId,
   citedKeysOrder: string[]
 ): CslReference[] {
-  if (style === 'vancouver' || style === 'ieee') {
-    const orderMap = new Map<string, number>();
-    citedKeysOrder.forEach((k, idx) => {
-      if (!orderMap.has(k)) orderMap.set(k, idx);
-    });
-    return [...refs].sort((a, b) => {
-      const ia = orderMap.has(a.citeKey) ? orderMap.get(a.citeKey)! : Number.MAX_SAFE_INTEGER;
-      const ib = orderMap.has(b.citeKey) ? orderMap.get(b.citeKey)! : Number.MAX_SAFE_INTEGER;
-      if (ia !== ib) return ia - ib;
-      return a.citeKey.localeCompare(b.citeKey);
-    });
-  }
-
-  return [...refs].sort((a, b) => {
-    const fa = (a.authors[0]?.family || a.authors[0]?.literal || a.title || '').toLowerCase();
-    const fb = (b.authors[0]?.family || b.authors[0]?.literal || b.title || '').toLowerCase();
-    const cmp = fa.localeCompare(fb, 'pt');
-    if (cmp !== 0) return cmp;
-    return (a.issuedYear || '').localeCompare(b.issuedYear || '');
-  });
+  const preset = resolveCitationStylePreset(style);
+  return sortBibliographyFromPreset(refs, preset, citedKeysOrder);
 }
 
 export function makeCiteKey(authors: CslAuthor[], year: string, title: string): string {

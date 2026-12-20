@@ -2,7 +2,7 @@
 
 Legenda: ✔ feito · ◐ parcial · ✗ por fazer.
 
-Saúde técnica: `scriptorium` v3.2.2 · `npm run lint` (`tsc --noEmit`) OK · `npm run build` OK · `npm test` (unitários `node:test`, 194/194) OK · CI em `.github/workflows/ci.yml`.
+Saúde técnica: `scriptorium` v3.2.2 · `npm run lint` (`tsc --noEmit`) OK · `npm run build` OK · `npm test` (unitários `node:test`, 197/197) OK · CI em `.github/workflows/ci.yml`.
 Rastreabilidade: 59 entradas em `SOURCE_REFS` (59 `verificado`, 0 `a_confirmar`; inclui `JBI_SCOPING_2020` e manuais públicos de Angola UAN FCS/DGAP 2020/2021 e UCAN ISUP JP II 3.ª rev.; `ABNT_6022` e `ABNT_10719` com edições/títulos oficiais confirmados e nota de licença para o texto normativo integral).
 
 ## Fase 0 · Fundamentos
@@ -26,8 +26,8 @@ Rastreabilidade: 59 entradas em `SOURCE_REFS` (59 `verificado`, 0 `a_confirmar`;
 - ✔ Importação BibTeX, RIS, CSL-JSON, DOI (Crossref), PubMed, OpenAlex, ISBN (Open Library), Zotero Web API v3 e ORCID Public API v3.
 - ✔ Exportação **`.BIB`, `.RIS` e `.JSON` (CSL-JSON)** disponível na UI (`CitationsNotesPanel` e `CitationModal`).
 - ✔ Verificações: órfãs, campos em falta, duplicados, DOI, retratação (Crossref) e `apud` em excesso.
-- ✔ Testes literais oficiais (`citationsOfficial.test.ts`) cobrindo ABNT NBR 10520/6023, NP ISO 690:2024, APA 7/6, Harvard, MLA 9, Chicago, Vancouver e IEEE (com correção de vírgula IEEE para 2 autores).
-- ◐ Formatador próprio (em aberto apenas decidir se vale adotar `citeproc-js` + CSL externos).
+- ✔ Testes literais oficiais (`citationsOfficial.test.ts` e `citationRulesEngine.test.ts`) cobrindo ABNT NBR 10520/6023, NP ISO 690:2024, APA 7/6, Harvard, MLA 9, Chicago, Vancouver, IEEE e personalização declarativa (`197/197` a passar).
+- ✔ Motor declarativo próprio (`citationRulesEngine.ts` + **Oficina de Regras de Citação** em `CitationStyleRulesModal.tsx`): edição manual completa de citação no texto, ordenação/autores da bibliografia, modelos por tipo de obra e substituições por tipo CSL, com pré-visualização em tempo real, persistência local e importação/exportação JSON (sem depender de `citeproc-js`).
 
 ## Fase 3 · Metodologia e Checklists
 - ✔ Assistente 20Q de método, 12 famílias metodológicas e técnicas de análise (Bardin, Braun & Clarke, Grounded Theory, Thiollent, Peffers/Hevner, Cochrane/Kitchenham, Arksey & O'Malley e **JBI Scoping 2020**).

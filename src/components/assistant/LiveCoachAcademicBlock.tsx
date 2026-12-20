@@ -5,7 +5,9 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  Compass,
   LifeBuoy,
+  Plus,
   Scale,
 } from 'lucide-react';
 import { CARS_MOVES, DEFAULT_WORK_MODES, PHASE_WRITING_FLOWS, SOURCE_REFS } from '../../data/academicCatalog';
@@ -16,6 +18,7 @@ import {
   evaluateCompassDrift,
   type UnstuckBlocker,
 } from '../../utils/academicEngine';
+import { getHypothesisGuidance } from '../../utils/mentorEngine';
 import { SourceTag } from '../SourceTag';
 import { AiSuggestCard } from './AiSuggestCard';
 import { WritingSessionCard } from './WritingSessionCard';
@@ -33,6 +36,7 @@ interface LiveCoachAcademicBlockProps {
   onInsertTextOrHtml: (html: string) => void;
   onOpenPhaseGuide?: () => void;
   onOpenArgueTab?: () => void;
+  hideDriftAlert?: boolean;
 }
 
 export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
@@ -46,6 +50,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   onInsertTextOrHtml,
   onOpenPhaseGuide,
   onOpenArgueTab,
+  hideDriftAlert = false,
 }) => {
   const { uiLocale, pick } = useUiLocale();
   const detectedPhase = useMemo(
@@ -53,7 +58,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
     [precedingHeading, headings]
   );
 
-  const [openSection, setOpenSection] = useState<'unstuck' | 'phase' | null>('phase');
+  const [openSection, setOpenSection] = useState<'unstuck' | 'phase' | null>(null);
   const [manualPhase, setManualPhase] = useState<AcademicPhaseId | null>(null);
   const [blocker, setBlocker] = useState<UnstuckBlocker | null>(null);
   const [timerLeft, setTimerLeft] = useState<number | null>(null);
@@ -77,6 +82,34 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   const activePhase =
     PHASE_WRITING_FLOWS.find((p) => p.id === activePhaseId) || PHASE_WRITING_FLOWS[0];
 
+  const hypGuidance = getHypothesisGuidance(config.methodology, uiLocale);
+
+  const phaseAnchor = useMemo(() => {
+    const q = config.compass.researchQuestion.trim();
+    const h = config.compass.hypothesis.trim();
+    const g = config.compass.generalObjective.trim();
+    const p = config.compass.problem.trim();
+
+    if (activePhaseId === 'introducao') {
+      if (q) return { label: pick('Pergunta de Partida', 'Research Question'), text: q };
+      if (h) return { label: hypGuidance.skeletonPrefix, text: h };
+      if (p) return { label: pick('Problema', 'Problem'), text: p };
+    }
+    if (activePhaseId === 'metodologia') {
+      if (h) return { label: hypGuidance.skeletonPrefix, text: h };
+      if (g) return { label: pick('Objetivo Geral', 'General Objective'), text: g };
+    }
+    if (activePhaseId === 'discussao' || activePhaseId === 'conclusao') {
+      if (h) return { label: hypGuidance.skeletonPrefix, text: h };
+      if (q) return { label: pick('Pergunta de Partida', 'Research Question'), text: q };
+      if (g) return { label: pick('Objetivo Geral', 'General Objective'), text: g };
+    }
+    if (g) return { label: pick('Objetivo Geral', 'General Objective'), text: g };
+    if (q) return { label: pick('Pergunta de Partida', 'Research Question'), text: q };
+    if (h) return { label: hypGuidance.skeletonPrefix, text: h };
+    return null;
+  }, [activePhaseId, config.compass, hypGuidance.skeletonPrefix, pick]);
+
   const drift = evaluateCompassDrift(
     config.compass,
     headings,
@@ -98,8 +131,46 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
       className="space-y-2.5 text-xs mt-3 pt-3 border-t"
       style={{ borderColor: 'var(--border-hairline)' }}
     >
-      {/* Anti-drift alert */}
-      {drift.activeDriftWarning && (
+      {/* 1-Click Compass Anchor for Current Phase */}
+      {phaseAnchor && (
+        <div
+          className="p-2.5 rounded-lg border space-y-1.5"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-[11px] flex items-center gap-1.5 text-[var(--text-ink)]">
+              <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
+              <span>
+                {pick('Âncora em', 'Anchor in')} {activePhase.shortTitle} · {phaseAnchor.label}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onInsertTextOrHtml(`<p><strong>[${phaseAnchor.label}]</strong> ${phaseAnchor.text}</p>`)
+              }
+              className="px-2 py-0.5 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)] shrink-0"
+              style={{
+                borderColor: 'var(--accent-ink)',
+                color: 'var(--accent-ink)',
+                backgroundColor: 'var(--bg-surface)',
+              }}
+            >
+              <Plus className="w-3 h-3" aria-hidden="true" />
+              <span>{pick('Inserir no cursor', 'Insert at cursor')}</span>
+            </button>
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 leading-snug">
+            {phaseAnchor.text}
+          </p>
+        </div>
+      )}
+
+      {/* Anti-drift alert (suppressed if MentorNextStepCard already shows it) */}
+      {!hideDriftAlert && drift.activeDriftWarning && (
         <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
           <div className="min-w-0 flex-1 space-y-1">
@@ -238,6 +309,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
       >
         <button
           type="button"
+          aria-expanded={openSection === 'phase'}
           onClick={() => setOpenSection(openSection === 'phase' ? null : 'phase')}
           className="w-full px-3 py-2 flex items-center justify-between font-semibold cursor-pointer gap-2"
           style={{ backgroundColor: 'var(--bg-elevated)' }}

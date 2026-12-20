@@ -15,11 +15,16 @@ import {
   X,
 } from 'lucide-react';
 import {
-  CITATION_STYLES_META,
   CSL_ITEM_TYPES_META,
   getCslItemTypeMeta,
 } from '../data/academicCatalog';
-import type { CitationStyleId, CslAuthor, CslItemType, CslReference } from '../types/editor';
+import type {
+  CitationStyleId,
+  CitationStylePreset,
+  CslAuthor,
+  CslItemType,
+  CslReference,
+} from '../types/editor';
 import {
   deduplicateIncomingReferences,
   detectAndParseBibContent,
@@ -38,6 +43,7 @@ import {
   findLibraryDuplicateGroups,
   formatBibliographyEntryText,
   formatInlineCitation,
+  getAllCitationStylePresets,
   makeCiteKey,
   mergeReferenceMetadata,
   normalizeCitationLocator,
@@ -48,6 +54,7 @@ interface CitationModalProps {
   open: boolean;
   citations: CslReference[];
   activeStyle: CitationStyleId;
+  allCitationStyles?: CitationStylePreset[];
   initialEditRefId?: string | null;
   initialQuery?: string;
   onClearInitialEditRef?: () => void;
@@ -62,6 +69,7 @@ interface CitationModalProps {
   onDeleteReference?: (id: string) => void;
   onDeduplicateReferences?: () => void;
   onChangeStyle: (style: CitationStyleId) => void;
+  onOpenCitationRulesModal?: () => void;
 }
 
 
@@ -97,6 +105,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
   open,
   citations,
   activeStyle,
+  allCitationStyles,
   initialEditRefId,
   initialQuery,
   onClearInitialEditRef,
@@ -107,6 +116,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
   onDeleteReference,
   onDeduplicateReferences,
   onChangeStyle,
+  onOpenCitationRulesModal,
 }) => {
   const { pick } = useUiLocale();
   const groupLabels: Record<
@@ -679,12 +689,22 @@ export const CitationModal: React.FC<CitationModalProps> = ({
               className="p-1 rounded border text-xs"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
             >
-              {CITATION_STYLES_META.map((s) => (
+              {(allCitationStyles ?? getAllCitationStylePresets()).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.shortName}
                 </option>
               ))}
             </select>
+            {onOpenCitationRulesModal && (
+              <button
+                type="button"
+                onClick={onOpenCitationRulesModal}
+                className="px-2 py-1 rounded border text-[11px] font-medium hover:bg-[var(--bg-surface)] cursor-pointer whitespace-nowrap"
+                style={{ borderColor: 'var(--border-strong)', color: 'var(--accent-ink)' }}
+              >
+                {pick('Regras…', 'Rules…')}
+              </button>
+            )}
           </div>
         </div>
 

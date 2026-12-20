@@ -14,6 +14,7 @@ import {
 } from './components/Modals';
 import { ProfileCoverModal } from './components/ProfileCoverModal';
 import { AcademicStyleModal } from './components/AcademicStyleModal';
+import { CitationStyleRulesModal } from './components/CitationStyleRulesModal';
 import type {
   ProseMirrorController,
   SelectionContextPayload,
@@ -37,6 +38,7 @@ import { loadEditorSettings, saveEditorSettings, resolveFontFamilyCss } from './
 import { UiLocaleProvider } from './contexts/UiLocaleContext';
 import { DEFAULT_WORK_MODES } from './data/academicCatalog';
 import { buildAcademicSkeletonHtml } from './utils/academicEngine';
+import { resolveInitialAssistantLocation } from './utils/mentorEngine';
 import {
   ARTICLE_TEMPLATES,
   DEFAULT_META,
@@ -49,6 +51,7 @@ import type {
   ChartBuilderSpec,
   ChecklistSectionLinkMap,
   CitationStyleId,
+  CitationStylePreset,
   CslReference,
   DocumentMeta,
   EditorSettings,
@@ -85,6 +88,11 @@ import {
   ZOOM_STEP,
 } from './utils/editorZoom';
 import {
+  describeFormatSnapshot,
+  type FormatPainterMode,
+  type FormatPainterSnapshot,
+} from './utils/formatPainter';
+import {
   buildFilename,
   buildFullMarkdownDocument,
   domToMarkdown,
@@ -109,12 +117,14 @@ import {
   applyApaPaperSizeOverride,
   createAcademicProjectWorkspace,
   getAllAcademicStyles,
+  getAllCitationStyles,
   getAllProfiles,
   loadActiveProjectId,
   loadChecklistSectionLinks,
   loadChecklistState,
   loadCitationsLibrary,
   loadCustomAcademicStyles,
+  loadCustomCitationStyles,
   loadCustomProfiles,
   loadProjectConfig,
   loadProjectWorkspaces,
@@ -127,6 +137,7 @@ import {
   saveChecklistState,
   saveCitationsLibrary,
   saveCustomAcademicStyles,
+  saveCustomCitationStyles,
   saveCustomProfiles,
   saveProjectConfig,
   saveProjectWorkspaces,
@@ -235,6 +246,10 @@ export default function App() {
   const [customAcademicStyles, setCustomAcademicStyles] = useState<AcademicStylePreset[]>(() =>
     loadCustomAcademicStyles()
   );
+  const [customCitationStyles, setCustomCitationStyles] = useState<CitationStylePreset[]>(() =>
+    loadCustomCitationStyles()
+  );
+  const [citationRulesRevision, setCitationRulesRevision] = useState(0);
   const [citations, setCitations] = useState<CslReference[]>(() => {
     const wsId = loadActiveProjectId();
     const ws = wsId ? loadProjectWorkspaces().find((w) => w.id === wsId) : null;
@@ -274,6 +289,10 @@ export default function App() {
     [projectConfig.academicStyleId, customAcademicStyles, projectConfig.profileId]
   );
   const allProfiles = useMemo(() => getAllProfiles(customProfiles), [customProfiles]);
+  const allCitationStyles = useMemo(
+    () => getAllCitationStyles(customCitationStyles),
+    [customCitationStyles]
+  );
   const activeProfile = useMemo(() => {
     const base = applyApaPaperSizeOverride(
       resolveActiveProfile(projectConfig.profileId, customProfiles),
@@ -326,12 +345,21 @@ export default function App() {
 
   const [leftW, setLeftW] = useState(initialPrefs.leftW);
   const [rightW, setRightW] = useState(initialPrefs.rightW);
+  const [viewportW, setViewportW] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1440
+  );
   const [leftOpen, setLeftOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
   const [rightOpen, setRightOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1180 : true
   );
+
+  useEffect(() => {
+    const onResize = () => setViewportW(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const [outline, setOutline] = useState<OutlineNode[]>([]);
   const [selectedNodeIndex, setSelectedNodeIndex] = useState<number | null>(null);
@@ -399,6 +427,10 @@ export default function App() {
   const [metaRequireTitle, setMetaRequireTitle] = useState(false);
   const [insertItemOpen, setInsertItemOpen] = useState(false);
   const [deleteConfirmNode, setDeleteConfirmNode] = useState<OutlineNode | null>(null);
+  const [pendingSchemeReplace, setPendingSchemeReplace] = useState<{
+    title: string;
+    html: string;
+  } | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versions, setVersions] = useState<VersionSnapshot[]>(() => loadVersionHistory());
@@ -410,6 +442,7 @@ export default function App() {
 
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [academicStyleModalOpen, setAcademicStyleModalOpen] = useState(false);
+  const [citationRulesModalOpen, setCitationRulesModalOpen] = useState(false);
   const [citationModalOpen, setCitationModalOpen] = useState(false);
   const [editingCitationId, setEditingCitationId] = useState<string | null>(null);
   const [pendingCitationMention, setPendingCitationMention] = useState<{
@@ -434,6 +467,33 @@ export default function App() {
   const [newDocModalOpen, setNewDocModalOpen] = useState(false);
   const [newDocPresetKey, setNewDocPresetKey] = useState<string | null>(null);
   const [assistantExpanded, setAssistantExpanded] = useState(false);
+  const [formatPainterMode, setFormatPainterMode] = useState<FormatPainterMode>('off');
+  const [formatPainterSummary, setFormatPainterSummary] = useState<string | null>(null);
+  const formatPainterSnapshotRef = useRef<FormatPainterSnapshot | null>(null);
+
+  // Keep central editor comfortable on compact laptops without mutating saved wide-screen widths
+  const { effectiveLeftW, effectiveRightW } = useMemo(() => {
+    if (viewportW < 1024) return { effectiveLeftW: leftW, effectiveRightW: rightW };
+    const showL = leftOpen && !zenMode;
+    const showR = rightOpen && !assistantExpanded && !zenMode;
+    let l = showL ? leftW : 0;
+    let r = showR ? rightW : 0;
+    const resizers = (showL ? 6 : 0) + (showR ? 6 : 0);
+    const minCenter = view === 'split' ? 620 : 520;
+    const overflow = l + r + resizers + minCenter - viewportW;
+    if (overflow > 0) {
+      if (showR) {
+        const shrinkR = Math.min(overflow, Math.max(0, r - 280));
+        r -= shrinkR;
+      }
+      const rem = l + r + resizers + minCenter - viewportW;
+      if (rem > 0 && showL) {
+        const shrinkL = Math.min(rem, Math.max(0, l - 210));
+        l -= shrinkL;
+      }
+    }
+    return { effectiveLeftW: showL ? l : leftW, effectiveRightW: showR ? r : rightW };
+  }, [viewportW, leftW, rightW, leftOpen, rightOpen, assistantExpanded, zenMode, view]);
 
   const fsSupported = useMemo(() => isFsAccessSupported(), []);
 
@@ -443,6 +503,119 @@ export default function App() {
       setToastMsg((cur) => (cur === msg ? null : cur));
     }, 3000);
   }, []);
+
+  const handleFormatPainterClick = useCallback(
+    (isDoubleClick: boolean) => {
+      if (isDoubleClick) {
+        let snap = formatPainterSnapshotRef.current;
+        if (!snap) {
+          snap = pmRef.current?.copyFormatting() ?? null;
+          formatPainterSnapshotRef.current = snap;
+        }
+        if (!snap) return;
+        const summary = describeFormatSnapshot(snap, projectConfig.uiLocale === 'en' ? 'en' : 'pt');
+        setFormatPainterSummary(summary);
+        setFormatPainterMode('locked');
+        showToast(
+          pickUi(
+            `Pincel bloqueado (${summary}) — aplique em vários trechos · Esc para sair`,
+            `Format painter locked (${summary}) — apply to multiple spots · Esc to exit`
+          )
+        );
+        return;
+      }
+
+      if (formatPainterMode !== 'off') {
+        setFormatPainterMode('off');
+        showToast(pickUi('Pincel de formatação desativado', 'Format painter turned off'));
+        return;
+      }
+
+      const snap = pmRef.current?.copyFormatting() ?? null;
+      if (!snap) {
+        showToast(
+          pickUi(
+            'Coloque o cursor ou selecione texto para copiar a formatação',
+            'Place the cursor or select text to copy formatting'
+          )
+        );
+        return;
+      }
+      formatPainterSnapshotRef.current = snap;
+      const summary = describeFormatSnapshot(snap, projectConfig.uiLocale === 'en' ? 'en' : 'pt');
+      setFormatPainterSummary(summary);
+      setFormatPainterMode('once');
+      showToast(
+        pickUi(
+          `Formatação copiada: ${summary} (selecione o destino · duplo clique bloqueia)`,
+          `Formatting copied: ${summary} (select target · double-click to lock)`
+        )
+      );
+    },
+    [formatPainterMode, pickUi, showToast, projectConfig.uiLocale]
+  );
+
+  const handleFormatPainterMouseApply = useCallback(() => {
+    const snap = formatPainterSnapshotRef.current;
+    if (!snap || formatPainterMode === 'off') return;
+    const applied = pmRef.current?.applyFormatting(snap) ?? false;
+    if (formatPainterMode === 'once') {
+      setFormatPainterMode('off');
+    }
+    if (applied) {
+      showToast(pickUi('Formatação aplicada', 'Formatting applied'));
+    }
+  }, [formatPainterMode, pickUi, showToast]);
+
+  const handleFormatPainterShortcut = useCallback(
+    (action: 'copy' | 'apply' | 'cancel'): boolean => {
+      if (action === 'cancel') {
+        if (formatPainterMode === 'off') return false;
+        setFormatPainterMode('off');
+        showToast(pickUi('Pincel de formatação desativado', 'Format painter turned off'));
+        return true;
+      }
+      if (action === 'copy') {
+        const snap = pmRef.current?.copyFormatting() ?? null;
+        if (!snap) return false;
+        formatPainterSnapshotRef.current = snap;
+        const summary = describeFormatSnapshot(snap, projectConfig.uiLocale === 'en' ? 'en' : 'pt');
+        setFormatPainterSummary(summary);
+        setFormatPainterMode('once');
+        showToast(
+          pickUi(
+            `Formatação copiada: ${summary} (Ctrl+Shift+V ou clique para aplicar)`,
+            `Formatting copied: ${summary} (Ctrl+Shift+V or click to apply)`
+          )
+        );
+        return true;
+      }
+      // action === 'apply': only intercept Ctrl+Shift+V when a formatting snapshot exists
+      const snap = formatPainterSnapshotRef.current;
+      if (!snap) return false;
+      const applied = pmRef.current?.applyFormatting(snap) ?? false;
+      if (formatPainterMode === 'once') {
+        setFormatPainterMode('off');
+      }
+      if (applied) {
+        showToast(pickUi('Formatação aplicada', 'Formatting applied'));
+      }
+      return applied;
+    },
+    [formatPainterMode, pickUi, showToast, projectConfig.uiLocale]
+  );
+
+  useEffect(() => {
+    if (formatPainterMode === 'off') return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setFormatPainterMode('off');
+        showToast(pickUi('Pincel de formatação desativado', 'Format painter turned off'));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [formatPainterMode, pickUi, showToast]);
 
   // Persist project config & libraries (isolated per project when activeWorkspaceId is set)
   useEffect(() => {
@@ -475,6 +648,10 @@ export default function App() {
   useEffect(() => {
     saveCustomAcademicStyles(customAcademicStyles);
   }, [customAcademicStyles]);
+
+  useEffect(() => {
+    saveCustomCitationStyles(customCitationStyles);
+  }, [customCitationStyles]);
 
   useEffect(() => {
     if (workspaceHydratingRef.current) return;
@@ -531,6 +708,30 @@ export default function App() {
     }
     saveChecklistSectionLinks(checklistSectionLinks);
   }, [checklistSectionLinks, activeWorkspaceId]);
+
+  const didSmartRouteRef = useRef(false);
+  const lastRoutedWorkspaceRef = useRef<string | null>(activeWorkspaceId);
+  useEffect(() => {
+    const workspaceChanged = lastRoutedWorkspaceRef.current !== activeWorkspaceId;
+    if (didSmartRouteRef.current && !workspaceChanged) return;
+    if (!docHtml) return;
+    didSmartRouteRef.current = true;
+    lastRoutedWorkspaceRef.current = activeWorkspaceId;
+    const headingMatches = Array.from(
+      docHtml.matchAll(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/gi)
+    ).map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+    const plain = docHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const wc = plain ? plain.split(/\s+/).length : 0;
+    const smartLoc = resolveInitialAssistantLocation({
+      modeId: projectConfig.mode,
+      projectConfig,
+      headings: headingMatches,
+      wordCount: wc,
+    });
+    setAssistantTab(smartLoc.tab);
+    setPlanningSubTab(smartLoc.planningSubTab);
+    setLiveSubTab(smartLoc.liveSubTab);
+  }, [activeWorkspaceId, docHtml, projectConfig]);
 
   const updateZoom = useCallback((next: number | ((cur: number) => number)) => {
     setZoom((cur) => {
@@ -1182,6 +1383,15 @@ export default function App() {
           setZenMode(false);
           setView('editor');
         } else {
+          const smartLoc = resolveInitialAssistantLocation({
+            modeId: req.modeId,
+            projectConfig: nextConfig,
+            headings: created.sections.map((s) => s.title),
+            wordCount: 0,
+          });
+          setAssistantTab(smartLoc.tab);
+          setPlanningSubTab(smartLoc.planningSubTab);
+          setLiveSubTab(smartLoc.liveSubTab);
           setAssistantExpanded(false);
           setZenMode(false);
           setView('editor');
@@ -1215,7 +1425,7 @@ export default function App() {
       if (req.launchTarget === 'plan') {
         setRightOpen(true);
         setAssistantTab('planejar');
-        setPlanningSubTab(req.modeId === 'livre' ? 'ideias' : 'bussola');
+        setPlanningSubTab(!modeDef.isAcademic ? 'ideias' : 'bussola');
         setAssistantExpanded(true);
         setZenMode(false);
         setView('editor');
@@ -1226,6 +1436,23 @@ export default function App() {
           )
         );
       } else {
+        const headingMatches = Array.from(
+          initialHtml.matchAll(/<h[1-6][^>]*>(.*?)<\/h[1-6]>/gi)
+        ).map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+        const plainWords = initialHtml
+          .replace(/<[^>]+>/g, ' ')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean).length;
+        const smartLoc = resolveInitialAssistantLocation({
+          modeId: req.modeId,
+          projectConfig: nextConfig,
+          headings: headingMatches,
+          wordCount: req.useGuidedStructure || req.kind === 'template' ? Math.max(plainWords, 120) : 0,
+        });
+        setAssistantTab(smartLoc.tab);
+        setPlanningSubTab(smartLoc.planningSubTab);
+        setLiveSubTab(smartLoc.liveSubTab);
         setAssistantExpanded(false);
         setZenMode(false);
         setView('editor');
@@ -1740,7 +1967,7 @@ export default function App() {
     }
   };
 
-  const handleApplySchemeHtml = (title: string, html: string) => {
+  const commitApplySchemeHtml = (title: string, html: string) => {
     const updatedMeta: DocumentMeta = {
       ...meta,
       title: title || meta.title,
@@ -1752,7 +1979,22 @@ export default function App() {
     setMeta(updatedMeta);
     loadIntoEditor(html, updatedMeta, true);
     setView('editor');
-    showToast(pickUi('Estrutura inserida no editor', 'Structure inserted into editor'));
+    setAssistantTab('live');
+    setLiveSubTab('coach');
+    showToast(
+      pickUi(
+        'Esqueleto aplicado — a abrir Coach ao Vivo',
+        'Skeleton applied — opening Live Coach'
+      )
+    );
+  };
+
+  const handleApplySchemeHtml = (title: string, html: string) => {
+    if (stats.words >= 50) {
+      setPendingSchemeReplace({ title, html });
+      return;
+    }
+    commitApplySchemeHtml(title, html);
   };
 
   const handleApplyTemplate = (templateId: string) => {
@@ -2159,11 +2401,13 @@ export default function App() {
           metaModalOpen ||
           insertItemOpen ||
           Boolean(deleteConfirmNode) ||
+          Boolean(pendingSchemeReplace) ||
           Boolean(contextMenu) ||
           historyOpen ||
           Boolean(promptModal) ||
           profileModalOpen ||
           academicStyleModalOpen ||
+          citationRulesModalOpen ||
           citationModalOpen ||
           crossRefModalOpen ||
           exportModalOpen ||
@@ -2175,11 +2419,13 @@ export default function App() {
         setMetaModalOpen(false);
         setInsertItemOpen(false);
         setDeleteConfirmNode(null);
+        setPendingSchemeReplace(null);
         setContextMenu(null);
         setHistoryOpen(false);
         setPromptModal(null);
         setProfileModalOpen(false);
         setAcademicStyleModalOpen(false);
+        setCitationRulesModalOpen(false);
         setCitationModalOpen(false);
         setCrossRefModalOpen(false);
         setExportModalOpen(false);
@@ -2251,7 +2497,7 @@ export default function App() {
 
   // Panel drag resizers
   const startResize = (side: 'left' | 'right', startX: number) => {
-    const initialW = side === 'left' ? leftW : rightW;
+    const initialW = side === 'left' ? effectiveLeftW : effectiveRightW;
     let latestW = initialW;
 
     const onMove = (ev: MouseEvent) => {
@@ -2436,6 +2682,9 @@ export default function App() {
           showToast(pickUi('Quebra de página inserida', 'Page break inserted'));
         }}
         onOpenSearch={() => setSrOpen((v) => !v)}
+        formatPainterMode={formatPainterMode}
+        formatPainterSummary={formatPainterSummary}
+        onFormatPainterClick={handleFormatPainterClick}
       />
 
       {/* Non-intrusive Autosave Draft Recovery Banner */}
@@ -2494,7 +2743,7 @@ export default function App() {
           <>
             <div className="h-full shrink-0 max-lg:fixed max-lg:left-0 max-lg:top-24 max-lg:bottom-8 max-lg:z-40 max-lg:shadow-2xl print:hidden">
               <LeftSidebar
-                width={leftW}
+                width={effectiveLeftW}
                 requestedTab={leftSidebarNavRequest.tab}
                 tabSignal={leftSidebarNavRequest.signal}
                 outline={outline}
@@ -2602,6 +2851,7 @@ export default function App() {
             activeProfile={activeProfile}
             activeAcademicStyle={activeAcademicStyle}
             citations={citations}
+            citationRulesRevision={citationRulesRevision}
             issues={analysis.issues}
             markdownOutput={markdownOutput}
             onDocChange={handleDocChange}
@@ -2637,6 +2887,9 @@ export default function App() {
             }}
             activeBlockIndex={activeBlockIndex}
             onCalculatedPageCount={setPagedSheetCount}
+            formatPainterMode={formatPainterMode}
+            onFormatPainterMouseApply={handleFormatPainterMouseApply}
+            onFormatPainterShortcut={handleFormatPainterShortcut}
           />
         </div>
 
@@ -2651,7 +2904,8 @@ export default function App() {
             />
             <div className="h-full shrink-0 max-lg:fixed max-lg:right-0 max-lg:top-24 max-lg:bottom-8 max-lg:z-40 max-lg:shadow-2xl print:hidden">
               <RightAssistant
-                width={rightW}
+                scopeKey={activeWorkspaceId || 'standalone'}
+                width={effectiveRightW}
                 expanded={false}
                 onToggleExpanded={() => setAssistantExpanded(true)}
                 activeTab={assistantTab}
@@ -2674,6 +2928,8 @@ export default function App() {
                 projectConfig={projectConfig}
                 activeProfile={activeProfile}
                 citations={citations}
+                allCitationStyles={allCitationStyles}
+                citationRulesRevision={citationRulesRevision}
                 readingNotes={readingNotes}
                 checkedChecklistIds={checkedChecklistIds}
                 checklistSectionLinks={checklistSectionLinks}
@@ -2682,6 +2938,7 @@ export default function App() {
                 activeStyleId={activeStyleId}
                 onStyleChange={setActiveStyleId}
                 onChangeProjectConfig={(updater) => setProjectConfig((prev) => updater(prev))}
+                onOpenCitationRulesModal={() => setCitationRulesModalOpen(true)}
                 onJumpToParagraph={handleJumpToParagraph}
                 onJumpToOutlineIndex={handleJumpToOutlineIndex}
                 onApplyQuickFix={handleApplyQuickFix}
@@ -2732,6 +2989,7 @@ export default function App() {
 
         {assistantExpanded && !zenMode && (
           <RightAssistant
+            scopeKey={activeWorkspaceId || 'standalone'}
             width={rightW}
             expanded={true}
             onToggleExpanded={() => {
@@ -2759,6 +3017,8 @@ export default function App() {
             projectConfig={projectConfig}
             activeProfile={activeProfile}
             citations={citations}
+            allCitationStyles={allCitationStyles}
+            citationRulesRevision={citationRulesRevision}
             readingNotes={readingNotes}
             checkedChecklistIds={checkedChecklistIds}
             checklistSectionLinks={checklistSectionLinks}
@@ -2767,6 +3027,7 @@ export default function App() {
             activeStyleId={activeStyleId}
             onStyleChange={setActiveStyleId}
             onChangeProjectConfig={(updater) => setProjectConfig((prev) => updater(prev))}
+            onOpenCitationRulesModal={() => setCitationRulesModalOpen(true)}
             onJumpToParagraph={handleJumpToParagraph}
             onJumpToOutlineIndex={handleJumpToOutlineIndex}
             onApplyQuickFix={handleApplyQuickFix}
@@ -3026,6 +3287,28 @@ export default function App() {
         />
       )}
 
+      {pendingSchemeReplace && (
+        <ConfirmModal
+          title={pickUi(
+            'Substituir conteúdo atual pelo novo esqueleto?',
+            'Replace current content with the new skeleton?'
+          )}
+          message={pickUi(
+            `O documento já contém ${stats.words} palavras. Esta ação substituirá o texto atual no editor pelo novo esqueleto estruturado.`,
+            `This document already has ${stats.words} words. This action will replace the current editor content with the new structured skeleton.`
+          )}
+          excerpt={pendingSchemeReplace.title || undefined}
+          confirmLabel={pickUi('Substituir esqueleto', 'Replace skeleton')}
+          confirmVariant="accent"
+          onConfirmSingle={() => {
+            const next = pendingSchemeReplace;
+            setPendingSchemeReplace(null);
+            commitApplySchemeHtml(next.title, next.html);
+          }}
+          onClose={() => setPendingSchemeReplace(null)}
+        />
+      )}
+
       {promptModal && (
         <SimplePromptModal
           mode={promptModal.mode}
@@ -3201,6 +3484,7 @@ export default function App() {
           );
         }}
         customAcademicStyles={customAcademicStyles}
+        customCitationStyles={customCitationStyles}
         juryRubrics={projectConfig.compass.juryRubrics}
         onImportCatalogPack={(pack) => {
           if (pack.profiles.length > 0) {
@@ -3224,6 +3508,18 @@ export default function App() {
               }
               return merged;
             });
+          }
+          if (pack.citationStyles && pack.citationStyles.length > 0) {
+            setCustomCitationStyles((prev) => {
+              const merged = [...prev];
+              for (const cs of pack.citationStyles!) {
+                const idx = merged.findIndex((item) => item.id === cs.id);
+                if (idx >= 0) merged[idx] = cs;
+                else merged.push(cs);
+              }
+              return merged;
+            });
+            setCitationRulesRevision((r) => r + 1);
           }
           if (pack.juryRubrics && pack.juryRubrics.length > 0) {
             setProjectConfig((prev) => ({
@@ -3273,10 +3569,53 @@ export default function App() {
         }}
       />
 
+      <CitationStyleRulesModal
+        open={citationRulesModalOpen}
+        activeStyleId={projectConfig.citationStyle}
+        allStyles={allCitationStyles}
+        citations={citations}
+        onClose={() => setCitationRulesModalOpen(false)}
+        onSelectStyle={(styleId) => {
+          const picked = allCitationStyles.find((s) => s.id === styleId);
+          setProjectConfig((p) => ({ ...p, citationStyle: styleId }));
+          if (picked) {
+            showToast(
+              pickUi(`Norma de citação aplicada: ${picked.name}`, `Citation style applied: ${picked.name}`)
+            );
+          }
+        }}
+        onSaveStyle={(style) => {
+          const nextCustom = (() => {
+            const exists = customCitationStyles.some((s) => s.id === style.id);
+            return exists
+              ? customCitationStyles.map((s) => (s.id === style.id ? style : s))
+              : [...customCitationStyles, style];
+          })();
+          saveCustomCitationStyles(nextCustom);
+          setCustomCitationStyles(nextCustom);
+          setCitationRulesRevision((r) => r + 1);
+          showToast(pickUi(`Norma guardada: ${style.name}`, `Citation rule saved: ${style.name}`));
+        }}
+        onDeleteStyle={(styleId) => {
+          const nextCustom = customCitationStyles.filter((s) => s.id !== styleId);
+          saveCustomCitationStyles(nextCustom);
+          setCustomCitationStyles(nextCustom);
+          if (projectConfig.citationStyle === styleId) {
+            setProjectConfig((p) => ({
+              ...p,
+              citationStyle: activeProfile.defaultCitationStyle || 'apa-7',
+            }));
+          }
+          setCitationRulesRevision((r) => r + 1);
+          showToast(pickUi('Norma personalizada eliminada', 'Custom citation rule deleted'));
+        }}
+      />
+
       <CitationModal
         open={citationModalOpen}
         citations={citations}
         activeStyle={projectConfig.citationStyle}
+        allCitationStyles={allCitationStyles}
         initialEditRefId={editingCitationId}
         initialQuery={pendingCitationMention?.query}
         onClearInitialEditRef={() => setEditingCitationId(null)}
@@ -3293,6 +3632,10 @@ export default function App() {
         onChangeStyle={(style: CitationStyleId) =>
           setProjectConfig((p) => ({ ...p, citationStyle: style }))
         }
+        onOpenCitationRulesModal={() => {
+          setCitationModalOpen(false);
+          setCitationRulesModalOpen(true);
+        }}
       />
 
       <CrossRefModal
@@ -3422,6 +3765,7 @@ export default function App() {
           defaultInstitution: projectConfig.academicMeta.institution,
         }}
         allProfiles={allProfiles}
+        allCitationStyles={allCitationStyles}
         hasCentralFolder={Boolean(rootHandle)}
         fsSupported={typeof window !== 'undefined' && 'showDirectoryPicker' in window}
         onClose={() => setSettingsModalOpen(false)}
@@ -3472,15 +3816,22 @@ export default function App() {
         }}
         onOpenFolder={handlePickCentralFolder}
         onOpenProfileModal={() => setProfileModalOpen(true)}
+        onOpenCitationRulesModal={() => {
+          setSettingsModalOpen(false);
+          setCitationRulesModalOpen(true);
+        }}
         onResetPanelWidths={() =>
           showToast(pickUi('Larguras de painel repostas', 'Panel widths reset'))
         }
         onClearAutosaveDraft={() => {
-          localStorage.removeItem('scriptorium-autosave-draft-v1');
+          clearDraftStorage();
           showToast(pickUi('Rascunho local limpo', 'Local draft cleared'));
         }}
         onFactoryReset={() => {
           localStorage.clear();
+          saveCustomCitationStyles([]);
+          setCustomCitationStyles([]);
+          setCitationRulesRevision((r) => r + 1);
           setEditorSettings(loadEditorSettings());
           showToast(pickUi('Reposição de fábrica concluída', 'Factory reset completed'));
           setSettingsModalOpen(false);

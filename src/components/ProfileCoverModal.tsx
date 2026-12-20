@@ -46,6 +46,7 @@ interface ProfileCoverModalProps {
   onDeleteCustomProfile: (profileId: string) => void;
   onSaveAcademicMeta: (meta: AcademicMeta) => void;
   customAcademicStyles?: import('../types/editor').AcademicStylePreset[];
+  customCitationStyles?: import('../types/editor').CitationStylePreset[];
   juryRubrics?: import('../types/editor').JuryRubricCriterion[];
   onImportCatalogPack?: (pack: import('../utils/projectStorage').ScriptoriumCatalogPack) => void;
 }
@@ -66,6 +67,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
   onDeleteCustomProfile,
   onSaveAcademicMeta,
   customAcademicStyles,
+  customCitationStyles,
   juryRubrics,
   onImportCatalogPack,
 }) => {
@@ -215,6 +217,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
     const json = buildCatalogPackJson({
       profiles: profilesToExport,
       academicStyles: customAcademicStyles,
+      citationStyles: customCitationStyles,
       juryRubrics,
     });
     const blob = new Blob([json], { type: 'application/json' });

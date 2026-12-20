@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BrainCircuit,
   CheckCircle2,
@@ -13,13 +13,12 @@ import {
   Lightbulb,
   ListOrdered,
   Lock,
-  Maximize2,
   Minimize2,
   Plus,
   Wand2,
   X,
 } from 'lucide-react';
-import { DEFAULT_WORK_MODES, SOURCE_REFS } from '../data/academicCatalog';
+import { DEFAULT_WORK_MODES, PHASE_WRITING_FLOWS, SOURCE_REFS } from '../data/academicCatalog';
 import {
   CONNECTOR_GROUPS,
   DISSERTATION_SCHEMES,
@@ -51,6 +50,7 @@ import {
   styleIdToSchemeId,
   suggestSchemeFromCards,
 } from '../utils/writingAssistant';
+import { detectActiveAcademicPhase } from '../utils/academicEngine';
 import { buildZettelSynthesisHtml, getConnectedNotes } from '../utils/zettelkasten';
 import { ArgumentationPanel } from './assistant/ArgumentationPanel';
 import { BrainstormPanel } from './assistant/BrainstormPanel';
@@ -59,6 +59,7 @@ import { CompassMethodPanel } from './assistant/CompassMethodPanel';
 import { ConnectorsReferencePanel } from './assistant/ConnectorsReferencePanel';
 import { LiveCoachAcademicBlock } from './assistant/LiveCoachAcademicBlock';
 import { PhaseFlowPanel } from './assistant/PhaseFlowPanel';
+import { MentorNextStepCard } from './assistant/MentorNextStepCard';
 import { ReviewDiagnosticsBlock } from './assistant/ReviewDiagnosticsBlock';
 import { ReviewJuryPanel } from './assistant/ReviewJuryPanel';
 import { SchemesWorkshopPanel } from './assistant/SchemesWorkshopPanel';
@@ -67,13 +68,31 @@ import { WritingGuidePanel } from './assistant/WritingGuidePanel';
 import { SourceTag } from './SourceTag';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 import { getLocalizedWorkMode } from '../utils/i18n';
+import {
+  buildBrainstormFromCompass,
+  evaluateMentorNextStep,
+  evaluateSectionCitationStatus,
+  mapCompassToSchemeFields,
+  rankRelevantReadingNotes,
+  resolveVisiblePlanningTabs,
+  type CompassFocusField,
+  type MentorJurySubTab,
+  type MentorNextStep,
+} from '../utils/mentorEngine';
+import {
+  loadScopedBrainstorm,
+  loadScopedSchemeValues,
+  loadScopedTwentyQ,
+  saveScopedBrainstorm,
+  saveScopedSchemeValues,
+  saveScopedTwentyQ,
+} from '../utils/assistantStorage';
 
 export type AssistantTab = 'planejar' | 'live' | 'citacoes' | 'revisao';
 export type PlanningSubTab = 'fases' | 'bussola' | 'ideias' | '20q' | 'esquemas';
 export type LiveSubTab = 'coach' | 'argumentar' | 'conectivos';
 export type ReviewSubTab = 'revisao' | 'guia';
 
-const BRAINSTORM_STORAGE_KEY = 'scriptorium-brainstorm-v1';
 const FLOAT_WIN_STORAGE_KEY = 'scriptorium-assistant-float-v1';
 
 interface FloatingRect {
@@ -108,6 +127,7 @@ function clampFloatingRect(rect: FloatingRect): FloatingRect {
 }
 
 interface RightAssistantProps {
+  scopeKey?: string;
   width: number;
   expanded?: boolean;
   onToggleExpanded?: () => void;
@@ -150,6 +170,9 @@ interface RightAssistantProps {
   onApplySchemeHtml: (title: string, html: string) => void;
   onApplyTwentyQTarget: (targetId: TwentyQTargetId, mode: 'style' | 'draft') => void;
   onOpenCitationModal: () => void;
+  onOpenCitationRulesModal?: () => void;
+  allCitationStyles?: import('../types/editor').CitationStylePreset[];
+  citationRulesRevision?: number;
   onInsertCitation: (params: {
     ref: import('../types/editor').CslReference;
     mode: 'parenthetical' | 'narrative';
@@ -178,6 +201,7 @@ function categoriesForParagraphRole(role: ParagraphRole): BrainstormCategory[] {
 }
 
 export const RightAssistant: React.FC<RightAssistantProps> = ({
+  scopeKey = 'standalone',
   width,
   expanded = false,
   onToggleExpanded,
@@ -218,6 +242,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   onApplySchemeHtml,
   onApplyTwentyQTarget,
   onOpenCitationModal,
+  onOpenCitationRulesModal,
+  allCitationStyles,
+  citationRulesRevision = 0,
   onInsertCitation,
   onUpdateCitation,
   onEditCitation,
@@ -239,6 +266,17 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     const raw = DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode) || DEFAULT_WORK_MODES[0];
     return { ...raw, ...getLocalizedWorkMode(uiLocale, raw.id, raw) };
   }, [projectConfig.mode, uiLocale]);
+  const isAcademicMode = activeModeDef.isAcademic;
+  const visiblePlanningTabs = useMemo(
+    () => resolveVisiblePlanningTabs(isAcademicMode),
+    [isAcademicMode]
+  );
+
+  useEffect(() => {
+    if (!isAcademicMode && (planningSubTab === 'fases' || planningSubTab === 'bussola')) {
+      onPlanningSubTabChange('ideias');
+    }
+  }, [isAcademicMode, planningSubTab, onPlanningSubTabChange]);
   const [connectorQuery, setConnectorQuery] = useState('');
   const [activeInfo, setActiveInfo] = useState<ConnectorItem | null>(null);
   const [liveExpandedConnectorId, setLiveExpandedConnectorId] = useState<string | null>(null);
@@ -346,52 +384,98 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
   const useWideGrid = expanded && floatRect.width >= 680;
 
-  const [selectedSchemeId, setSelectedSchemeId] = useState<SchemeId>(() =>
-    styleIdToSchemeId(activeStyleId)
+  const initialSchemeState = useMemo(
+    () => loadScopedSchemeValues(scopeKey, styleIdToSchemeId(activeStyleId)),
+    [scopeKey]
   );
-  const [schemeValues, setSchemeValues] = useState<Record<string, string>>({});
+  const [selectedSchemeId, setSelectedSchemeId] = useState<SchemeId>(
+    () => (initialSchemeState.schemeId as SchemeId) || styleIdToSchemeId(activeStyleId)
+  );
+  const [schemeValues, setSchemeValues] = useState<Record<string, string>>(
+    initialSchemeState.values
+  );
+  const [showAdvancedPlanning, setShowAdvancedPlanning] = useState(false);
 
   // Sync manual scheme selector when activeStyleId changes from outside (e.g. 20Q or Ao Vivo)
   useEffect(() => {
     setSelectedSchemeId(styleIdToSchemeId(activeStyleId));
   }, [activeStyleId]);
 
-  const [twentyQAnswers, setTwentyQAnswers] = useState<Record<string, TwentyQAnswer>>({});
-  const [twentyQHistory, setTwentyQHistory] = useState<string[]>([]);
+  useEffect(() => {
+    if (
+      planningSubTab === 'ideias' ||
+      planningSubTab === '20q' ||
+      planningSubTab === 'esquemas'
+    ) {
+      setShowAdvancedPlanning(true);
+    }
+  }, [planningSubTab]);
 
-  // Brainstorming Workshop persisted state
-  const [brainstormTopic, setBrainstormTopic] = useState<string>(() => {
-    try {
-      const raw = localStorage.getItem(BRAINSTORM_STORAGE_KEY);
-      if (raw) return JSON.parse(raw).topic || '';
-    } catch {
-      // ignore
-    }
-    return '';
-  });
-  const [brainstormCards, setBrainstormCards] = useState<BrainstormCard[]>(() => {
-    try {
-      const raw = localStorage.getItem(BRAINSTORM_STORAGE_KEY);
-      if (raw) return JSON.parse(raw).cards || [];
-    } catch {
-      // ignore
-    }
-    return [];
-  });
+  const initialTwentyQ = useMemo(() => loadScopedTwentyQ(scopeKey), [scopeKey]);
+  const [twentyQAnswers, setTwentyQAnswers] = useState<Record<string, TwentyQAnswer>>(
+    initialTwentyQ.answers
+  );
+  const [twentyQHistory, setTwentyQHistory] = useState<string[]>(initialTwentyQ.history);
+
+  // Brainstorming Workshop persisted state (scoped by project/standalone)
+  const initialBrainstorm = useMemo(() => loadScopedBrainstorm(scopeKey), [scopeKey]);
+  const [brainstormTopic, setBrainstormTopic] = useState<string>(initialBrainstorm.topic);
+  const [brainstormCards, setBrainstormCards] = useState<BrainstormCard[]>(initialBrainstorm.cards);
   const [ideaOrderMode, setIdeaOrderMode] = useState<'active' | 'auto'>('active');
   const [ideaCategory, setIdeaCategory] = useState<BrainstormCategory>('argumento');
   const [ideaText, setIdeaText] = useState('');
+  const [compassFocusTarget, setCompassFocusTarget] = useState<{
+    field: CompassFocusField;
+    signal: number;
+  } | null>(null);
+  const [requestedJurySub, setRequestedJurySub] = useState<{
+    sub: MentorJurySubTab;
+    signal: number;
+  } | null>(null);
+
+  const prevScopeRef = useRef(scopeKey);
+  const hydratedBrainstormScopeRef = useRef(scopeKey);
+  const hydratedTwentyQScopeRef = useRef(scopeKey);
+  const hydratedSchemeScopeRef = useRef(scopeKey);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        BRAINSTORM_STORAGE_KEY,
-        JSON.stringify({ topic: brainstormTopic, cards: brainstormCards })
-      );
-    } catch {
-      // ignore storage quota errors
+    if (prevScopeRef.current !== scopeKey) {
+      prevScopeRef.current = scopeKey;
+      const nextBrainstorm = loadScopedBrainstorm(scopeKey);
+      const nextTwentyQ = loadScopedTwentyQ(scopeKey);
+      const nextScheme = loadScopedSchemeValues(scopeKey, styleIdToSchemeId(activeStyleId));
+      setBrainstormTopic(nextBrainstorm.topic);
+      setBrainstormCards(nextBrainstorm.cards);
+      setTwentyQAnswers(nextTwentyQ.answers);
+      setTwentyQHistory(nextTwentyQ.history);
+      setSelectedSchemeId(nextScheme.schemeId as SchemeId);
+      setSchemeValues(nextScheme.values);
     }
-  }, [brainstormTopic, brainstormCards]);
+  }, [scopeKey, activeStyleId]);
+
+  useEffect(() => {
+    if (hydratedBrainstormScopeRef.current !== scopeKey) {
+      hydratedBrainstormScopeRef.current = scopeKey;
+      return;
+    }
+    saveScopedBrainstorm(scopeKey, { topic: brainstormTopic, cards: brainstormCards });
+  }, [scopeKey, brainstormTopic, brainstormCards]);
+
+  useEffect(() => {
+    if (hydratedTwentyQScopeRef.current !== scopeKey) {
+      hydratedTwentyQScopeRef.current = scopeKey;
+      return;
+    }
+    saveScopedTwentyQ(scopeKey, { answers: twentyQAnswers, history: twentyQHistory });
+  }, [scopeKey, twentyQAnswers, twentyQHistory]);
+
+  useEffect(() => {
+    if (hydratedSchemeScopeRef.current !== scopeKey) {
+      hydratedSchemeScopeRef.current = scopeKey;
+      return;
+    }
+    saveScopedSchemeValues(scopeKey, { schemeId: selectedSchemeId, values: schemeValues });
+  }, [scopeKey, selectedSchemeId, schemeValues]);
 
   const brainstormSchemeSuggestion = useMemo(
     () => suggestSchemeFromCards(brainstormCards),
@@ -572,6 +656,111 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     onPlanningSubTabChange('ideias');
   };
 
+  const hasCompassData = Boolean(
+    isAcademicMode &&
+      (projectConfig.compass.problem.trim() ||
+        projectConfig.compass.researchQuestion.trim() ||
+        projectConfig.compass.hypothesis.trim() ||
+        projectConfig.compass.generalObjective.trim() ||
+        projectConfig.compass.specificObjectives.length > 0)
+  );
+
+  const handleImportCompassToBrainstorm = () => {
+    const { topic, cardsToAdd } = buildBrainstormFromCompass(
+      projectConfig.compass,
+      brainstormCards,
+      uiLocale
+    );
+    if (topic && !brainstormTopic.trim()) setBrainstormTopic(topic);
+    if (cardsToAdd.length > 0) {
+      setBrainstormCards((prev) => [...prev, ...cardsToAdd]);
+    }
+  };
+
+  const handleImportCompassToScheme = () => {
+    setSchemeValues(
+      mapCompassToSchemeFields(
+        projectConfig.compass,
+        selectedSchemeId,
+        brainstormTopic || currentTitle
+      )
+    );
+  };
+
+  const activeAcademicPhaseLabel = useMemo(() => {
+    if (!isAcademicMode) return '';
+    const phaseId = detectActiveAcademicPhase(precedingHeading, headings);
+    return PHASE_WRITING_FLOWS.find((p) => p.id === phaseId)?.shortTitle || '';
+  }, [isAcademicMode, precedingHeading, headings]);
+
+  const rankedReadingNotes = useMemo(
+    () =>
+      rankRelevantReadingNotes(readingNotes, {
+        activeParagraphText,
+        precedingHeading,
+        compass: projectConfig.compass,
+        maxCount: 3,
+      }),
+    [readingNotes, activeParagraphText, precedingHeading, projectConfig.compass]
+  );
+
+  const sectionCitationStatus = useMemo(
+    () =>
+      isAcademicMode
+        ? evaluateSectionCitationStatus({
+            docHtml,
+            precedingHeading,
+            headings,
+            activeParagraphText,
+          })
+        : null,
+    [isAcademicMode, docHtml, precedingHeading, headings, activeParagraphText]
+  );
+
+  const mentorNextStep = useMemo(
+    () =>
+      evaluateMentorNextStep({
+        projectConfig,
+        headings,
+        paragraphs,
+        wordCount: currentWordCount,
+        precedingHeading,
+        activeParagraphText,
+        docHtml,
+        citations,
+        analysis: report,
+        checkedChecklistIds,
+        locale: uiLocale,
+      }),
+    [
+      projectConfig,
+      headings,
+      paragraphs,
+      currentWordCount,
+      precedingHeading,
+      activeParagraphText,
+      docHtml,
+      citations,
+      report,
+      checkedChecklistIds,
+      uiLocale,
+    ]
+  );
+
+  const handleExecuteMentorStep = (step: MentorNextStep) => {
+    onTabChange(step.target.tab);
+    if (step.target.planningSub) onPlanningSubTabChange(step.target.planningSub);
+    if (step.target.liveSub) onLiveSubTabChange(step.target.liveSub);
+    if (step.target.reviewSub) onReviewSubTabChange(step.target.reviewSub);
+    if (step.target.jurySub) {
+      setRequestedJurySub({ sub: step.target.jurySub, signal: Date.now() });
+    }
+    if (step.target.citationsSub) onCitationsSubTabChange?.(step.target.citationsSub);
+    if (step.target.focusField) {
+      setCompassFocusTarget({ field: step.target.focusField, signal: Date.now() });
+    }
+  };
+
   return (
     <aside
       aria-label={
@@ -712,7 +901,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             {
               id: 'planejar',
               label: t('tabPlan'),
-              title: pick('Planejar: Fases, Bússola, Ideias, 20Q e Esquemas', 'Plan: Phases, Compass, Ideas, 20Q & Schemes'),
+              title: isAcademicMode
+                ? pick('Planejar: Fases, Bússola, Ideias, 20Q e Esquemas', 'Plan: Phases, Compass, Ideas, 20Q & Schemes')
+                : pick('Planejar: Ideias, 20Q e Esquemas', 'Plan: Ideas, 20Q & Schemes'),
             },
             {
               id: 'live',
@@ -726,13 +917,17 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             },
             {
               id: 'revisao',
-              label:
-                totalAlertCount > 0
-                  ? `${expanded ? pick('Revisão & Banca', 'Review & Jury') : t('tabReviewJury')} (${totalAlertCount})`
-                  : expanded
-                  ? pick('Revisão & Banca', 'Review & Jury')
-                  : t('tabReviewJury'),
-              title: pick('Revisão, Normas, EQUATOR, Banca & Guia de Redação', 'Review, Standards, EQUATOR, Jury & Writing Guide'),
+              label: (() => {
+                const reviewBase = expanded
+                  ? isAcademicMode
+                    ? pick('Revisão & Banca', 'Review & Jury')
+                    : pick('Revisão & Estilo', 'Review & Style')
+                  : t('tabReviewJury');
+                return totalAlertCount > 0 ? `${reviewBase} (${totalAlertCount})` : reviewBase;
+              })(),
+              title: isAcademicMode
+                ? pick('Revisão, Normas, EQUATOR, Banca & Guia de Redação', 'Review, Standards, EQUATOR, Jury & Writing Guide')
+                : pick('Revisão de Estilo, Diagnóstico & Guia de Redação', 'Style Review, Diagnostics & Writing Guide'),
             },
           ] as { id: AssistantTab; label: string; title: string }[]
         ).map((tab) => (
@@ -787,130 +982,217 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 {pick('Sincronizar estilo', 'Sync style')}
               </button>
             )}
-          {!expanded && onToggleExpanded && (
-            <button
-              type="button"
-              onClick={onToggleExpanded}
-              title={pick('Expandir janela grande do assistente', 'Expand floating assistant window')}
-              aria-label={pick('Expandir janela grande do assistente', 'Expand floating assistant window')}
-              className="px-2 py-0.5 rounded border text-[10px] font-semibold flex items-center gap-1 text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer whitespace-nowrap"
-              style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-elevated)' }}
-            >
-              <Maximize2 className="w-3 h-3" aria-hidden="true" />
-              <span>{pick('Janela grande', 'Pop-out')}</span>
-            </button>
-          )}
         </div>
       </div>
+
+      {/* Proactive Mentor Advisor Banner */}
+      <MentorNextStepCard
+        step={mentorNextStep}
+        isAlreadyAtTarget={
+          activeTab === mentorNextStep.target.tab &&
+          (!mentorNextStep.target.planningSub || planningSubTab === mentorNextStep.target.planningSub) &&
+          (!mentorNextStep.target.liveSub || liveSubTab === mentorNextStep.target.liveSub) &&
+          (!mentorNextStep.target.reviewSub || reviewSubTab === mentorNextStep.target.reviewSub) &&
+          (!mentorNextStep.target.citationsSub || citationsSubTab === mentorNextStep.target.citationsSub) &&
+          !mentorNextStep.target.jurySub &&
+          !mentorNextStep.target.focusField
+        }
+        onExecuteAction={handleExecuteMentorStep}
+      />
 
       {/* TAB 1: PLANEJAR (Ideias + Motor 20Q + Oficina de Esquemas) */}
       {activeTab === 'planejar' && (
         <div className="flex-1 flex flex-col min-h-0">
-          {/* Sub-tabs inside Planejar */}
+          {/* Sub-tabs inside Planejar: guided flow first in Academic mode; Ideias/20Q/Esquemas grouped under optional disclosure */}
           <div
-            className="px-3 pt-2.5 pb-2 border-b shrink-0"
+            className="px-3 pt-2.5 pb-2 border-b shrink-0 space-y-1.5"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
-            <div
-              className={
-                expanded
-                  ? 'grid grid-cols-5 p-0.5 rounded-md border text-[10.5px]'
-                  : 'flex flex-wrap gap-0.5 p-0.5 rounded-md border text-[10.5px]'
-              }
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-              }}
-              role="tablist"
-              aria-label={pick('Ferramentas de planeamento', 'Planning tools')}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={planningSubTab === 'fases'}
-                onClick={() => onPlanningSubTabChange('fases')}
-                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                  expanded ? '' : 'flex-1 min-w-[68px]'
-                } ${
-                  planningSubTab === 'fases'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                    : 'text-[var(--text-muted)]'
-                }`}
+            {isAcademicMode ? (
+              <>
+                <div
+                  className="grid grid-cols-2 p-0.5 rounded-md border text-[11px]"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                  role="tablist"
+                  aria-label={pick('Fluxo guiado académico', 'Academic guided flow')}
+                >
+                  {visiblePlanningTabs.includes('bussola') && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={planningSubTab === 'bussola'}
+                      onClick={() => onPlanningSubTabChange('bussola')}
+                      className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                        planningSubTab === 'bussola'
+                          ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      <Compass className="w-3.5 h-3.5 shrink-0" />
+                      <span>{pick('Guia & Bússola', 'Guide & Compass')}</span>
+                    </button>
+                  )}
+                  {visiblePlanningTabs.includes('fases') && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={planningSubTab === 'fases'}
+                      onClick={() => onPlanningSubTabChange('fases')}
+                      className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                        planningSubTab === 'fases'
+                          ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      <ListOrdered className="w-3.5 h-3.5 shrink-0" />
+                      <span>{pick('Mapa de Fases', 'Phase Map')}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    aria-expanded={showAdvancedPlanning}
+                    onClick={() => setShowAdvancedPlanning((v) => !v)}
+                    className="w-full px-1 py-0.5 text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] flex items-center justify-between cursor-pointer"
+                  >
+                    <span>
+                      {pick(
+                        'Ferramentas de desbloqueio & estrutura avançada',
+                        'Unblocking & advanced structure tools'
+                      )}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[var(--accent-ink)]">
+                      <span>{showAdvancedPlanning ? pick('Ocultar', 'Hide') : pick('Mostrar (3)', 'Show (3)')}</span>
+                      {showAdvancedPlanning ? (
+                        <ChevronUp className="w-3 h-3" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                      )}
+                    </span>
+                  </button>
+
+                  {showAdvancedPlanning && (
+                    <div
+                      className="mt-1 grid grid-cols-3 p-0.5 rounded-md border text-[10.5px]"
+                      style={{
+                        backgroundColor: 'var(--bg-canvas)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                      role="tablist"
+                      aria-label={pick('Ferramentas avançadas de planeamento', 'Advanced planning tools')}
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={planningSubTab === 'ideias'}
+                        onClick={() => onPlanningSubTabChange('ideias')}
+                        className={`py-1 px-1.5 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                          planningSubTab === 'ideias'
+                            ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                            : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        <Lightbulb className="w-3 h-3 shrink-0" />
+                        <span>{t('subIdeas')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={planningSubTab === '20q'}
+                        onClick={() => onPlanningSubTabChange('20q')}
+                        className={`py-1 px-1.5 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                          planningSubTab === '20q'
+                            ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                            : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        <BrainCircuit className="w-3 h-3 shrink-0" />
+                        <span>{t('sub20q')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={planningSubTab === 'esquemas'}
+                        onClick={() => onPlanningSubTabChange('esquemas')}
+                        className={`py-1 px-1.5 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                          planningSubTab === 'esquemas'
+                            ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                            : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        <Layers className="w-3 h-3 shrink-0" />
+                        <span>{t('subSchemes')}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div
+                className="grid grid-cols-3 p-0.5 rounded-md border text-[10.5px]"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+                role="tablist"
+                aria-label={pick('Ferramentas de planeamento', 'Planning tools')}
               >
-                <ListOrdered className="w-3 h-3 shrink-0" />
-                <span>{t('subPhaseGuide')}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={planningSubTab === 'bussola'}
-                onClick={() => onPlanningSubTabChange('bussola')}
-                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                  expanded ? '' : 'flex-1 min-w-[68px]'
-                } ${
-                  planningSubTab === 'bussola'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
-                <Compass className="w-3 h-3 shrink-0" />
-                <span>{t('subCompass')}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={planningSubTab === 'ideias'}
-                onClick={() => onPlanningSubTabChange('ideias')}
-                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                  expanded ? '' : 'flex-1 min-w-[68px]'
-                } ${
-                  planningSubTab === 'ideias'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
-                <Lightbulb className="w-3 h-3 shrink-0" />
-                <span>{t('subIdeas')}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={planningSubTab === '20q'}
-                onClick={() => onPlanningSubTabChange('20q')}
-                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                  expanded ? '' : 'flex-1 min-w-[54px]'
-                } ${
-                  planningSubTab === '20q'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
-                <BrainCircuit className="w-3 h-3 shrink-0" />
-                <span>{t('sub20q')}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={planningSubTab === 'esquemas'}
-                onClick={() => onPlanningSubTabChange('esquemas')}
-                className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                  expanded ? '' : 'flex-1 min-w-[74px]'
-                } ${
-                  planningSubTab === 'esquemas'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
-                <Layers className="w-3 h-3 shrink-0" />
-                <span>{t('subSchemes')}</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={planningSubTab === 'ideias'}
+                  onClick={() => onPlanningSubTabChange('ideias')}
+                  className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    planningSubTab === 'ideias'
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <Lightbulb className="w-3 h-3 shrink-0" />
+                  <span>{t('subIdeas')}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={planningSubTab === '20q'}
+                  onClick={() => onPlanningSubTabChange('20q')}
+                  className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    planningSubTab === '20q'
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <BrainCircuit className="w-3 h-3 shrink-0" />
+                  <span>{t('sub20q')}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={planningSubTab === 'esquemas'}
+                  onClick={() => onPlanningSubTabChange('esquemas')}
+                  className={`py-1.5 px-2 rounded font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    planningSubTab === 'esquemas'
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <Layers className="w-3 h-3 shrink-0" />
+                  <span>{t('subSchemes')}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
             <div className={expanded ? 'max-w-5xl mx-auto w-full space-y-5' : 'space-y-3.5'}>
-              {planningSubTab === 'fases' && (
+              {isAcademicMode && planningSubTab === 'fases' && (
                 <PhaseFlowPanel
+                  scopeKey={scopeKey}
                   config={projectConfig}
                   headings={headings}
                   paragraphs={paragraphs}
@@ -921,7 +1203,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 />
               )}
 
-              {planningSubTab === 'bussola' && (
+              {isAcademicMode && planningSubTab === 'bussola' && (
                 <CompassMethodPanel
                   config={projectConfig}
                   activeProfile={activeProfile}
@@ -929,6 +1211,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   headings={headings}
                   paragraphs={paragraphs}
                   expanded={expanded}
+                  focusFieldTarget={compassFocusTarget}
                   onChangeConfig={onChangeProjectConfig}
                   onApplySkeletonHtml={onApplySchemeHtml}
                   onInsertHtml={onInsertHtml}
@@ -962,6 +1245,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   onApplyIdealOrder={handleApplyIdealOrder}
                   onBuildBrainstormDraft={handleBuildBrainstormDraft}
                   onSendIdeasToSchemeBuilder={handleSendIdeasToSchemeBuilder}
+                  hasCompassData={hasCompassData}
+                  onImportFromCompass={handleImportCompassToBrainstorm}
                 />
               )}
 
@@ -993,6 +1278,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   selectedScheme={selectedScheme}
                   schemeValues={schemeValues}
                   brainstormCardCount={brainstormCards.length}
+                  hasCompassData={hasCompassData}
                   onSelectScheme={(nextId) => {
                     setSelectedSchemeId(nextId);
                     setSchemeValues({});
@@ -1010,6 +1296,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       )
                     )
                   }
+                  onImportFromCompass={handleImportCompassToScheme}
                   onGenerateScheme={handleGenerateScheme}
                 />
               )}
@@ -1079,48 +1366,50 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
           {liveSubTab === 'coach' && (
             <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
-              {/* Style selector + 20Q bridge */}
-              <section className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="liveStyleSelect"
-                className="text-[11px] font-semibold text-[var(--text-subtle)]"
-              >
-                {pick('Estilo orientador ao vivo', 'Live coaching style')}
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  onTabChange('planejar');
-                  onPlanningSubTabChange('20q');
-                }}
-                className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
-              >
-                {pick('Descobrir via 20Q', 'Discover via 20Q')}
-              </button>
-            </div>
-            <select
-              id="liveStyleSelect"
-              value={activeStyleId}
-              onChange={(e) => onStyleChange(e.target.value as WritingStyleId)}
-              className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-strong)',
-                color: 'var(--text-ink)',
-              }}
-            >
-              {WRITING_STYLES.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.label}
-                </option>
-              ))}
-            </select>
-          </section>
+              {/* Style selector shown prominently in non-academic mode; tucked under rhetorical disclosure in academic mode */}
+              {!isAcademicMode && (
+                <section className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="liveStyleSelect"
+                      className="text-[11px] font-semibold text-[var(--text-subtle)]"
+                    >
+                      {pick('Estilo orientador ao vivo', 'Live coaching style')}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTabChange('planejar');
+                        onPlanningSubTabChange('20q');
+                      }}
+                      className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                    >
+                      {pick('Descobrir via 20Q', 'Discover via 20Q')}
+                    </button>
+                  </div>
+                  <select
+                    id="liveStyleSelect"
+                    value={activeStyleId}
+                    onChange={(e) => onStyleChange(e.target.value as WritingStyleId)}
+                    className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--text-ink)',
+                    }}
+                  >
+                    {WRITING_STYLES.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </section>
+              )}
 
-          {/* Active Paragraph Role & Next Move */}
+          {/* Unified Active Paragraph Focus Card (1 goal + pending move starter + proactive citation nudge) */}
           <section
-            className="p-3 rounded-md border space-y-1.5"
+            className="p-3 rounded-md border space-y-2"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-hairline)',
@@ -1129,14 +1418,66 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">
                 {paragraphCoach.roleLabel}
+                {activeAcademicPhaseLabel ? ` · ${activeAcademicPhaseLabel}` : ''}
               </span>
-              <span className="font-code text-[10.5px] text-[var(--text-subtle)] shrink-0">
+              <span className="font-code tabular-nums text-[10.5px] text-[var(--text-subtle)] shrink-0">
                 {paragraphCoach.wordCount} {pick('pal.', 'words')} · {doneSteps}/{paragraphCoach.steps.length} {pick('passos', 'steps')}
               </span>
             </div>
             <p className="text-[11.5px] text-[var(--text-ink)] leading-relaxed font-medium">
               {paragraphCoach.nextMoveSummary}
             </p>
+            {isAcademicMode && (() => {
+              const nextPending = paragraphCoach.steps.filter((s) => !s.done).slice(0, 1);
+              if (nextPending.length === 0) return null;
+              const st = nextPending[0];
+              return (
+                <div
+                  className="pt-2 border-t space-y-1"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  <div className="text-[11px] text-[var(--text-muted)] leading-snug">
+                    <span className="font-semibold text-[var(--text-ink)]">{pick('Próximo foco:', 'Next focus:')}</span>{' '}
+                    {st.label}
+                  </div>
+                  {st.insertSample && (
+                    <button
+                      type="button"
+                      onClick={() => onInsertConnector(st.insertSample!)}
+                      className="px-2 py-0.5 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                      style={{
+                        borderColor: 'var(--accent-ink)',
+                        color: 'var(--accent-ink)',
+                        backgroundColor: 'var(--bg-surface)',
+                      }}
+                    >
+                      <Plus className="w-3 h-3" aria-hidden="true" />
+                      <span>{pick('Inserir arranque sugerido', 'Insert suggested starter')}</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+            {sectionCitationStatus?.needsCitation && (
+              <div className="p-2 rounded border border-amber-300 bg-amber-50 text-amber-950 flex items-center justify-between gap-2 text-[10.5px]">
+                <span className="min-w-0 leading-snug">
+                  {pick(
+                    `0 citações em ${sectionCitationStatus.phaseLabel}. Sustente as afirmações.`,
+                    `0 citations in ${sectionCitationStatus.phaseLabel}. Back up your claims.`
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTabChange('citacoes');
+                    onCitationsSubTabChange?.('bib');
+                  }}
+                  className="font-semibold text-amber-900 underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {pick('Inserir fonte', 'Insert source')}
+                </button>
+              </div>
+            )}
           </section>
 
           {/* Contextual Bridge: Matching Brainstorm Cards for Active Paragraph */}
@@ -1298,54 +1639,161 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             </div>
           </section>
 
-          {/* Paragraph Step-by-Step Checklist */}
-          <section className="space-y-1.5">
-            <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
-              {pick('Passos para construir este parágrafo', 'Steps to build this paragraph')}
-            </h4>
-            <div className="space-y-1.5">
-              {paragraphCoach.steps.map((step) => (
-                <div
-                  key={step.id}
-                  className="p-2.5 rounded border text-xs space-y-1"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    borderColor: step.done ? 'var(--ok-ink)' : 'var(--border-hairline)',
-                  }}
-                >
-                  <div className="flex items-start gap-2">
-                    {step.done ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0 mt-0.5" />
-                    ) : (
-                      <Circle className="w-3.5 h-3.5 text-[var(--text-subtle)] shrink-0 mt-0.5" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-[var(--text-ink)] leading-snug">
-                        {step.label}
+          {/* Paragraph Step-by-Step Checklist (collapsed as fine-tuning in academic mode to avoid double checklist) */}
+          {isAcademicMode ? (
+            <details
+              className="rounded-lg border overflow-hidden"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <summary className="px-3 py-2 text-[11px] font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between gap-2">
+                <span>
+                  {pick('Ajuste retórico & estilo', 'Rhetorical fine-tuning & style')}
+                </span>
+                <span className="font-code text-[10px] font-normal text-[var(--text-subtle)]">
+                  {activeStyleMeta.label.split('—')[0].trim()} · {doneSteps}/{paragraphCoach.steps.length}
+                </span>
+              </summary>
+              <div
+                className="p-2.5 space-y-2.5 border-t"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="liveStyleSelect"
+                      className="text-[10.5px] font-semibold text-[var(--text-subtle)]"
+                    >
+                      {pick('Estilo retórico do parágrafo', 'Paragraph rhetorical style')}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTabChange('planejar');
+                        onPlanningSubTabChange('20q');
+                      }}
+                      className="text-[10px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                    >
+                      {pick('Descobrir via 20Q', 'Discover via 20Q')}
+                    </button>
+                  </div>
+                  <select
+                    id="liveStyleSelect"
+                    value={activeStyleId}
+                    onChange={(e) => onStyleChange(e.target.value as WritingStyleId)}
+                    className="w-full px-2 py-1 rounded border text-[11px] cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--text-ink)',
+                    }}
+                  >
+                    {WRITING_STYLES.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  {paragraphCoach.steps.map((step) => (
+                    <div
+                      key={step.id}
+                      className="p-2 rounded border text-xs space-y-1"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: step.done ? 'var(--ok-ink)' : 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-start gap-2">
+                        {step.done ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0 mt-0.5" />
+                        ) : (
+                          <Circle className="w-3.5 h-3.5 text-[var(--text-subtle)] shrink-0 mt-0.5" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-[var(--text-ink)] leading-snug">
+                            {step.label}
+                          </div>
+                          <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                            {step.hint}
+                          </p>
+                          {!step.done && step.insertSample && (
+                            <button
+                              type="button"
+                              onClick={() => onInsertConnector(step.insertSample!)}
+                              className="mt-1 px-2 py-0.5 rounded border text-[10px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                              style={{
+                                borderColor: 'var(--accent-ink)',
+                                color: 'var(--accent-ink)',
+                              }}
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>{pick('Inserir arranque sugerido', 'Insert suggested starter')}</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
-                        {step.hint}
-                      </p>
-                      {!step.done && step.insertSample && (
-                        <button
-                          type="button"
-                          onClick={() => onInsertConnector(step.insertSample!)}
-                          className="mt-1.5 px-2 py-0.5 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
-                          style={{
-                            borderColor: 'var(--accent-ink)',
-                            color: 'var(--accent-ink)',
-                          }}
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>{pick('Inserir arranque sugerido', 'Insert suggested starter')}</span>
-                        </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </details>
+          ) : (
+            <section className="space-y-1.5">
+              <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                {pick('Passos para construir este parágrafo', 'Steps to build this paragraph')}
+              </h4>
+              <div className="space-y-1.5">
+                {paragraphCoach.steps.map((step) => (
+                  <div
+                    key={step.id}
+                    className="p-2.5 rounded border text-xs space-y-1"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: step.done ? 'var(--ok-ink)' : 'var(--border-hairline)',
+                    }}
+                  >
+                    <div className="flex items-start gap-2">
+                      {step.done ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0 mt-0.5" />
+                      ) : (
+                        <Circle className="w-3.5 h-3.5 text-[var(--text-subtle)] shrink-0 mt-0.5" />
                       )}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-[var(--text-ink)] leading-snug">
+                          {step.label}
+                        </div>
+                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                          {step.hint}
+                        </p>
+                        {!step.done && step.insertSample && (
+                          <button
+                            type="button"
+                            onClick={() => onInsertConnector(step.insertSample!)}
+                            className="mt-1.5 px-2 py-0.5 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                            style={{
+                              borderColor: 'var(--accent-ink)',
+                              color: 'var(--accent-ink)',
+                            }}
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>{pick('Inserir arranque sugerido', 'Insert suggested starter')}</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </section>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Active Paragraph Warnings / Errors to Avoid */}
           {paragraphCoach.warnings.length > 0 && (
@@ -1426,27 +1874,47 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             </section>
           )}
 
-          {/* Quick Zettelkasten Notes Bridge inside Ao Vivo */}
-          {readingNotes.length > 0 && (
-            <section className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1">
-                  <GitFork className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
+          {/* Quick Zettelkasten Notes Bridge inside Ao Vivo (collapsed by default to keep live writing clean) */}
+          {rankedReadingNotes.length > 0 && (
+            <details
+              className="rounded-lg border overflow-hidden"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <summary className="px-3 py-2 text-[11px] font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <GitFork className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
                   <span>{pick('Fichas Zettelkasten ao lado', 'Zettelkasten Notes at Hand')}</span>
-                </h4>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTabChange('citacoes');
-                    onCitationsSubTabChange?.('fichamento');
-                  }}
-                  className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
-                >
-                  {pick('Abrir rede →', 'Open network →')}
-                </button>
-              </div>
-              <div className="space-y-1">
-                {readingNotes.slice(0, 3).map((note) => {
+                </span>
+                <span className="text-[10px] font-normal text-[var(--text-subtle)]">
+                  {rankedReadingNotes.length}{' '}
+                  {rankedReadingNotes.some((r) => r.matchedTerms.length > 0)
+                    ? pick('relevante(s)', 'matched')
+                    : pick('ficha(s)', 'note(s)')}
+                </span>
+              </summary>
+              <div
+                className="p-2.5 space-y-1.5 border-t"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTabChange('citacoes');
+                      onCitationsSubTabChange?.('fichamento');
+                    }}
+                    className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                  >
+                    {pick('Abrir rede →', 'Open network →')}
+                  </button>
+                </div>
+                {rankedReadingNotes.map(({ note, matchedTerms }) => {
                   const connected = getConnectedNotes(readingNotes, note.id);
                   const ref = citations.find((c) => c.citeKey === note.citeKey);
                   return (
@@ -1466,17 +1934,22 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       className="w-full text-left p-2 rounded border hover:border-[var(--accent-ink)] transition-colors cursor-pointer flex items-start justify-between gap-2"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--border-hairline)',
+                        borderColor: matchedTerms.length > 0 ? 'var(--border-strong)' : 'var(--border-hairline)',
                       }}
                       title={pick('Inserir ficha com citação no cursor', 'Insert note with citation at cursor')}
                     >
                       <div className="min-w-0">
-                        <div className="text-[10px] font-semibold text-[var(--accent-ink)] flex items-center gap-1">
+                        <div className="text-[10px] font-semibold text-[var(--accent-ink)] flex flex-wrap items-center gap-1">
                           {note.zettelCode && <span className="font-code">{note.zettelCode}</span>}
                           <span>@{note.citeKey}</span>
                           {connected.length > 0 && (
                             <span className="text-[var(--text-subtle)]">
                               · {connected.length} ↔
+                            </span>
+                          )}
+                          {matchedTerms.length > 0 && (
+                            <span className="text-[var(--ok-ink)] font-normal">
+                              · {pick('Relevante:', 'Match:')} {matchedTerms.slice(0, 2).join(', ')}
                             </span>
                           )}
                         </div>
@@ -1490,34 +1963,46 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   );
                 })}
               </div>
-            </section>
+            </details>
           )}
 
-          <LiveCoachAcademicBlock
-            config={projectConfig}
-            currentTitle={currentTitle}
-            currentWordCount={currentWordCount}
-            headings={headings}
-            paragraphs={paragraphs}
-            precedingHeading={precedingHeading}
-            activeParagraphText={activeParagraphText}
-            onInsertTextOrHtml={onInsertHtml}
-            onOpenPhaseGuide={() => {
-              onTabChange('planejar');
-              onPlanningSubTabChange('fases');
-            }}
-            onOpenArgueTab={() => onLiveSubTabChange('argumentar')}
-          />
+          {isAcademicMode && (
+            <LiveCoachAcademicBlock
+              config={projectConfig}
+              currentTitle={currentTitle}
+              currentWordCount={currentWordCount}
+              headings={headings}
+              paragraphs={paragraphs}
+              precedingHeading={precedingHeading}
+              activeParagraphText={activeParagraphText}
+              hideDriftAlert={Boolean(mentorNextStep.secondaryHint)}
+              onInsertTextOrHtml={onInsertHtml}
+              onOpenPhaseGuide={() => {
+                onTabChange('planejar');
+                onPlanningSubTabChange('fases');
+              }}
+              onOpenArgueTab={() => onLiveSubTabChange('argumentar')}
+            />
+          )}
             </div>
           )}
 
           {liveSubTab === 'argumentar' && (
             <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
               <ArgumentationPanel
+                scopeKey={scopeKey}
                 activeParagraphText={activeParagraphText}
                 precedingHeading={precedingHeading}
                 headings={headings}
+                isHeadingBlock={paragraphCoach.role === 'titulo'}
                 expanded={expanded}
+                compass={isAcademicMode ? projectConfig.compass : undefined}
+                readingNotes={readingNotes}
+                citations={citations}
+                onOpenCitations={() => {
+                  onTabChange('citacoes');
+                  onCitationsSubTabChange?.('bib');
+                }}
                 onInsertHtml={onInsertHtml}
                 onInsertConnector={onInsertConnector}
               />
@@ -1544,12 +2029,15 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             docHtml={docHtml}
             citations={citations}
             citationStyle={projectConfig.citationStyle}
+            allCitationStyles={allCitationStyles}
+            citationRulesRevision={citationRulesRevision}
             readingNotes={readingNotes}
             initialSubTab={citationsSubTab}
             onChangeStyle={(style) =>
               onChangeProjectConfig((p) => ({ ...p, citationStyle: style }))
             }
             onOpenCitationModal={onOpenCitationModal}
+            onOpenCitationRulesModal={onOpenCitationRulesModal}
             onInsertCitation={onInsertCitation}
             onUpdateCitation={onUpdateCitation}
             onEditCitation={onEditCitation}
@@ -1592,7 +2080,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     : 'text-[var(--text-muted)]'
                 }`}
               >
-                {pick('Revisão & Banca', 'Review & Jury')}
+                {isAcademicMode
+                  ? pick('Revisão & Banca', 'Review & Jury')
+                  : pick('Revisão & Estilo', 'Review & Style')}
               </button>
               <button
                 type="button"
@@ -1616,24 +2106,32 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-              <ReviewJuryPanel
-                config={projectConfig}
-                activeProfile={activeProfile}
-                currentTitle={currentTitle}
-                docHtml={docHtml}
-                outline={outline}
-                analysis={report}
-                citations={citations}
-                checkedIds={checkedChecklistIds}
-                checklistSectionLinks={checklistSectionLinks}
-                onToggleCheck={onToggleChecklistItem}
-                onSetSectionLink={onSetChecklistSectionLink}
-                onBulkSetSectionLinks={onBulkSetChecklistLinks}
-                onJumpToParagraph={onJumpToParagraph}
-                onJumpToOutlineIndex={onJumpToOutlineIndex}
-                onInsertPrismaDiagram={onInsertPrismaDiagram}
-                onChangeConfig={onChangeProjectConfig}
-              />
+              {isAcademicMode && (
+                <ReviewJuryPanel
+                  scopeKey={scopeKey}
+                  config={projectConfig}
+                  activeProfile={activeProfile}
+                  currentTitle={currentTitle}
+                  docHtml={docHtml}
+                  outline={outline}
+                  analysis={report}
+                  citations={citations}
+                  checkedIds={checkedChecklistIds}
+                  checklistSectionLinks={checklistSectionLinks}
+                  requestedJurySub={requestedJurySub}
+                  onToggleCheck={onToggleChecklistItem}
+                  onSetSectionLink={onSetChecklistSectionLink}
+                  onBulkSetSectionLinks={onBulkSetChecklistLinks}
+                  onJumpToParagraph={onJumpToParagraph}
+                  onJumpToOutlineIndex={onJumpToOutlineIndex}
+                  onInsertPrismaDiagram={onInsertPrismaDiagram}
+                  onOpenLiveCoach={() => {
+                    onTabChange('live');
+                    onLiveSubTabChange('coach');
+                  }}
+                  onChangeConfig={onChangeProjectConfig}
+                />
+              )}
               <ReviewDiagnosticsBlock
                 report={report}
                 activeStyleId={activeStyleId}

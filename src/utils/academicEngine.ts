@@ -669,10 +669,33 @@ export function buildAcademicSkeletonHtml(params: {
   parts.push(
     `<p><strong>[Movimento 2 CARS — Nicho]</strong> Contudo, permanece por esclarecer: ${compass.researchQuestion || '[indique a lacuna ou controvérsia na literatura]'}</p>`
   );
+  const hypothesisTrimmed = (compass.hypothesis || '').trim();
+  const isFormalHypothesisMethod =
+    methodologyId === 'experimental' ||
+    methodologyId === 'observacional' ||
+    methodologyId === 'survey' ||
+    methodologyId === 'mista' ||
+    methodologyId === 'design-science';
+  const isPropositionMethod =
+    methodologyId === 'estudo-de-caso' || methodologyId === 'pesquisa-acao';
+  const hypSkeletonLabel = isPropositionMethod
+    ? 'Proposição de Trabalho'
+    : methodologyId === 'teorica-ensaio'
+    ? 'Tese Central'
+    : isFormalHypothesisMethod
+    ? 'Hipótese(s)'
+    : 'Pressuposto Orientador';
+
   parts.push(
     `<p><strong>[Movimento 3 CARS — Ocupação do Nicho]</strong> Face ao exposto, este estudo tem como objetivo geral ${compass.generalObjective || '[definir objetivo geral]'}. ${
       compass.specificObjectives.length > 0
         ? `Especificamente, procura-se: ${compass.specificObjectives.map((o) => o.text).join('; ')}.`
+        : ''
+    }${
+      hypothesisTrimmed
+        ? ` <strong>[${hypSkeletonLabel}]</strong> ${hypothesisTrimmed}`
+        : isFormalHypothesisMethod
+        ? ' [Explicite aqui a(s) hipótese(s) de investigação derivadas da pergunta de partida.]'
         : ''
     }</p>`
   );
@@ -690,6 +713,15 @@ export function buildAcademicSkeletonHtml(params: {
   parts.push(
     `<p>Adota-se uma abordagem ${methodDef.approach} segundo as diretrizes de relato <strong>${methodDef.reportingGuidelineName}</strong>. ${compass.methodSummary || methodDef.summary}</p>`
   );
+  if (hypothesisTrimmed && (isFormalHypothesisMethod || isPropositionMethod)) {
+    parts.push(
+      `<p><strong>[Operacionalização — ${hypSkeletonLabel}]</strong> ${hypothesisTrimmed} [Indique variáveis/indicadores, critérios de testagem ou evidências que permitem confirmar ou refutar.]</p>`
+    );
+  } else if (!hypothesisTrimmed && isFormalHypothesisMethod) {
+    parts.push(
+      `<p><strong>[Testagem de Hipóteses]</strong> Defina as variáveis e critérios estatísticos/empíricos usados para testar H1/H0 definidas na Bússola.</p>`
+    );
+  }
   methodDef.recommendedSections.forEach((sub) => {
     parts.push(`<h2>${sub.title}</h2>`);
     parts.push(`<p>[Guia: ${sub.prompt}]</p>`);
@@ -1316,15 +1348,19 @@ export function evaluatePhaseReadiness(
 
   const compassAnchorByPhase: Record<AcademicPhaseId, string> = {
     introducao:
-      compass.researchQuestion.trim() ||
+      [compass.researchQuestion.trim(), compass.hypothesis.trim()]
+        .filter(Boolean)
+        .join(' · ') ||
       compass.problem.trim() ||
       'Defina o Problema e a Pergunta de Partida na Bússola.',
     referencial:
       compass.generalObjective.trim() ||
       'Conecte conceitos e autores ao Objetivo Geral declarado na Bússola.',
     metodologia:
-      compass.methodSummary.trim() ||
-      'Explicite como os procedimentos respondem aos Objetivos Específicos.',
+      [compass.methodSummary.trim(), compass.hypothesis.trim()]
+        .filter(Boolean)
+        .join(' · ') ||
+      'Explicite como os procedimentos respondem aos Objetivos Específicos e testam as hipóteses.',
     resultados:
       compass.specificObjectives.length > 0
         ? `Organize os achados segundo os ${compass.specificObjectives.length} objetivo(s) específico(s).`

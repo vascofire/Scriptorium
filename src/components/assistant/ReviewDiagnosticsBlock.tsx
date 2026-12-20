@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -43,6 +43,11 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
   onJumpToRuleInGuia,
 }) => {
   const { pick } = useUiLocale();
+  const [severityFilter, setSeverityFilter] = useState<'all' | 'error' | 'warning'>('all');
+  const filteredIssues =
+    severityFilter === 'all'
+      ? report.issues
+      : report.issues.filter((i) => i.severity === severityFilter);
 
   return (
     <>
@@ -125,12 +130,42 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
       <section className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
           <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] whitespace-nowrap">
-            {pick('Revisão Cap. XIV & Gramática', 'Review Ch. XIV & Grammar')}
+            {pick('Revisão de Escrita & Gramática', 'Writing & Grammar Review')}
           </h4>
           <span className="font-code text-[10.5px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
             {errorCount} {pick('crítico(s)', 'critical')} · {warnCount} {pick('alerta(s)', 'warning(s)')}
           </span>
         </div>
+
+        {report.issues.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={pick('Filtrar alertas por severidade', 'Filter alerts by severity')}>
+            {(
+              [
+                ['all', `${pick('Todos', 'All')} (${report.issues.length})`],
+                ['error', `${pick('Críticos', 'Critical')} (${errorCount})`],
+                ['warning', `${pick('Avisos', 'Warnings')} (${warnCount})`],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                aria-pressed={severityFilter === val}
+                onClick={() => setSeverityFilter(val)}
+                className="px-2 py-0.5 rounded border text-[10.5px] font-medium cursor-pointer transition-colors"
+                style={{
+                  backgroundColor:
+                    severityFilter === val ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                  borderColor:
+                    severityFilter === val ? 'var(--accent-ink)' : 'var(--border-hairline)',
+                  color:
+                    severityFilter === val ? 'var(--accent-ink)' : 'var(--text-muted)',
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {report.issues.length === 0 ? (
           <div
@@ -153,9 +188,13 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
               </p>
             </div>
           </div>
+        ) : filteredIssues.length === 0 ? (
+          <p className="text-[11px] text-[var(--text-muted)] p-2.5 rounded border border-dashed" style={{ borderColor: 'var(--border-hairline)' }}>
+            {pick('Nenhum alerta nesta categoria.', 'No alerts in this category.')}
+          </p>
         ) : (
           <div className="space-y-2">
-            {report.issues.map((issue) => {
+            {filteredIssues.map((issue) => {
               const isUnilateral = /absolutos|contraponto|counterpoint/i.test(issue.title);
               const isGrammar = issue.category === 'gramatica';
               const whyKey = `rev-${issue.id}`;

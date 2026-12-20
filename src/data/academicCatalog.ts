@@ -2560,7 +2560,7 @@ export const PRESET_INSIGNIA_SVGS = {
 };
 
 export const DEFAULT_ACADEMIC_META = (): AcademicMeta => ({
-  institution: 'Universidade de Exemplo — Faculdade de Ciências Sociais e Humanas',
+  institution: 'Universidade de Exemplo',
   faculty: 'Faculdade de Letras e Ciências Humanas',
   department: 'Departamento de Investigação Interdisciplinar',
   course: 'Licenciatura em Estudos Urbanos e Planeamento',

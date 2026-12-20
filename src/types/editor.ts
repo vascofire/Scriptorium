@@ -312,7 +312,7 @@ export type MethodologyId =
   | 'revisao-narrativa'
   | 'teorica-ensaio';
 
-export type CitationStyleId =
+export type BuiltInCitationStyleId =
   | 'apa-7'
   | 'apa-6'
   | 'abnt-2023'
@@ -323,6 +323,8 @@ export type CitationStyleId =
   | 'vancouver'
   | 'ieee'
   | 'chicago';
+
+export type CitationStyleId = BuiltInCitationStyleId | (string & {});
 
 export type LanguageVariant = 'pt-PT' | 'pt-BR' | 'en';
 export type OrthographyMode = 'ao90' | 'pre-ao90';
@@ -1258,3 +1260,83 @@ export interface SessionGoalState {
   lastUpdatedAt: number;
 }
 
+export type CitationSystemKind = 'author-date' | 'author-page' | 'numeric';
+export type CitationLocatorMode = 'keep-prefix' | 'strip-prefix';
+export type BibliographyAuthorNameFormat =
+  | 'LAST_INITIALS_DOT'
+  | 'LAST_UPPER_FIRST'
+  | 'LAST_FIRST'
+  | 'LAST_INITIALS_NODOT'
+  | 'INITIALS_DOT_LAST'
+  | 'MLA_FIRST_INVERTED';
+export type BibliographyTemplateGroupKey =
+  | 'periodical'
+  | 'chapter'
+  | 'book'
+  | 'thesis'
+  | 'webpage'
+  | 'default';
+
+export interface InlineCitationRuleConfig {
+  citationKind: CitationSystemKind;
+  parentheticalWrap: '()' | '[]';
+  numericNarrativeFormat: 'author-bracket' | 'in-bracket';
+  numericNarrativePrefix: string;
+  parentheticalAuthorCase: 'normal' | 'upper';
+  narrativeAuthorCase: 'normal' | 'upper';
+  twoAuthorsConnectorParenthetical: string;
+  twoAuthorsConnectorNarrative: string;
+  threePlusJoinDelimiterParenthetical: string;
+  threePlusConnectorParenthetical: string;
+  threePlusOxfordCommaParenthetical: boolean;
+  threePlusJoinDelimiterNarrative: string;
+  threePlusConnectorNarrative: string;
+  etAlThreshold: number;
+  etAlThresholdFirstMention?: number;
+  etAlText: string;
+  authorYearSeparator: string;
+  locatorMode: CitationLocatorMode;
+  locatorSeparatorParenthetical: string;
+  locatorSeparatorNarrative: string;
+  apudLabel: string;
+}
+
+export interface BibliographyAuthorRuleConfig {
+  sortOrder: 'alphabetical' | 'cited-order';
+  nameFormat: BibliographyAuthorNameFormat;
+  maxAuthorsBeforeEtAl: number;
+  etAlDisplayCount: number;
+  etAlUseEllipsisLastAuthor: boolean;
+  etAlText: string;
+  etAlCommaBefore: boolean;
+  authorSeparator: string;
+  twoAuthorsConnector: string;
+  lastAuthorConnector: string;
+  endAuthorsWithDot: boolean;
+}
+
+export interface BibliographyTemplateSet {
+  periodical: string;
+  chapter: string;
+  book: string;
+  thesis: string;
+  webpage: string;
+  default: string;
+  typeOverrides?: Partial<Record<CslItemType, string>>;
+}
+
+export interface CitationStylePreset {
+  id: string;
+  name: string;
+  shortName: string;
+  system: 'autor-data' | 'numerico';
+  description: string;
+  isBuiltIn: boolean;
+  basedOnId?: BuiltInCitationStyleId;
+  parentheticalExample?: string;
+  narrativeExample?: string;
+  inline: InlineCitationRuleConfig;
+  bibliography: BibliographyAuthorRuleConfig;
+  templates: BibliographyTemplateSet;
+  updatedAt?: number;
+}

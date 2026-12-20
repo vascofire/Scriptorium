@@ -3,6 +3,8 @@ import {
   Check,
   CheckCircle2,
   CheckSquare,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   Copy,
   Download,
@@ -40,7 +42,9 @@ import {
   buildAutoSectionLinksForChecklist,
   buildContextualJuryQuestions,
   buildPrismaSvg,
+  detectActiveAcademicPhase,
   evaluateAlignmentMatrix,
+  evaluateCompassDrift,
   evaluateReportingChecklist,
   evaluateSubmissionLimits,
   formatChecklistSubmissionCsv,
@@ -49,6 +53,18 @@ import {
   resolveDefaultChecklistForMethodology,
   summarizeJuryRubrics,
 } from '../../utils/academicEngine';
+import {
+  loadScopedPrismaCounts,
+  loadScopedReverseConfirmed,
+  saveScopedPrismaCounts,
+  saveScopedReverseConfirmed,
+  type ScopedPrismaCounts,
+} from '../../utils/assistantStorage';
+import {
+  evaluateHypothesisAlignment,
+  evaluateReviewReadinessSummary,
+  type MentorJurySubTab,
+} from '../../utils/mentorEngine';
 import { svgToDataUrl } from '../../utils/svgUtil';
 import { SourceTag } from '../SourceTag';
 import { AiSuggestCard } from './AiSuggestCard';
@@ -56,6 +72,7 @@ import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { getLocalizedMethodology, getLocalizedWorkMode } from '../../utils/i18n';
 
 interface ReviewJuryPanelProps {
+  scopeKey?: string;
   config: ProjectConfig;
   activeProfile: InstitutionProfile;
   currentTitle: string;
@@ -65,16 +82,16 @@ interface ReviewJuryPanelProps {
   citations: CslReference[];
   checkedIds: Record<string, boolean>;
   checklistSectionLinks: ChecklistSectionLinkMap;
+  requestedJurySub?: { sub: MentorJurySubTab; signal: number } | null;
   onToggleCheck: (id: string) => void;
   onSetSectionLink: (itemId: string, headingText: string) => void;
   onBulkSetSectionLinks: (nextMap: ChecklistSectionLinkMap) => void;
   onJumpToParagraph: (paragraphIndex: number) => void;
   onJumpToOutlineIndex: (indexInParent: number) => void;
   onInsertPrismaDiagram: (caption: string, svgDataUrl: string) => void;
+  onOpenLiveCoach?: () => void;
   onChangeConfig?: (updater: (prev: ProjectConfig) => ProjectConfig) => void;
 }
-
-const REVERSE_CONFIRM_KEY = 'scriptorium-reverse-outline-confirmed-v1';
 
 function getStatusBadge(
   status: ChecklistLinkStatus,
@@ -94,6 +111,7 @@ function getStatusBadge(
 }
 
 export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
+  scopeKey = 'standalone',
   config,
   activeProfile,
   currentTitle,
@@ -103,16 +121,23 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   citations,
   checkedIds,
   checklistSectionLinks,
+  requestedJurySub = null,
   onToggleCheck,
   onSetSectionLink,
   onBulkSetSectionLinks,
   onJumpToParagraph,
   onJumpToOutlineIndex,
   onInsertPrismaDiagram,
+  onOpenLiveCoach,
   onChangeConfig,
 }) => {
   const { uiLocale, pick } = useUiLocale();
-  const [sub, setSub] = useState<'normas' | 'equator' | 'amarracao' | 'banca'>('normas');
+  const [openSection, setOpenSection] = useState<MentorJurySubTab | null>(null);
+  useEffect(() => {
+    if (requestedJurySub) {
+      setOpenSection(requestedJurySub.sub);
+    }
+  }, [requestedJurySub]);
   const recommendedPreset = useMemo(
     () => resolveDefaultChecklistForMethodology(config.methodology, config.mode),
     [config.methodology, config.mode]
@@ -121,36 +146,43 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   const [onlyAlertsReverse, setOnlyAlertsReverse] = useState(false);
   const [newRubricName, setNewRubricName] = useState('');
-  const [confirmedParagraphs, setConfirmedParagraphs] = useState<Record<number, boolean>>(() => {
-    try {
-      const raw = localStorage.getItem(REVERSE_CONFIRM_KEY);
-      return raw ? (JSON.parse(raw) as Record<number, boolean>) : {};
-    } catch {
-      return {};
+  const [confirmedParagraphs, setConfirmedParagraphs] = useState<Record<number, boolean>>(() =>
+    loadScopedReverseConfirmed(scopeKey)
+  );
+  const [prismaCounts, setPrismaCounts] = useState<ScopedPrismaCounts>(() =>
+    loadScopedPrismaCounts(scopeKey)
+  );
+
+  const prevScopeRef = React.useRef(scopeKey);
+  const hydratedReverseScopeRef = React.useRef(scopeKey);
+  const hydratedPrismaScopeRef = React.useRef(scopeKey);
+  useEffect(() => {
+    if (prevScopeRef.current !== scopeKey) {
+      prevScopeRef.current = scopeKey;
+      setConfirmedParagraphs(loadScopedReverseConfirmed(scopeKey));
+      setPrismaCounts(loadScopedPrismaCounts(scopeKey));
     }
-  });
+  }, [scopeKey]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(REVERSE_CONFIRM_KEY, JSON.stringify(confirmedParagraphs));
-    } catch {
-      // ignore
+    if (hydratedReverseScopeRef.current !== scopeKey) {
+      hydratedReverseScopeRef.current = scopeKey;
+      return;
     }
-  }, [confirmedParagraphs]);
+    saveScopedReverseConfirmed(scopeKey, confirmedParagraphs);
+  }, [scopeKey, confirmedParagraphs]);
+
+  useEffect(() => {
+    if (hydratedPrismaScopeRef.current !== scopeKey) {
+      hydratedPrismaScopeRef.current = scopeKey;
+      return;
+    }
+    saveScopedPrismaCounts(scopeKey, prismaCounts);
+  }, [scopeKey, prismaCounts]);
 
   useEffect(() => {
     setSelectedChecklistId(recommendedPreset.id);
   }, [recommendedPreset.id]);
-
-  const [prismaCounts, setPrismaCounts] = useState({
-    identified: 420,
-    duplicatesRemoved: 85,
-    screened: 335,
-    excludedScreening: 270,
-    fullTextAssessed: 65,
-    excludedFullText: 43,
-    included: 22,
-  });
 
   const rawMethodDef =
     DEFAULT_METHODOLOGIES.find((m) => m.id === config.methodology) || DEFAULT_METHODOLOGIES[0];
@@ -210,6 +242,16 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   const matrixRows = useMemo(
     () => evaluateAlignmentMatrix(config.compass, outline, docHtml),
     [config.compass, outline, docHtml]
+  );
+  const hypothesisAlign = useMemo(
+    () =>
+      evaluateHypothesisAlignment({
+        compass: config.compass,
+        methodologyId: config.methodology,
+        docHtml,
+        locale: uiLocale,
+      }),
+    [config.compass, config.methodology, docHtml, uiLocale]
   );
 
   const reverseOutline = useMemo(() => generateReverseOutline(docHtml), [docHtml]);
@@ -305,47 +347,141 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
     );
   };
 
-  return (
-    <div className="space-y-3 text-xs">
-      <div
-        className="sticky top-0 z-10 -mx-3.5 px-3.5 pt-2 pb-2 -mt-3.5 grid grid-cols-2 gap-1 border-b"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-hairline)',
-        }}
-        role="tablist"
-        aria-label={pick('Ferramentas da Banca', 'Jury Review Tools')}
-      >
-        {(
-          [
-            ['normas', `${pick('Normas', 'Standards')} (${normAudit.length})`],
-            [
-              'equator',
-              `${checklistEval.preset.shortName.split(' ')[0]} (${checklistEval.reportedCount}/${checklistEval.totalCount})`,
-            ],
-            ['amarracao', pick('Amarração & Esboço', 'Alignment & Outline')],
-            ['banca', `${pick('Banca', 'Jury')} (${juryQuestions.length})`],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={sub === id}
-            onClick={() => setSub(id)}
-            className="px-2 py-1 rounded text-[11px] font-medium cursor-pointer text-center truncate"
-            style={{
-              backgroundColor: sub === id ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-              color: sub === id ? 'var(--accent-ink)' : 'var(--text-muted)',
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+  const readinessLights = useMemo(() => {
+    const errorCount = analysis.issues.filter((i) => i.severity === 'error').length;
+    const warnCount = analysis.issues.filter((i) => i.severity === 'warning').length;
+    const exceededLimitCount = limitsEval.metrics.filter((m) => m.exceeded).length;
+    const headings = outline.filter((n) => n.kind === 'heading').map((n) => n.text);
+    const plainBody = docHtml
+      .replace(/<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const drift = evaluateCompassDrift(
+      config.compass,
+      headings,
+      plainBody ? [plainBody] : [],
+      '',
+      config.mode
+    );
+    return evaluateReviewReadinessSummary({
+      errorCount,
+      warnCount,
+      cohesionPct: analysis.themeEval.keywordCoveragePct,
+      normIssueCount: normAudit.length,
+      exceededLimitCount,
+      alignedObjectives: drift.alignedObjectivesCount,
+      totalObjectives: drift.totalObjectivesCount,
+      hypothesisMissingCount: hypothesisAlign.missingSections.length,
+      hasHypothesis: hypothesisAlign.hasHypothesis,
+      checklistReported: checklistEval.reportedCount,
+      checklistTotal: checklistEval.totalCount,
+      rubricReadinessPct: rubricSummary.readinessPct,
+      locale: uiLocale,
+    });
+  }, [
+    analysis,
+    limitsEval.metrics,
+    normAudit.length,
+    outline,
+    docHtml,
+    config.compass,
+    config.mode,
+    hypothesisAlign,
+    checklistEval.reportedCount,
+    checklistEval.totalCount,
+    rubricSummary.readinessPct,
+    uiLocale,
+  ]);
 
-      {sub === 'normas' && (
-        <div className="space-y-2.5">
+  const toggleSection = (id: MentorJurySubTab) =>
+    setOpenSection((cur) => (cur === id ? null : id));
+
+  const toneColor = (tone: 'ok' | 'warn' | 'critical') =>
+    tone === 'ok' ? 'var(--ok-ink)' : tone === 'warn' ? 'var(--warn-ink)' : 'var(--danger-ink)';
+
+  return (
+    <div className="space-y-2.5 text-xs">
+      {/* Resumo de Prontidão (3 semáforos — substitui o 3.º nível de abas) */}
+      <section aria-label={pick('Resumo de prontidão', 'Readiness summary')} className="space-y-1.5">
+        <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+          {pick('Resumo de Prontidão para Entrega', 'Submission Readiness Summary')}
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {readinessLights.map((light) => {
+            const label =
+              light.id === 'writing'
+                ? pick('Escrita', 'Writing')
+                : light.id === 'norms'
+                ? pick('Normas', 'Standards')
+                : pick('Banca', 'Jury');
+            const target: MentorJurySubTab | null =
+              light.id === 'norms' ? 'normas' : light.id === 'alignment' ? 'amarracao' : null;
+            const color = toneColor(light.tone);
+            return (
+              <button
+                key={light.id}
+                type="button"
+                onClick={() => {
+                  if (target) {
+                    setOpenSection(target);
+                  } else {
+                    document
+                      .getElementById('review-diagnostics-anchor')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
+                className="p-2 rounded-lg border text-left space-y-0.5 cursor-pointer hover:border-[var(--accent-ink)] transition-colors"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  borderColor: light.tone === 'critical' ? color : 'var(--border-hairline)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[10px] font-semibold text-[var(--text-muted)] truncate">
+                    {label}
+                  </span>
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: color }}
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="font-code text-xs font-semibold text-[var(--text-ink)] tabular-nums">
+                  {light.metric}
+                </div>
+                <div className="text-[9.5px] text-[var(--text-subtle)] leading-tight line-clamp-2">
+                  {light.detail}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Accordion 1: Normas & Quotas */}
+      <section
+        className="rounded-lg border overflow-hidden"
+        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+      >
+        <button
+          type="button"
+          aria-expanded={openSection === 'normas'}
+          onClick={() => toggleSection('normas')}
+          className="w-full px-3 py-2 flex items-center justify-between gap-2 font-semibold cursor-pointer text-left"
+        >
+          <span className="min-w-0 truncate">
+            {pick('Normas & Quotas', 'Standards & Quotas')} ({normAudit.length})
+          </span>
+          {openSection === 'normas' ? (
+            <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--text-subtle)]" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[var(--text-subtle)]" aria-hidden="true" />
+          )}
+        </button>
+
+        {openSection === 'normas' && (
+        <div className="p-3 pt-2 border-t space-y-2.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}>
           <div className="text-[11px] text-[var(--text-muted)]">
             {pick('Auditoria ativa:', 'Active audit:')} <strong>{activeProfile.shortName}</strong> ·{' '}
             {config.orthography === 'ao90' ? pick('AO90 (ação)', 'AO90 (ação)') : pick('Pré-AO90 (acção)', 'Pre-AO90 (acção)')}
@@ -471,9 +607,31 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
           )}
         </div>
       )}
+      </section>
 
-      {sub === 'equator' && (
-        <div className="space-y-3">
+      {/* Accordion 2: Checklist EQUATOR & PRISMA */}
+      <section
+        className="rounded-lg border overflow-hidden"
+        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+      >
+        <button
+          type="button"
+          aria-expanded={openSection === 'equator'}
+          onClick={() => toggleSection('equator')}
+          className="w-full px-3 py-2 flex items-center justify-between gap-2 font-semibold cursor-pointer text-left"
+        >
+          <span className="min-w-0 truncate">
+            {checklistEval.preset.shortName.split(' ')[0]} & PRISMA ({checklistEval.reportedCount}/{checklistEval.totalCount})
+          </span>
+          {openSection === 'equator' ? (
+            <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--text-subtle)]" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[var(--text-subtle)]" aria-hidden="true" />
+          )}
+        </button>
+
+        {openSection === 'equator' && (
+        <div className="p-3 pt-2 border-t space-y-3" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}>
           <div
             className="p-2.5 rounded-lg border space-y-2.5"
             style={{
@@ -772,9 +930,109 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
           </div>
         </div>
       )}
+      </section>
 
-      {sub === 'amarracao' && (
-        <div className="space-y-3">
+      {/* Accordion 3: Amarração, Hipótese & Esboço Reverso */}
+      <section
+        className="rounded-lg border overflow-hidden"
+        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+      >
+        <button
+          type="button"
+          aria-expanded={openSection === 'amarracao'}
+          onClick={() => toggleSection('amarracao')}
+          className="w-full px-3 py-2 flex items-center justify-between gap-2 font-semibold cursor-pointer text-left"
+        >
+          <span className="min-w-0 truncate">
+            {pick('Amarração, Hipótese & Esboço', 'Alignment, Hypothesis & Outline')}
+          </span>
+          {openSection === 'amarracao' ? (
+            <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--text-subtle)]" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[var(--text-subtle)]" aria-hidden="true" />
+          )}
+        </button>
+
+        {openSection === 'amarracao' && (
+        <div className="p-3 pt-2 border-t space-y-3" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}>
+          {/* Hypothesis / Working Proposition Alignment */}
+          <div
+            className="p-2.5 rounded-lg border space-y-2"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-semibold flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
+                <span>{hypothesisAlign.label}</span>
+              </div>
+              {hypothesisAlign.hasHypothesis && (
+                <span
+                  className={`text-[10.5px] font-semibold ${
+                    hypothesisAlign.missingSections.length === 0
+                      ? 'text-emerald-600'
+                      : 'text-amber-600'
+                  }`}
+                >
+                  {3 - hypothesisAlign.missingSections.length}/3 {pick('fases', 'phases')}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+              {hypothesisAlign.summaryText}
+            </p>
+            {hypothesisAlign.hasHypothesis && (
+              <div className="flex flex-wrap gap-1.5 text-[10px]">
+                {(
+                  [
+                    ['introducao', pick('Introdução', 'Introduction'), hypothesisAlign.coveredInIntro],
+                    ['metodologia', pick('Métodos', 'Methods'), hypothesisAlign.coveredInMethods],
+                    ['discussao', pick('Discussão', 'Discussion'), hypothesisAlign.coveredInDiscussion],
+                  ] as const
+                ).map(([targetPhase, secLabel, covered]) => {
+                  const allTitles = headingNodes.map((h) => h.text);
+                  const matchedNode = headingNodes.find((h) => {
+                    const phase = detectActiveAcademicPhase(h.text, allTitles);
+                    return targetPhase === 'discussao'
+                      ? phase === 'discussao' || phase === 'conclusao'
+                      : phase === targetPhase;
+                  });
+                  return (
+                    <button
+                      key={secLabel}
+                      type="button"
+                      onClick={() => {
+                        if (matchedNode) {
+                          onJumpToOutlineIndex(matchedNode.indexInParent);
+                        } else {
+                          onOpenLiveCoach?.();
+                        }
+                      }}
+                      title={
+                        matchedNode
+                          ? pick(`Saltar para "${matchedNode.text}"`, `Jump to "${matchedNode.text}"`)
+                          : pick('Abrir Coach ao Vivo para inserir âncora', 'Open Live Coach to insert anchor')
+                      }
+                      className="flex-1 min-w-[82px] px-2 py-1 rounded border flex items-center justify-between gap-1 whitespace-nowrap cursor-pointer hover:border-[var(--accent-ink)]"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: covered ? 'var(--ok-ink)' : 'var(--border-hairline)',
+                        color: covered ? 'var(--ok-ink)' : 'var(--text-muted)',
+                      }}
+                    >
+                      <span className="font-medium">{secLabel}</span>
+                      <span className="font-semibold shrink-0 tabular-nums">
+                        {covered ? 'OK' : '—'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           <div
             className="p-2.5 rounded-lg border space-y-2"
             style={{
@@ -795,37 +1053,92 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               </p>
             ) : (
               <div className="space-y-1.5">
-                {matrixRows.map((row, idx) => (
-                  <div
-                    key={row.objectiveId}
-                    className="p-2 rounded border text-[11px]"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-hairline)',
-                    }}
-                  >
-                    <div className="flex items-center justify-between font-semibold">
-                      <span>
-                        OE{idx + 1}: {row.linkedSection}
-                      </span>
-                      <span
-                        className={
-                          row.detectedCoverage === 'completo'
-                            ? 'text-emerald-600'
-                            : row.detectedCoverage === 'parcial'
-                            ? 'text-amber-600'
-                            : 'text-red-600'
-                        }
-                      >
-                        {row.detectedCoverage.toUpperCase()}
-                      </span>
+                {matrixRows.map((row, idx) => {
+                  const obj = config.compass.specificObjectives.find((o) => o.id === row.objectiveId);
+                  const linkedHeadingNode = headingNodes.find((h) => h.text === row.linkedSection);
+                  return (
+                    <div
+                      key={row.objectiveId}
+                      className="p-2 rounded border text-[11px] space-y-1"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-semibold">
+                        <span className="truncate">
+                          OE{idx + 1}: {row.linkedSection}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {linkedHeadingNode && (
+                            <button
+                              type="button"
+                              onClick={() => onJumpToOutlineIndex(linkedHeadingNode.indexInParent)}
+                              className="text-[10px] font-semibold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                              title={pick(`Saltar para "${linkedHeadingNode.text}"`, `Jump to "${linkedHeadingNode.text}"`)}
+                            >
+                              <span>{pick('Ir', 'Go')}</span>
+                              <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
+                            </button>
+                          )}
+                          <span
+                            className={
+                              row.detectedCoverage === 'completo'
+                                ? 'text-emerald-600'
+                                : row.detectedCoverage === 'parcial'
+                                ? 'text-amber-600'
+                                : 'text-red-600'
+                            }
+                          >
+                            {row.detectedCoverage.toUpperCase()}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-[var(--text-muted)]">{row.objectiveText}</div>
+                      <div className="text-[10px] text-[var(--text-subtle)]">
+                        {row.evidenceHint}
+                      </div>
+                      {onChangeConfig && headingNodes.length > 0 && (
+                        <div className="pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+                          <select
+                            aria-label={pick(`Associar secção ao objetivo OE${idx + 1}`, `Link section to objective OE${idx + 1}`)}
+                            value={obj?.linkedSectionTitle || ''}
+                            onChange={(e) => {
+                              const nextSection = e.target.value;
+                              onChangeConfig((prev) => ({
+                                ...prev,
+                                compass: {
+                                  ...prev.compass,
+                                  specificObjectives: prev.compass.specificObjectives.map((item) =>
+                                    item.id === row.objectiveId
+                                      ? { ...item, linkedSectionTitle: nextSection || undefined }
+                                      : item
+                                  ),
+                                },
+                              }));
+                            }}
+                            className="w-full px-2 py-1 rounded border text-[10.5px] cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--bg-paper)',
+                              borderColor: 'var(--border-hairline)',
+                              color: 'var(--text-ink)',
+                            }}
+                          >
+                            <option value="">
+                              {pick('— Auto / Selecionar secção do manuscrito —', '— Auto / Select manuscript section —')}
+                            </option>
+                            {headingNodes.map((h) => (
+                              <option key={h.id} value={h.text}>
+                                {'  '.repeat(Math.max(0, h.level - 1))}
+                                {h.text}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                     </div>
-                    <div className="text-[var(--text-muted)] mt-0.5">{row.objectiveText}</div>
-                    <div className="text-[10px] text-[var(--text-subtle)] mt-0.5">
-                      {row.evidenceHint}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -913,9 +1226,31 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
           </div>
         </div>
       )}
+      </section>
 
-      {sub === 'banca' && (
-        <div className="space-y-3">
+      {/* Accordion 4: Banca & Rubricas */}
+      <section
+        className="rounded-lg border overflow-hidden"
+        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+      >
+        <button
+          type="button"
+          aria-expanded={openSection === 'banca'}
+          onClick={() => toggleSection('banca')}
+          className="w-full px-3 py-2 flex items-center justify-between gap-2 font-semibold cursor-pointer text-left"
+        >
+          <span className="min-w-0 truncate">
+            {pick('Defesa & Rubricas da Banca', 'Committee Defense & Rubrics')} ({juryQuestions.length})
+          </span>
+          {openSection === 'banca' ? (
+            <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--text-subtle)]" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[var(--text-subtle)]" aria-hidden="true" />
+          )}
+        </button>
+
+        {openSection === 'banca' && (
+        <div className="p-3 pt-2 border-t space-y-3" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}>
           {/* Configurable Jury Rubrics */}
           <div
             className="p-2.5 rounded-lg border space-y-2"
@@ -1130,6 +1465,9 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
           ))}
         </div>
       )}
+      </section>
+
+      <div id="review-diagnostics-anchor" />
     </div>
   );
 };

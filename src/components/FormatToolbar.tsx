@@ -26,6 +26,7 @@ import {
   Lock,
   MessageSquarePlus,
   Minus,
+  Paintbrush,
   Pilcrow,
   Quote,
   Redo2,
@@ -56,6 +57,7 @@ import type {
 import { useUiLocale } from '../contexts/UiLocaleContext';
 import { getLocalizedWorkMode } from '../utils/i18n';
 import { ParagraphInspectorPopover } from './ParagraphInspectorPopover';
+import type { FormatPainterMode } from '../utils/formatPainter';
 
 interface FormatToolbarProps {
   activeBlockTag: string;
@@ -108,6 +110,9 @@ interface FormatToolbarProps {
   onOpenCrossRef?: () => void;
   onInsertPageBreak: () => void;
   onOpenSearch: () => void;
+  formatPainterMode?: FormatPainterMode;
+  formatPainterSummary?: string | null;
+  onFormatPainterClick?: (isDoubleClick: boolean) => void;
 }
 
 export const FormatToolbar: React.FC<FormatToolbarProps> = ({
@@ -147,6 +152,9 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   onOpenCrossRef,
   onInsertPageBreak,
   onOpenSearch,
+  formatPainterMode = 'off',
+  formatPainterSummary = null,
+  onFormatPainterClick,
 }) => {
   const { pick, uiLocale } = useUiLocale();
   const isAcademicMode = !!DEFAULT_WORK_MODES.find((m) => m.id === workMode)?.isAcademic;
@@ -187,7 +195,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   };
 
   const cmdBtnClass = (active = false) =>
-    `p-1.5 rounded text-xs transition-colors cursor-pointer ${
+    `p-1 rounded text-xs transition-colors cursor-pointer shrink-0 ${
       active
         ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
         : 'text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-elevated)]'
@@ -195,7 +203,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
 
   return (
     <div
-      className="zen-hide flex flex-wrap items-center gap-1 px-3 sm:px-4 py-1.5 border-b shrink-0"
+      className="zen-hide flex flex-wrap items-center gap-0.5 px-2.5 sm:px-3 py-1 border-b shrink-0"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-hairline)',
@@ -224,8 +232,53 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       >
         <Redo2 className="w-3.5 h-3.5" />
       </button>
+      {onFormatPainterClick && (
+        <button
+          type="button"
+          data-cmd="formatPainter"
+          data-testid="format-painter-btn"
+          aria-pressed={formatPainterMode !== 'off'}
+          aria-label={pick('Pincel de formatação', 'Format painter')}
+          title={
+            formatPainterMode === 'locked'
+              ? pick(
+                  `Pincel bloqueado (${formatPainterSummary || 'estilo copiado'}) — clique ou pressione Esc para sair`,
+                  `Format painter locked (${formatPainterSummary || 'copied style'}) — click or press Esc to exit`
+                )
+              : formatPainterMode === 'once'
+              ? pick(
+                  `Formatação copiada (${formatPainterSummary || 'estilo copiado'}) — selecione texto ou clique num parágrafo · Duplo clique bloqueia`,
+                  `Formatting copied (${formatPainterSummary || 'copied style'}) — select text or click a paragraph · Double-click to lock`
+                )
+              : pick(
+                  'Copiar e colar formatação (1 clique: aplicar uma vez · 2 cliques: bloquear · Ctrl+Shift+C / Ctrl+Shift+V)',
+                  'Copy and apply formatting (1 click: apply once · 2 clicks: lock · Ctrl+Shift+C / Ctrl+Shift+V)'
+                )
+          }
+          onClick={(e) => {
+            onFormatPainterClick(e.detail >= 2);
+          }}
+          className={`p-1 rounded text-xs transition-colors cursor-pointer shrink-0 ${
+            formatPainterMode === 'locked'
+              ? 'ring-2 ring-[var(--accent-soft)]'
+              : formatPainterMode === 'once'
+              ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-ink)]/40'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-elevated)]'
+          }`}
+          style={
+            formatPainterMode === 'locked'
+              ? {
+                  backgroundColor: 'var(--accent-ink)',
+                  color: '#FFFFFF',
+                }
+              : undefined
+          }
+        >
+          <Paintbrush className="w-3.5 h-3.5" />
+        </button>
+      )}
 
-      <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+      <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
       {/* Block level selector + normal paragraph */}
       <label htmlFor="blockFormatSelect" className="sr-only">
@@ -235,7 +288,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         id="blockFormatSelect"
         value={activeBlockTag}
         onChange={(e) => onExecCmd('formatBlock', e.target.value)}
-        className="px-2 py-1 text-xs rounded border cursor-pointer"
+        className="px-1.5 py-1 text-xs rounded border cursor-pointer max-w-[112px] min-[1600px]:max-w-[132px] shrink-0"
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderColor: 'var(--border-hairline)',
@@ -264,7 +317,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
       {/* MS Word Font Family, Size (pt) & Academic Style Controls — shown ONLY in Academic modes */}
       {isAcademicMode && (
         <>
-          <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+          <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
           {/* Font Family Selector (inline selection OR active academic style) */}
           <div
@@ -309,7 +362,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                   onSelectAcademicFontFamily?.(chosen);
                 }
               }}
-              className="px-2 py-1 text-xs bg-transparent cursor-pointer max-w-[162px] truncate outline-none"
+              className="px-1.5 py-1 text-xs bg-transparent cursor-pointer max-w-[116px] xl:max-w-[130px] min-[1600px]:max-w-[148px] truncate outline-none"
               style={{
                 color: 'var(--text-ink)',
                 fontFamily: resolveAcademicFontCss(effectiveFontFamily),
@@ -456,7 +509,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                   'Escolher estilo tipográfico guardado para o trabalho académico',
                   'Select a saved typographic style preset for your academic document'
                 )}
-                className="px-2 py-1 text-xs rounded border cursor-pointer max-w-[185px] truncate"
+                className="px-1.5 py-1 text-xs rounded border cursor-pointer max-w-[126px] xl:max-w-[142px] min-[1600px]:max-w-[168px] truncate shrink-0"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -489,7 +542,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
               }}
             >
               <SlidersHorizontal className="w-3 h-3 shrink-0" />
-              <span className="hidden xl:inline">{pick('Estilos…', 'Styles…')}</span>
+              <span className="hidden min-[1680px]:inline">{pick('Estilos…', 'Styles…')}</span>
             </button>
           )}
 
@@ -519,7 +572,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                 }}
               >
                 <Pilcrow className="w-3 h-3 shrink-0" />
-                <span className="hidden xl:inline">{pick('Parágrafo…', 'Paragraph…')}</span>
+                <span className="hidden min-[1680px]:inline">{pick('Parágrafo…', 'Paragraph…')}</span>
               </button>
               <ParagraphInspectorPopover
                 open={paraInspectorOpen}
@@ -540,7 +593,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         </>
       )}
 
-      <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+      <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
       {/* Inline styles */}
       <button
@@ -634,7 +687,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         <CaseSensitive className="w-3.5 h-3.5" />
       </button>
 
-      <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+      <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
       {/* Text alignment */}
       <button
@@ -678,7 +731,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         <AlignJustify className="w-3.5 h-3.5" />
       </button>
 
-      <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+      <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
       {/* Lists, Indentation & Quote */}
       <button
@@ -741,7 +794,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         <Quote className="w-3.5 h-3.5" />
       </button>
 
-      <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+      <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
       {/* Custom Insertions */}
       <button
@@ -812,7 +865,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         <Eraser className="w-3.5 h-3.5" />
       </button>
 
-      <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+      <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
       {/* Academic Specialist Insertions */}
       <button
@@ -872,7 +925,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         <FilePlus className="w-3.5 h-3.5" />
       </button>
 
-      <div className="h-4 w-px mx-1" style={{ backgroundColor: 'var(--border-hairline)' }} />
+      <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
       <button
         type="button"
@@ -884,7 +937,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         <Search className="w-3.5 h-3.5" />
       </button>
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center gap-1 shrink-0">
         <span
           id="workModeBadge"
           title={pick(

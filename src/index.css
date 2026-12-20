@@ -35,6 +35,12 @@
   --ok-ink: #4ADE80;
 }
 
+.dark [style*="background-color: var(--accent-ink)"],
+.dark [style*="backgroundColor: var(--accent-ink)"] {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+
 /* Soft Gray anti-glare theme: reduces eye strain from bright white paper */
 .theme-soft-gray {
   --bg-canvas: #CFD2D6;
@@ -132,6 +138,52 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
+/* Fluid container-query context for Edição & Split views */
+.editor-scroll-canvas {
+  container-type: inline-size;
+}
+
+.editor-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.editor-meta-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.editor-meta-tags {
+  display: none;
+}
+
+@container (min-width: 820px) {
+  .editor-meta-strip {
+    flex-wrap: nowrap;
+  }
+  .editor-meta-info {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+}
+
+@container (min-width: 1020px) {
+  .editor-meta-tags {
+    display: inline;
+  }
+}
+
+.pm-format-painter-active,
+.pm-format-painter-active * {
+  cursor: copy !important;
+}
+
 /* A4 Editorial Page Canvas */
 .editor-page {
   width: 100%;
@@ -151,10 +203,20 @@ body,
   counter-reset: figc tblc;
 }
 
+.editor-page.is-fluid {
+  max-width: 1360px;
+  padding: clamp(24px, 3.6cqi, 48px) clamp(18px, 4.4cqi, 64px);
+}
+
 .editor-page.split-view {
-  padding: 32px 28px;
+  padding: 28px clamp(16px, 3.8cqi, 32px);
   font-size: calc(var(--editor-font-size, 16.5px) - 1px);
   min-height: 680px;
+}
+
+.editor-page.is-fluid.split-view {
+  max-width: 100%;
+  padding: 20px clamp(14px, 3.4cqi, 28px);
 }
 
 .editor-paper-shell {
@@ -164,6 +226,14 @@ body,
   background-color: var(--bg-paper);
   border: 1px solid var(--border-hairline);
   box-shadow: 0 2px 14px rgba(28, 25, 23, 0.05);
+}
+
+.editor-paper-shell.is-fluid {
+  max-width: 1360px;
+}
+
+.editor-paper-shell.is-fluid.split-view {
+  max-width: 100%;
 }
 
 .dark .editor-paper-shell {
@@ -177,8 +247,16 @@ body,
   padding: clamp(28px, 4.5vw, 52px) clamp(24px, 5vw, 68px) 12px;
 }
 
+.editor-title-sheet.is-fluid {
+  padding: clamp(22px, 3.4cqi, 42px) clamp(18px, 4.4cqi, 64px) 12px;
+}
+
 .editor-title-sheet.split-view {
-  padding: 24px 28px 10px;
+  padding: 22px clamp(16px, 3.8cqi, 28px) 10px;
+}
+
+.editor-title-sheet.is-fluid.split-view {
+  padding: 18px clamp(14px, 3.4cqi, 28px) 10px;
 }
 
 .editor-title-input {

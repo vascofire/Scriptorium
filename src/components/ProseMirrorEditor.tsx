@@ -62,6 +62,15 @@ import {
   scriptoriumSchema,
   serializePmDocToHtml,
 } from '../utils/prosemirrorSchema';
+import {
+  captureBlockAttrsSnapshot,
+  captureMarkSnapshotsFromRawMarks,
+  findWordBoundsAtOffset,
+  FORMAT_PAINTER_MARK_NAMES,
+  shouldApplyBlockAttrs,
+  type FormatPainterMode,
+  type FormatPainterSnapshot,
+} from '../utils/formatPainter';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 
 export interface SelectionContextPayload {
@@ -239,6 +248,8 @@ export interface ProseMirrorController {
   focus: () => void;
   execCommand: (cmd: string, val?: string) => void;
   applyParagraphProps: (props: Partial<ParagraphPrecisionProps> | 'reset') => void;
+  copyFormatting: () => FormatPainterSnapshot | null;
+  applyFormatting: (snapshot: FormatPainterSnapshot) => boolean;
   insertHtml: (html: string) => void;
   insertPlainText: (text: string) => void;
   getSelectedText: () => string;
@@ -292,6 +303,7 @@ interface ProseMirrorEditorProps {
   issues: DiagnosticIssue[];
   citations: CslReference[];
   citationStyle: CitationStyleId;
+  citationRulesRevision?: number;
   onDocChange: (html: string) => void;
   onSelectionContext: (ctx: SelectionContextPayload) => void;
   onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
@@ -302,6 +314,9 @@ interface ProseMirrorEditorProps {
     replaceRange?: { from: number; to: number };
   }) => void;
   onEditCitationRef?: (ref: CslReference) => void;
+  formatPainterMode?: FormatPainterMode;
+  onFormatPainterMouseApply?: () => void;
+  onFormatPainterShortcut?: (action: 'copy' | 'apply' | 'cancel') => boolean;
 }
 
 const decoPluginKey = new PluginKey<{
@@ -535,6 +550,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       issues,
       citations,
       citationStyle,
+      citationRulesRevision = 0,
       onDocChange,
       onSelectionContext,
       onContextMenu,
@@ -542,6 +558,9 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       onEditChart,
       onOpenCitationModal,
       onEditCitationRef,
+      formatPainterMode = 'off',
+      onFormatPainterMouseApply,
+      onFormatPainterShortcut,
     },
     ref
   ) => {
@@ -556,6 +575,9 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       onEditChart,
       onOpenCitationModal,
       onEditCitationRef,
+      formatPainterMode,
+      onFormatPainterMouseApply,
+      onFormatPainterShortcut,
       citations,
       citationStyle,
       focusMode,
@@ -573,6 +595,9 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       onEditChart,
       onOpenCitationModal,
       onEditCitationRef,
+      formatPainterMode,
+      onFormatPainterMouseApply,
+      onFormatPainterShortcut,
       citations,
       citationStyle,
       focusMode,
@@ -967,6 +992,12 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             'Shift-Mod-e': (s, d) => applyBlockTextAlign(s, d, 'center'),
             'Shift-Mod-r': (s, d) => applyBlockTextAlign(s, d, 'right'),
             'Shift-Mod-j': (s, d) => applyBlockTextAlign(s, d, 'justify'),
+            'Shift-Mod-c': () => latestCallbacks.current.onFormatPainterShortcut?.('copy') ?? false,
+            'Shift-Mod-v': () => latestCallbacks.current.onFormatPainterShortcut?.('apply') ?? false,
+            Escape: () =>
+              latestCallbacks.current.formatPainterMode !== 'off'
+                ? (latestCallbacks.current.onFormatPainterShortcut?.('cancel') ?? false)
+                : false,
             'Shift-F3': (s, d) => applySelectionCaseTransform(s, d),
             Enter: splitListItem(scriptoriumSchema.nodes.list_item),
             Tab: sinkListItem(scriptoriumSchema.nodes.list_item),
@@ -1732,6 +1763,16 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             }
             return false;
           },
+          mouseup(_v, event) {
+            if (event.button !== 0) return false;
+            if (latestCallbacks.current.formatPainterMode === 'off') return false;
+            const target = event.target as HTMLElement | null;
+            if (target?.closest('[data-pm-ui-chrome="true"]')) return false;
+            window.setTimeout(() => {
+              latestCallbacks.current.onFormatPainterMouseApply?.();
+            }, 0);
+            return false;
+          },
           drop(v, event) {
             const noteHtml = event.dataTransfer?.getData('application/x-scriptorium-note-html');
             if (!noteHtml) return false;
@@ -1863,7 +1904,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         tr.setMeta('addToHistory', false);
         view.dispatch(tr);
       }
-    }, [citations, citationStyle]);
+    }, [citations, citationStyle, citationRulesRevision]);
 
     const applyDomMutatedDoc = (mutator: (container: HTMLElement) => boolean): boolean => {
       const view = viewRef.current;
@@ -2084,6 +2125,137 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         const view = viewRef.current;
         if (!view) return;
         applyParagraphPrecisionProps(view.state, view.dispatch, props);
+      },
+      copyFormatting: (): FormatPainterSnapshot | null => {
+        const view = viewRef.current;
+        if (!view) return null;
+        const { state } = view;
+        const { from, to, empty, $from } = state.selection;
+        let rawMarks = empty ? state.storedMarks || $from.marks() : $from.marks();
+
+        if (!empty) {
+          let found = false;
+          state.doc.nodesBetween(from, to, (node) => {
+            if (found) return false;
+            if (node.isText && node.text && node.text.length > 0) {
+              rawMarks = node.marks;
+              found = true;
+              return false;
+            }
+            return true;
+          });
+        }
+
+        const parent = $from.parent;
+        const blockAttrs =
+          parent.type.name === 'paragraph' || parent.type.name === 'heading'
+            ? captureBlockAttrsSnapshot(parent.attrs as Record<string, unknown>)
+            : {};
+
+        return {
+          marks: captureMarkSnapshotsFromRawMarks(rawMarks),
+          blockAttrs,
+        };
+      },
+      applyFormatting: (snapshot: FormatPainterSnapshot): boolean => {
+        const view = viewRef.current;
+        if (!view) return false;
+        const { state, dispatch } = view;
+        const { from, to, empty, $from, $to } = state.selection;
+        const schemaMarks = scriptoriumSchema.marks;
+
+        const targetMarks = snapshot.marks
+          .map((snap) => {
+            const mt = schemaMarks[snap.name];
+            if (!mt) return null;
+            return snap.attrs ? mt.create(snap.attrs) : mt.create();
+          })
+          .filter((m): m is NonNullable<typeof m> => Boolean(m));
+
+        let markFrom = from;
+        let markTo = to;
+        let usedWordBounds = false;
+
+        if (empty && ($from.parent.type.name === 'paragraph' || $from.parent.type.name === 'heading')) {
+          const parentText = $from.parent.textContent;
+          const relOffset = $from.parentOffset;
+          const bounds = findWordBoundsAtOffset(parentText, relOffset);
+          if (bounds) {
+            const blockStart = $from.start();
+            markFrom = blockStart + bounds.start;
+            markTo = blockStart + bounds.end;
+            usedWordBounds = markTo > markFrom;
+          }
+        }
+
+        let tr = state.tr;
+        let changed = false;
+
+        if (markTo > markFrom) {
+          for (const markName of FORMAT_PAINTER_MARK_NAMES) {
+            const mt = schemaMarks[markName];
+            if (mt) {
+              tr = tr.removeMark(markFrom, markTo, mt);
+            }
+          }
+          for (const mark of targetMarks) {
+            tr = tr.addMark(markFrom, markTo, mark);
+          }
+          changed = true;
+        } else if (empty) {
+          const current = state.storedMarks || $from.marks();
+          const preservedLinks = current.filter((m) => m.type.name === 'link');
+          tr = tr.setStoredMarks([...preservedLinks, ...targetMarks]);
+          changed = true;
+        }
+
+        const crossesMultipleBlocks = !$from.sameParent($to);
+        const selectionCoversFullBlock =
+          !empty &&
+          !crossesMultipleBlocks &&
+          $from.parentOffset === 0 &&
+          $to.parentOffset >= $from.parent.content.size;
+
+        const shouldApplyBlock =
+          Object.keys(snapshot.blockAttrs).length > 0 &&
+          shouldApplyBlockAttrs({
+            isCollapsed: empty,
+            selectionCoversFullBlock,
+            crossesMultipleBlocks,
+          });
+
+        if (shouldApplyBlock) {
+          const blockPositions: Array<{ pos: number; node: typeof $from.parent }> = [];
+          const rangeFrom = empty ? $from.pos : from;
+          const rangeTo = empty ? $from.pos : to;
+          tr.doc.nodesBetween(rangeFrom, rangeTo, (node, pos) => {
+            if (node.type.name === 'paragraph' || node.type.name === 'heading') {
+              blockPositions.push({ pos, node });
+              return false;
+            }
+            return true;
+          });
+          if (blockPositions.length === 0 && empty && ($from.parent.type.name === 'paragraph' || $from.parent.type.name === 'heading')) {
+            blockPositions.push({ pos: $from.before(), node: $from.parent });
+          }
+
+          for (const { pos, node } of blockPositions) {
+            tr = tr.setNodeMarkup(pos, undefined, {
+              ...node.attrs,
+              ...snapshot.blockAttrs,
+            });
+            changed = true;
+          }
+        }
+
+        if (changed) {
+          if (usedWordBounds && empty) {
+            tr = tr.setSelection(TextSelection.create(tr.doc, $from.pos));
+          }
+          dispatch(tr);
+          view.focus();
+        }
+        return changed;
       },
       insertHtml: (html: string) => {
         const view = viewRef.current;
@@ -2654,7 +2826,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         <div
           ref={mountRef}
           onContextMenu={onContextMenu}
-          className={`pm-editor-host ${className}`}
+          className={`pm-editor-host ${formatPainterMode !== 'off' ? 'pm-format-painter-active' : ''} ${className}`}
         />
         {mentionState && (
           <div

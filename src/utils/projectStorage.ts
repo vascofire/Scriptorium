@@ -12,6 +12,7 @@ import type {
   ArticleChapterMeta,
   ArticlePublicationStatus,
   ChecklistSectionLinkMap,
+  CitationStylePreset,
   CslReference,
   InstitutionProfile,
   ProjectConfig,
@@ -24,12 +25,18 @@ import type {
   WorkspaceSectionRole,
 } from '../types/editor';
 import { formatPostTextualLetterLabel } from './academicEngine';
+import {
+  BUILT_IN_CITATION_STYLE_PRESETS,
+  normalizeCitationStylePreset,
+} from './citationRulesEngine';
+import { setCustomCitationStylePresets } from './citations';
 import { generateBibtexFromLibrary } from './latexExport';
 import { markdownToHtml } from './markdown';
 
 const KEY_CONFIG = 'scriptorium_v3_project_config';
 const KEY_PROFILES = 'scriptorium_v3_custom_profiles';
 const KEY_ACADEMIC_STYLES = 'scriptorium_v3_academic_styles';
+const KEY_CITATION_STYLES = 'scriptorium_v4_custom_citation_styles';
 const KEY_CITATIONS = 'scriptorium_v3_citations';
 const KEY_NOTES = 'scriptorium_v3_reading_notes';
 const KEY_CHECKLIST = 'scriptorium_v3_checklist';
@@ -140,6 +147,40 @@ export function getAllAcademicStyles(
   customStyles: AcademicStylePreset[]
 ): AcademicStylePreset[] {
   return [...DEFAULT_ACADEMIC_STYLE_PRESETS, ...customStyles];
+}
+
+export function loadCustomCitationStyles(): CitationStylePreset[] {
+  try {
+    const raw = localStorage.getItem(KEY_CITATION_STYLES);
+    if (!raw) {
+      setCustomCitationStylePresets([]);
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed)
+      ? parsed.map((item) => normalizeCitationStylePreset(item))
+      : [];
+    setCustomCitationStylePresets(list);
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomCitationStyles(styles: CitationStylePreset[]): void {
+  const clean = Array.isArray(styles) ? styles.map((s) => normalizeCitationStylePreset(s)) : [];
+  setCustomCitationStylePresets(clean);
+  try {
+    localStorage.setItem(KEY_CITATION_STYLES, JSON.stringify(clean));
+  } catch {
+    // ignore
+  }
+}
+
+export function getAllCitationStyles(
+  customStyles: CitationStylePreset[]
+): CitationStylePreset[] {
+  return [...BUILT_IN_CITATION_STYLE_PRESETS, ...customStyles];
 }
 
 export function resolveDefaultStyleIdForProfile(profileId: string): string {
@@ -329,12 +370,14 @@ export interface ScriptoriumCatalogPack {
   exportedAt: string;
   profiles: InstitutionProfile[];
   academicStyles?: AcademicStylePreset[];
+  citationStyles?: CitationStylePreset[];
   juryRubrics?: import('../types/editor').JuryRubricCriterion[];
 }
 
 export function buildCatalogPackJson(input: {
   profiles: InstitutionProfile[];
   academicStyles?: AcademicStylePreset[];
+  citationStyles?: CitationStylePreset[];
   juryRubrics?: import('../types/editor').JuryRubricCriterion[];
 }): string {
   const pack: ScriptoriumCatalogPack = {
@@ -344,6 +387,9 @@ export function buildCatalogPackJson(input: {
     profiles: input.profiles.map((p) => ({ ...p, isBuiltIn: false })),
     ...(input.academicStyles && input.academicStyles.length > 0
       ? { academicStyles: input.academicStyles }
+      : {}),
+    ...(input.citationStyles && input.citationStyles.length > 0
+      ? { citationStyles: input.citationStyles.map((s) => ({ ...s, isBuiltIn: false })) }
       : {}),
     ...(input.juryRubrics && input.juryRubrics.length > 0
       ? { juryRubrics: input.juryRubrics }
@@ -399,6 +445,15 @@ export function parseImportedCatalogPackJson(raw: string): ScriptoriumCatalogPac
         )
       : undefined;
 
+    const validCitationStyles = Array.isArray(parsed.citationStyles)
+      ? parsed.citationStyles
+          .filter(
+            (s): s is CitationStylePreset =>
+              Boolean(s && typeof s.name === 'string' && s.inline && s.bibliography && s.templates)
+          )
+          .map((s) => normalizeCitationStylePreset({ ...s, isBuiltIn: false }))
+      : undefined;
+
     const validRubrics = Array.isArray(parsed.juryRubrics)
       ? parsed.juryRubrics.filter(
           (r) => Boolean(r && typeof r.id === 'string' && typeof r.criterion === 'string')
@@ -408,6 +463,7 @@ export function parseImportedCatalogPackJson(raw: string): ScriptoriumCatalogPac
     if (
       validProfiles.length === 0 &&
       (!validStyles || validStyles.length === 0) &&
+      (!validCitationStyles || validCitationStyles.length === 0) &&
       (!validRubrics || validRubrics.length === 0)
     ) {
       return null;
@@ -420,6 +476,9 @@ export function parseImportedCatalogPackJson(raw: string): ScriptoriumCatalogPac
         typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
       profiles: validProfiles,
       ...(validStyles && validStyles.length > 0 ? { academicStyles: validStyles } : {}),
+      ...(validCitationStyles && validCitationStyles.length > 0
+        ? { citationStyles: validCitationStyles }
+        : {}),
       ...(validRubrics && validRubrics.length > 0 ? { juryRubrics: validRubrics } : {}),
     };
   } catch {

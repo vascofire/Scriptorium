@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { CalendarDays, Compass, Lock, Plus, Sparkles, Table2, Trash2, Wand2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CalendarDays, CheckCircle2, Circle, Compass, Lock, Plus, Sparkles, Table2, Trash2, Wand2 } from 'lucide-react';
 import {
   BLOOM_TAXONOMY_LEVELS,
   DEFAULT_METHODOLOGIES,
@@ -20,6 +20,7 @@ import {
   recommendMethodologyFromAnswers,
   type MethodTwentyQAnswers,
 } from '../../utils/academicEngine';
+import { getHypothesisGuidance, type CompassFocusField } from '../../utils/mentorEngine';
 import { SourceTag } from '../SourceTag';
 import { PicoPccBuilderCard } from './PicoPccBuilderCard';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
@@ -32,6 +33,7 @@ interface CompassMethodPanelProps {
   headings: string[];
   paragraphs: string[];
   expanded?: boolean;
+  focusFieldTarget?: { field: CompassFocusField; signal: number } | null;
   onChangeConfig: (updater: (prev: ProjectConfig) => ProjectConfig) => void;
   onApplySkeletonHtml: (title: string, html: string) => void;
   onInsertHtml?: (html: string) => void;
@@ -44,6 +46,7 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
   headings,
   paragraphs,
   expanded = false,
+  focusFieldTarget = null,
   onChangeConfig,
   onApplySkeletonHtml,
   onInsertHtml,
@@ -51,9 +54,28 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
   const { uiLocale, pick } = useUiLocale();
   const [newObjText, setNewObjText] = useState('');
   const [selectedBloomId, setSelectedBloomId] = useState(BLOOM_TAXONOMY_LEVELS[3].id);
+  const problemRef = useRef<HTMLTextAreaElement | null>(null);
+  const questionRef = useRef<HTMLInputElement | null>(null);
+  const hypothesisRef = useRef<HTMLTextAreaElement | null>(null);
+  const generalObjectiveRef = useRef<HTMLInputElement | null>(null);
   const objInputRef = useRef<HTMLInputElement | null>(null);
   const [mAnswers, setMAnswers] = useState<MethodTwentyQAnswers>({});
   const [showMethodRouter, setShowMethodRouter] = useState(false);
+
+  useEffect(() => {
+    if (!focusFieldTarget) return;
+    const map: Record<CompassFocusField, HTMLElement | null> = {
+      problem: problemRef.current,
+      question: questionRef.current,
+      hypothesis: hypothesisRef.current,
+      objective: generalObjectiveRef.current,
+    };
+    const el = map[focusFieldTarget.field];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus();
+    }
+  }, [focusFieldTarget]);
 
   const rawModeDef = DEFAULT_WORK_MODES.find((m) => m.id === config.mode) || DEFAULT_WORK_MODES[0];
   const modeDef = {
@@ -67,7 +89,23 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
     ...getLocalizedMethodology(uiLocale, rawMethodDef.id, rawMethodDef),
   };
   const drift = evaluateCompassDrift(config.compass, headings, paragraphs, '', config.mode);
+  const hypGuidance = getHypothesisGuidance(config.methodology, uiLocale);
   const rec = recommendMethodologyFromAnswers(mAnswers);
+
+  const hasProblem = Boolean(config.compass.problem.trim());
+  const hasQuestion = Boolean(config.compass.researchQuestion.trim());
+  const hasHypothesis = Boolean(config.compass.hypothesis.trim());
+  const hypothesisSatisfied = hasHypothesis || hypGuidance.necessity === 'optional';
+  const hasObjectivesReady =
+    Boolean(config.compass.generalObjective.trim()) &&
+    config.compass.specificObjectives.length > 0;
+  const compassReadyCount = [
+    hasProblem,
+    hasQuestion,
+    hypothesisSatisfied,
+    hasObjectivesReady,
+  ].filter(Boolean).length;
+  const allCompassReady = compassReadyCount === 4;
   const activeBloom =
     BLOOM_TAXONOMY_LEVELS.find((b) => b.id === selectedBloomId) || BLOOM_TAXONOMY_LEVELS[0];
   const timelineStages: TimelineStageItem[] =
@@ -130,12 +168,12 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         className="p-3 rounded-lg border space-y-2.5"
         style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
       >
-        <div className="flex items-center justify-between">
-          <span className="font-semibold flex items-center gap-1.5">
-            <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            {pick('Modo do Documento & Desenho Científico', 'Document Mode & Research Design')}
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold flex items-center gap-1.5 min-w-0">
+            <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+            <span className="leading-tight">{pick('Modo do Documento & Desenho Científico', 'Document Mode & Research Design')}</span>
           </span>
-          <span className="text-[11px] font-medium text-[var(--accent-ink)]">
+          <span className="text-[11px] font-medium text-[var(--accent-ink)] whitespace-nowrap shrink-0 tabular-nums">
             {pick('Alinhamento', 'Alignment')} {drift.overallScore}%
           </span>
         </div>
@@ -360,15 +398,36 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={handleGenerateSkeleton}
-          className="w-full py-2 px-3 rounded font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer"
-          style={{ backgroundColor: 'var(--accent-ink)' }}
-        >
-          <Wand2 className="w-3.5 h-3.5" />
-          {pick('Gerar Esqueleto Guiado', 'Generate Guided Skeleton')} ({modeDef.shortName} · {activeProfile.shortName})
-        </button>
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={handleGenerateSkeleton}
+            className="w-full py-2 px-3 rounded font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer transition-opacity hover:opacity-95"
+            style={{
+              backgroundColor: 'var(--accent-ink)',
+              boxShadow:
+                allCompassReady && headings.length < 2
+                  ? '0 0 0 2px var(--accent-soft)'
+                  : undefined,
+            }}
+          >
+            <Wand2 className="w-3.5 h-3.5" />
+            <span>
+              {headings.length >= 2
+                ? pick('Substituir Esqueleto Guiado', 'Replace Guided Skeleton')
+                : pick('Gerar Esqueleto Guiado', 'Generate Guided Skeleton')}{' '}
+              ({modeDef.shortName} · {activeProfile.shortName})
+            </span>
+          </button>
+          {allCompassReady && headings.length < 2 && (
+            <div className="text-[10.5px] font-medium text-[var(--accent-ink)] text-center">
+              {pick(
+                'Bússola pronta (4/4) — gere o esqueleto para estruturar as secções no editor.',
+                'Compass ready (4/4) — generate the skeleton to scaffold your sections.'
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Bússola de Objetivos (Anti-Drift) */}
@@ -376,14 +435,81 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         className="p-3 rounded-lg border space-y-2.5"
         style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
       >
-        <div className="font-semibold flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-          {pick('Bússola de Investigação (Anti-Desvio)', 'Research Compass (Anti-Drift)')}
+        <div className="flex items-center justify-between gap-2">
+          <div className="font-semibold flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            {pick('Bússola de Investigação (Anti-Desvio)', 'Research Compass (Anti-Drift)')}
+          </div>
+          <span className="font-code text-[10.5px] font-semibold text-[var(--accent-ink)]">
+            {compassReadyCount}/4
+          </span>
+        </div>
+
+        {/* 4-step Compass Readiness Strip */}
+        <div
+          className={`${expanded ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'} grid gap-1 p-1 rounded border`}
+          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+        >
+          {(
+            [
+              {
+                key: 'problem',
+                label: pick('1. Problema', '1. Problem'),
+                done: hasProblem,
+                ref: problemRef,
+              },
+              {
+                key: 'question',
+                label: pick('2. Pergunta', '2. Question'),
+                done: hasQuestion,
+                ref: questionRef,
+              },
+              {
+                key: 'hypothesis',
+                label:
+                  hypGuidance.necessity === 'proposition'
+                    ? pick('3. Proposição', '3. Proposition')
+                    : hypGuidance.necessity === 'optional'
+                    ? pick('3. Pressuposto', '3. Assumption')
+                    : pick('3. Hipótese', '3. Hypothesis'),
+                done: hypothesisSatisfied,
+                ref: hypothesisRef,
+              },
+              {
+                key: 'objective',
+                label: pick('4. Objetivos', '4. Objectives'),
+                done: hasObjectivesReady,
+                ref: generalObjectiveRef,
+              },
+            ] as const
+          ).map((step) => (
+            <button
+              key={step.key}
+              type="button"
+              onClick={() => step.ref.current?.focus()}
+              className="px-1.5 py-1 rounded text-[10px] font-medium flex items-center gap-1 truncate cursor-pointer hover:bg-[var(--bg-canvas)]"
+              style={{
+                color: step.done ? 'var(--ok-ink)' : 'var(--text-muted)',
+              }}
+              title={step.label}
+            >
+              {step.done ? (
+                <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+              ) : (
+                <Circle className="w-3 h-3 shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate">{step.label}</span>
+            </button>
+          ))}
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium mb-0.5">{pick('Problema de Investigação', 'Research Problem')}</label>
+          <label htmlFor="compassProblemInput" className="block text-[11px] font-medium mb-0.5">
+            {pick('1. Problema de Investigação', '1. Research Problem')}
+          </label>
           <textarea
+            id="compassProblemInput"
+            ref={problemRef}
             rows={2}
             value={config.compass.problem}
             onChange={(e) =>
@@ -399,8 +525,12 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium mb-0.5">{pick('Pergunta de Partida', 'Research Question')}</label>
+          <label htmlFor="compassQuestionInput" className="block text-[11px] font-medium mb-0.5">
+            {pick('2. Pergunta de Partida', '2. Research Question')}
+          </label>
           <input
+            id="compassQuestionInput"
+            ref={questionRef}
             type="text"
             value={config.compass.researchQuestion}
             onChange={(e) =>
@@ -415,9 +545,85 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           />
         </div>
 
+        {/* 3. Contextual Hypothesis / Proposition Framing (derived from Question, before Objectives/Methods) */}
+        <div
+          className="p-2 rounded border space-y-1.5"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor:
+              hypGuidance.necessity !== 'optional' &&
+              Boolean(config.compass.researchQuestion.trim()) &&
+              !config.compass.hypothesis.trim()
+                ? 'var(--accent-ink)'
+                : 'var(--border-hairline)',
+          }}
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-1.5">
+            <label htmlFor="compassHypothesisInput" className="text-[11px] font-semibold text-[var(--text-ink)]">
+              3. {hypGuidance.fieldLabel}
+            </label>
+            <span className="text-[10px] font-medium text-[var(--accent-ink)]">
+              {hypGuidance.badgeText}
+            </span>
+          </div>
+          <p className="text-[10.5px] text-[var(--text-muted)] leading-snug">
+            {hypGuidance.whenAndWhy}
+          </p>
+          <textarea
+            id="compassHypothesisInput"
+            ref={hypothesisRef}
+            rows={2}
+            value={config.compass.hypothesis}
+            onChange={(e) =>
+              onChangeConfig((p) => ({
+                ...p,
+                compass: { ...p.compass, hypothesis: e.target.value },
+              }))
+            }
+            placeholder={hypGuidance.placeholder}
+            className="w-full p-1.5 rounded border text-xs"
+            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {!config.compass.hypothesis.trim() ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeConfig((p) => ({
+                    ...p,
+                    compass: { ...p.compass, hypothesis: hypGuidance.starterFormula },
+                  }));
+                  hypothesisRef.current?.focus();
+                }}
+                className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+              >
+                {pick('+ Preencher fórmula base', '+ Use starter formula')}
+              </button>
+            ) : onInsertHtml ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onInsertHtml(
+                    `<p><strong>[${hypGuidance.skeletonPrefix}]</strong> ${config.compass.hypothesis.trim()}</p>`
+                  )
+                }
+                className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+              >
+                {pick('+ Inserir no cursor do editor', '+ Insert at editor cursor')}
+              </button>
+            ) : (
+              <span />
+            )}
+          </div>
+        </div>
+
         <div>
-          <label className="block text-[11px] font-medium mb-0.5">{pick('Objetivo Geral', 'General Objective')}</label>
+          <label htmlFor="compassObjectiveInput" className="block text-[11px] font-medium mb-0.5">
+            {pick('4. Objetivo Geral', '4. General Objective')}
+          </label>
           <input
+            id="compassObjectiveInput"
+            ref={generalObjectiveRef}
             type="text"
             value={config.compass.generalObjective}
             onChange={(e) =>
@@ -574,16 +780,22 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         className="lg:col-span-2"
       />
 
-      {/* Cronograma de Pesquisa */}
-      <div
-        className="p-3 rounded-lg border space-y-2.5 lg:col-span-2"
+      {/* Cronograma de Pesquisa (colapsado por defeito para manter foco no Norte) */}
+      <details
+        className="rounded-lg border overflow-hidden lg:col-span-2"
         style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-semibold flex items-center gap-1.5">
-            <CalendarDays className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+        <summary className="px-3 py-2 font-semibold flex items-center justify-between gap-2 cursor-pointer select-none">
+          <span className="flex items-center gap-1.5">
+            <CalendarDays className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
             <span>{pick('Cronograma de Pesquisa', 'Research Timeline')}</span>
-          </div>
+          </span>
+          <span className="text-[10.5px] font-normal text-[var(--text-subtle)]">
+            {timelineStages.length} {pick('etapas', 'stages')}
+          </span>
+        </summary>
+        <div className="p-3 pt-2 border-t space-y-2.5" style={{ borderColor: 'var(--border-hairline)' }}>
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {onInsertHtml && (
             <button
               type="button"
@@ -707,7 +919,8 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           <Plus className="w-3 h-3" />
           <span>{pick('Adicionar etapa ao cronograma', 'Add timeline stage')}</span>
         </button>
-      </div>
+        </div>
+      </details>
     </div>
   );
 };

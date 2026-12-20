@@ -17,9 +17,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { CITATION_STYLES_META, getCslItemTypeMeta } from '../../data/academicCatalog';
+import { getCslItemTypeMeta } from '../../data/academicCatalog';
 import type {
   CitationStyleId,
+  CitationStylePreset,
   CslReference,
   ReadingNoteCard,
   ReadingNoteKind,
@@ -32,6 +33,8 @@ import {
   extractCitedKeysFromHtml,
   findLibraryDuplicateGroups,
   formatBibliographyEntryHtml,
+  getAllCitationStylePresets,
+  getCitationStyleSummaryInfo,
   normalizeCitationLocator,
   sortBibliography,
   validateCitations,
@@ -55,10 +58,13 @@ interface CitationsNotesPanelProps {
   docHtml: string;
   citations: CslReference[];
   citationStyle: CitationStyleId;
+  allCitationStyles?: CitationStylePreset[];
+  citationRulesRevision?: number;
   readingNotes: ReadingNoteCard[];
   initialSubTab?: CitationsSubTab;
   onChangeStyle: (style: CitationStyleId) => void;
   onOpenCitationModal: () => void;
+  onOpenCitationRulesModal?: () => void;
   onInsertCitation: (params: {
     ref: CslReference;
     mode: 'parenthetical' | 'narrative';
@@ -80,10 +86,13 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   docHtml,
   citations,
   citationStyle,
+  allCitationStyles,
+  citationRulesRevision = 0,
   readingNotes,
   initialSubTab,
   onChangeStyle,
   onOpenCitationModal,
+  onOpenCitationRulesModal,
   onInsertCitation,
   onUpdateCitation,
   onEditCitation,
@@ -128,8 +137,14 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
     }
   }, [initialSubTab]);
 
-  const styleMeta =
-    CITATION_STYLES_META.find((s) => s.id === citationStyle) || CITATION_STYLES_META[0];
+  const availableCitationStyles = useMemo(
+    () => allCitationStyles ?? getAllCitationStylePresets(),
+    [allCitationStyles]
+  );
+  const styleMeta = useMemo(
+    () => getCitationStyleSummaryInfo(citationStyle, availableCitationStyles),
+    [citationStyle, availableCitationStyles, citationRulesRevision]
+  );
   const citedOrderKeys = useMemo(() => extractCitedKeysFromHtml(docHtml), [docHtml]);
   const numericIndexMap = useMemo(
     () => computeCitationOrderIndexMap(citedOrderKeys),
@@ -146,7 +161,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   );
   const sortedRefs = useMemo(
     () => sortBibliography(citations, citationStyle, citedOrderKeys),
-    [citations, citationStyle, citedOrderKeys]
+    [citations, citationStyle, citedOrderKeys, citationRulesRevision]
   );
 
   const allTags = useMemo(() => collectZettelTags(readingNotes), [readingNotes]);
@@ -389,18 +404,51 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
           </button>
         </div>
 
-        <select
-          value={citationStyle}
-          onChange={(e) => onChangeStyle(e.target.value as CitationStyleId)}
-          className="w-full p-1.5 rounded border text-xs"
-          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-        >
-          {CITATION_STYLES_META.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-1.5">
+          <select
+            aria-label={pick('Norma de Citação', 'Citation Style')}
+            value={citationStyle}
+            onChange={(e) => onChangeStyle(e.target.value as CitationStyleId)}
+            className="flex-1 min-w-0 p-1.5 rounded border text-xs"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+          >
+            <optgroup label={pick('Normas Oficiais', 'Built-in Standards')}>
+              {availableCitationStyles
+                .filter((s) => s.isBuiltIn)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+            </optgroup>
+            {availableCitationStyles.some((s) => !s.isBuiltIn) && (
+              <optgroup label={pick('Normas Personalizadas', 'Custom Styles')}>
+                {availableCitationStyles
+                  .filter((s) => !s.isBuiltIn)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+              </optgroup>
+            )}
+          </select>
+          {onOpenCitationRulesModal && (
+            <button
+              type="button"
+              data-testid="open-citation-rules-btn"
+              onClick={onOpenCitationRulesModal}
+              title={pick(
+                'Abrir Oficina de Regras de Citação para editar ou criar normas personalizadas',
+                'Open Citation Rules Studio to customize or create citation rules'
+              )}
+              className="px-2.5 py-1.5 rounded border text-[11px] font-medium hover:bg-[var(--bg-surface)] cursor-pointer shrink-0 whitespace-nowrap"
+              style={{ borderColor: 'var(--border-strong)', color: 'var(--accent-ink)' }}
+            >
+              {pick('Regras…', 'Rules…')}
+            </button>
+          )}
+        </div>
         <div className="text-[11px] text-[var(--text-muted)]">
           {styleMeta.keyRuleSummary}
           <div className="mt-1 font-code text-[10.5px] text-[var(--text-subtle)]">
