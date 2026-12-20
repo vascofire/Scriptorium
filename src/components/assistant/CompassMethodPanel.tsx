@@ -7,7 +7,9 @@ import {
   DEFAULT_WORK_MODES,
 } from '../../data/academicCatalog';
 import type {
+  AssistantExperienceLevel,
   InstitutionProfile,
+  KnowledgeAreaId,
   MethodologyId,
   ProjectConfig,
   TimelineStageItem,
@@ -21,8 +23,15 @@ import {
   type MethodTwentyQAnswers,
 } from '../../utils/academicEngine';
 import { getHypothesisGuidance, type CompassFocusField } from '../../utils/mentorEngine';
+import {
+  validateObjective,
+  validateResearchQuestion,
+} from '../../utils/mentorValidators';
 import { SourceTag } from '../SourceTag';
+import { GlossaryPopover } from './GlossaryPopover';
 import { PicoPccBuilderCard } from './PicoPccBuilderCard';
+import { TopicSetupCard, ValidationHintsList } from './TopicSetupCard';
+import { WeakStrongExamplesCard } from './WeakStrongExamplesCard';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { getLocalizedMethodology, getLocalizedWorkMode } from '../../utils/i18n';
 
@@ -33,10 +42,12 @@ interface CompassMethodPanelProps {
   headings: string[];
   paragraphs: string[];
   expanded?: boolean;
+  experienceLevel?: AssistantExperienceLevel;
   focusFieldTarget?: { field: CompassFocusField; signal: number } | null;
   onChangeConfig: (updater: (prev: ProjectConfig) => ProjectConfig) => void;
   onApplySkeletonHtml: (title: string, html: string) => void;
   onInsertHtml?: (html: string) => void;
+  onUpdateDocumentTitle?: (title: string) => void;
 }
 
 export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
@@ -46,14 +57,18 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
   headings,
   paragraphs,
   expanded = false,
+  experienceLevel = 'avancado',
   focusFieldTarget = null,
   onChangeConfig,
   onApplySkeletonHtml,
   onInsertHtml,
+  onUpdateDocumentTitle,
 }) => {
   const { uiLocale, pick } = useUiLocale();
+  const isBeginner = experienceLevel === 'iniciante';
   const [newObjText, setNewObjText] = useState('');
   const [selectedBloomId, setSelectedBloomId] = useState(BLOOM_TAXONOMY_LEVELS[3].id);
+  const topicRef = useRef<HTMLInputElement | null>(null);
   const problemRef = useRef<HTMLTextAreaElement | null>(null);
   const questionRef = useRef<HTMLInputElement | null>(null);
   const hypothesisRef = useRef<HTMLTextAreaElement | null>(null);
@@ -64,7 +79,15 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
 
   useEffect(() => {
     if (!focusFieldTarget) return;
+    if (focusFieldTarget.field === 'topic') {
+      window.setTimeout(() => {
+        topicRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        topicRef.current?.focus();
+      }, 60);
+      return;
+    }
     const map: Record<CompassFocusField, HTMLElement | null> = {
+      topic: topicRef.current,
       problem: problemRef.current,
       question: questionRef.current,
       hypothesis: hypothesisRef.current,
@@ -161,8 +184,42 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
     onApplySkeletonHtml(title, html);
   };
 
+  const areaId: KnowledgeAreaId = config.compass.topicSetup?.areaId || 'educacao';
+  const questionValidation = validateResearchQuestion(config.compass.researchQuestion, uiLocale);
+  const objectiveValidation = validateObjective(config.compass.generalObjective, true, uiLocale);
+
+  const handleSelectArea = (nextArea: KnowledgeAreaId) => {
+    onChangeConfig((prev) => ({
+      ...prev,
+      compass: {
+        ...prev.compass,
+        topicSetup: {
+          ...(prev.compass.topicSetup || {}),
+          areaId: nextArea,
+        },
+      },
+    }));
+  };
+
   return (
     <div className={expanded ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 items-start text-xs' : 'space-y-4 text-xs'}>
+      {/* Step 0: Topic & Feasibility Setup Card */}
+      <TopicSetupCard
+        config={config}
+        isAcademic={modeDef.isAcademic}
+        experienceLevel={experienceLevel}
+        currentTitle={currentTitle}
+        forceExpandedSignal={focusFieldTarget?.field === 'topic' ? focusFieldTarget.signal : 0}
+        inputRef={topicRef}
+        onChangeConfig={onChangeConfig}
+        onUpdateDocumentTitle={onUpdateDocumentTitle}
+        onAdvanceToProblem={() => {
+          problemRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          problemRef.current?.focus();
+        }}
+        className="lg:col-span-2"
+      />
+
       {/* Mode & Methodology Selector */}
       <div
         className="p-3 rounded-lg border space-y-2.5"
@@ -199,8 +256,12 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
 
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="text-[11px] text-[var(--text-subtle)]">
-              {pick('Metodologia', 'Methodology')} ({methodDef.reportingGuidelineName})
+            <label className="text-[11px] text-[var(--text-subtle)] inline-flex items-center gap-1">
+              <span>{pick('Metodologia', 'Methodology')} ({methodDef.reportingGuidelineName})</span>
+              {methodDef.id === 'design-science' && <GlossaryPopover termId="dsrm" emphasize={isBeginner} />}
+              {(methodDef.id === 'revisao-sistematica' || methodDef.id === 'revisao-escopo') && (
+                <GlossaryPopover termId="prisma" emphasize={isBeginner} />
+              )}
             </label>
             <button
               type="button"
@@ -504,9 +565,18 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         </div>
 
         <div>
-          <label htmlFor="compassProblemInput" className="block text-[11px] font-medium mb-0.5">
-            {pick('1. Problema de Investigação', '1. Research Problem')}
+          <label htmlFor="compassProblemInput" className="flex items-center gap-1 text-[11px] font-medium mb-0.5">
+            <span>{pick('1. Problema de Investigação', '1. Research Problem')}</span>
+            <GlossaryPopover termId="problema" emphasize={isBeginner} />
           </label>
+          {isBeginner && (
+            <p className="text-[10.5px] text-[var(--text-muted)] leading-snug mb-1">
+              {pick(
+                'Explique em 1–2 frases a lacuna ou dificuldade real que motiva o estudo.',
+                'State in 1–2 sentences the real-world gap or difficulty motivating your study.'
+              )}
+            </p>
+          )}
           <textarea
             id="compassProblemInput"
             ref={problemRef}
@@ -522,12 +592,34 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
             className="w-full p-1.5 rounded border text-xs"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
           />
+          <WeakStrongExamplesCard
+            field="problem"
+            areaId={areaId}
+            defaultOpen={isBeginner && !hasProblem}
+            hasExistingValue={hasProblem}
+            onSelectArea={handleSelectArea}
+            onApplyTemplate={(template) =>
+              onChangeConfig((p) => ({
+                ...p,
+                compass: { ...p.compass, problem: template },
+              }))
+            }
+          />
         </div>
 
         <div>
-          <label htmlFor="compassQuestionInput" className="block text-[11px] font-medium mb-0.5">
-            {pick('2. Pergunta de Partida', '2. Research Question')}
+          <label htmlFor="compassQuestionInput" className="flex items-center gap-1 text-[11px] font-medium mb-0.5">
+            <span>{pick('2. Pergunta de Partida', '2. Research Question')}</span>
+            <GlossaryPopover termId="pergunta-de-partida" emphasize={isBeginner} />
           </label>
+          {isBeginner && (
+            <p className="text-[10.5px] text-[var(--text-muted)] leading-snug mb-1">
+              {pick(
+                'Escreva uma única pergunta aberta (ex.: «Como…», «Em que medida…») terminada em «?».',
+                'Write one open question (e.g., "How…", "To what extent…") ending with "?".'
+              )}
+            </p>
+          )}
           <input
             id="compassQuestionInput"
             ref={questionRef}
@@ -542,6 +634,22 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
             placeholder={pick('Em que medida...?', 'To what extent...?')}
             className="w-full p-1.5 rounded border text-xs"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+          />
+          {(isBeginner || config.compass.researchQuestion.trim().length > 0) && (
+            <ValidationHintsList hints={questionValidation.hints} />
+          )}
+          <WeakStrongExamplesCard
+            field="question"
+            areaId={areaId}
+            defaultOpen={isBeginner && hasProblem && !hasQuestion}
+            hasExistingValue={hasQuestion}
+            onSelectArea={handleSelectArea}
+            onApplyTemplate={(template) =>
+              onChangeConfig((p) => ({
+                ...p,
+                compass: { ...p.compass, researchQuestion: template },
+              }))
+            }
           />
         </div>
 
@@ -559,8 +667,9 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
           }}
         >
           <div className="flex flex-wrap items-baseline justify-between gap-1.5">
-            <label htmlFor="compassHypothesisInput" className="text-[11px] font-semibold text-[var(--text-ink)]">
-              3. {hypGuidance.fieldLabel}
+            <label htmlFor="compassHypothesisInput" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-ink)]">
+              <span>3. {hypGuidance.fieldLabel}</span>
+              <GlossaryPopover termId="hipotese" emphasize={isBeginner} />
             </label>
             <span className="text-[10px] font-medium text-[var(--accent-ink)]">
               {hypGuidance.badgeText}
@@ -615,11 +724,25 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               <span />
             )}
           </div>
+          <WeakStrongExamplesCard
+            field="hypothesis"
+            areaId={areaId}
+            defaultOpen={false}
+            hasExistingValue={hasHypothesis}
+            onSelectArea={handleSelectArea}
+            onApplyTemplate={(template) =>
+              onChangeConfig((p) => ({
+                ...p,
+                compass: { ...p.compass, hypothesis: template },
+              }))
+            }
+          />
         </div>
 
         <div>
-          <label htmlFor="compassObjectiveInput" className="block text-[11px] font-medium mb-0.5">
-            {pick('4. Objetivo Geral', '4. General Objective')}
+          <label htmlFor="compassObjectiveInput" className="flex items-center gap-1 text-[11px] font-medium mb-0.5">
+            <span>{pick('4. Objetivo Geral', '4. General Objective')}</span>
+            <GlossaryPopover termId="objetivo-geral" emphasize={isBeginner} />
           </label>
           <input
             id="compassObjectiveInput"
@@ -636,11 +759,30 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
             className="w-full p-1.5 rounded border text-xs"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
           />
+          {(isBeginner || config.compass.generalObjective.trim().length > 0) && (
+            <ValidationHintsList hints={objectiveValidation.hints} />
+          )}
+          <WeakStrongExamplesCard
+            field="objective"
+            areaId={areaId}
+            defaultOpen={false}
+            hasExistingValue={Boolean(config.compass.generalObjective.trim())}
+            onSelectArea={handleSelectArea}
+            onApplyTemplate={(template) =>
+              onChangeConfig((p) => ({
+                ...p,
+                compass: { ...p.compass, generalObjective: template },
+              }))
+            }
+          />
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium mb-1">
-            {pick('Objetivos Específicos', 'Specific Objectives')} ({drift.alignedObjectivesCount}/{drift.totalObjectivesCount} {pick('cobertos no texto', 'covered in text')})
+          <label className="flex items-center gap-1 text-[11px] font-medium mb-1">
+            <span>
+              {pick('Objetivos Específicos', 'Specific Objectives')} ({drift.alignedObjectivesCount}/{drift.totalObjectivesCount} {pick('cobertos no texto', 'covered in text')})
+            </span>
+            <GlossaryPopover termId="objetivo-especifico" emphasize={isBeginner} />
           </label>
           <div className="space-y-1.5 mb-2">
             {config.compass.specificObjectives.map((obj, idx) => {

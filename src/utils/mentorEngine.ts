@@ -7,6 +7,7 @@ import {
   WALTON_ARGUMENT_SCHEMES,
 } from '../data/academicCatalog';
 import type {
+  AssistantExperienceLevel,
   BrainstormCard,
   CslReference,
   MethodologyId,
@@ -59,6 +60,7 @@ export interface HypothesisAlignmentReport {
 }
 
 export type MentorStageId =
+  | 'topic'
   | 'onboarding'
   | 'hypothesis'
   | 'structure'
@@ -66,7 +68,7 @@ export type MentorStageId =
   | 'argumentation'
   | 'review';
 
-export type CompassFocusField = 'problem' | 'question' | 'hypothesis' | 'objective';
+export type CompassFocusField = 'topic' | 'problem' | 'question' | 'hypothesis' | 'objective';
 
 export interface MentorNextStep {
   stage: MentorStageId;
@@ -233,6 +235,7 @@ export interface EvaluateMentorNextStepInput {
   checkedChecklistIds: Record<string, boolean>;
   drift?: CompassDriftReport;
   locale?: UiLocale;
+  experienceLevel?: AssistantExperienceLevel;
 }
 
 export function resolveVisiblePlanningTabs(isAcademic: boolean): MentorPlanningSubTab[] {
@@ -550,6 +553,10 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
     evaluateCompassDrift(compass, headings, paragraphs, activeParagraphText, projectConfig.mode);
   const hypGuidance = getHypothesisGuidance(projectConfig.methodology, locale);
 
+  const hasTopic = Boolean(
+    (compass?.topicSetup?.delimitedTopic || '').trim() ||
+      (compass?.topicSetup?.scopeWhat || '').trim()
+  );
   const hasProblem = Boolean(compass?.problem?.trim());
   const hasQuestion = Boolean(compass?.researchQuestion?.trim());
   const hasHypothesis = Boolean(compass?.hypothesis?.trim());
@@ -564,6 +571,7 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
   const hasInTextCitations = /data-cite-key|\[@|\([A-Z][a-z]+,\s*\d{4}/.test(docHtml);
 
   let readinessScore = 0;
+  if (hasTopic) readinessScore += 5;
   if (hasProblem) readinessScore += 10;
   if (hasQuestion) readinessScore += 10;
   if (!needsHypothesisStep || hasHypothesis) readinessScore += 10;
@@ -579,13 +587,37 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
   if (errorCount === 0) readinessScore += 5;
   const readinessPct = Math.max(5, Math.min(100, readinessScore));
 
+  const isBeginner = input.experienceLevel === 'iniciante';
+  const totalAcademicStages = isBeginner ? 6 : 5;
+  const stagePrefix = (n: number) =>
+    en ? `Step ${n} of ${totalAcademicStages}` : `Passo ${n} de ${totalAcademicStages}`;
+
+  // Stage 0 (Beginner Mentor): Choose, Scope & Check Feasibility of the Topic
+  if (isBeginner && !hasTopic && !hasProblem) {
+    return {
+      stage: 'topic',
+      stageOrder: 0,
+      totalStages: 6,
+      stageLabel: `${stagePrefix(0)} · ${en ? 'Topic & Scope' : 'Tema & Viabilidade'}`,
+      readinessPct,
+      title: en
+        ? 'Turn a broad idea into a delimited, viable topic'
+        : 'Transforme uma ideia vaga num tema delimitado e viável',
+      rationale: en
+        ? 'Define what, who, where, and when—and check data access, deadline, and ethics before writing.'
+        : 'Defina o quê, quem, onde e quando — e confirme acesso a dados, prazo e ética antes de começar a escrever.',
+      ctaLabel: en ? 'Open Step 0 (Topic)' : 'Abrir Passo 0 (Tema)',
+      target: { tab: 'planejar', planningSub: 'bussola', focusField: 'topic' },
+    };
+  }
+
   // Stage 1A: Problem
   if (!hasProblem) {
     return {
       stage: 'onboarding',
       stageOrder: 1,
-      totalStages: 5,
-      stageLabel: en ? 'Step 1 of 5 · Research North' : 'Passo 1 de 5 · Definir Norte',
+      totalStages: totalAcademicStages,
+      stageLabel: `${stagePrefix(1)} · ${en ? 'Research North' : 'Definir Norte'}`,
       readinessPct,
       title: en ? 'Start with the Research Problem' : 'Comece pelo Problema de Investigação',
       rationale: en
@@ -601,8 +633,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
     return {
       stage: 'onboarding',
       stageOrder: 1,
-      totalStages: 5,
-      stageLabel: en ? 'Step 1 of 5 · Research North' : 'Passo 1 de 5 · Definir Norte',
+      totalStages: totalAcademicStages,
+      stageLabel: `${stagePrefix(1)} · ${en ? 'Research North' : 'Definir Norte'}`,
       readinessPct,
       title: en ? 'Formulate the Research Question' : 'Formule a Pergunta de Partida',
       rationale: en
@@ -619,14 +651,16 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
     return {
       stage: 'hypothesis',
       stageOrder: 2,
-      totalStages: 5,
-      stageLabel: en
-        ? isProp
-          ? 'Step 2 of 5 · Proposition'
-          : 'Step 2 of 5 · Hypothesis'
-        : isProp
-        ? 'Passo 2 de 5 · Proposição'
-        : 'Passo 2 de 5 · Hipóteses',
+      totalStages: totalAcademicStages,
+      stageLabel: `${stagePrefix(2)} · ${
+        en
+          ? isProp
+            ? 'Proposition'
+            : 'Hypothesis'
+          : isProp
+          ? 'Proposição'
+          : 'Hipóteses'
+      }`,
       readinessPct,
       title: en
         ? isProp
@@ -648,8 +682,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
     return {
       stage: 'onboarding',
       stageOrder: 2,
-      totalStages: 5,
-      stageLabel: en ? 'Step 2 of 5 · Objectives' : 'Passo 2 de 5 · Objetivos',
+      totalStages: totalAcademicStages,
+      stageLabel: `${stagePrefix(2)} · ${en ? 'Objectives' : 'Objetivos'}`,
       readinessPct,
       title: en
         ? 'Set General & Specific Objectives'
@@ -667,8 +701,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
     return {
       stage: 'structure',
       stageOrder: 3,
-      totalStages: 5,
-      stageLabel: en ? 'Step 3 of 5 · Structure' : 'Passo 3 de 5 · Estruturar Esboço',
+      totalStages: totalAcademicStages,
+      stageLabel: `${stagePrefix(3)} · ${en ? 'Structure' : 'Estruturar Esboço'}`,
       readinessPct,
       title: en
         ? `Generate the Guided Skeleton (${methodName})`
@@ -695,10 +729,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
     return {
       stage: 'drafting',
       stageOrder: 4,
-      totalStages: 5,
-      stageLabel: en
-        ? `Step 4 of 5 · ${activePhaseLabel}`
-        : `Passo 4 de 5 · ${activePhaseLabel}`,
+      totalStages: totalAcademicStages,
+      stageLabel: `${stagePrefix(4)} · ${activePhaseLabel}`,
       readinessPct,
       title: en
         ? 'Realign current paragraph with your Compass'
@@ -728,10 +760,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
       return {
         stage: 'argumentation',
         stageOrder: 4,
-        totalStages: 5,
-        stageLabel: en
-          ? `Step 4 of 5 · Argue (${activePhaseLabel})`
-          : `Passo 4 de 5 · Argumentar (${activePhaseLabel})`,
+        totalStages: totalAcademicStages,
+        stageLabel: `${stagePrefix(4)} · ${en ? 'Argue' : 'Argumentar'} (${activePhaseLabel})`,
         readinessPct,
         title:
           argStrength.absoluteClaimsFound.length > 0
@@ -766,10 +796,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
     return {
       stage: 'drafting',
       stageOrder: 4,
-      totalStages: 5,
-      stageLabel: en
-        ? `Step 4 of 5 · ${activePhaseLabel}`
-        : `Passo 4 de 5 · ${activePhaseLabel}`,
+      totalStages: totalAcademicStages,
+      stageLabel: `${stagePrefix(4)} · ${activePhaseLabel}`,
       readinessPct,
       title: en
         ? `Confront findings with your ${hypAlign.label}`
@@ -795,10 +823,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
     return {
       stage: 'drafting',
       stageOrder: 4,
-      totalStages: 5,
-      stageLabel: en
-        ? `Step 4 of 5 · Sources (${activePhaseLabel})`
-        : `Passo 4 de 5 · Fontes (${activePhaseLabel})`,
+      totalStages: totalAcademicStages,
+      stageLabel: `${stagePrefix(4)} · ${en ? 'Sources' : 'Fontes'} (${activePhaseLabel})`,
       readinessPct,
       title:
         citations.length === 0
@@ -834,8 +860,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
       return {
         stage: 'review',
         stageOrder: 5,
-        totalStages: 5,
-        stageLabel: en ? 'Step 5 of 5 · Review & Defense' : 'Passo 5 de 5 · Revisão & Banca',
+        totalStages: totalAcademicStages,
+        stageLabel: `${stagePrefix(5)} · ${en ? 'Review & Defense' : 'Revisão & Banca'}`,
         readinessPct,
         title: en
           ? jurySub === 'amarracao'
@@ -871,8 +897,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
       return {
         stage: 'review',
         stageOrder: 5,
-        totalStages: 5,
-        stageLabel: en ? 'Step 5 of 5 · Citations Audit' : 'Passo 5 de 5 · Auditar Fontes',
+        totalStages: totalAcademicStages,
+        stageLabel: `${stagePrefix(5)} · ${en ? 'Citations Audit' : 'Auditar Fontes'}`,
         readinessPct,
         title:
           citations.length === 0
@@ -899,8 +925,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
     return {
       stage: 'review',
       stageOrder: 5,
-      totalStages: 5,
-      stageLabel: en ? 'Step 5 of 5 · Committee Defense' : 'Passo 5 de 5 · Defesa da Banca',
+      totalStages: totalAcademicStages,
+      stageLabel: `${stagePrefix(5)} · ${en ? 'Committee Defense' : 'Defesa da Banca'}`,
       readinessPct,
       title:
         rubricSummary.atendido < rubricSummary.total
@@ -921,10 +947,8 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
   return {
     stage: 'drafting',
     stageOrder: 4,
-    totalStages: 5,
-    stageLabel: en
-      ? `Step 4 of 5 · ${activePhaseLabel}`
-      : `Passo 4 de 5 · ${activePhaseLabel}`,
+    totalStages: totalAcademicStages,
+    stageLabel: `${stagePrefix(4)} · ${activePhaseLabel}`,
     readinessPct,
     title: en
       ? `Draft ${activePhaseLabel} following the phase moves`

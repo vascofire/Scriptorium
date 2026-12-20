@@ -25,6 +25,7 @@ import {
   WRITING_STYLES,
 } from '../data/editorialData';
 import type {
+  AssistantExperienceLevel,
   BrainstormCard,
   BrainstormCategory,
   ConnectorItem,
@@ -80,13 +81,17 @@ import {
   type MentorNextStep,
 } from '../utils/mentorEngine';
 import {
+  loadAssistantExperienceLevel,
   loadScopedBrainstorm,
   loadScopedSchemeValues,
   loadScopedTwentyQ,
+  saveAssistantExperienceLevel,
   saveScopedBrainstorm,
   saveScopedSchemeValues,
   saveScopedTwentyQ,
 } from '../utils/assistantStorage';
+import { resolveDefaultExperienceLevel } from '../utils/mentorValidators';
+import { TopicSetupCard } from './assistant/TopicSetupCard';
 
 export type AssistantTab = 'planejar' | 'live' | 'citacoes' | 'revisao';
 export type PlanningSubTab = 'fases' | 'bussola' | 'ideias' | '20q' | 'esquemas';
@@ -162,6 +167,7 @@ interface RightAssistantProps {
   onChangeProjectConfig: (
     updater: (prev: import('../types/editor').ProjectConfig) => import('../types/editor').ProjectConfig
   ) => void;
+  onUpdateDocumentTitle?: (title: string) => void;
   onJumpToParagraph: (paragraphIndex: number) => void;
   onJumpToOutlineIndex: (indexInParent: number) => void;
   onApplyQuickFix: (find: string, replace: string) => void;
@@ -234,6 +240,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   activeStyleId,
   onStyleChange,
   onChangeProjectConfig,
+  onUpdateDocumentTitle,
   onJumpToParagraph,
   onJumpToOutlineIndex,
   onApplyQuickFix,
@@ -283,6 +290,14 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   const [highlightedGrammarTitle, setHighlightedGrammarTitle] = useState<string | null>(null);
   const [expandedWhyIds, setExpandedWhyIds] = useState<Record<string, boolean>>({});
   const [isShaded, setIsShaded] = useState(false);
+  const [experienceLevel, setExperienceLevel] = useState<AssistantExperienceLevel>(() =>
+    resolveDefaultExperienceLevel({ storedPreference: loadAssistantExperienceLevel() })
+  );
+
+  const handleChangeExperienceLevel = (next: AssistantExperienceLevel) => {
+    setExperienceLevel(next);
+    saveAssistantExperienceLevel(next);
+  };
 
   const toggleWhy = (id: string) =>
     setExpandedWhyIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -731,6 +746,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
         analysis: report,
         checkedChecklistIds,
         locale: uiLocale,
+        experienceLevel,
       }),
     [
       projectConfig,
@@ -744,6 +760,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
       report,
       checkedChecklistIds,
       uiLocale,
+      experienceLevel,
     ]
   );
 
@@ -982,6 +999,39 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 {pick('Sincronizar estilo', 'Sync style')}
               </button>
             )}
+          <div
+            className="inline-flex rounded border p-0.5 shrink-0"
+            role="group"
+            aria-label={pick('Nível de acompanhamento do assistente', 'Assistant guidance level')}
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            {(
+              [
+                ['iniciante', pick('Iniciante', 'Beginner')],
+                ['avancado', pick('Avançado', 'Advanced')],
+              ] as const
+            ).map(([lvl, label]) => {
+              const active = experienceLevel === lvl;
+              return (
+                <button
+                  key={lvl}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleChangeExperienceLevel(lvl)}
+                  className="px-1.5 py-0.5 rounded text-[9.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: active ? 'var(--accent-ink)' : 'transparent',
+                    color: active ? '#FFFFFF' : 'var(--text-muted)',
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -1211,16 +1261,31 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   headings={headings}
                   paragraphs={paragraphs}
                   expanded={expanded}
+                  experienceLevel={experienceLevel}
                   focusFieldTarget={compassFocusTarget}
                   onChangeConfig={onChangeProjectConfig}
                   onApplySkeletonHtml={onApplySchemeHtml}
                   onInsertHtml={onInsertHtml}
+                  onUpdateDocumentTitle={onUpdateDocumentTitle}
                 />
               )}
 
               {/* SUB-TAB 1A: IDEIAS (Brainstorming + Ordem Ideal de Apresentação) */}
               {planningSubTab === 'ideias' && (
-                <BrainstormPanel
+                <>
+                  {!isAcademicMode && (
+                    <div className="mb-3">
+                      <TopicSetupCard
+                        config={projectConfig}
+                        isAcademic={false}
+                        experienceLevel={experienceLevel}
+                        currentTitle={currentTitle}
+                        onChangeConfig={onChangeProjectConfig}
+                        onUpdateDocumentTitle={onUpdateDocumentTitle}
+                      />
+                    </div>
+                  )}
+                  <BrainstormPanel
                   useWideGrid={useWideGrid}
                   currentTitle={currentTitle}
                   brainstormTopic={brainstormTopic}
@@ -1247,7 +1312,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   onSendIdeasToSchemeBuilder={handleSendIdeasToSchemeBuilder}
                   hasCompassData={hasCompassData}
                   onImportFromCompass={handleImportCompassToBrainstorm}
-                />
+                  />
+                </>
               )}
 
               {/* SUB-TAB 1B: MOTOR 20Q */}

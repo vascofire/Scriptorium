@@ -2938,6 +2938,14 @@ export default function App() {
                 activeStyleId={activeStyleId}
                 onStyleChange={setActiveStyleId}
                 onChangeProjectConfig={(updater) => setProjectConfig((prev) => updater(prev))}
+                onUpdateDocumentTitle={(nextTitle) => {
+                  if (meta.title === nextTitle) return;
+                  const updated: DocumentMeta = { ...meta, title: nextTitle };
+                  setMeta(updated);
+                  setDirty(true);
+                  setSaveStatus('draft');
+                  scheduleAutosave(updated, docHtml);
+                }}
                 onOpenCitationRulesModal={() => setCitationRulesModalOpen(true)}
                 onJumpToParagraph={handleJumpToParagraph}
                 onJumpToOutlineIndex={handleJumpToOutlineIndex}
@@ -3027,6 +3035,14 @@ export default function App() {
             activeStyleId={activeStyleId}
             onStyleChange={setActiveStyleId}
             onChangeProjectConfig={(updater) => setProjectConfig((prev) => updater(prev))}
+            onUpdateDocumentTitle={(nextTitle) => {
+              if (meta.title === nextTitle) return;
+              const updated: DocumentMeta = { ...meta, title: nextTitle };
+              setMeta(updated);
+              setDirty(true);
+              setSaveStatus('draft');
+              scheduleAutosave(updated, docHtml);
+            }}
             onOpenCitationRulesModal={() => setCitationRulesModalOpen(true)}
             onJumpToParagraph={handleJumpToParagraph}
             onJumpToOutlineIndex={handleJumpToOutlineIndex}

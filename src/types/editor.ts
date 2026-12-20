@@ -587,6 +587,36 @@ export interface PicoPccSpec {
   exclusionCriteria?: string;
 }
 
+export type AssistantExperienceLevel = 'iniciante' | 'avancado';
+
+export type KnowledgeAreaId =
+  | 'geral'
+  | 'saude'
+  | 'educacao'
+  | 'tecnologia'
+  | 'gestao'
+  | 'direito-sociais';
+
+export type FeasibilityCheckKey =
+  | 'accessData'
+  | 'fitsDeadline'
+  | 'enoughLiterature'
+  | 'isEthical';
+
+export interface TopicSetup {
+  broadInterest?: string;
+  areaId?: KnowledgeAreaId;
+  scopeWhat?: string;
+  scopeWho?: string;
+  scopeWhere?: string;
+  scopeWhen?: string;
+  delimitedTopic?: string;
+  feasibilityChecks?: Partial<Record<FeasibilityCheckKey, boolean | null>>;
+  chosenApproach?: string;
+  targetAudience?: string;
+  tone?: string;
+}
+
 export interface ProjectCompass {
   problem: string;
   researchQuestion: string;
@@ -598,6 +628,7 @@ export interface ProjectCompass {
   timeline?: TimelineStageItem[];
   juryRubrics?: JuryRubricCriterion[];
   picoFramework?: PicoPccSpec;
+  topicSetup?: TopicSetup;
 }
 
 export interface ProjectConfig {

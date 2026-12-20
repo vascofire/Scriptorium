@@ -215,3 +215,70 @@ export function saveScopedPrismaCounts(
   const safe = sanitizeScopeKey(scopeKey);
   writeJson(`${PREFIX_PRISMA_COUNTS}${safe}`, counts);
 }
+
+const KEY_EXPERIENCE_LEVEL = 'scriptorium_v5_assistant_experience';
+const PREFIX_MINIGUIDE_CHECKS = 'scriptorium_v5_miniguide_checks_';
+const PREFIX_DEFENSE_CONFIG = 'scriptorium_v5_defense_config_';
+
+export type StoredExperienceLevel = 'iniciante' | 'avancado';
+
+export function loadAssistantExperienceLevel(): StoredExperienceLevel | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(KEY_EXPERIENCE_LEVEL);
+    if (raw === 'iniciante' || raw === 'avancado') return raw;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAssistantExperienceLevel(level: StoredExperienceLevel): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(KEY_EXPERIENCE_LEVEL, level);
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function loadScopedMiniGuideChecks(scopeKey: string): Record<string, boolean> {
+  const safe = sanitizeScopeKey(scopeKey);
+  const parsed = readJson<Record<string, boolean>>(`${PREFIX_MINIGUIDE_CHECKS}${safe}`);
+  return parsed && typeof parsed === 'object' ? parsed : {};
+}
+
+export function saveScopedMiniGuideChecks(
+  scopeKey: string,
+  checks: Record<string, boolean>
+): void {
+  const safe = sanitizeScopeKey(scopeKey);
+  writeJson(`${PREFIX_MINIGUIDE_CHECKS}${safe}`, checks);
+}
+
+export interface ScopedDefenseConfig {
+  durationMinutes: number;
+  selectedArea?: string;
+}
+
+export function loadScopedDefenseConfig(scopeKey: string): ScopedDefenseConfig {
+  const safe = sanitizeScopeKey(scopeKey);
+  const parsed = readJson<Partial<ScopedDefenseConfig>>(`${PREFIX_DEFENSE_CONFIG}${safe}`);
+  const duration =
+    typeof parsed?.durationMinutes === 'number' && parsed.durationMinutes >= 5
+      ? parsed.durationMinutes
+      : 15;
+  return {
+    durationMinutes: duration,
+    selectedArea: typeof parsed?.selectedArea === 'string' ? parsed.selectedArea : undefined,
+  };
+}
+
+export function saveScopedDefenseConfig(
+  scopeKey: string,
+  config: ScopedDefenseConfig
+): void {
+  const safe = sanitizeScopeKey(scopeKey);
+  writeJson(`${PREFIX_DEFENSE_CONFIG}${safe}`, config);
+}
+
