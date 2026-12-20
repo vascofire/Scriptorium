@@ -7,11 +7,35 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import type { Request, Response } from 'express';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { BUILT_IN_AI_PROVIDERS, type AiProviderProtocol } from './src/data/aiProviders.ts';
+import {
+  filterAndSortChatModels,
+  isLocalhostUrl,
+  isValidApiKeyEnvVarName,
+  normalizeBaseUrl,
+} from './src/utils/aiProviders.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-type AiAction = 'clarity' | 'reverse-outline' | 'jury-questions' | 'argument-check';
+type AiAction =
+  | 'clarity'
+  | 'reverse-outline'
+  | 'jury-questions'
+  | 'argument-check'
+  | 'topic-refine'
+  | 'question-check'
+  | 'objective-align'
+  | 'abstract-check'
+  | 'defense-coach';
+
+const STAGE_AI_ACTIONS = new Set<AiAction>([
+  'topic-refine',
+  'question-check',
+  'objective-align',
+  'abstract-check',
+  'defense-coach',
+]);
 
 interface AiSuggestBody {
   action?: AiAction;
@@ -20,6 +44,162 @@ interface AiSuggestBody {
   modeLabel?: string;
   objective?: string;
   locale?: 'pt' | 'en';
+  providerId?: string;
+  model?: string;
+  baseUrl?: string;
+  protocol?: AiProviderProtocol;
+  apiKeyEnvVar?: string;
+  requiresKey?: boolean;
+  isLocal?: boolean;
+}
+
+interface AiProviderRequestMeta {
+  providerId?: string;
+  baseUrl?: string;
+  protocol?: AiProviderProtocol;
+  apiKeyEnvVar?: string;
+  requiresKey?: boolean;
+  isLocal?: boolean;
+}
+
+const AI_MODELS_TIMEOUT_MS = 10_000;
+const AI_CHAT_TIMEOUT_MS = 35_000;
+const MAX_AI_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+function isLocalAiProxyEnabled(): boolean {
+  return process.env.ALLOW_LOCAL_AI_PROXY === 'true';
+}
+
+function readScopedApiKey(envVarName: string): string {
+  const cleaned = (envVarName || '').trim().toUpperCase();
+  if (!cleaned || !isValidApiKeyEnvVarName(cleaned)) return '';
+  return process.env[cleaned]?.trim() || '';
+}
+
+function resolveServerProvider(meta: AiProviderRequestMeta): {
+  id: string;
+  protocol: AiProviderProtocol;
+  baseUrl: string;
+  apiKeyEnvVar: string;
+  requiresKey: boolean;
+  isLocal: boolean;
+  defaultModel: string;
+  suggestedModels: string[];
+  apiKey: string;
+} {
+  const requestedId = (meta.providerId || process.env.AI_PROVIDER || 'gemini').trim();
+  const preset = BUILT_IN_AI_PROVIDERS.find((p) => p.id === requestedId);
+
+  if (preset) {
+    const apiKey =
+      readScopedApiKey(preset.apiKeyEnvVar) ||
+      (preset.id !== 'gemini' && process.env.AI_BASE_URL ? process.env.AI_API_KEY?.trim() || '' : '');
+    return {
+      id: preset.id,
+      protocol: preset.protocol,
+      baseUrl: normalizeBaseUrl(
+        preset.id !== 'gemini' && process.env.AI_BASE_URL && process.env.AI_PROVIDER === preset.id
+          ? process.env.AI_BASE_URL
+          : preset.baseUrl
+      ),
+      apiKeyEnvVar: preset.apiKeyEnvVar,
+      requiresKey: preset.requiresKey,
+      isLocal: preset.isLocal,
+      defaultModel:
+        (process.env.AI_PROVIDER === preset.id && process.env.AI_MODEL?.trim()) ||
+        preset.defaultModel,
+      suggestedModels: preset.suggestedModels,
+      apiKey,
+    };
+  }
+
+  // Custom provider definition (user-supplied metadata; key always resolved strictly from declared server *_API_KEY env var)
+  const rawBaseUrl = normalizeBaseUrl(meta.baseUrl || '');
+  const safeEnvVar =
+    typeof meta.apiKeyEnvVar === 'string' && isValidApiKeyEnvVarName(meta.apiKeyEnvVar.trim().toUpperCase())
+      ? meta.apiKeyEnvVar.trim().toUpperCase()
+      : '';
+  const apiKey = safeEnvVar ? readScopedApiKey(safeEnvVar) : '';
+  const isLocal = Boolean(meta.isLocal) || isLocalhostUrl(rawBaseUrl);
+
+  return {
+    id: requestedId || 'custom',
+    protocol: meta.protocol === 'gemini-native' ? 'gemini-native' : 'openai-compatible',
+    baseUrl: rawBaseUrl,
+    apiKeyEnvVar: safeEnvVar,
+    requiresKey: typeof meta.requiresKey === 'boolean' ? meta.requiresKey : !isLocal,
+    isLocal,
+    defaultModel: process.env.AI_MODEL?.trim() || '',
+    suggestedModels: [],
+    apiKey,
+  };
+}
+
+async function assertSafeAiEndpointUrl(rawUrl: string, allowLocal: boolean): Promise<URL> {
+  const normalized = normalizeBaseUrl(rawUrl);
+  if (!normalized || normalized.length > 2048) {
+    throw new Error('URL base do provedor inválida.');
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    throw new Error('Formato de URL base inválido.');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('URLs com credenciais incorporadas não são permitidos.');
+  }
+
+  if (isLocalhostUrl(normalized)) {
+    if (!allowLocal || !isLocalAiProxyEnabled()) {
+      throw new Error(
+        'Provedor local desativado neste servidor. Para uso local/desktop defina ALLOW_LOCAL_AI_PROXY=true no ficheiro .env.'
+      );
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('Endpoints locais devem usar HTTP ou HTTPS.');
+    }
+    return parsed;
+  }
+
+  return assertSafePublicHttpsUrl(normalized);
+}
+
+async function readBoundedText(res: globalThis.Response, maxBytes = MAX_AI_RESPONSE_BYTES): Promise<string> {
+  const declaredLen = Number(res.headers.get('content-length') || '0');
+  if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+    throw new Error('Resposta do provedor excede o limite de segurança.');
+  }
+  const reader = res.body?.getReader();
+  let bytesRead = 0;
+  const chunks: Uint8Array[] = [];
+  if (reader) {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        bytesRead += value.byteLength;
+        if (bytesRead > maxBytes) {
+          await reader.cancel();
+          throw new Error('Resposta do provedor excede o limite máximo permitido.');
+        }
+        chunks.push(value);
+      }
+    }
+  } else {
+    const ab = await res.arrayBuffer();
+    if (ab.byteLength > maxBytes) {
+      throw new Error('Resposta do provedor excede o limite máximo permitido.');
+    }
+    chunks.push(new Uint8Array(ab));
+  }
+  const merged = new Uint8Array(chunks.reduce((sum, c) => sum + c.byteLength, 0));
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+  return new TextDecoder('utf-8').decode(merged);
 }
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -69,6 +249,16 @@ function buildAiPrompt(body: AiSuggestBody): { system: string; user: string } {
           'Generate 5 realistic defense/jury or peer-review questions strictly grounded in the argument and method shown below, plus brief defense tips (no invented citations).',
         'argument-check':
           'Evaluate the excerpt using Toulmin elements (Claim, Grounds, Warrant, Qualifier/Rebuttal). Point out unsupported claims or logical gaps.',
+        'topic-refine':
+          'Evaluate the research topic/scope below for clarity, delimitation (what/who/where/when), and feasibility. Give 3 concise suggestions to narrow it without rewriting the whole document or inventing references.',
+        'question-check':
+          'Audit the research question below: check if it is open-ended, specific, researchable, and aligned with the stated topic. Offer 2 sharpened phrasing options.',
+        'objective-align':
+          'Check the general objective below for measurable Bloom verb choice, scope realism, and alignment with the research question. List up to 3 focused adjustments.',
+        'abstract-check':
+          'Audit the abstract below for the 5 core moves (context/gap, objective, method, main findings, conclusion), word economy, and clarity. Do not fabricate missing findings or citations.',
+        'defense-coach':
+          'Act as an oral defense coach using the outline/text below: highlight the 3 highest-value slides to emphasize, 2 likely tough questions, and 2 pacing/posture tips (no invented citations).',
       }
     : {
         clarity:
@@ -79,6 +269,16 @@ function buildAiPrompt(body: AiSuggestBody): { system: string; user: string } {
           'Formula 5 perguntas realistas de banca/arguição ou revisão por pares baseadas estritamente no texto abaixo, com breves pistas de defesa (sem inventar citações).',
         'argument-check':
           'Avalia a solidez argumentativa segundo o modelo de Toulmin (Alegação, Evidência, Garantia, Ressalva/Refutação), identificando afirmações sem lastro no texto.',
+        'topic-refine':
+          'Avalia o tema e recorte abaixo quanto à clareza, delimitação (o quê/quem/onde/quando) e exequibilidade. Dá até 3 sugestões curtas para afunilar o tema, sem inventar referências nem reescrever o trabalho.',
+        'question-check':
+          'Analisa a pergunta de partida abaixo: verifica se é aberta, específica, pesquisável e coerente com o tema. Sugere 2 formulações mais precisas.',
+        'objective-align':
+          'Avalia o objetivo geral abaixo quanto ao verbo mensurável (Taxonomia de Bloom), realismo do escopo e alinhamento com a pergunta de partida. Lista até 3 ajustes objetivos.',
+        'abstract-check':
+          'Audita o resumo abaixo quanto aos 5 movimentos essenciais (contexto/lacuna, objetivo, método, resultados, conclusão), concisão e clareza. Não inventes resultados nem citações ausentes.',
+        'defense-coach':
+          'Atua como tutor de defesa oral com base no roteiro/texto abaixo: indica os 3 momentos com maior peso perante o júri, 2 perguntas exigentes prováveis e 2 dicas práticas de ritmo/postura (sem inventar citações).',
       };
 
   const user = [
@@ -291,25 +491,178 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.get('/api/ai/status', (_req: Request, res: Response) => {
-    const available = Boolean(process.env.GEMINI_API_KEY?.trim());
+  app.get('/api/ai/providers', (_req: Request, res: Response) => {
+    const localProxyEnabled = isLocalAiProxyEnabled();
+    const providers = BUILT_IN_AI_PROVIDERS.map((p) => {
+      const configured = p.requiresKey
+        ? Boolean(readScopedApiKey(p.apiKeyEnvVar))
+        : p.isLocal
+        ? localProxyEnabled
+        : true;
+      return {
+        id: p.id,
+        name: p.name,
+        protocol: p.protocol,
+        baseUrl: p.baseUrl,
+        apiKeyEnvVar: p.apiKeyEnvVar,
+        requiresKey: p.requiresKey,
+        isLocal: p.isLocal,
+        defaultModel: p.defaultModel,
+        configured,
+        localProxyEnabled,
+      };
+    });
     res.json({
-      available,
-      model: 'gemini-4-hydrogen',
+      providers,
+      localProxyEnabled,
+      defaultProviderId: process.env.AI_PROVIDER?.trim() || 'gemini',
     });
   });
 
-  app.post('/api/ai/suggest', async (req: Request, res: Response) => {
-    const ai = getGeminiClient();
-    if (!ai) {
+  app.get('/api/ai/status', (req: Request, res: Response) => {
+    const requestedId =
+      typeof req.query.providerId === 'string' ? req.query.providerId.trim() : '';
+    const requestedBaseUrl =
+      typeof req.query.baseUrl === 'string' ? req.query.baseUrl.trim() : '';
+    const requestedEnvVar =
+      typeof req.query.apiKeyEnvVar === 'string' ? req.query.apiKeyEnvVar.trim() : '';
+    const requestedIsLocal = req.query.isLocal === 'true';
+    const requestedRequiresKey = req.query.requiresKey !== 'false';
+
+    const localProxyEnabled = isLocalAiProxyEnabled();
+    const configuredProviderIds = BUILT_IN_AI_PROVIDERS.filter((p) =>
+      p.requiresKey ? Boolean(readScopedApiKey(p.apiKeyEnvVar)) : p.isLocal && localProxyEnabled
+    ).map((p) => p.id);
+
+    const resolved = resolveServerProvider({
+      providerId: requestedId || undefined,
+      baseUrl: requestedBaseUrl || undefined,
+      apiKeyEnvVar: requestedEnvVar || undefined,
+      isLocal: requestedIsLocal,
+      requiresKey: requestedId ? requestedRequiresKey : true,
+    });
+
+    const available = resolved.isLocal
+      ? localProxyEnabled && (!resolved.requiresKey || Boolean(resolved.apiKey))
+      : resolved.requiresKey
+      ? Boolean(resolved.apiKey)
+      : Boolean(resolved.baseUrl);
+
+    res.json({
+      available,
+      model: resolved.defaultModel || 'gemini-helium',
+      defaultProviderId: process.env.AI_PROVIDER?.trim() || 'gemini',
+      providerId: resolved.id,
+      configuredProviderIds,
+      localProxyEnabled,
+    });
+  });
+
+  app.post('/api/ai/models', async (req: Request, res: Response) => {
+    const body = (req.body || {}) as AiProviderRequestMeta;
+    const provider = resolveServerProvider(body);
+
+    if (provider.protocol === 'gemini-native' && provider.id === 'gemini' && !provider.apiKey) {
       res.status(503).json({
-        error: 'unavailable',
-        message:
-          'Chave Gemini não configurada no servidor. O editor e todas as análises locais funcionam 100% offline.',
+        error: 'missing-api-key',
+        message: 'GEMINI_API_KEY não está configurada no servidor.',
+        models: provider.suggestedModels,
       });
       return;
     }
 
+    if (provider.protocol === 'gemini-native' && provider.id === 'gemini') {
+      res.json({
+        source: 'preset',
+        models: provider.suggestedModels,
+        providerId: provider.id,
+      });
+      return;
+    }
+
+    if (!provider.baseUrl) {
+      res.status(400).json({
+        error: 'missing-base-url',
+        message: 'URL base do provedor em falta.',
+      });
+      return;
+    }
+
+    if (provider.requiresKey && !provider.apiKey) {
+      res.status(503).json({
+        error: 'missing-api-key',
+        message: `Variável ${provider.apiKeyEnvVar || 'AI_API_KEY'} não configurada no servidor (.env).`,
+        models: provider.suggestedModels,
+      });
+      return;
+    }
+
+    let safeBase: URL;
+    try {
+      safeBase = await assertSafeAiEndpointUrl(provider.baseUrl, provider.isLocal);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'URL base inválida ou bloqueada.';
+      res.status(400).json({ error: 'invalid-provider-url', message: msg });
+      return;
+    }
+
+    const modelsUrl = `${safeBase.toString().replace(/\/+$/, '')}/models`;
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'User-Agent': 'Scriptorium-Academic-Reader/1.0',
+    };
+    if (provider.apiKey) {
+      headers.Authorization = `Bearer ${provider.apiKey}`;
+    }
+
+    try {
+      const upstream = await fetch(modelsUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(AI_MODELS_TIMEOUT_MS),
+        headers,
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status === 401 || upstream.status === 403 ? upstream.status : 502).json({
+          error: 'models-upstream-error',
+          message:
+            upstream.status === 401 || upstream.status === 403
+              ? 'Chave rejeitada pelo provedor ao listar modelos.'
+              : `O provedor respondeu com HTTP ${upstream.status} em /models.`,
+          models: provider.suggestedModels,
+        });
+        return;
+      }
+      const rawText = await readBoundedText(upstream);
+      const parsed = JSON.parse(rawText) as { data?: Array<{ id?: unknown }>; models?: Array<{ id?: unknown; name?: unknown }> };
+      const rawIds: string[] = [];
+      if (Array.isArray(parsed?.data)) {
+        for (const item of parsed.data) {
+          if (typeof item?.id === 'string') rawIds.push(item.id);
+        }
+      } else if (Array.isArray(parsed?.models)) {
+        for (const item of parsed.models) {
+          if (typeof item?.id === 'string') rawIds.push(item.id);
+          else if (typeof item?.name === 'string') rawIds.push(item.name);
+        }
+      }
+      const models = filterAndSortChatModels(rawIds);
+      res.json({
+        source: 'live',
+        providerId: provider.id,
+        models: models.length > 0 ? models : provider.suggestedModels,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Falha ao consultar /models.';
+      res.status(502).json({
+        error: 'models-fetch-error',
+        message: `Não foi possível carregar modelos automaticamente (${msg}). Pode indicar o modelo manualmente.`,
+        models: provider.suggestedModels,
+      });
+    }
+  });
+
+  app.post('/api/ai/suggest', async (req: Request, res: Response) => {
     const body = (req.body || {}) as AiSuggestBody;
     if (!body.text || !body.text.trim()) {
       res.status(400).json({
@@ -319,24 +672,154 @@ async function startServer() {
       return;
     }
 
-    try {
-      const { system, user } = buildAiPrompt(body);
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: user,
-        config: {
-          systemInstruction: system,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          temperature: 0.35,
-        },
+    const provider = resolveServerProvider(body);
+    const chosenModel = (body.model || provider.defaultModel || '').trim();
+    const action: AiAction = body.action || 'clarity';
+    const { system, user } = buildAiPrompt({ ...body, action });
+
+    // Native Gemini route (default server-side provider)
+    if (provider.protocol === 'gemini-native' && provider.id === 'gemini') {
+      const ai = getGeminiClient();
+      if (!ai) {
+        res.status(503).json({
+          error: 'unavailable',
+          message:
+            'Chave Gemini não configurada no servidor. O editor e todas as análises locais funcionam 100% offline.',
+        });
+        return;
+      }
+
+      try {
+        if (STAGE_AI_ACTIONS.has(action)) {
+          const stageModel =
+            chosenModel && chosenModel.startsWith('gemini-') ? chosenModel : 'gemini-helium';
+          const interaction = await ai.interactions.create({
+            model: stageModel === 'gemini-4-hydrogen' ? 'gemini-helium' : stageModel,
+            input: user,
+            system_instruction: system,
+            store: false,
+          });
+          res.json({
+            suggestion: interaction.output_text || '',
+            action,
+            providerId: provider.id,
+            model: stageModel === 'gemini-4-hydrogen' ? 'gemini-helium' : stageModel,
+          });
+          return;
+        }
+
+        const legacyModel =
+          chosenModel && chosenModel === 'gemini-helium' ? 'gemini-4-hydrogen' : chosenModel || 'gemini-4-hydrogen';
+        const response = await ai.models.generateContent({
+          model: legacyModel,
+          contents: user,
+          config: {
+            systemInstruction: system,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            temperature: 0.35,
+          },
+        });
+
+        res.json({
+          suggestion: response.text || '',
+          action,
+          providerId: provider.id,
+          model: legacyModel,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Erro ao contactar o serviço de IA.';
+        res.status(502).json({
+          error: 'ai-error',
+          message: msg,
+        });
+      }
+      return;
+    }
+
+    // OpenAI-compatible route (OpenAI, DeepSeek, OpenRouter, Groq, Ollama, LM Studio, or Custom)
+    if (!provider.baseUrl) {
+      res.status(400).json({
+        error: 'missing-base-url',
+        message: 'URL base do provedor não configurada.',
       });
+      return;
+    }
+    if (provider.requiresKey && !provider.apiKey) {
+      res.status(503).json({
+        error: 'unavailable',
+        message: `Chave ${provider.apiKeyEnvVar || 'AI_API_KEY'} não configurada no servidor (.env). O editor continua 100% funcional offline.`,
+      });
+      return;
+    }
+    if (!chosenModel) {
+      res.status(400).json({
+        error: 'missing-model',
+        message: 'Selecione ou indique um modelo nas Configurações → IA & Provedores.',
+      });
+      return;
+    }
+
+    let safeBase: URL;
+    try {
+      safeBase = await assertSafeAiEndpointUrl(provider.baseUrl, provider.isLocal);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'URL base do provedor inválida ou bloqueada.';
+      res.status(400).json({ error: 'invalid-provider-url', message: msg });
+      return;
+    }
+
+    const chatUrl = `${safeBase.toString().replace(/\/+$/, '')}/chat/completions`;
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'User-Agent': 'Scriptorium-Academic-Reader/1.0',
+    };
+    if (provider.apiKey) {
+      headers.Authorization = `Bearer ${provider.apiKey}`;
+    }
+
+    try {
+      const upstream = await fetch(chatUrl, {
+        method: 'POST',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(AI_CHAT_TIMEOUT_MS),
+        headers,
+        body: JSON.stringify({
+          model: chosenModel,
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: user },
+          ],
+          temperature: 0.35,
+        }),
+      });
+      if (!upstream.ok) {
+        const errBody = await readBoundedText(upstream, 64 * 1024).catch(() => '');
+        res.status(upstream.status === 401 || upstream.status === 403 ? upstream.status : 502).json({
+          error: 'ai-upstream-error',
+          message: `O provedor respondeu com HTTP ${upstream.status}${errBody ? `: ${errBody.slice(0, 180)}` : '.'}`,
+        });
+        return;
+      }
+      const rawText = await readBoundedText(upstream);
+      const data = JSON.parse(rawText) as {
+        choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
+      };
+      const content = data?.choices?.[0]?.message?.content;
+      const suggestion = Array.isArray(content)
+        ? content.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('\n').trim()
+        : typeof content === 'string'
+        ? content
+        : '';
 
       res.json({
-        suggestion: response.text || '',
-        action: body.action || 'clarity',
+        suggestion,
+        action,
+        providerId: provider.id,
+        model: chosenModel,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erro ao contactar o serviço de IA.';
+      const msg = err instanceof Error ? err.message : 'Erro ao contactar o provedor OpenAI-compatible.';
       res.status(502).json({
         error: 'ai-error',
         message: msg,

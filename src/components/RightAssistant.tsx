@@ -59,6 +59,7 @@ import { CitationsNotesPanel, type CitationsSubTab } from './assistant/Citations
 import { CompassMethodPanel } from './assistant/CompassMethodPanel';
 import { ConnectorsReferencePanel } from './assistant/ConnectorsReferencePanel';
 import { LiveCoachAcademicBlock } from './assistant/LiveCoachAcademicBlock';
+import { ModePedagogyCard } from './assistant/ModePedagogyCard';
 import { PhaseFlowPanel } from './assistant/PhaseFlowPanel';
 import { MentorNextStepCard } from './assistant/MentorNextStepCard';
 import { ReviewDiagnosticsBlock } from './assistant/ReviewDiagnosticsBlock';
@@ -1275,7 +1276,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               {planningSubTab === 'ideias' && (
                 <>
                   {!isAcademicMode && (
-                    <div className="mb-3">
+                    <div className="mb-3 space-y-2.5">
                       <TopicSetupCard
                         config={projectConfig}
                         isAcademic={false}
@@ -1283,6 +1284,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         currentTitle={currentTitle}
                         onChangeConfig={onChangeProjectConfig}
                         onUpdateDocumentTitle={onUpdateDocumentTitle}
+                      />
+                      <ModePedagogyCard
+                        modeId={projectConfig.mode}
+                        defaultOpen={experienceLevel === 'iniciante'}
                       />
                     </div>
                   )}
@@ -2204,6 +2209,12 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     onLiveSubTabChange('coach');
                   }}
                   onChangeConfig={onChangeProjectConfig}
+                />
+              )}
+              {!isAcademicMode && (
+                <ModePedagogyCard
+                  modeId={projectConfig.mode}
+                  defaultOpen={experienceLevel === 'iniciante'}
                 />
               )}
               <ReviewDiagnosticsBlock

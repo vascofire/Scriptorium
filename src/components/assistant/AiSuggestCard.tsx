@@ -1,8 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { Bot, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
+import {
+  AI_PREFS_CHANGED_EVENT,
+  loadAiPreferences,
+  resolveActiveModel,
+  resolveActiveProvider,
+  type AiPreferences,
+} from '../../utils/aiProviders';
 
-export type AiSuggestAction = 'clarity' | 'reverse-outline' | 'jury-questions' | 'argument-check';
+export type AiSuggestAction =
+  | 'clarity'
+  | 'reverse-outline'
+  | 'jury-questions'
+  | 'argument-check'
+  | 'topic-refine'
+  | 'question-check'
+  | 'objective-align'
+  | 'abstract-check'
+  | 'defense-coach';
 
 interface AiSuggestCardProps {
   title: string;
@@ -12,6 +28,8 @@ interface AiSuggestCardProps {
   fullText: string;
   compactActionOnly?: AiSuggestAction;
   headingLabel?: string;
+  offlineHint?: string;
+  defaultOpen?: boolean;
 }
 
 export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
@@ -22,19 +40,40 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
   fullText,
   compactActionOnly,
   headingLabel,
+  offlineHint,
+  defaultOpen,
 }) => {
   const { uiLocale, pick, t } = useUiLocale();
   const resolvedHeading = headingLabel ?? pick('Consultor IA (Opcional)', 'Optional AI Advisor');
-  const [open, setOpen] = useState(Boolean(compactActionOnly));
+  const [open, setOpen] = useState(
+    defaultOpen !== undefined ? defaultOpen : Boolean(compactActionOnly)
+  );
+  const [aiPrefs, setAiPrefs] = useState<AiPreferences>(() => loadAiPreferences());
   const [statusLoaded, setStatusLoaded] = useState(false);
   const [available, setAvailable] = useState(false);
   const [loadingAction, setLoadingAction] = useState<AiSuggestAction | null>(null);
   const [resultText, setResultText] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const activeProvider = resolveActiveProvider(aiPrefs);
+  const activeModel = resolveActiveModel(aiPrefs);
+
+  useEffect(() => {
+    const onPrefsChanged = () => setAiPrefs(loadAiPreferences());
+    window.addEventListener(AI_PREFS_CHANGED_EVENT, onPrefsChanged);
+    return () => window.removeEventListener(AI_PREFS_CHANGED_EVENT, onPrefsChanged);
+  }, []);
+
   useEffect(() => {
     let active = true;
-    fetch('/api/ai/status')
+    const params = new URLSearchParams({
+      providerId: activeProvider.id,
+      baseUrl: activeProvider.baseUrl,
+      apiKeyEnvVar: activeProvider.apiKeyEnvVar,
+      isLocal: String(activeProvider.isLocal),
+      requiresKey: String(activeProvider.requiresKey),
+    });
+    fetch(`/api/ai/status?${params.toString()}`)
       .then((r) => (r.ok ? r.json() : { available: false }))
       .then((data: { available?: boolean }) => {
         if (!active) return;
@@ -49,13 +88,19 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
     return () => {
       active = false;
     };
-  }, []);
+  }, [
+    activeProvider.id,
+    activeProvider.baseUrl,
+    activeProvider.apiKeyEnvVar,
+    activeProvider.isLocal,
+    activeProvider.requiresKey,
+  ]);
 
   const runAction = async (action: AiSuggestAction) => {
     const sourceText =
-      action === 'clarity' || action === 'argument-check'
-        ? excerptText.trim() || fullText.trim()
-        : fullText.trim() || excerptText.trim();
+      action === 'reverse-outline' || action === 'jury-questions'
+        ? fullText.trim() || excerptText.trim()
+        : excerptText.trim() || fullText.trim();
 
     if (!sourceText) {
       setErrorMsg(
@@ -81,6 +126,13 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
           modeLabel,
           objective,
           locale: uiLocale,
+          providerId: activeProvider.id,
+          model: activeModel,
+          baseUrl: activeProvider.baseUrl,
+          protocol: activeProvider.protocol,
+          apiKeyEnvVar: activeProvider.apiKeyEnvVar,
+          requiresKey: activeProvider.requiresKey,
+          isLocal: activeProvider.isLocal,
         }),
       });
       const data = await res.json();
@@ -112,6 +164,11 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
     { id: 'argument-check', label: t('ai.argumentBtn') },
     { id: 'reverse-outline', label: t('ai.reverseOutlineBtn') },
     { id: 'jury-questions', label: t('ai.juryQuestionsBtn') },
+    { id: 'topic-refine', label: pick('Avaliar & refinar tema', 'Assess & narrow topic') },
+    { id: 'question-check', label: pick('Verificar pergunta', 'Check question') },
+    { id: 'objective-align', label: pick('Alinhar objetivos', 'Align objectives') },
+    { id: 'abstract-check', label: pick('Auditar resumo', 'Audit abstract') },
+    { id: 'defense-coach', label: pick('Treinar defesa oral', 'Coach oral defense') },
   ];
 
   const visibleActions = compactActionOnly
@@ -144,14 +201,20 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
         <div className="p-3 space-y-2 text-xs" style={{ backgroundColor: 'var(--bg-surface)' }}>
           <p className="text-[10.5px] text-[var(--text-muted)] leading-snug">
             {t('ai.subtitle')}
+            <span className="block text-[10px] text-[var(--text-subtle)] mt-0.5 font-code truncate">
+              {activeProvider.name} · {activeModel || pick('modelo padrão', 'default model')}
+            </span>
           </p>
 
           {statusLoaded && !available && (
             <div
-              className="p-2 rounded border text-[11px] text-[var(--text-muted)]"
+              className="p-2 rounded border text-[11px] text-[var(--text-muted)] space-y-1"
               style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
             >
-              {t('ai.offlineNotice')}
+              <p>{t('ai.offlineNotice')}</p>
+              {offlineHint && (
+                <p className="text-[10.5px] text-[var(--text-subtle)]">{offlineHint}</p>
+              )}
             </div>
           )}
 

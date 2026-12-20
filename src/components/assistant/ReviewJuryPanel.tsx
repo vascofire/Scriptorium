@@ -61,6 +61,8 @@ import {
   saveScopedReverseConfirmed,
   type ScopedPrismaCounts,
 } from '../../utils/assistantStorage';
+import { DefenseSlidesCard } from './DefenseSlidesCard';
+import { ModePedagogyCard } from './ModePedagogyCard';
 import {
   evaluateHypothesisAlignment,
   evaluateReviewReadinessSummary,
@@ -1488,6 +1490,15 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
           defaultOpen={false}
           onInsertHtml={onInsertHtml}
         />
+        <DefenseSlidesCard
+          scopeKey={scopeKey}
+          config={config}
+          currentTitle={currentTitle}
+          docHtml={docHtml}
+          defaultOpen={experienceLevel === 'iniciante'}
+          onInsertHtml={onInsertHtml}
+        />
+        <ModePedagogyCard modeId={config.mode} defaultOpen={false} />
       </div>
 
       <div id="review-diagnostics-anchor" />

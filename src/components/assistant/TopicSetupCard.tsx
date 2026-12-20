@@ -25,6 +25,7 @@ import {
   type FieldValidationHint,
 } from '../../utils/mentorValidators';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
+import { AiSuggestCard } from './AiSuggestCard';
 import { GlossaryPopover } from './GlossaryPopover';
 import { WeakStrongExamplesCard } from './WeakStrongExamplesCard';
 
@@ -649,6 +650,29 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                   </div>
                 )}
               </div>
+
+              <AiSuggestCard
+                title={currentTitle || effectiveTopic}
+                modeLabel={config.mode}
+                objective={config.compass.generalObjective}
+                excerptText={[
+                  effectiveTopic,
+                  setup.scopeWhat ? `O quê: ${setup.scopeWhat}` : '',
+                  setup.scopeWho ? `Quem: ${setup.scopeWho}` : '',
+                  setup.scopeWhere ? `Onde: ${setup.scopeWhere}` : '',
+                  setup.scopeWhen ? `Quando: ${setup.scopeWhen}` : '',
+                ]
+                  .filter(Boolean)
+                  .join('\n')}
+                fullText={effectiveTopic}
+                compactActionOnly="topic-refine"
+                defaultOpen={false}
+                headingLabel={pick('Tutor IA de Tema (Opcional)', 'Optional AI Topic Coach')}
+                offlineHint={pick(
+                  'Use o verificador local de delimitação e viabilidade acima (100% offline).',
+                  'Use the local delimitation and feasibility checker above (100% offline).'
+                )}
+              />
             </>
           )}
         </div>

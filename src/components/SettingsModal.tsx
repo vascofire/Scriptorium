@@ -9,10 +9,12 @@ import {
   Save,
   Search,
   SlidersHorizontal,
+  Sparkles,
   SpellCheck2,
   Wrench,
   X,
 } from 'lucide-react';
+import { AiProvidersSettingsSection } from './AiProvidersSettingsSection';
 import {
   DEFAULT_METHODOLOGIES,
   DEFAULT_WORK_MODES,
@@ -96,6 +98,7 @@ const CATEGORY_ICONS: Record<SettingsCategoryId, React.ReactNode> = {
   revisao: <SpellCheck2 className="w-4 h-4 shrink-0" aria-hidden="true" />,
   guardar: <Save className="w-4 h-4 shrink-0" aria-hidden="true" />,
   academico: <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />,
+  ia: <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />,
   avancado: <Wrench className="w-4 h-4 shrink-0" aria-hidden="true" />,
 };
 
@@ -1363,6 +1366,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             )}
 
+            {/* 6. IA & PROVEDORES */}
+            {activeCategory === 'ia' && (
+              <AiProvidersSettingsSection
+                effectiveLocale={effectiveLocale}
+                onNotify={(msg) => setInlineMsg(msg)}
+              />
+            )}
+
             {inlineMsg && (
               <div
                 role="status"
@@ -1389,7 +1400,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           }}
         >
           <div>
-            {activeCategory !== 'avancado' && (
+            {activeCategory !== 'avancado' && activeCategory !== 'ia' && (
               <button
                 type="button"
                 onClick={handleResetCurrentSection}

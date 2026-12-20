@@ -37,8 +37,9 @@ test('t() and pickLocale() switch cleanly between pt and en', () => {
 
 test('getSettingsCategories and filterSettingsCategories support English labels and search', () => {
   const enCats = getSettingsCategories('en');
-  assert.equal(enCats.length, 6);
+  assert.equal(enCats.length, 7);
   assert.equal(enCats[0].label, 'General');
+  assert.ok(filterSettingsCategories('provider', 'en').some((c) => c.id === 'ia'));
 
   const foundPaper = filterSettingsCategories('paper', 'en');
   assert.equal(foundPaper.length, 1);

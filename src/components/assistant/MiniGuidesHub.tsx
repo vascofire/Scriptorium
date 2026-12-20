@@ -38,6 +38,7 @@ import {
   extractKeywordsFromDocHtml,
 } from '../../utils/onda2Guides';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
+import { AiSuggestCard } from './AiSuggestCard';
 import { GlossaryPopover } from './GlossaryPopover';
 
 function useScopedMiniGuideChecks(scopeKey: string) {
@@ -421,6 +422,20 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
               ))}
             </ul>
           )}
+
+          <AiSuggestCard
+            title={currentTitle}
+            modeLabel="Resumo / Abstract"
+            excerptText={abstractDraft}
+            fullText={abstractDraft}
+            compactActionOnly="abstract-check"
+            defaultOpen={false}
+            headingLabel={pick('Tutor IA de Resumo (Opcional)', 'Optional AI Abstract Coach')}
+            offlineHint={pick(
+              'Use o auditor local dos 5 movimentos e contagem de palavras acima (100% offline).',
+              'Use the local 5-move auditor and word counter above (100% offline).'
+            )}
+          />
 
           <MiniGuideChecklistBlock guideId="titulo-resumo" scopeKey={scopeKey} />
         </div>

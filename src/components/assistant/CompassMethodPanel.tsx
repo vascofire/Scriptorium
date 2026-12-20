@@ -28,7 +28,9 @@ import {
   validateResearchQuestion,
 } from '../../utils/mentorValidators';
 import { SourceTag } from '../SourceTag';
+import { AiSuggestCard } from './AiSuggestCard';
 import { GlossaryPopover } from './GlossaryPopover';
+import { ModePedagogyCard } from './ModePedagogyCard';
 import { PicoPccBuilderCard } from './PicoPccBuilderCard';
 import { TopicSetupCard, ValidationHintsList } from './TopicSetupCard';
 import { WeakStrongExamplesCard } from './WeakStrongExamplesCard';
@@ -219,6 +221,15 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
         }}
         className="lg:col-span-2"
       />
+
+      <div className="lg:col-span-2">
+        <ModePedagogyCard
+          modeId={config.mode}
+          defaultOpen={
+            isBeginner && !['monografia', 'dissertacao', 'tese'].includes(config.mode)
+          }
+        />
+      </div>
 
       {/* Mode & Methodology Selector */}
       <div
@@ -651,6 +662,24 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               }))
             }
           />
+          <div className="mt-1.5">
+            <AiSuggestCard
+              title={currentTitle}
+              modeLabel={config.mode}
+              objective={config.compass.generalObjective}
+              excerptText={config.compass.researchQuestion}
+              fullText={[config.compass.problem, config.compass.researchQuestion]
+                .filter(Boolean)
+                .join('\n')}
+              compactActionOnly="question-check"
+              defaultOpen={false}
+              headingLabel={pick('Tutor IA de Pergunta (Opcional)', 'Optional AI Question Coach')}
+              offlineHint={pick(
+                'Use as dicas automáticas e os exemplos Fraco vs. Forte acima (100% offline).',
+                'Use the automatic hints and Weak vs. Strong examples above (100% offline).'
+              )}
+            />
+          </div>
         </div>
 
         {/* 3. Contextual Hypothesis / Proposition Framing (derived from Question, before Objectives/Methods) */}
@@ -775,6 +804,27 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
               }))
             }
           />
+          <div className="mt-1.5">
+            <AiSuggestCard
+              title={currentTitle}
+              modeLabel={config.mode}
+              objective={config.compass.generalObjective}
+              excerptText={[
+                config.compass.researchQuestion ? `Pergunta: ${config.compass.researchQuestion}` : '',
+                config.compass.generalObjective ? `Objetivo geral: ${config.compass.generalObjective}` : '',
+              ]
+                .filter(Boolean)
+                .join('\n')}
+              fullText={config.compass.generalObjective}
+              compactActionOnly="objective-align"
+              defaultOpen={false}
+              headingLabel={pick('Tutor IA de Objetivos (Opcional)', 'Optional AI Objective Coach')}
+              offlineHint={pick(
+                'Use a Taxonomia de Bloom e o indicador de alinhamento da Bússola acima (100% offline).',
+                'Use Bloom’s Taxonomy and the Compass alignment check above (100% offline).'
+              )}
+            />
+          </div>
         </div>
 
         <div>

@@ -48,7 +48,11 @@ test('DEFAULT_EDITOR_SETTINGS returns consistent initial defaults', () => {
 
 test('filterSettingsCategories matches keywords accurately', () => {
   const all = filterSettingsCategories('');
-  assert.equal(all.length, 6);
+  assert.equal(all.length, 7);
+
+  const ai = filterSettingsCategories('deepseek');
+  assert.equal(ai.length, 1);
+  assert.equal(ai[0].id, 'ia');
 
   const apa = filterSettingsCategories('normas');
   assert.equal(apa.length, 1);

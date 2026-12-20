@@ -14,6 +14,7 @@ export type SettingsCategoryId =
   | 'revisao'
   | 'guardar'
   | 'academico'
+  | 'ia'
   | 'avancado';
 
 export interface SettingsCategoryMeta {
@@ -131,6 +132,28 @@ export const SETTINGS_CATEGORIES: SettingsCategoryMeta[] = [
       'papel',
       'a4',
       'letter',
+    ],
+  },
+  {
+    id: 'ia',
+    label: 'IA & Provedores',
+    subtitle: 'Presets OpenAI, Gemini, DeepSeek, provedores personalizados e modelos',
+    keywords: [
+      'ia',
+      'ai',
+      'openai',
+      'gemini',
+      'deepseek',
+      'openrouter',
+      'groq',
+      'ollama',
+      'lm studio',
+      'modelo',
+      'modelos',
+      'provedor',
+      'provedores',
+      'url',
+      'endpoint',
     ],
   },
   {
@@ -256,6 +279,28 @@ export const SETTINGS_CATEGORIES_EN: SettingsCategoryMeta[] = [
       'paper',
       'a4',
       'letter',
+    ],
+  },
+  {
+    id: 'ia',
+    label: 'AI & Providers',
+    subtitle: 'OpenAI, Gemini, DeepSeek presets, custom providers, and model picker',
+    keywords: [
+      'ai',
+      'ia',
+      'openai',
+      'gemini',
+      'deepseek',
+      'openrouter',
+      'groq',
+      'ollama',
+      'lm studio',
+      'model',
+      'models',
+      'provider',
+      'providers',
+      'url',
+      'endpoint',
     ],
   },
   {
