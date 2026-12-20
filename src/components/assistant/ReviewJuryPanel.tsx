@@ -27,6 +27,7 @@ import {
   REPORTING_CHECKLISTS,
 } from '../../data/academicCatalog';
 import type {
+  AssistantExperienceLevel,
   ChecklistLinkStatus,
   ChecklistSectionLinkMap,
   CslReference,
@@ -68,6 +69,7 @@ import {
 import { svgToDataUrl } from '../../utils/svgUtil';
 import { SourceTag } from '../SourceTag';
 import { AiSuggestCard } from './AiSuggestCard';
+import { DataEthicsGuideCard, TitleAbstractGuideCard } from './MiniGuidesHub';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { getLocalizedMethodology, getLocalizedWorkMode } from '../../utils/i18n';
 
@@ -83,12 +85,14 @@ interface ReviewJuryPanelProps {
   checkedIds: Record<string, boolean>;
   checklistSectionLinks: ChecklistSectionLinkMap;
   requestedJurySub?: { sub: MentorJurySubTab; signal: number } | null;
+  experienceLevel?: AssistantExperienceLevel;
   onToggleCheck: (id: string) => void;
   onSetSectionLink: (itemId: string, headingText: string) => void;
   onBulkSetSectionLinks: (nextMap: ChecklistSectionLinkMap) => void;
   onJumpToParagraph: (paragraphIndex: number) => void;
   onJumpToOutlineIndex: (indexInParent: number) => void;
   onInsertPrismaDiagram: (caption: string, svgDataUrl: string) => void;
+  onInsertHtml?: (html: string) => void;
   onOpenLiveCoach?: () => void;
   onChangeConfig?: (updater: (prev: ProjectConfig) => ProjectConfig) => void;
 }
@@ -122,12 +126,14 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
   checkedIds,
   checklistSectionLinks,
   requestedJurySub = null,
+  experienceLevel = 'avancado',
   onToggleCheck,
   onSetSectionLink,
   onBulkSetSectionLinks,
   onJumpToParagraph,
   onJumpToOutlineIndex,
   onInsertPrismaDiagram,
+  onInsertHtml,
   onOpenLiveCoach,
   onChangeConfig,
 }) => {
@@ -1466,6 +1472,23 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
         </div>
       )}
       </section>
+
+      {/* Onda 2: Practical Mini-Guides (Title/Abstract auditor + Data/Ethics) */}
+      <div className="space-y-2.5">
+        <TitleAbstractGuideCard
+          scopeKey={scopeKey}
+          currentTitle={currentTitle}
+          docHtml={docHtml}
+          maxAbstractWords={activeProfile.limits?.abstractMaxWords}
+          defaultOpen={experienceLevel === 'iniciante'}
+          onInsertHtml={onInsertHtml}
+        />
+        <DataEthicsGuideCard
+          scopeKey={scopeKey}
+          defaultOpen={false}
+          onInsertHtml={onInsertHtml}
+        />
+      </div>
 
       <div id="review-diagnostics-anchor" />
     </div>

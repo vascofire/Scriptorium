@@ -1248,6 +1248,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   paragraphs={paragraphs}
                   precedingHeading={precedingHeading}
                   expanded={expanded}
+                  experienceLevel={experienceLevel}
                   onInsertHtml={onInsertHtml}
                   onJumpToCompass={() => onPlanningSubTabChange('bussola')}
                 />
@@ -2041,6 +2042,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               paragraphs={paragraphs}
               precedingHeading={precedingHeading}
               activeParagraphText={activeParagraphText}
+              experienceLevel={experienceLevel}
               hideDriftAlert={Boolean(mentorNextStep.secondaryHint)}
               onInsertTextOrHtml={onInsertHtml}
               onOpenPhaseGuide={() => {
@@ -2092,6 +2094,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
       {activeTab === 'citacoes' && (
         <div className="flex-1 overflow-y-auto p-3.5">
           <CitationsNotesPanel
+            scopeKey={scopeKey}
+            config={projectConfig}
+            currentTitle={currentTitle}
+            experienceLevel={experienceLevel}
             docHtml={docHtml}
             citations={citations}
             citationStyle={projectConfig.citationStyle}
@@ -2185,12 +2191,14 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   checkedIds={checkedChecklistIds}
                   checklistSectionLinks={checklistSectionLinks}
                   requestedJurySub={requestedJurySub}
+                  experienceLevel={experienceLevel}
                   onToggleCheck={onToggleChecklistItem}
                   onSetSectionLink={onSetChecklistSectionLink}
                   onBulkSetSectionLinks={onBulkSetChecklistLinks}
                   onJumpToParagraph={onJumpToParagraph}
                   onJumpToOutlineIndex={onJumpToOutlineIndex}
                   onInsertPrismaDiagram={onInsertPrismaDiagram}
+                  onInsertHtml={onInsertHtml}
                   onOpenLiveCoach={() => {
                     onTabChange('live');
                     onLiveSubTabChange('coach');

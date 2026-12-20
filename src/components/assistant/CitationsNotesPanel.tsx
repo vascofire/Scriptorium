@@ -19,9 +19,11 @@ import {
 } from 'lucide-react';
 import { getCslItemTypeMeta } from '../../data/academicCatalog';
 import type {
+  AssistantExperienceLevel,
   CitationStyleId,
   CitationStylePreset,
   CslReference,
+  ProjectConfig,
   ReadingNoteCard,
   ReadingNoteKind,
 } from '../../types/editor';
@@ -51,10 +53,15 @@ import {
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { getLocalizedCslShortLabel } from '../../utils/i18n';
 import { ZettelGraphCard } from './ZettelGraphCard';
+import { SourcesAntiPlagiarismCard } from './MiniGuidesHub';
 
 export type CitationsSubTab = 'bib' | 'fichamento';
 
 interface CitationsNotesPanelProps {
+  scopeKey?: string;
+  config?: ProjectConfig;
+  currentTitle?: string;
+  experienceLevel?: AssistantExperienceLevel;
   docHtml: string;
   citations: CslReference[];
   citationStyle: CitationStyleId;
@@ -83,6 +90,10 @@ interface CitationsNotesPanelProps {
 }
 
 export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
+  scopeKey = 'standalone',
+  config,
+  currentTitle = '',
+  experienceLevel = 'avancado',
   docHtml,
   citations,
   citationStyle,
@@ -490,6 +501,12 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
 
       {sub === 'bib' && (
         <div className="space-y-2.5">
+          <SourcesAntiPlagiarismCard
+            scopeKey={scopeKey}
+            config={config}
+            currentTitle={currentTitle}
+            defaultOpen={experienceLevel === 'iniciante' && citations.length <= 2}
+          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"

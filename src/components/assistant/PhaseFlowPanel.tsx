@@ -11,7 +11,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { CARS_MOVES, PHASE_WRITING_FLOWS } from '../../data/academicCatalog';
-import type { AcademicPhaseId, ProjectConfig } from '../../types/editor';
+import type { AcademicPhaseId, AssistantExperienceLevel, ProjectConfig } from '../../types/editor';
 import { detectActiveAcademicPhase, evaluatePhaseReadiness } from '../../utils/academicEngine';
 import { SourceTag } from '../SourceTag';
 import {
@@ -19,6 +19,9 @@ import {
   saveScopedPhaseMoves,
 } from '../../utils/assistantStorage';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
+import { PhaseWeakStrongCard } from './PhaseWeakStrongCard';
+import { GlossaryPopover } from './GlossaryPopover';
+import { DataEthicsGuideCard } from './MiniGuidesHub';
 
 interface PhaseFlowPanelProps {
   scopeKey?: string;
@@ -27,6 +30,7 @@ interface PhaseFlowPanelProps {
   paragraphs: string[];
   precedingHeading: string;
   expanded?: boolean;
+  experienceLevel?: AssistantExperienceLevel;
   onInsertHtml: (html: string) => void;
   onJumpToCompass?: () => void;
 }
@@ -38,6 +42,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
   paragraphs,
   precedingHeading,
   expanded = false,
+  experienceLevel = 'avancado',
   onInsertHtml,
   onJumpToCompass,
 }) => {
@@ -291,6 +296,10 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
               className="px-2.5 pb-2.5 pt-2 space-y-2 border-t"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
+              <div className="flex items-center gap-1 text-[10.5px] text-[var(--text-muted)]">
+                <span>{pick('O que significa CARS?', 'What is CARS?')}</span>
+                <GlossaryPopover termId="cars" />
+              </div>
               {CARS_MOVES.map((m) => (
                 <div key={m.id} className="space-y-0.5">
                   <div className="font-semibold text-[11px] text-[var(--text-ink)]">{m.title}</div>
@@ -301,6 +310,23 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
           </details>
         )}
       </section>
+
+      {/* Onda 2: Weak vs. Strong Comparator for the active phase */}
+      <PhaseWeakStrongCard
+        phaseId={phase.id}
+        areaId={config.compass.topicSetup?.areaId}
+        defaultOpen={experienceLevel === 'iniciante'}
+        onInsertHtml={onInsertHtml}
+      />
+
+      {/* Onda 2: Contextual Data Collection & Ethics Guide on Methodology */}
+      {phase.id === 'metodologia' && (
+        <DataEthicsGuideCard
+          scopeKey={scopeKey}
+          defaultOpen={experienceLevel === 'iniciante'}
+          onInsertHtml={onInsertHtml}
+        />
+      )}
 
       {/* Recommended Verbs & Clickable Starters */}
       <section

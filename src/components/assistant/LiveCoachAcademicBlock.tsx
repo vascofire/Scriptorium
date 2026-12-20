@@ -11,7 +11,8 @@ import {
   Scale,
 } from 'lucide-react';
 import { CARS_MOVES, DEFAULT_WORK_MODES, PHASE_WRITING_FLOWS, SOURCE_REFS } from '../../data/academicCatalog';
-import type { AcademicPhaseId, ProjectConfig } from '../../types/editor';
+import { PHASE_BEGINNER_TIPS } from '../../data/onda2GuideData';
+import type { AcademicPhaseId, AssistantExperienceLevel, ProjectConfig } from '../../types/editor';
 import {
   buildUnstuckSteps,
   detectActiveAcademicPhase,
@@ -21,6 +22,7 @@ import {
 import { getHypothesisGuidance } from '../../utils/mentorEngine';
 import { SourceTag } from '../SourceTag';
 import { AiSuggestCard } from './AiSuggestCard';
+import { GlossaryPopover } from './GlossaryPopover';
 import { WritingSessionCard } from './WritingSessionCard';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { getLocalizedWorkMode } from '../../utils/i18n';
@@ -33,6 +35,7 @@ interface LiveCoachAcademicBlockProps {
   paragraphs: string[];
   precedingHeading: string;
   activeParagraphText: string;
+  experienceLevel?: AssistantExperienceLevel;
   onInsertTextOrHtml: (html: string) => void;
   onOpenPhaseGuide?: () => void;
   onOpenArgueTab?: () => void;
@@ -47,6 +50,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   paragraphs,
   precedingHeading,
   activeParagraphText,
+  experienceLevel = 'avancado',
   onInsertTextOrHtml,
   onOpenPhaseGuide,
   onOpenArgueTab,
@@ -168,6 +172,41 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
           </p>
         </div>
       )}
+
+      {/* Onda 2: Contextual Beginner Tip for Detected Phase */}
+      {experienceLevel === 'iniciante' && (() => {
+        const tip = PHASE_BEGINNER_TIPS[activePhaseId];
+        if (!tip) return null;
+        return (
+          <div
+            className="p-2.5 rounded-lg border space-y-1.5"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[11px] text-[var(--accent-ink)] inline-flex items-center gap-1 min-w-0">
+                <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{uiLocale === 'en' ? tip.titleEn : tip.titlePt}</span>
+                {tip.glossaryTermId && <GlossaryPopover termId={tip.glossaryTermId} />}
+              </span>
+              {onOpenPhaseGuide && (
+                <button
+                  type="button"
+                  onClick={onOpenPhaseGuide}
+                  className="text-[10px] font-medium text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {pick('Ver exemplos →', 'See examples →')}
+                </button>
+              )}
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+              {uiLocale === 'en' ? tip.bodyEn : tip.bodyPt}
+            </p>
+          </div>
+        );
+      })()}
 
       {/* Anti-drift alert (suppressed if MentorNextStepCard already shows it) */}
       {!hideDriftAlert && drift.activeDriftWarning && (
