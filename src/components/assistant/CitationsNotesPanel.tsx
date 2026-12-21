@@ -54,6 +54,7 @@ import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { getLocalizedCslShortLabel } from '../../utils/i18n';
 import { ZettelGraphCard } from './ZettelGraphCard';
 import { SourcesAntiPlagiarismCard } from './MiniGuidesHub';
+import { ApudBuilderCard } from './ApudBuilderCard';
 
 export type CitationsSubTab = 'bib' | 'fichamento';
 
@@ -506,6 +507,11 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
             config={config}
             currentTitle={currentTitle}
             defaultOpen={experienceLevel === 'iniciante' && citations.length <= 2}
+          />
+          <ApudBuilderCard
+            styleId={citationStyle}
+            library={citations}
+            onInsertHtml={onInsertHtml}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button

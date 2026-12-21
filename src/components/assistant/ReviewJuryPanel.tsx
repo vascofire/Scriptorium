@@ -62,6 +62,7 @@ import {
   type ScopedPrismaCounts,
 } from '../../utils/assistantStorage';
 import { DefenseSlidesCard } from './DefenseSlidesCard';
+import { RigourConcisionCard } from './RigourConcisionCard';
 import { ModePedagogyCard } from './ModePedagogyCard';
 import {
   evaluateHypothesisAlignment,
@@ -1488,6 +1489,12 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
         <DataEthicsGuideCard
           scopeKey={scopeKey}
           defaultOpen={false}
+          onInsertHtml={onInsertHtml}
+        />
+        <RigourConcisionCard
+          docHtml={docHtml}
+          libraryCount={citations.length}
+          onJumpToParagraph={onJumpToParagraph}
           onInsertHtml={onInsertHtml}
         />
         <DefenseSlidesCard

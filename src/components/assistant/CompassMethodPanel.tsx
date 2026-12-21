@@ -30,6 +30,7 @@ import {
 import { SourceTag } from '../SourceTag';
 import { AiSuggestCard } from './AiSuggestCard';
 import { GlossaryPopover } from './GlossaryPopover';
+import { JustificationAndVarsBlock } from './JustificationAndVarsBlock';
 import { ModePedagogyCard } from './ModePedagogyCard';
 import { PicoPccBuilderCard } from './PicoPccBuilderCard';
 import { TopicSetupCard, ValidationHintsList } from './TopicSetupCard';
@@ -765,6 +766,11 @@ export const CompassMethodPanel: React.FC<CompassMethodPanelProps> = ({
                 compass: { ...p.compass, hypothesis: template },
               }))
             }
+          />
+          <JustificationAndVarsBlock
+            hypothesisText={config.compass.hypothesis}
+            methodologyId={config.methodology}
+            onInsertHtml={onInsertHtml}
           />
         </div>
 

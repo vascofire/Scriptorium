@@ -669,6 +669,22 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         return state.doc.rangeHasMark(selection.from, selection.to, markType);
       };
 
+      // Extract readable text from inline atom nodes (citations, cross-refs)
+      const inlineLeafText = (leaf: typeof parent): string => {
+        if (leaf.type.name === 'citation') {
+          const display = typeof leaf.attrs?.displayText === 'string' ? leaf.attrs.displayText.trim() : '';
+          if (display) return display;
+          const key = typeof leaf.attrs?.citeKey === 'string' ? leaf.attrs.citeKey.trim() : '';
+          const loc = typeof leaf.attrs?.locator === 'string' ? leaf.attrs.locator.trim() : '';
+          return key ? (loc ? `(@${key}, ${loc})` : `(@${key})`) : '';
+        }
+        if (leaf.type.name === 'cross_ref') {
+          const display = typeof leaf.attrs?.displayText === 'string' ? leaf.attrs.displayText.trim() : '';
+          return display || (leaf.attrs?.targetType === 'table' ? 'Tabela' : 'Figura');
+        }
+        return '';
+      };
+
       // Compute paragraph stats
       const paras: { pos: number; text: string; precedingHeading: string }[] = [];
       let lastH = '';
@@ -676,7 +692,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         if (node.type.name === 'heading') {
           lastH = node.textContent.trim();
         } else if (node.type.name === 'paragraph' || node.type.name === 'blockquote') {
-          const txt = node.textContent.trim();
+          const txt = node.textBetween(0, node.content.size, ' ', inlineLeafText).trim();
           if (txt) {
             paras.push({ pos: offset, text: txt, precedingHeading: lastH });
           }
@@ -689,8 +705,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         paras.findIndex((p) => p.pos === blockPos)
       );
 
-      const paragraphText = parent.textContent || '';
-      const textBeforeCursor = paragraphText.slice(0, $from.parentOffset);
+      const paragraphText = parent.textBetween(0, parent.content.size, ' ', inlineLeafText);
+      const textBeforeCursor = parent.textBetween(0, $from.parentOffset, ' ', inlineLeafText);
       const selectedText = selection.empty
         ? ''
         : state.doc.textBetween(selection.from, selection.to, ' ').trim();

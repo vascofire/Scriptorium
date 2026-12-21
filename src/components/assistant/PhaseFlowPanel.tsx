@@ -22,6 +22,7 @@ import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { PhaseWeakStrongCard } from './PhaseWeakStrongCard';
 import { GlossaryPopover } from './GlossaryPopover';
 import { DataEthicsGuideCard } from './MiniGuidesHub';
+import { ChapterScaffoldCard } from './ChapterScaffoldCard';
 
 interface PhaseFlowPanelProps {
   scopeKey?: string;
@@ -432,6 +433,10 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
           )}
         </div>
       </section>
+
+      {phase.id === 'referencial' && (
+        <ChapterScaffoldCard onInsertHtml={onInsertHtml} />
+      )}
 
       {/* Previous / Next Phase Navigation */}
       <div className="flex items-center justify-between gap-2 pt-1">

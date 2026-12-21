@@ -2157,6 +2157,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               precedingHeading={precedingHeading}
               activeParagraphText={activeParagraphText}
               experienceLevel={experienceLevel}
+              writingPhase={writingPhase}
               hideDriftAlert={Boolean(mentorNextStep.secondaryHint)}
               onInsertTextOrHtml={onInsertHtml}
               onOpenPhaseGuide={() => {

@@ -23,8 +23,10 @@ import { getHypothesisGuidance } from '../../utils/mentorEngine';
 import { SourceTag } from '../SourceTag';
 import { AiSuggestCard } from './AiSuggestCard';
 import { GlossaryPopover } from './GlossaryPopover';
+import { TsacParagraphCard } from './TsacParagraphCard';
 import { WritingSessionCard } from './WritingSessionCard';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
+import type { WritingPhase } from '../../utils/onda1Audit';
 import { getLocalizedWorkMode } from '../../utils/i18n';
 
 interface LiveCoachAcademicBlockProps {
@@ -36,6 +38,7 @@ interface LiveCoachAcademicBlockProps {
   precedingHeading: string;
   activeParagraphText: string;
   experienceLevel?: AssistantExperienceLevel;
+  writingPhase?: WritingPhase;
   onInsertTextOrHtml: (html: string) => void;
   onOpenPhaseGuide?: () => void;
   onOpenArgueTab?: () => void;
@@ -51,6 +54,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   precedingHeading,
   activeParagraphText,
   experienceLevel = 'avancado',
+  writingPhase = 'review',
   onInsertTextOrHtml,
   onOpenPhaseGuide,
   onOpenArgueTab,
@@ -241,6 +245,15 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
           </div>
         </div>
       )}
+
+      {/* Onda 2: TSAC Paragraph Studio & Section Verb Tense (AJE) */}
+      <TsacParagraphCard
+        activeParagraphText={activeParagraphText}
+        phaseId={activePhaseId}
+        phaseLabel={activePhase.shortTitle}
+        writingPhase={writingPhase}
+        onInsertHtml={onInsertTextOrHtml}
+      />
 
       {/* «Estou preso»: caminhos para destravar sem sair do rumo da bússola */}
       <div

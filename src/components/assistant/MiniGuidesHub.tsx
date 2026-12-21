@@ -37,6 +37,9 @@ import {
   extractAbstractFromDocHtml,
   extractKeywordsFromDocHtml,
 } from '../../utils/onda2Guides';
+import { DataToolsBlock } from './DataToolsBlock';
+import { ParaphraseCheckCard } from './ParaphraseCheckCard';
+import { PlagiarismAndCcCard } from './PlagiarismAndCcCard';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 import { AiSuggestCard } from './AiSuggestCard';
 import { GlossaryPopover } from './GlossaryPopover';
@@ -740,6 +743,9 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
             )}
           </div>
 
+          <ParaphraseCheckCard />
+          <PlagiarismAndCcCard />
+
           <MiniGuideChecklistBlock guideId="fontes-antiplagio" scopeKey={scopeKey} />
         </div>
       )}
@@ -903,6 +909,8 @@ export const DataEthicsGuideCard: React.FC<DataEthicsGuideCardProps> = ({
               </button>
             </div>
           )}
+
+          <DataToolsBlock onInsertHtml={onInsertHtml} />
 
           <MiniGuideChecklistBlock guideId="recolha-etica" scopeKey={scopeKey} />
         </div>
