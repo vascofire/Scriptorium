@@ -316,6 +316,7 @@ export type BuiltInCitationStyleId =
   | 'apa-7'
   | 'apa-6'
   | 'abnt-2023'
+  | 'abnt-2002'
   | 'np-iso-690-2024'
   | 'np-405'
   | 'harvard'

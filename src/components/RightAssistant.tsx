@@ -84,13 +84,29 @@ import {
 import {
   loadAssistantExperienceLevel,
   loadScopedBrainstorm,
+  loadScopedDismissedAlerts,
+  loadScopedPredatoryChecks,
   loadScopedSchemeValues,
   loadScopedTwentyQ,
+  loadScopedVoiceOverride,
+  loadScopedWritingPhase,
   saveAssistantExperienceLevel,
   saveScopedBrainstorm,
+  saveScopedDismissedAlerts,
+  saveScopedPredatoryChecks,
   saveScopedSchemeValues,
   saveScopedTwentyQ,
+  saveScopedVoiceOverride,
+  saveScopedWritingPhase,
 } from '../utils/assistantStorage';
+import {
+  resolveAcademicProfileDefaults,
+  runCalibratedStyleChecks,
+  runPreDeliveryAudit,
+  type VoiceOverride,
+  type WritingPhase,
+} from '../utils/onda1Audit';
+import { PreDeliveryShieldCard } from './assistant/PreDeliveryShieldCard';
 import { resolveDefaultExperienceLevel } from '../utils/mentorValidators';
 import { TopicSetupCard } from './assistant/TopicSetupCard';
 
@@ -294,10 +310,53 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   const [experienceLevel, setExperienceLevel] = useState<AssistantExperienceLevel>(() =>
     resolveDefaultExperienceLevel({ storedPreference: loadAssistantExperienceLevel() })
   );
+  const [writingPhase, setWritingPhase] = useState<WritingPhase>(() =>
+    loadScopedWritingPhase(scopeKey)
+  );
+  const [voiceOverride, setVoiceOverride] = useState<VoiceOverride>(() =>
+    loadScopedVoiceOverride(scopeKey)
+  );
+  const [dismissedAlerts, setDismissedAlerts] = useState<Record<string, boolean>>(() =>
+    loadScopedDismissedAlerts(scopeKey)
+  );
+  const [predatoryChecks, setPredatoryChecks] = useState<Record<string, boolean>>(() =>
+    loadScopedPredatoryChecks(scopeKey)
+  );
 
   const handleChangeExperienceLevel = (next: AssistantExperienceLevel) => {
     setExperienceLevel(next);
     saveAssistantExperienceLevel(next);
+  };
+
+  const handleChangeWritingPhase = (next: WritingPhase) => {
+    setWritingPhase(next);
+    saveScopedWritingPhase(scopeKey, next);
+  };
+
+  const handleChangeVoiceOverride = (next: VoiceOverride) => {
+    setVoiceOverride(next);
+    saveScopedVoiceOverride(scopeKey, next);
+  };
+
+  const handleDismissAlert = (id: string) => {
+    setDismissedAlerts((prev) => {
+      const next = { ...prev, [id]: true };
+      saveScopedDismissedAlerts(scopeKey, next);
+      return next;
+    });
+  };
+
+  const handleRestoreDismissed = () => {
+    setDismissedAlerts({});
+    saveScopedDismissedAlerts(scopeKey, {});
+  };
+
+  const handleTogglePredatoryCheck = (id: string) => {
+    setPredatoryChecks((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      saveScopedPredatoryChecks(scopeKey, next);
+      return next;
+    });
   };
 
   const toggleWhy = (id: string) =>
@@ -466,6 +525,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
       setTwentyQHistory(nextTwentyQ.history);
       setSelectedSchemeId(nextScheme.schemeId as SchemeId);
       setSchemeValues(nextScheme.values);
+      setWritingPhase(loadScopedWritingPhase(scopeKey));
+      setVoiceOverride(loadScopedVoiceOverride(scopeKey));
+      setDismissedAlerts(loadScopedDismissedAlerts(scopeKey));
+      setPredatoryChecks(loadScopedPredatoryChecks(scopeKey));
     }
   }, [scopeKey, activeStyleId]);
 
@@ -563,9 +626,55 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   const twentyQResult = useMemo(() => evaluateTwentyQ(twentyQAnswers), [twentyQAnswers]);
   const nextQuestion = useMemo(() => pickNextTwentyQQuestion(twentyQAnswers), [twentyQAnswers]);
 
+  const academicProfile = useMemo(
+    () => resolveAcademicProfileDefaults(projectConfig.mode, voiceOverride),
+    [projectConfig.mode, voiceOverride]
+  );
+
+  const preDeliveryReport = useMemo(
+    () =>
+      runPreDeliveryAudit({
+        docHtml,
+        library: citations,
+        modeId: projectConfig.mode,
+        predatoryChecks,
+        locale: uiLocale,
+      }),
+    [docHtml, citations, projectConfig.mode, predatoryChecks, uiLocale]
+  );
+
+  const calibratedAlerts = useMemo(
+    () =>
+      runCalibratedStyleChecks({
+        title: currentTitle,
+        objective: projectConfig.compass?.generalObjective || '',
+        paragraphs,
+        headings,
+        modeId: projectConfig.mode,
+        voiceOverride,
+        dismissedIds: dismissedAlerts,
+        locale: uiLocale,
+      }),
+    [
+      currentTitle,
+      projectConfig.compass?.generalObjective,
+      paragraphs,
+      headings,
+      projectConfig.mode,
+      voiceOverride,
+      dismissedAlerts,
+      uiLocale,
+    ]
+  );
+
+  const dismissedCount = useMemo(
+    () => Object.values(dismissedAlerts).filter(Boolean).length,
+    [dismissedAlerts]
+  );
+
   const errorCount = report.issues.filter((i) => i.severity === 'error').length;
   const warnCount = report.issues.filter((i) => i.severity === 'warning').length;
-  const totalAlertCount = errorCount + warnCount;
+  const totalAlertCount = writingPhase === 'draft' ? 0 : errorCount + warnCount;
   const doneSteps = paragraphCoach.steps.filter((s) => s.done).length;
 
   const handleGenerateScheme = (e: React.FormEvent) => {
@@ -2134,7 +2243,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
       {activeTab === 'revisao' && (
         <div className="flex-1 flex flex-col min-h-0">
           <div
-            className="px-3 pt-2.5 pb-2 border-b shrink-0"
+            className="px-3 pt-2.5 pb-2 border-b shrink-0 space-y-1.5"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <div
@@ -2175,6 +2284,46 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 {pick('Guia & Gramática', 'Guide & Grammar')}
               </button>
             </div>
+            {reviewSubTab === 'revisao' && (
+              <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                <span className="text-[var(--text-subtle)] truncate">
+                  {uiLocale === 'en' ? academicProfile.labelEn : academicProfile.labelPt}
+                </span>
+                <div
+                  className="inline-flex rounded border p-0.5 shrink-0"
+                  role="group"
+                  aria-label={pick('Fase de escrita', 'Writing phase')}
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  {(
+                    [
+                      ['draft', pick('Rascunho', 'Draft')],
+                      ['review', pick('Revisão', 'Review')],
+                    ] as const
+                  ).map(([phase, label]) => {
+                    const active = writingPhase === phase;
+                    return (
+                      <button
+                        key={phase}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleChangeWritingPhase(phase)}
+                        className="px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--accent-ink)' : 'transparent',
+                          color: active ? '#FFFFFF' : 'var(--text-muted)',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {reviewSubTab === 'guia' ? (
@@ -2183,6 +2332,13 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+              <PreDeliveryShieldCard
+                report={preDeliveryReport}
+                showPredatoryCheck={academicProfile.showPredatoryCheck}
+                predatoryChecks={predatoryChecks}
+                onTogglePredatoryCheck={handleTogglePredatoryCheck}
+                onJumpToParagraph={onJumpToParagraph}
+              />
               {isAcademicMode && (
                 <ReviewJuryPanel
                   scopeKey={scopeKey}
@@ -2230,6 +2386,15 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 onApplyQuickFix={onApplyQuickFix}
                 onJumpToBrainstormCategory={handleJumpToBrainstormCategory}
                 onJumpToRuleInGuia={handleJumpToRuleInGuia}
+                writingPhase={writingPhase}
+                onChangeWritingPhase={handleChangeWritingPhase}
+                academicProfile={academicProfile}
+                voiceOverride={voiceOverride}
+                onChangeVoiceOverride={handleChangeVoiceOverride}
+                calibratedAlerts={calibratedAlerts}
+                dismissedCount={dismissedCount}
+                onDismissAlert={handleDismissAlert}
+                onRestoreDismissed={handleRestoreDismissed}
               />
             </div>
           )}

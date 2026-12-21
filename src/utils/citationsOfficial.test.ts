@@ -83,14 +83,14 @@ const CHAPTER_REF: CslReference = {
   addedAt: 4,
 };
 
-test('ABNT NBR 10520:2023 and NBR 6023:2018 inline and bibliography formatting', () => {
+test('ABNT Atual (NBR 10520:2023 + NBR 6023:2025) and ABNT Anterior (2002 + 2018) formatting', () => {
   assert.equal(
     formatInlineCitation(BOOK_ONE_AUTHOR, { style: 'abnt-2023', mode: 'parenthetical', locator: '42' }),
-    '(ECO, 1983, p. 42)'
+    '(Eco, 1983, p. 42)'
   );
   assert.equal(
     formatInlineCitation(ARTICLE_TWO_AUTHORS, { style: 'abnt-2023', mode: 'parenthetical' }),
-    '(GREGOR; HEVNER, 2013)'
+    '(Gregor; Hevner, 2013)'
   );
   assert.equal(
     formatInlineCitation(ARTICLE_TWO_AUTHORS, { style: 'abnt-2023', mode: 'narrative' }),
@@ -98,7 +98,15 @@ test('ABNT NBR 10520:2023 and NBR 6023:2018 inline and bibliography formatting',
   );
   assert.equal(
     formatInlineCitation(ARTICLE_FOUR_AUTHORS, { style: 'abnt-2023', mode: 'parenthetical' }),
-    '(SILVA et al., 2024)'
+    '(Silva et al., 2024)'
+  );
+  assert.equal(
+    formatInlineCitation(BOOK_ONE_AUTHOR, { style: 'abnt-2002', mode: 'parenthetical', locator: '42' }),
+    '(ECO, 1983, p. 42)'
+  );
+  assert.equal(
+    formatInlineCitation(ARTICLE_TWO_AUTHORS, { style: 'abnt-2002', mode: 'parenthetical' }),
+    '(GREGOR; HEVNER, 2013)'
   );
 
   const abntBook = formatBibliographyEntryHtml(BOOK_ONE_AUTHOR, 'abnt-2023');

@@ -96,7 +96,9 @@ test('citation formatting supports APA 7, APA 6, ABNT 2023, NP ISO 690, Vancouve
   assert.ok(apa7Inline.includes('2013') && apa7Inline.includes('p. 12'));
 
   const abntInline = formatInlineCitation(sampleRef, { style: 'abnt-2023', mode: 'parenthetical' });
-  assert.ok(abntInline.includes('GEHL, 2013'));
+  assert.ok(abntInline.includes('Gehl, 2013'));
+  const abntLegacyInline = formatInlineCitation(sampleRef, { style: 'abnt-2002', mode: 'parenthetical' });
+  assert.ok(abntLegacyInline.includes('GEHL, 2013'));
 
   const npInline = formatInlineCitation(sampleRef, { style: 'np-iso-690-2024', mode: 'parenthetical' });
   assert.ok(npInline.includes(sampleRef.authors[0].family.toUpperCase()));
@@ -292,14 +294,15 @@ test('dual TypeScript OpenXML DOCX exporters produce valid PK ZIP packages with 
   assert.ok(customProps && customProps.includes('APA 6 Clássica'));
 });
 
-test('citation formatting: ABNT uppercase in parentheses, no double periods, no HTML entities in plain text', () => {
+test('citation formatting: ABNT Atual lowercase & Anterior uppercase in parentheses, no double periods, no HTML entities', () => {
   const mk = (n: number) =>
     ({
       id: 'x', citeKey: 'k', type: 'article-journal', title: 'Um estudo', addedAt: 0,
       authors: Array.from({ length: n }, (_, i) => ({ family: `Silva${i}`, given: 'Ana' })),
       issuedYear: '2020', containerTitle: 'Revista X', volume: '3', issue: '2', pages: '1-10', doi: '10.1000/abc',
     }) as any;
-  assert.equal(formatInlineCitation(mk(2), { style: 'abnt-2023', mode: 'parenthetical' }), '(SILVA0; SILVA1, 2020)');
+  assert.equal(formatInlineCitation(mk(2), { style: 'abnt-2023', mode: 'parenthetical' }), '(Silva0; Silva1, 2020)');
+  assert.equal(formatInlineCitation(mk(2), { style: 'abnt-2002', mode: 'parenthetical' }), '(SILVA0; SILVA1, 2020)');
   assert.equal(formatInlineCitation(mk(2), { style: 'abnt-2023', mode: 'narrative' }), 'Silva0 e Silva1 (2020)');
   const abntMany = formatBibliographyEntryText(mk(5), 'abnt-2023');
   assert.ok(abntMany.includes('et al. Um estudo'), abntMany);

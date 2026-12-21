@@ -211,6 +211,17 @@ test('computeCitationOrderIndexMap and formatCitationChipDisplay handle style sw
       citations: INITIAL_SAMPLE_CITATIONS,
       style: 'abnt-2023',
     }),
+    '(Gehl, 2013, p. 42)'
+  );
+
+  assert.equal(
+    formatCitationChipDisplay({
+      citeKey: 'gehl2013',
+      mode: 'parenthetical',
+      locator: 'p. 42',
+      citations: INITIAL_SAMPLE_CITATIONS,
+      style: 'abnt-2002',
+    }),
     '(GEHL, 2013, p. 42)'
   );
 

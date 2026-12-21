@@ -282,3 +282,61 @@ export function saveScopedDefenseConfig(
   writeJson(`${PREFIX_DEFENSE_CONFIG}${safe}`, config);
 }
 
+const PREFIX_WRITING_PHASE = 'scriptorium_v5_writing_phase_';
+const PREFIX_VOICE_OVERRIDE = 'scriptorium_v5_voice_override_';
+const PREFIX_DISMISSED_ALERTS = 'scriptorium_v5_dismissed_alerts_';
+const PREFIX_PREDATORY_CHECKS = 'scriptorium_v5_predatory_checks_';
+
+export type StoredWritingPhase = 'draft' | 'review';
+export type StoredVoiceOverride = 'auto' | 'impersonal' | 'first-person-ok';
+
+export function loadScopedWritingPhase(scopeKey: string): StoredWritingPhase {
+  const safe = sanitizeScopeKey(scopeKey);
+  const raw = readJson<string>(`${PREFIX_WRITING_PHASE}${safe}`);
+  return raw === 'draft' ? 'draft' : 'review';
+}
+
+export function saveScopedWritingPhase(scopeKey: string, phase: StoredWritingPhase): void {
+  const safe = sanitizeScopeKey(scopeKey);
+  writeJson(`${PREFIX_WRITING_PHASE}${safe}`, phase);
+}
+
+export function loadScopedVoiceOverride(scopeKey: string): StoredVoiceOverride {
+  const safe = sanitizeScopeKey(scopeKey);
+  const raw = readJson<string>(`${PREFIX_VOICE_OVERRIDE}${safe}`);
+  if (raw === 'impersonal' || raw === 'first-person-ok') return raw;
+  return 'auto';
+}
+
+export function saveScopedVoiceOverride(scopeKey: string, voice: StoredVoiceOverride): void {
+  const safe = sanitizeScopeKey(scopeKey);
+  writeJson(`${PREFIX_VOICE_OVERRIDE}${safe}`, voice);
+}
+
+export function loadScopedDismissedAlerts(scopeKey: string): Record<string, boolean> {
+  const safe = sanitizeScopeKey(scopeKey);
+  const parsed = readJson<Record<string, boolean>>(`${PREFIX_DISMISSED_ALERTS}${safe}`);
+  return parsed && typeof parsed === 'object' ? parsed : {};
+}
+
+export function saveScopedDismissedAlerts(
+  scopeKey: string,
+  dismissed: Record<string, boolean>
+): void {
+  const safe = sanitizeScopeKey(scopeKey);
+  writeJson(`${PREFIX_DISMISSED_ALERTS}${safe}`, dismissed);
+}
+
+export function loadScopedPredatoryChecks(scopeKey: string): Record<string, boolean> {
+  const safe = sanitizeScopeKey(scopeKey);
+  const parsed = readJson<Record<string, boolean>>(`${PREFIX_PREDATORY_CHECKS}${safe}`);
+  return parsed && typeof parsed === 'object' ? parsed : {};
+}
+
+export function saveScopedPredatoryChecks(
+  scopeKey: string,
+  checks: Record<string, boolean>
+): void {
+  const safe = sanitizeScopeKey(scopeKey);
+  writeJson(`${PREFIX_PREDATORY_CHECKS}${safe}`, checks);
+}

@@ -754,21 +754,21 @@ const APA6_PRESET: CitationStylePreset = {
 
 const ABNT_2023_PRESET: CitationStylePreset = {
   id: 'abnt-2023',
-  name: 'ABNT NBR 10520:2023 + NBR 6023:2018',
-  shortName: 'ABNT 2023',
+  name: 'ABNT Atual (NBR 10520:2023 · NBR 6023:2025)',
+  shortName: 'ABNT Atual',
   system: 'autor-data',
   description:
-    'NBR 10520:2023 + NBR 6023:2018; itálico em "et al."; ponto e vírgula entre autores na citação e na lista.',
+    'NBR 10520:2023 + NBR 6023:2025; inicial maiúscula (caixa baixa) entre parênteses; itálico em "et al."; ponto e vírgula entre autores.',
   isBuiltIn: true,
   basedOnId: 'abnt-2023',
-  parentheticalExample: '(SILVA; COSTA, 2024, p. 45)',
+  parentheticalExample: '(Silva; Costa, 2024, p. 45)',
   narrativeExample: 'Silva e Costa (2024, p. 45)',
   inline: {
     citationKind: 'author-date',
     parentheticalWrap: '()',
     numericNarrativeFormat: 'author-bracket',
     numericNarrativePrefix: '',
-    parentheticalAuthorCase: 'upper',
+    parentheticalAuthorCase: 'normal',
     narrativeAuthorCase: 'normal',
     twoAuthorsConnectorParenthetical: ';',
     twoAuthorsConnectorNarrative: 'e',
@@ -814,6 +814,22 @@ const ABNT_2023_PRESET: CitationStylePreset = {
   },
 };
 
+const ABNT_2002_PRESET: CitationStylePreset = {
+  ...ABNT_2023_PRESET,
+  id: 'abnt-2002',
+  name: 'ABNT Anterior (NBR 10520:2002 · NBR 6023:2018 — Legado)',
+  shortName: 'ABNT Anterior',
+  description:
+    'Versão imediatamente anterior: sobrenome em CAIXA ALTA entre parênteses (NBR 10520:2002) e referências pela NBR 6023:2018.',
+  basedOnId: 'abnt-2002',
+  parentheticalExample: '(SILVA; COSTA, 2024, p. 45)',
+  narrativeExample: 'Silva e Costa (2024, p. 45)',
+  inline: {
+    ...ABNT_2023_PRESET.inline,
+    parentheticalAuthorCase: 'upper',
+  },
+};
+
 const NP_ISO_690_PRESET: CitationStylePreset = {
   id: 'np-iso-690-2024',
   name: 'Norma Portuguesa (NP ISO 690:2024)',
@@ -825,7 +841,7 @@ const NP_ISO_690_PRESET: CitationStylePreset = {
   basedOnId: 'np-iso-690-2024',
   parentheticalExample: '(SILVA; COSTA, 2024, p. 45)',
   narrativeExample: 'Silva e Costa (2024, p. 45)',
-  inline: { ...ABNT_2023_PRESET.inline },
+  inline: { ...ABNT_2023_PRESET.inline, parentheticalAuthorCase: 'upper' },
   bibliography: { ...ABNT_2023_PRESET.bibliography, endAuthorsWithDot: false },
   templates: {
     periodical:
@@ -1145,6 +1161,7 @@ export const BUILT_IN_CITATION_STYLE_PRESETS: CitationStylePreset[] = [
   APA7_PRESET,
   APA6_PRESET,
   ABNT_2023_PRESET,
+  ABNT_2002_PRESET,
   NP_ISO_690_PRESET,
   NP_405_PRESET,
   VANCOUVER_PRESET,
