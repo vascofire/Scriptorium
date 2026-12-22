@@ -10,6 +10,16 @@ import {
 } from '../utils/docxExport';
 import { generateLatexDocument } from '../utils/latexExport';
 import { compileWorkspaceSections } from '../utils/projectStorage';
+import { extractDocumentIndices } from '../utils/academicEngine';
+import {
+  buildPagedBlocks,
+  buildPreTextualBlocks,
+  buildSheetNumbering,
+  computeDocumentPageMaps,
+  DEFAULT_PAGED_LABELS_PT,
+  getPaperDimensionsPx,
+  paginateBlocksToPages,
+} from '../utils/pagedPreview';
 
 interface ExportModalProps {
   open: boolean;
@@ -191,6 +201,58 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const { effectiveTitle, effectiveHtml, effectiveMd, effectiveModeId } =
         resolveCompiledInputs();
 
+      let tocPageMap: Record<number, string> | undefined;
+      try {
+        const paperDims = getPaperDimensionsPx(effectiveProfile);
+        const bodyBlocks = buildPagedBlocks({
+          bodyHtml: effectiveHtml,
+          referencesHeading: DEFAULT_PAGED_LABELS_PT.references,
+          contentWidthPx: paperDims.contentWidthPx,
+          profile: effectiveProfile,
+          shouldAutoNumberSections: effectiveNumberedSections,
+        });
+        const bodyPages = paginateBlocksToPages(bodyBlocks, paperDims.contentHeightPx, undefined, {
+          widowOrphanControl: effectiveProfile.pagination.widowOrphanControl,
+          allowIntraBlockSplit: true,
+        });
+        const indices = extractDocumentIndices(effectiveHtml);
+        const draftPre = buildPreTextualBlocks({
+          profile: effectiveProfile,
+          academicMeta: config.academicMeta,
+          indices,
+          pageMaps: { tocPageMap: {}, figurePageMap: {}, tablePageMap: {}, sourceBlockToBodyPageIdx: {} },
+          labels: DEFAULT_PAGED_LABELS_PT,
+          contentWidthPx: paperDims.contentWidthPx,
+          docTitle: effectiveTitle,
+          docAuthor: author,
+          includeFormalFrontMatter: Boolean(effectiveProfile.cover.enabled),
+        });
+        const draftPrePages = paginateBlocksToPages(draftPre, paperDims.contentHeightPx, undefined, {
+          widowOrphanControl: true,
+          allowIntraBlockSplit: true,
+          lineHeightPx: 22,
+        });
+        const sheetNums = buildSheetNumbering({
+          hasCover: Boolean(effectiveProfile.cover.enabled),
+          hasPreTextual: draftPrePages.length > 0,
+          preTextualPageCount: draftPrePages.length,
+          bodyPageCount: bodyPages.length,
+          profile: effectiveProfile,
+          shortTitle: config.academicMeta.runningHeadShort || '',
+          docTitle: effectiveTitle,
+          doubleSided,
+        });
+        const maps = computeDocumentPageMaps({
+          bodyPages,
+          bodySheetNumberings: sheetNums.filter((s) => s.kind === 'body'),
+        });
+        if (Object.keys(maps.tocPageMap).length > 0) {
+          tocPageMap = maps.tocPageMap;
+        }
+      } catch {
+        tocPageMap = undefined;
+      }
+
       const res = await exportDocxHybrid({
         title: effectiveTitle,
         author,
@@ -202,6 +264,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         citationStyle: config.citationStyle,
         citations,
         engine,
+        tocPageMap,
       });
       downloadDocxBytes(res.bytes, res.filename);
       onExportSuccess(
@@ -251,7 +314,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 text-xs overflow-y-auto">
+        <div className="p-5 space-y-4 text-sm overflow-y-auto">
           {/* Active Profile Summary */}
           <div
             className="p-3.5 rounded-lg border space-y-1"
@@ -289,7 +352,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 )}
               </span>
             </label>
-            <p className="text-[11px] text-[var(--text-muted)] pl-5 leading-relaxed">
+            <p className="text-[14px] text-[var(--text-muted)] pl-5 leading-relaxed">
               {profile.standardFamily.startsWith('apa')
                 ? pick(
                     'A norma APA (7.ª/6.ª ed.) mantém as secções do corpo contínuas por padrão (quebrando apenas Capa, Resumo e Referências). Ative esta opção para iniciar cada capítulo ou secção principal em nova página no DOCX, LaTeX, Vista Paginada e Impressão/PDF.',
@@ -319,7 +382,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   )}
                 </span>
               </label>
-              <p className="text-[11px] text-[var(--text-muted)] pl-5 leading-relaxed mt-0.5">
+              <p className="text-[14px] text-[var(--text-muted)] pl-5 leading-relaxed mt-0.5">
                 {pick(
                   'Espelha as margens interna/externa nas páginas pares, alinha os números nos cantos externos e insere verso em branco automático para que os capítulos e secções principais comecem sempre em página ímpar (DOCX, LaTeX twoside/openright, Vista Paginada e Impressão/PDF).',
                   'Mirrors inner/outer margins on even pages, aligns page numbers to outer corners, and automatically inserts blank verso sheets so chapters and major sections always start on an odd page (DOCX, LaTeX twoside/openright, Paged View, and Print/PDF).'
@@ -336,7 +399,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 borderColor: 'var(--accent-ink)',
               }}
             >
-              <div className="font-semibold text-xs text-[var(--accent-ink)]">
+              <div className="font-semibold text-sm text-[var(--accent-ink)]">
                 {isArticleThesis
                   ? pick(
                       `Compilação de Tese por Artigos (${activeWorkspace.sections.length} capítulos)`,
@@ -359,12 +422,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
                   }`}
                 >
-                  <div className="font-semibold text-[11.5px] text-[var(--text-ink)]">
+                  <div className="font-semibold text-[14.5px] text-[var(--text-ink)]">
                     {isArticleThesis
                       ? pick('Tese Completa Compilada', 'Compiled Full Thesis')
                       : pick('Compilar projeto completo', 'Compile full project')}
                   </div>
-                  <div className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+                  <div className="text-[13.5px] text-[var(--text-muted)] mt-0.5">
                     {pick(
                       `Une todos os ${activeWorkspace.sections.length} capítulos por ordem.`,
                       `Merges all ${activeWorkspace.sections.length} ordered chapters.`
@@ -382,19 +445,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
                   }`}
                 >
-                  <div className="font-semibold text-[11.5px] text-[var(--text-ink)]">
+                  <div className="font-semibold text-[14.5px] text-[var(--text-ink)]">
                     {activeSection?.sectionRole === 'article'
                       ? pick('Artigo Isolado (IMRaD)', 'Standalone Article (IMRaD)')
                       : pick('Apenas secção ativa', 'Active section only')}
                   </div>
-                  <div className="text-[10.5px] text-[var(--text-muted)] mt-0.5 truncate">
+                  <div className="text-[13.5px] text-[var(--text-muted)] mt-0.5 truncate">
                     {activeSection?.title || title}
                   </div>
                 </button>
               </div>
 
               {compileAllSections && (
-                <div className="pt-1 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px]">
+                <div className="pt-1 flex flex-wrap gap-x-4 gap-y-1.5 text-[14px]">
                   <label className="flex items-center gap-1.5 cursor-pointer text-[var(--text-ink)]">
                     <input
                       type="checkbox"
@@ -452,7 +515,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               />
               <div>
                 <div className="font-medium">{pick('Automático (Recomendado)', 'Automatic (Recommended)')}</div>
-                <div className="text-[11px] text-[var(--text-muted)]">
+                <div className="text-[14px] text-[var(--text-muted)]">
                   {pick(
                     'Gera o DOCX diretamente no navegador, sem rede nem servidor: usa o modelo .docx do perfil quando existir e o construtor OpenXML nos restantes casos.',
                     'Builds the DOCX directly in the browser without network or server: uses the profile .docx template when present and the OpenXML AST builder otherwise.'
@@ -479,7 +542,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <div className="font-medium">
                   {pick('Opção TS 1 · OpenXML AST Builder (Offline no Navegador)', 'Option TS 1 · OpenXML AST Builder (Browser Offline)')}
                 </div>
-                <div className="text-[11px] text-[var(--text-muted)]">
+                <div className="text-[14px] text-[var(--text-muted)]">
                   {pick(
                     'Constrói secções separadas (Capa/Insígnias, Pré-textuais com Sumário/Resumo, Corpo numerado, Equações/Gráficos em PNG e Referências com recuo deslocado).',
                     'Builds separate sections (Cover/Insignias, Front Matter with TOC/Abstract, numbered Body, PNG Equations/Charts, and hanging-indent References).'
@@ -506,7 +569,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <div className="font-medium">
                   {pick('Opção TS 2 · Template OOXML Patcher (JSZip)', 'Option TS 2 · OOXML Template Patcher (JSZip)')}
                 </div>
-                <div className="text-[11px] text-[var(--text-muted)]">
+                <div className="text-[14px] text-[var(--text-muted)]">
                   {pick(
                     'Injeta texto e variáveis no seu template institucional .docx (ou gera pacote OOXML enriquecido com propriedades do perfil).',
                     'Injects content and placeholders into your institutional .docx template (or produces an OOXML package enriched with profile properties).'
@@ -516,7 +579,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </label>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-[var(--text-subtle)]">
+          <div className="flex items-center gap-2 text-[14px] text-[var(--text-subtle)]">
             <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0" />
             <span>
               {pick(
@@ -532,7 +595,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-[var(--text-subtle)] flex items-center gap-1">
+            <span className="text-[14px] text-[var(--text-subtle)] flex items-center gap-1">
               <FileText className="w-3.5 h-3.5" />{' '}
               {pick(`${citations.length} referência(s) na biblioteca`, `${citations.length} reference(s) in library`)}
             </span>
@@ -545,7 +608,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     onClose();
                     onPrint();
                   }}
-                  className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
+                  className="px-3 py-1.5 rounded border text-sm font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
                   style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
                 >
                   <Printer className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
@@ -556,7 +619,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 type="button"
                 disabled={exporting}
                 onClick={handleExportLatex}
-                className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
+                className="px-3 py-1.5 rounded border text-sm font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
                 style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
               >
                 <FileCode2 className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
@@ -570,7 +633,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     await onExportProjectZip();
                     onClose();
                   }}
-                  className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
+                  className="px-3 py-1.5 rounded border text-sm font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
                   style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
                 >
                   <FileArchive className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
@@ -583,7 +646,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
+              className="px-3.5 py-1.5 rounded border text-sm cursor-pointer"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               {pick('Cancelar', 'Cancel')}
@@ -592,7 +655,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               type="button"
               disabled={exporting}
               onClick={handleExportDocx}
-              className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+              className="px-4 py-1.5 rounded text-sm font-semibold text-white cursor-pointer disabled:opacity-50"
               style={{ backgroundColor: 'var(--accent-ink)' }}
             >
               {exporting

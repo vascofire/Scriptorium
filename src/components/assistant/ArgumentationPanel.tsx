@@ -205,7 +205,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
   };
 
   return (
-    <div className={expanded ? 'max-w-5xl mx-auto w-full space-y-4 text-xs' : 'space-y-3.5 text-xs'}>
+    <div className={expanded ? 'max-w-5xl mx-auto w-full space-y-4 text-sm' : 'space-y-3.5 text-sm'}>
       {/* 1. Live Argumentative X-Ray of the Active Paragraph */}
       <section
         className="p-3 rounded-lg border space-y-2"
@@ -223,14 +223,14 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
             <span>{pick('Raio-X argumentativo do parágrafo', 'Paragraph Argumentative X-Ray')}</span>
           </h3>
           {!isHeadingBlock && (
-            <span className="font-code text-[11px] font-semibold text-[var(--accent-ink)] shrink-0">
+            <span className="font-code text-[14px] font-semibold text-[var(--accent-ink)] shrink-0">
               {strength.score}/100
             </span>
           )}
         </div>
 
         {isHeadingBlock ? (
-          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+          <p className="text-[14px] text-[var(--text-muted)] leading-snug">
             {pick(
               'O cursor está num título de secção. Coloque o cursor num parágrafo de texto para avaliar a força argumentativa.',
               'Cursor is on a section heading. Place the cursor inside a body paragraph to evaluate argument strength.'
@@ -257,9 +257,9 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
               />
             </div>
 
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">{strength.summary}</p>
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug">{strength.summary}</p>
 
-            <div className="grid grid-cols-2 gap-1.5 pt-0.5 text-[10.5px]">
+            <div className="grid grid-cols-2 gap-1.5 pt-0.5 text-[13.5px]">
               {[
                 { ok: strength.hasClaim, label: pick('Alegação clara', 'Clear claim') },
                 { ok: strength.hasEvidenceOrCitation, label: pick('Evidência / Citação', 'Evidence / Citation') },
@@ -288,7 +288,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
         )}
 
         {!isHeadingBlock && strength.absoluteClaimsFound.length > 0 && (
-          <div className="p-2 rounded border border-amber-300 bg-amber-50 text-amber-950 text-[11px] flex items-start gap-1.5">
+          <div className="p-2 rounded border border-amber-300 bg-amber-50 text-amber-950 text-[14px] flex items-start gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               {pick('Expressão categórica detetada:', 'Absolute claim detected:')}{' '}
@@ -312,13 +312,13 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
             <Layers className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
             <span>{pick('Construtor de Argumentos', 'Argument Builder')}</span>
           </span>
-          <span className="text-[10px] text-[var(--text-subtle)]">
+          <span className="text-[13px] text-[var(--text-subtle)]">
             {pick('Fase atual:', 'Current phase:')} {activePhaseLabel}
           </span>
         </div>
 
         <div
-          className="grid grid-cols-2 p-0.5 rounded-md border text-[11px]"
+          className="grid grid-cols-2 p-0.5 rounded-md border text-[14px]"
           style={{
             backgroundColor: 'var(--bg-canvas)',
             borderColor: 'var(--border-hairline)',
@@ -357,7 +357,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
         {family === 'walton' ? (
           <div className="space-y-2.5">
             <div>
-              <label htmlFor="waltonSchemeSelect" className="block text-[10.5px] text-[var(--text-subtle)] mb-1">
+              <label htmlFor="waltonSchemeSelect" className="block text-[13.5px] text-[var(--text-subtle)] mb-1">
                 {pick('Esquema de argumentação plausível (Walton)', 'Plausible argumentation scheme (Walton)')}
               </label>
               <select
@@ -367,7 +367,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
                   setWaltonId(e.target.value);
                   setSlots({});
                 }}
-                className="w-full p-1.5 rounded border text-xs cursor-pointer"
+                className="w-full p-1.5 rounded border text-sm cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -388,7 +388,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
 
             {recommendedWalton.id !== activeWalton.id && (
               <div
-                className="p-2 rounded border flex flex-wrap items-center justify-between gap-2 text-[10.5px]"
+                className="p-2 rounded border flex flex-wrap items-center justify-between gap-2 text-[13.5px]"
                 style={{
                   backgroundColor: 'var(--bg-canvas)',
                   borderColor: 'var(--border-hairline)',
@@ -411,11 +411,11 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
               </div>
             )}
 
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">{activeWalton.summary}</p>
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug">{activeWalton.summary}</p>
 
             {/* Logical structure of premises + conclusion */}
             <div
-              className="p-2 rounded border space-y-1 text-[10.5px]"
+              className="p-2 rounded border space-y-1 text-[13.5px]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -434,7 +434,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
         ) : (
           <div className="space-y-2">
             <div>
-              <label htmlFor="classicSchemeSelect" className="block text-[10.5px] text-[var(--text-subtle)] mb-1">
+              <label htmlFor="classicSchemeSelect" className="block text-[13.5px] text-[var(--text-subtle)] mb-1">
                 {pick('Estrutura retórica (Toulmin / Causal / Comparativa)', 'Rhetorical structure (Toulmin / Causal / Comparative)')}
               </label>
               <select
@@ -444,7 +444,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
                   setClassicId(e.target.value);
                   setSlots({});
                 }}
-                className="w-full p-1.5 rounded border text-xs cursor-pointer"
+                className="w-full p-1.5 rounded border text-sm cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -458,13 +458,13 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
                 ))}
               </select>
             </div>
-            <p className="text-[11px] text-[var(--text-muted)]">{activeClassic.bestFor}</p>
+            <p className="text-[14px] text-[var(--text-muted)]">{activeClassic.bestFor}</p>
           </div>
         )}
 
         {(hasCompassAnchor || relevantNote || (readingNotes.length === 0 && onOpenCitations)) && (
           <div
-            className="p-2 rounded border flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]"
+            className="p-2 rounded border flex flex-wrap items-center justify-between gap-1.5 text-[13.5px]"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
@@ -506,7 +506,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
               <button
                 type="button"
                 onClick={onOpenCitations}
-                className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                className="text-[13.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
               >
                 {pick('Adicionar fontes & fichas →', 'Add sources & notes →')}
               </button>
@@ -518,18 +518,18 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
         <div className="space-y-2 pt-1">
           {currentSlots.map((slot) => (
             <div key={slot.label}>
-              <label className="block text-[11px] font-semibold text-[var(--text-ink)] mb-0.5">
+              <label className="block text-[14px] font-semibold text-[var(--text-ink)] mb-0.5">
                 {slot.label}
               </label>
               {'hint' in slot && (
-                <div className="text-[10px] text-[var(--text-subtle)] mb-0.5">{slot.hint}</div>
+                <div className="text-[13px] text-[var(--text-subtle)] mb-0.5">{slot.hint}</div>
               )}
               <input
                 type="text"
                 value={slots[slot.label] || ''}
                 onChange={(e) => setSlots((p) => ({ ...p, [slot.label]: e.target.value }))}
                 placeholder={slot.placeholder}
-                className="w-full p-1.5 rounded border text-xs"
+                className="w-full p-1.5 rounded border text-sm"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -540,7 +540,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
           ))}
 
           <div>
-            <label htmlFor="leadHedgingInput" className="block text-[10.5px] text-[var(--text-subtle)] mb-0.5">
+            <label htmlFor="leadHedgingInput" className="block text-[13.5px] text-[var(--text-subtle)] mb-0.5">
               {pick('Abertura com verbo de relato / cautela (opcional)', 'Opening with reporting verb / hedge (optional)')}
             </label>
             <input
@@ -549,7 +549,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
               value={leadExpression}
               onChange={(e) => setLeadExpression(e.target.value)}
               placeholder={pick('Ex.: Os resultados sugerem que · Conforme...', 'E.g., Results suggest that · According to...')}
-              className="w-full p-1.5 rounded border text-xs"
+              className="w-full p-1.5 rounded border text-sm"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -560,13 +560,13 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
 
           {assembledPreview && (
             <div
-              className="p-2 rounded border text-[11px] text-[var(--text-ink)] leading-relaxed"
+              className="p-2 rounded border text-[14px] text-[var(--text-ink)] leading-relaxed"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--accent-ink)',
               }}
             >
-              <span className="block text-[10px] font-semibold text-[var(--accent-ink)] mb-0.5">
+              <span className="block text-[13px] font-semibold text-[var(--accent-ink)] mb-0.5">
                 {pick('Pré-visualização do parágrafo:', 'Paragraph preview:')}
               </span>
               {assembledPreview}
@@ -574,7 +574,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="text-[10px] text-[var(--text-subtle)]">
+            <span className="text-[13px] text-[var(--text-subtle)]">
               <SourceTag
                 src={family === 'walton' ? activeWalton.sourceRef : activeClassic.sourceRef}
                 prefix={pick('Fonte: ', 'Source: ')}
@@ -607,7 +607,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
               <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
               <span>{pick('Questões Críticas de Walton (Defesa contra objeções)', 'Walton Critical Questions (Defense against objections)')}</span>
             </h4>
-            <span className="font-code text-[10px] text-[var(--text-subtle)]">
+            <span className="font-code text-[13px] text-[var(--text-subtle)]">
               {
                 activeWalton.criticalQuestions.filter(
                   (_, idx) => checkedCqs[`${activeWalton.id}:${idx}`]
@@ -616,7 +616,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
               /{activeWalton.criticalQuestions.length}
             </span>
           </div>
-          <p className="text-[10.5px] text-[var(--text-muted)]">
+          <p className="text-[13.5px] text-[var(--text-muted)]">
             {pick(
               'A banca usará estas perguntas para testar a solidez do esquema escolhido. Confirme cada ponto no seu texto:',
               'Reviewers will use these questions to test your chosen scheme. Confirm each point in your draft:'
@@ -640,7 +640,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
                     onChange={() => toggleCq(idx)}
                     className="mt-0.5 accent-[var(--accent-ink)] cursor-pointer shrink-0"
                   />
-                  <span className="text-[11px] text-[var(--text-ink)] leading-snug">{cq}</span>
+                  <span className="text-[14px] text-[var(--text-ink)] leading-snug">{cq}</span>
                 </label>
               );
             })}
@@ -664,8 +664,8 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
         </div>
         {EPISTEMIC_HEDGING_VERBS.map((cat) => (
           <div key={cat.id} className="space-y-1">
-            <div className="font-semibold text-[11px] text-[var(--text-ink)]">{cat.label}</div>
-            <p className="text-[10.5px] text-[var(--text-muted)]">{cat.purpose}</p>
+            <div className="font-semibold text-[14px] text-[var(--text-ink)]">{cat.label}</div>
+            <p className="text-[13.5px] text-[var(--text-muted)]">{cat.purpose}</p>
             <div className="flex flex-wrap gap-1">
               {cat.expressions.map((expr) => (
                 <button
@@ -673,7 +673,7 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
                   type="button"
                   onClick={() => onInsertConnector(expr)}
                   title={pick('Inserir no cursor (clique) · ou use no construtor acima', 'Insert at cursor (click) · or use in builder above')}
-                  className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
+                  className="px-2 py-0.5 rounded border text-[14px] cursor-pointer hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
@@ -684,12 +684,12 @@ export const ArgumentationPanel: React.FC<ArgumentationPanelProps> = ({
                 </button>
               ))}
             </div>
-            <div className="text-[10.5px] italic text-[var(--text-subtle)]">
+            <div className="text-[13.5px] italic text-[var(--text-subtle)]">
               {pick('Ex.:', 'E.g.:')} “{cat.example}”
             </div>
           </div>
         ))}
-        <div className="text-[10px] text-[var(--text-subtle)] pt-0.5">
+        <div className="text-[13px] text-[var(--text-subtle)] pt-0.5">
           <SourceTag src={EPISTEMIC_HEDGING_VERBS[0].sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
         </div>
       </section>

@@ -31,7 +31,7 @@ export const ModePedagogyCard: React.FC<ModePedagogyCardProps> = ({
 
   return (
     <section
-      className="rounded-lg border overflow-hidden text-xs"
+      className="rounded-lg border overflow-hidden text-sm"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderColor: 'var(--border-hairline)',
@@ -45,7 +45,7 @@ export const ModePedagogyCard: React.FC<ModePedagogyCardProps> = ({
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <BookOpen className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-[11px] text-[var(--text-ink)] truncate">
+          <span className="font-semibold text-[14px] text-[var(--text-ink)] truncate">
             {pick('Guia do Modo:', 'Mode Guide:')} {pt ? guide.titlePt : guide.titleEn}
           </span>
         </span>
@@ -61,10 +61,10 @@ export const ModePedagogyCard: React.FC<ModePedagogyCardProps> = ({
           className="px-3 pb-3 pt-2.5 border-t space-y-2"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
-          <div className="text-[10.5px] font-semibold text-[var(--accent-ink)]">
+          <div className="text-[13.5px] font-semibold text-[var(--accent-ink)]">
             {pt ? guide.focusLabelPt : guide.focusLabelEn}
           </div>
-          <p className="text-[11px] text-[var(--text-ink)] leading-snug">
+          <p className="text-[14px] text-[var(--text-ink)] leading-snug">
             {pt ? guide.goalPt : guide.goalEn}
           </p>
 
@@ -75,20 +75,20 @@ export const ModePedagogyCard: React.FC<ModePedagogyCardProps> = ({
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="text-[10px] font-semibold text-[var(--text-subtle)] uppercase tracking-wide">
+            <div className="text-[13px] font-semibold text-[var(--text-subtle)] uppercase tracking-wide">
               {pick('Estrutura recomendada', 'Recommended structure')}
             </div>
-            <p className="text-[10.5px] text-[var(--text-ink)] leading-relaxed">
+            <p className="text-[13.5px] text-[var(--text-ink)] leading-relaxed">
               {(pt ? guide.keySectionsPt : guide.keySectionsEn).join(' · ')}
             </p>
           </div>
 
           <div className="space-y-1">
-            <div className="flex items-center gap-1 text-[10.5px] font-semibold text-[var(--warn-ink)]">
+            <div className="flex items-center gap-1 text-[13.5px] font-semibold text-[var(--warn-ink)]">
               <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>{pick('Armadilhas deste modo', 'Common pitfalls for this mode')}</span>
             </div>
-            <ul className="space-y-0.5 text-[10.5px] text-[var(--text-muted)] leading-snug pl-3 list-disc">
+            <ul className="space-y-0.5 text-[13.5px] text-[var(--text-muted)] leading-snug pl-3 list-disc">
               {(pt ? guide.pitfallsPt : guide.pitfallsEn).map((pitfall, idx) => (
                 <li key={idx}>{pitfall}</li>
               ))}
@@ -96,7 +96,7 @@ export const ModePedagogyCard: React.FC<ModePedagogyCardProps> = ({
           </div>
 
           <div
-            className="rounded border p-2 flex items-start gap-1.5 text-[10.5px] text-[var(--text-ink)] leading-snug"
+            className="rounded border p-2 flex items-start gap-1.5 text-[13.5px] text-[var(--text-ink)] leading-snug"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-hairline)',

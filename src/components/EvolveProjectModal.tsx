@@ -100,7 +100,7 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
                 )}
               </h2>
             </div>
-            <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
+            <p className="text-[14.5px] text-[var(--text-muted)] mt-0.5">
               {pick(
                 'Todo o seu planeamento, fontes, fichas e texto aproveitável seguem consigo. Guardamos uma cópia de segurança local do projeto original.',
                 'Your research compass, sources, reading notes, and reusable text carry over. A local safety backup of your original proposal is saved automatically.'
@@ -118,10 +118,10 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="px-5 py-3.5 overflow-y-auto space-y-3 text-xs">
+        <div className="px-5 py-3.5 overflow-y-auto space-y-3 text-sm">
           {/* Target Mode Selection */}
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-semibold text-[var(--text-subtle)]">
+            <label className="block text-[14px] font-semibold text-[var(--text-subtle)]">
               {pick('Evoluir para', 'Target document type')}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -140,10 +140,10 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
                       borderColor: selected ? 'var(--accent-ink)' : 'var(--border-hairline)',
                     }}
                   >
-                    <div className="font-semibold text-[11.5px] text-[var(--text-ink)]">
+                    <div className="font-semibold text-[14.5px] text-[var(--text-ink)]">
                       {def?.shortName || modeId}
                     </div>
-                    <div className="text-[10px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                    <div className="text-[13px] text-[var(--text-muted)] mt-0.5 leading-snug">
                       {def?.requiredSections.length || 6} {pick('capítulos base', 'core chapters')}
                     </div>
                   </button>
@@ -156,7 +156,7 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
           <div className="space-y-1">
             <label
               htmlFor="evolveTargetTitleInput"
-              className="block text-[11px] font-semibold text-[var(--text-subtle)]"
+              className="block text-[14px] font-semibold text-[var(--text-subtle)]"
             >
               {pick('Título do trabalho evoluído', 'Title of evolved document')}
             </label>
@@ -165,7 +165,7 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
               type="text"
               value={targetTitle}
               onChange={(e) => setTargetTitle(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-md border text-xs text-[var(--text-ink)]"
+              className="w-full px-3 py-1.5 rounded-md border text-sm text-[var(--text-ink)]"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-hairline)',
@@ -196,7 +196,7 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
                     'Adjust proposal verbs to finished report tense'
                   )}
                 </span>
-                <span className="block text-[10.5px] text-[var(--text-muted)]">
+                <span className="block text-[13.5px] text-[var(--text-muted)]">
                   {convertFutureTense
                     ? pick(
                         `${plan.tenseReplacementsCount} ajuste(s) seguro(s) detetado(s) (citações diretas ficam intactas).`,
@@ -224,7 +224,7 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
                     'Preserve schedule, budget, and extra sections in Appendix A'
                   )}
                 </span>
-                <span className="block text-[10.5px] text-[var(--text-muted)]">
+                <span className="block text-[13.5px] text-[var(--text-muted)]">
                   {pick(
                     'Evita apagar notas úteis do projeto original ao reorganizar os capítulos.',
                     'Prevents losing useful proposal notes while reorganizing chapters.'
@@ -237,10 +237,10 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
           {/* Section Mapping Preview */}
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <h3 className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Mapa de conversão de capítulos', 'Chapter mapping preview')}
               </h3>
-              <span className="text-[10.5px] text-[var(--text-muted)] tabular-nums">
+              <span className="text-[13.5px] text-[var(--text-muted)] tabular-nums">
                 {plan.migratedSectionsCount} {pick('migrado(s)', 'migrated')} ·{' '}
                 {plan.newSectionsCount} {pick('novo(s)', 'new')}
                 {plan.appendixIncluded && ` · ${pick('Apêndice A', 'Appendix A')}`}
@@ -273,10 +273,10 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
                       />
                     )}
                     <div className="min-w-0">
-                      <div className="font-semibold text-[11px] text-[var(--text-ink)]">
+                      <div className="font-semibold text-[14px] text-[var(--text-ink)]">
                         {item.targetHeading}
                       </div>
-                      <div className="text-[10px] text-[var(--text-muted)]">
+                      <div className="text-[13px] text-[var(--text-muted)]">
                         {item.sourceHeadings.length > 0
                           ? `${pick('Vem de:', 'From:')} ${item.sourceHeadings.join(' + ')}`
                           : pick(
@@ -288,7 +288,7 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
                   </div>
 
                   <span
-                    className="text-[10px] font-semibold whitespace-nowrap shrink-0 tabular-nums"
+                    className="text-[13px] font-semibold whitespace-nowrap shrink-0 tabular-nums"
                     style={{
                       color:
                         item.status === 'new'
@@ -310,7 +310,7 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
           </div>
 
           {/* Preserved Assets Strip */}
-          <div className="flex items-start gap-2 text-[10.5px] text-[var(--text-muted)]">
+          <div className="flex items-start gap-2 text-[13.5px] text-[var(--text-muted)]">
             <ShieldCheck className="w-3.5 h-3.5 text-[var(--ok-ink)] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               <strong className="text-[var(--text-ink)]">
@@ -333,7 +333,7 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded-md border text-[11.5px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] cursor-pointer"
+            className="px-3 py-1.5 rounded-md border text-[14.5px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {pick('Cancelar', 'Cancel')}
@@ -341,7 +341,7 @@ export const EvolveProjectModal: React.FC<EvolveProjectModalProps> = ({
           <button
             type="button"
             onClick={() => onConfirm(plan)}
-            className="px-3.5 py-1.5 rounded-md text-[11.5px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer hover:opacity-95"
+            className="px-3.5 py-1.5 rounded-md text-[14.5px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer hover:opacity-95"
             style={{ backgroundColor: 'var(--accent-ink)' }}
           >
             <span>

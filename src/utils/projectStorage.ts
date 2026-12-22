@@ -254,14 +254,32 @@ export function applyAcademicStyleToProfile(
       h3SizePt: style.h3Pt,
       h4SizePt: style.h4Pt,
       coverTitleSizePt: style.coverTitlePt,
-      longQuoteSizePt: style.longQuotePt,
+      longQuoteSizePt: profile.typography.longQuoteCustomized
+        ? profile.typography.longQuoteSizePt
+        : style.longQuotePt,
       footnoteSizePt: style.footnotePt,
       lineSpacing: style.lineSpacing,
       firstLineIndentCm: style.firstLineIndentCm ?? profile.typography.firstLineIndentCm,
       firstParaNoIndentAfterHeading: !!style.firstParaNoIndentAfterHeading,
       defaultTextAlign: style.defaultTextAlign ?? 'justify',
-      longQuoteIndentCm: style.longQuoteIndentCm ?? profile.typography.longQuoteIndentCm,
-      longQuoteLineSpacing: style.longQuoteLineSpacing ?? profile.typography.longQuoteLineSpacing,
+      longQuoteIndentCm: profile.typography.longQuoteCustomized
+        ? profile.typography.longQuoteIndentCm
+        : style.longQuoteIndentCm ?? profile.typography.longQuoteIndentCm,
+      longQuoteRightIndentCm: profile.typography.longQuoteCustomized
+        ? profile.typography.longQuoteRightIndentCm
+        : style.longQuoteRightIndentCm ?? profile.typography.longQuoteRightIndentCm,
+      longQuoteLineSpacing: profile.typography.longQuoteCustomized
+        ? profile.typography.longQuoteLineSpacing
+        : style.longQuoteLineSpacing ?? profile.typography.longQuoteLineSpacing,
+      longQuoteAlign: profile.typography.longQuoteCustomized
+        ? profile.typography.longQuoteAlign
+        : style.longQuoteAlign ?? profile.typography.longQuoteAlign,
+      longQuoteSpaceBeforePt: profile.typography.longQuoteCustomized
+        ? profile.typography.longQuoteSpaceBeforePt
+        : style.longQuoteSpaceBeforePt ?? profile.typography.longQuoteSpaceBeforePt,
+      longQuoteSpaceAfterPt: profile.typography.longQuoteCustomized
+        ? profile.typography.longQuoteSpaceAfterPt
+        : style.longQuoteSpaceAfterPt ?? profile.typography.longQuoteSpaceAfterPt,
       paragraphSpaceBeforePt: style.paragraphSpaceBeforePt ?? 0,
       paragraphSpaceAfterPt: style.paragraphSpaceAfterPt ?? profile.typography.paragraphSpaceAfterPt,
       bodyLetterSpacingEm: style.bodyLetterSpacingEm ?? 0,

@@ -175,7 +175,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
             <MoveUpRight className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
             <span>{pick('Setas Indicativas Personalizáveis', 'Custom Indicator Arrows')}</span>
           </div>
-          <p className="text-[11px] text-[var(--text-subtle)] leading-snug">
+          <p className="text-[14px] text-[var(--text-subtle)] leading-snug">
             {pick(
               'Adicione setas retas ou curvas para apontar termos, fatores ou tendências. Ajuste posição, giro, comprimento, curvatura, traço, pontas e cor.',
               'Add straight or curved arrows to point out terms, factors, or trends. Adjust position, rotation, length, curvature, stroke, tips, and color.'
@@ -188,7 +188,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
         type="button"
         data-testid="add-custom-arrow-btn"
         onClick={addCustomArrow}
-        className="w-full py-2 px-3 rounded border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+        className="w-full py-2 px-3 rounded border text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
         style={{
           backgroundColor: 'var(--accent-ink)',
           borderColor: 'var(--accent-ink)',
@@ -201,7 +201,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
 
       {items.length === 0 ? (
         <div
-          className="p-4 rounded border border-dashed text-center text-[11px] text-[var(--text-subtle)]"
+          className="p-4 rounded border border-dashed text-center text-[14px] text-[var(--text-subtle)]"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           {pick(
@@ -213,7 +213,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
         <>
           {/* Arrow selector chips */}
           <div className="space-y-1">
-            <div className="text-[11px] font-medium text-[var(--text-subtle)]">
+            <div className="text-[14px] font-medium text-[var(--text-subtle)]">
               {pick(
                 `Setas no desenho (${items.length}) — clique para editar:`,
                 `Arrows on drawing (${items.length}) — click to edit:`
@@ -229,7 +229,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                     type="button"
                     data-testid={`custom-arrow-chip-${idx}`}
                     onClick={() => onSelectId(item.id)}
-                    className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1.5 cursor-pointer max-w-[190px]"
+                    className="px-2 py-1 rounded border text-[14px] font-medium flex items-center gap-1.5 cursor-pointer max-w-[190px]"
                     style={{
                       backgroundColor: isSel ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                       borderColor: isSel ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -241,7 +241,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                       style={{ backgroundColor: item.color || '#1D4ED8' }}
                     />
                     <span className="truncate">{displayName}</span>
-                    <span className="opacity-75 text-[10px] font-mono shrink-0">
+                    <span className="opacity-75 text-[13px] font-mono shrink-0">
                       {Math.abs(item.curvature) < 1
                         ? pick('Reta', 'Straight')
                         : pick('Curva', 'Curved')}
@@ -268,7 +268,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                   value={activeItem.label || ''}
                   onChange={(e) => updateItem(activeItem.id, { label: e.target.value })}
                   placeholder={pick('Nome (ex.: Seta 1)', 'Name (e.g., Arrow 1)')}
-                  className="px-2 py-0.5 rounded border text-[11.5px] font-semibold min-w-0 flex-1"
+                  className="px-2 py-0.5 rounded border text-[14.5px] font-semibold min-w-0 flex-1"
                   style={surfaceInputStyle}
                 />
                 <div className="flex items-center gap-1 shrink-0">
@@ -298,7 +298,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
 
               {/* Quick Style Presets */}
               <div>
-                <div className="text-[10.5px] font-medium text-[var(--text-subtle)] mb-1">
+                <div className="text-[13.5px] font-medium text-[var(--text-subtle)] mb-1">
                   {pick('Modelos rápidos de seta', 'Quick arrow presets')}
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -307,7 +307,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                       key={p.id}
                       type="button"
                       onClick={() => updateItem(activeItem.id, p.patch)}
-                      className="px-2 py-0.5 rounded border text-[10.5px] font-medium cursor-pointer hover:border-[var(--accent-ink)] whitespace-nowrap"
+                      className="px-2 py-0.5 rounded border text-[13.5px] font-medium cursor-pointer hover:border-[var(--accent-ink)] whitespace-nowrap"
                       style={surfaceInputStyle}
                     >
                       {pick(p.labelPt, p.labelEn)}
@@ -325,7 +325,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                   <span className="font-medium">
                     {pick('Posição livre (todas as direções)', 'Free position (all directions)')}
                   </span>
-                  <span className="text-[10.5px] text-[var(--text-subtle)]">
+                  <span className="text-[13.5px] text-[var(--text-subtle)]">
                     {pick('ou arraste na pré-visualização', 'or drag on preview')}
                   </span>
                 </div>
@@ -433,7 +433,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                   <div className="flex-1 space-y-2 min-w-0">
                     <div>
                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <label className="text-[11px] font-medium" htmlFor="arrow-x-num">
+                        <label className="text-[14px] font-medium" htmlFor="arrow-x-num">
                           Horizontal X (%)
                         </label>
                         <input
@@ -446,7 +446,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                             const v = parseFloat(e.target.value);
                             if (Number.isFinite(v)) updateItem(activeItem.id, { xPct: v });
                           }}
-                          className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[11px]"
+                          className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[14px]"
                           style={surfaceInputStyle}
                         />
                       </div>
@@ -463,7 +463,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                     </div>
                     <div>
                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <label className="text-[11px] font-medium" htmlFor="arrow-y-num">
+                        <label className="text-[14px] font-medium" htmlFor="arrow-y-num">
                           Vertical Y (%)
                         </label>
                         <input
@@ -476,7 +476,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                             const v = parseFloat(e.target.value);
                             if (Number.isFinite(v)) updateItem(activeItem.id, { yPct: v });
                           }}
-                          className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[11px]"
+                          className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[14px]"
                           style={surfaceInputStyle}
                         />
                       </div>
@@ -521,10 +521,10 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                             updateItem(activeItem.id, { lengthPx: Math.max(16, Math.min(480, v)) });
                           }
                         }}
-                        className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[11px]"
+                        className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[14px]"
                         style={surfaceInputStyle}
                       />
-                      <span className="font-mono text-[10.5px]">px</span>
+                      <span className="font-mono text-[13.5px]">px</span>
                     </div>
                   </div>
                   <input
@@ -564,16 +564,16 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                             });
                           }
                         }}
-                        className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[11px]"
+                        className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[14px]"
                         style={surfaceInputStyle}
                       />
-                      <span className="font-mono text-[10.5px]">px</span>
+                      <span className="font-mono text-[13.5px]">px</span>
                       {activeItem.curvature !== 0 && (
                         <button
                           type="button"
                           onClick={() => updateItem(activeItem.id, { curvature: 0 })}
                           title={pick('Tornar reta (curvatura 0)', 'Make straight (curvature 0)')}
-                          className="px-1.5 py-0.5 rounded border text-[10px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                          className="px-1.5 py-0.5 rounded border text-[13px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                           style={{ borderColor: 'var(--border-hairline)' }}
                         >
                           {pick('Reta', 'Straight')}
@@ -609,7 +609,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                           key={cOpt.val}
                           type="button"
                           onClick={() => updateItem(activeItem.id, { curvature: cOpt.val })}
-                          className="px-2 py-0.5 rounded border text-[10.5px] cursor-pointer"
+                          className="px-2 py-0.5 rounded border text-[13.5px] cursor-pointer"
                           style={{
                             backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                             borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -626,7 +626,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                         onClick={() =>
                           updateItem(activeItem.id, { curvature: -activeItem.curvature })
                         }
-                        className="px-2 py-0.5 rounded border text-[10.5px] cursor-pointer"
+                        className="px-2 py-0.5 rounded border text-[13.5px] cursor-pointer"
                         style={surfaceInputStyle}
                       >
                         {pick('Inverter lado', 'Flip side')}
@@ -652,10 +652,10 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                           const v = parseFloat(e.target.value);
                           if (Number.isFinite(v)) updateItem(activeItem.id, { rotation: v });
                         }}
-                        className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[11px]"
+                        className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[14px]"
                         style={surfaceInputStyle}
                       />
-                      <span className="font-mono text-[11px]">°</span>
+                      <span className="font-mono text-[14px]">°</span>
                       {activeItem.rotation !== 0 && (
                         <button
                           type="button"
@@ -691,7 +691,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                           key={deg}
                           type="button"
                           onClick={() => updateItem(activeItem.id, { rotation: deg })}
-                          className="px-1.5 py-0.5 rounded border font-mono text-[10.5px] cursor-pointer"
+                          className="px-1.5 py-0.5 rounded border font-mono text-[13.5px] cursor-pointer"
                           style={{
                             backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                             borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -713,7 +713,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
               >
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <div className="text-[11px] font-medium mb-1">
+                    <div className="text-[14px] font-medium mb-1">
                       {pick('Tipo de traço', 'Stroke style')}
                     </div>
                     <div
@@ -739,7 +739,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                             type="button"
                             data-arrow-line-style={val}
                             onClick={() => updateItem(activeItem.id, { lineStyle: val })}
-                            className="px-1 py-1 rounded text-[10.5px] font-medium cursor-pointer whitespace-nowrap"
+                            className="px-1 py-1 rounded text-[13.5px] font-medium cursor-pointer whitespace-nowrap"
                             style={{
                               backgroundColor: active ? 'var(--accent-ink)' : 'transparent',
                               color: active ? '#FFFFFF' : 'var(--text-ink)',
@@ -753,7 +753,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between text-[11px] font-medium mb-1">
+                    <div className="flex items-center justify-between text-[14px] font-medium mb-1">
                       <label htmlFor="arrow-stroke-num">
                         {pick('Espessura (px)', 'Width (px)')}
                       </label>
@@ -778,7 +778,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                 {/* Color */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-[11px] font-medium">
+                    <span className="text-[14px] font-medium">
                       {pick('Cor da seta', 'Arrow color')}
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -818,7 +818,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                   <div>
                     <label
                       htmlFor="arrow-head-select"
-                      className="block mb-1 text-[11px] font-medium"
+                      className="block mb-1 text-[14px] font-medium"
                     >
                       {pick('Tipo de ponta (destino)', 'Head style (tip)')}
                     </label>
@@ -831,7 +831,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                           headStyle: e.target.value as DrawingArrowHeadStyle,
                         })
                       }
-                      className="w-full p-1 rounded border text-[11px]"
+                      className="w-full p-1 rounded border text-[14px]"
                       style={inputStyle}
                     >
                       {HEAD_OPTIONS.map((opt) => (
@@ -844,7 +844,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                   <div>
                     <label
                       htmlFor="arrow-tail-select"
-                      className="block mb-1 text-[11px] font-medium"
+                      className="block mb-1 text-[14px] font-medium"
                     >
                       {pick('Ponta inicial (cauda)', 'Tail style (start)')}
                     </label>
@@ -857,7 +857,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                           tailStyle: e.target.value as DrawingArrowTailStyle,
                         })
                       }
-                      className="w-full p-1 rounded border text-[11px]"
+                      className="w-full p-1 rounded border text-[14px]"
                       style={inputStyle}
                     >
                       {TAIL_OPTIONS.map((opt) => (
@@ -872,7 +872,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                 {/* Head Size & Opacity */}
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <div className="flex items-center justify-between text-[11px] font-medium mb-0.5">
+                    <div className="flex items-center justify-between text-[14px] font-medium mb-0.5">
                       <label htmlFor="arrow-headsize-range">
                         {pick('Tamanho da ponta', 'Tip size')}
                       </label>
@@ -894,7 +894,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                     />
                   </div>
                   <div>
-                    <div className="flex items-center justify-between text-[11px] font-medium mb-0.5">
+                    <div className="flex items-center justify-between text-[14px] font-medium mb-0.5">
                       <label htmlFor="arrow-opacity-range">
                         {pick('Opacidade', 'Opacity')}
                       </label>
@@ -922,7 +922,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                   className="space-y-2 pt-2 border-t"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
-                  <div className="text-[11px] font-medium text-[var(--text-subtle)]">
+                  <div className="text-[14px] font-medium text-[var(--text-subtle)]">
                     {pick('Guia visual na pré-visualização', 'Preview visual guide')}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -936,7 +936,7 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                         }
                         className="accent-[var(--accent-ink)]"
                       />
-                      <span className="text-[11px]">{pick('Ocultar ponto', 'Hide point')}</span>
+                      <span className="text-[14px]">{pick('Ocultar ponto', 'Hide point')}</span>
                     </label>
                     <label className="flex items-center gap-1.5 cursor-pointer select-none">
                       <input
@@ -956,13 +956,13 @@ export const CustomArrowsControlsPanel: React.FC<CustomArrowsControlsPanelProps>
                         }}
                         className="accent-[var(--accent-ink)]"
                       />
-                      <span className="text-[11px]">
+                      <span className="text-[14px]">
                         {pick('Ocultar retângulo e contorno', 'Hide box & outline')}
                       </span>
                     </label>
                   </div>
                   <div>
-                    <div className="flex items-center justify-between text-[11px] font-medium mb-0.5">
+                    <div className="flex items-center justify-between text-[14px] font-medium mb-0.5">
                       <label htmlFor="arrow-box-opacity-range">
                         {pick('Opacidade do retângulo e contorno', 'Box & outline opacity')}
                       </label>

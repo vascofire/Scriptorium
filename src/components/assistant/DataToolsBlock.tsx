@@ -68,7 +68,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left text-[10.5px] font-semibold text-[var(--text-ink)] cursor-pointer hover:bg-[var(--bg-elevated)] transition-colors"
+        className="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left text-[13.5px] font-semibold text-[var(--text-ink)] cursor-pointer hover:bg-[var(--bg-elevated)] transition-colors"
       >
         <span className="flex items-center gap-1.5 min-w-0 truncate">
           <Calculator className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
@@ -95,7 +95,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
               role="tab"
               aria-selected={tab === 'sample'}
               onClick={() => setTab('sample')}
-              className="px-2 py-1 rounded border text-[10.5px] font-semibold cursor-pointer"
+              className="px-2 py-1 rounded border text-[13.5px] font-semibold cursor-pointer"
               style={{
                 backgroundColor: tab === 'sample' ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                 borderColor: tab === 'sample' ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -109,7 +109,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
               role="tab"
               aria-selected={tab === 'transcription'}
               onClick={() => setTab('transcription')}
-              className="px-2 py-1 rounded border text-[10.5px] font-semibold cursor-pointer"
+              className="px-2 py-1 rounded border text-[13.5px] font-semibold cursor-pointer"
               style={{
                 backgroundColor:
                   tab === 'transcription' ? 'var(--accent-ink)' : 'var(--bg-elevated)',
@@ -123,10 +123,10 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
           </div>
 
           {tab === 'sample' ? (
-            <div className="space-y-2 text-[10.5px]">
+            <div className="space-y-2 text-[13.5px]">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="samplePopInput" className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5">
+                  <label htmlFor="samplePopInput" className="block text-[13px] font-medium text-[var(--text-muted)] mb-0.5">
                     {pick('População N (vazio = infinita)', 'Population N (blank = infinite)')}
                   </label>
                   <input
@@ -136,7 +136,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                     value={populationRaw}
                     onChange={(e) => setPopulationRaw(e.target.value)}
                     placeholder={pick('ex.: 1000', 'e.g. 1000')}
-                    className="w-full p-1.5 rounded border text-[11px]"
+                    className="w-full p-1.5 rounded border text-[14px]"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -144,14 +144,14 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                   />
                 </div>
                 <div>
-                  <label htmlFor="sampleConfSelect" className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5">
+                  <label htmlFor="sampleConfSelect" className="block text-[13px] font-medium text-[var(--text-muted)] mb-0.5">
                     {pick('Confiança', 'Confidence')}
                   </label>
                   <select
                     id="sampleConfSelect"
                     value={confidence}
                     onChange={(e) => setConfidence(Number(e.target.value) as ConfidenceLevel)}
-                    className="w-full p-1.5 rounded border text-[11px]"
+                    className="w-full p-1.5 rounded border text-[14px]"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -163,7 +163,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="sampleMarginInput" className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5">
+                  <label htmlFor="sampleMarginInput" className="block text-[13px] font-medium text-[var(--text-muted)] mb-0.5">
                     {pick('Margem de erro (%)', 'Margin of error (%)')}
                   </label>
                   <input
@@ -174,7 +174,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                     max="49"
                     value={marginRaw}
                     onChange={(e) => setMarginRaw(e.target.value)}
-                    className="w-full p-1.5 rounded border text-[11px]"
+                    className="w-full p-1.5 rounded border text-[14px]"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -182,7 +182,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                   />
                 </div>
                 <div>
-                  <label htmlFor="samplePropInput" className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5">
+                  <label htmlFor="samplePropInput" className="block text-[13px] font-medium text-[var(--text-muted)] mb-0.5">
                     {pick('Proporção p (%)', 'Proportion p (%)')}
                   </label>
                   <input
@@ -192,7 +192,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                     max="99"
                     value={proportionRaw}
                     onChange={(e) => setProportionRaw(e.target.value)}
-                    className="w-full p-1.5 rounded border text-[11px]"
+                    className="w-full p-1.5 rounded border text-[14px]"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -210,21 +210,21 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                   }}
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold text-[var(--text-ink)]">
+                    <span className="text-[13.5px] font-semibold text-[var(--text-ink)]">
                       {pick('Amostra mínima recomendada', 'Recommended minimum sample')}
                     </span>
                     <span className="text-sm font-bold text-[var(--accent-ink)]">
                       n = {sampleResult.sampleSize}
                     </span>
                   </div>
-                  <p className="text-[10px] text-[var(--text-muted)]">
+                  <p className="text-[13px] text-[var(--text-muted)]">
                     {sampleResult.formulaSummary}
                   </p>
                   {onInsertHtml && (
                     <button
                       type="button"
                       onClick={handleInsertSample}
-                      className="px-2.5 py-1 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                       style={{
                         backgroundColor:
                           insertedKind === 'sample' ? 'var(--ok-ink)' : 'var(--bg-surface)',
@@ -248,14 +248,14 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                   )}
                 </div>
               ) : (
-                <p className="text-[10.5px]" style={{ color: 'var(--danger-ink)' }}>
+                <p className="text-[13.5px]" style={{ color: 'var(--danger-ink)' }}>
                   {sampleResult.errorMessage}
                 </p>
               )}
             </div>
           ) : (
-            <div className="space-y-2 text-[10.5px]">
-              <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+            <div className="space-y-2 text-[13.5px]">
+              <p className="text-[13px] text-[var(--text-muted)] leading-snug">
                 {pick(
                   'Convenções de Marcuschi (1986) e Manzini (2006). Anonimize sempre os entrevistados com siglas (P1, P2, P3…) para ética na publicação.',
                   'Marcuschi (1986) & Manzini (2006) conventions. Always anonymize interviewees (P1, P2, P3…) for ethical reporting.'
@@ -265,7 +265,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                 className="rounded border overflow-hidden"
                 style={{ borderColor: 'var(--border-hairline)' }}
               >
-                <table className="w-full text-[10px] border-collapse">
+                <table className="w-full text-[13px] border-collapse">
                   <thead>
                     <tr
                       style={{
@@ -288,7 +288,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                         </td>
                         <td className="px-1.5 py-1 text-[var(--text-ink)] leading-snug">
                           {c.meaning}
-                          <span className="block text-[9.5px] text-[var(--text-muted)] italic">
+                          <span className="block text-[12.5px] text-[var(--text-muted)] italic">
                             {c.example}
                           </span>
                         </td>
@@ -301,7 +301,7 @@ export const DataToolsBlock: React.FC<DataToolsBlockProps> = ({ onInsertHtml }) 
                 <button
                   type="button"
                   onClick={handleInsertTable}
-                  className="px-2.5 py-1 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                   style={{
                     backgroundColor:
                       insertedKind === 'table' ? 'var(--ok-ink)' : 'var(--bg-elevated)',

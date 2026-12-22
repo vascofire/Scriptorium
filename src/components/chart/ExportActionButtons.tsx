@@ -34,7 +34,7 @@ export const ExportActionButtons: React.FC<ExportActionButtonsProps> = ({
         data-testid="export-svg-btn"
         onClick={onExportSvg}
         title={pick('Exportar desenho vetorial em formato SVG', 'Export vector drawing as SVG')}
-        className="px-3 py-1.5 rounded border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--accent-ink)] whitespace-nowrap shrink-0 transition-colors"
+        className="px-3 py-1.5 rounded border text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--accent-ink)] whitespace-nowrap shrink-0 transition-colors"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-hairline)',
@@ -53,7 +53,7 @@ export const ExportActionButtons: React.FC<ExportActionButtonsProps> = ({
           'Exportar desenho atual (com textos e setas) como imagem PNG de alta resolução',
           'Export current drawing (with texts and arrows) as high-resolution PNG'
         )}
-        className="px-3 py-1.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors disabled:opacity-60"
+        className="px-3 py-1.5 rounded border text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors disabled:opacity-60"
         style={{
           backgroundColor:
             exportStatus === 'done'

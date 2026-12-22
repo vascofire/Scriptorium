@@ -152,7 +152,7 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
 
   return (
     <section
-      className="rounded-lg border overflow-hidden text-xs"
+      className="rounded-lg border overflow-hidden text-sm"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderColor: 'var(--border-hairline)',
@@ -166,12 +166,12 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <Presentation className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-[11px] text-[var(--text-ink)] truncate">
+          <span className="font-semibold text-[14px] text-[var(--text-ink)] truncate">
             {pick('Guia: Defesa Oral & Slides', 'Guide: Oral Defense & Slides')}
           </span>
         </span>
         <span className="flex items-center gap-2 shrink-0">
-          <span className="font-code text-[10px] text-[var(--text-subtle)] tabular-nums">
+          <span className="font-code text-[13px] text-[var(--text-subtle)] tabular-nums">
             {durationMinutes} min · ~{plan.totalSlides}
           </span>
           {open ? (
@@ -196,7 +196,7 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <span className="text-[10.5px] font-semibold text-[var(--text-ink)]">
+              <span className="text-[13.5px] font-semibold text-[var(--text-ink)]">
                 {pick('Duração da apresentação', 'Talk duration')}
               </span>
               <div className="flex gap-1" role="group" aria-label={pick('Escolher duração da defesa', 'Select defense duration')}>
@@ -208,7 +208,7 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleSelectDuration(mins)}
-                      className="px-1.5 py-0.5 rounded border text-[10px] font-code font-semibold whitespace-nowrap cursor-pointer tabular-nums"
+                      className="px-1.5 py-0.5 rounded border text-[13px] font-code font-semibold whitespace-nowrap cursor-pointer tabular-nums"
                       style={{
                         backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                         borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -226,7 +226,7 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
             <div className="space-y-1.5 pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="block text-[10px] text-[var(--text-subtle)]">
+                  <span className="block text-[13px] text-[var(--text-subtle)]">
                     {pick('Cronómetro de ensaio', 'Rehearsal timer')}
                   </span>
                   <span
@@ -245,7 +245,7 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
                       if (secondsLeft === 0) setSecondsLeft(durationMinutes * 60);
                       setRunning((r) => !r);
                     }}
-                    className="px-2 py-1 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                    className="px-2 py-1 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                     style={{
                       backgroundColor: running ? 'var(--bg-elevated)' : 'var(--accent-ink)',
                       borderColor: 'var(--accent-ink)',
@@ -299,7 +299,7 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
           {/* Slide-by-slide plan */}
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[10.5px] font-semibold text-[var(--text-ink)]">
+              <span className="text-[13.5px] font-semibold text-[var(--text-ink)]">
                 {pick(
                   `Roteiro sugerido (~${plan.totalSlides} slides · ${plan.estimatedMinutesPerSlide} min/slide)`,
                   `Suggested script (~${plan.totalSlides} slides · ${plan.estimatedMinutesPerSlide} min/slide)`
@@ -309,7 +309,7 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
                 <button
                   type="button"
                   onClick={handleInsertScript}
-                  className="px-2 py-0.5 rounded border text-[10px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                  className="px-2 py-0.5 rounded border text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                   style={{
                     backgroundColor: inserted ? 'var(--ok-ink)' : 'var(--bg-surface)',
                     borderColor: inserted ? 'var(--ok-ink)' : 'var(--accent-ink)',
@@ -342,24 +342,24 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
                   }}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-semibold text-[10.5px] text-[var(--text-ink)] leading-snug">
+                    <span className="font-semibold text-[13.5px] text-[var(--text-ink)] leading-snug">
                       {slide.order}. {slide.title}
                     </span>
-                    <span className="font-code text-[10px] text-[var(--accent-ink)] whitespace-nowrap shrink-0 tabular-nums">
+                    <span className="font-code text-[13px] text-[var(--accent-ink)] whitespace-nowrap shrink-0 tabular-nums">
                       {slide.minutes} min · {slide.slideCount} sl.
                     </span>
                   </div>
-                  <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                  <p className="text-[13px] text-[var(--text-muted)] leading-snug">
                     {slide.speakingGoal}
                   </p>
-                  <ul className="text-[10px] text-[var(--text-subtle)] space-y-0.5 pl-3 list-disc">
+                  <ul className="text-[13px] text-[var(--text-subtle)] space-y-0.5 pl-3 list-disc">
                     {slide.bulletPrompts.map((bp, idx) => (
                       <li key={idx}>{bp}</li>
                     ))}
                   </ul>
                   {slide.anchorNote && (
                     <p
-                      className="text-[10px] text-[var(--text-ink)] px-1.5 py-1 rounded border leading-snug"
+                      className="text-[13px] text-[var(--text-ink)] px-1.5 py-1 rounded border leading-snug"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
                         borderColor: 'var(--border-hairline)',
@@ -382,7 +382,7 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
               type="button"
               aria-expanded={showTips}
               onClick={() => setShowTips((v) => !v)}
-              className="w-full flex items-center justify-between gap-2 text-[10.5px] font-semibold text-[var(--text-ink)] cursor-pointer hover:text-[var(--accent-ink)]"
+              className="w-full flex items-center justify-between gap-2 text-[13.5px] font-semibold text-[var(--text-ink)] cursor-pointer hover:text-[var(--accent-ink)]"
             >
               <span>{pick('Postura, ritmo & respostas difíceis', 'Posture, pacing & tough questions')}</span>
               {showTips ? (
@@ -402,10 +402,10 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
                       borderColor: 'var(--border-hairline)',
                     }}
                   >
-                    <div className="font-semibold text-[10.5px] text-[var(--text-ink)]">
+                    <div className="font-semibold text-[13.5px] text-[var(--text-ink)]">
                       {uiLocale === 'en' ? tip.titleEn : tip.titlePt}
                     </div>
-                    <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                    <p className="text-[13px] text-[var(--text-muted)] leading-snug">
                       {uiLocale === 'en' ? tip.bodyEn : tip.bodyPt}
                     </p>
                   </div>
@@ -417,10 +417,10 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
           {/* Rehearsal checklist */}
           <div className="space-y-1.5 pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-semibold text-[var(--text-ink)]">
+              <span className="text-[13.5px] font-semibold text-[var(--text-ink)]">
                 {pick('Checklist de ensaio', 'Rehearsal checklist')}
               </span>
-              <span className="font-code text-[10px] text-[var(--text-subtle)] tabular-nums">
+              <span className="font-code text-[13px] text-[var(--text-subtle)] tabular-nums">
                 {checkedCount}/{DEFENSE_CHECKLIST_ITEMS.length}
               </span>
             </div>
@@ -443,7 +443,7 @@ export const DefenseSlidesCard: React.FC<DefenseSlidesCardProps> = ({
                       className="mt-0.5 accent-[var(--accent-ink)] cursor-pointer shrink-0"
                     />
                     <span
-                      className={`text-[10.5px] leading-snug ${
+                      className={`text-[13.5px] leading-snug ${
                         checked ? 'line-through text-[var(--text-subtle)]' : 'text-[var(--text-ink)]'
                       }`}
                     >

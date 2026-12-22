@@ -68,7 +68,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
     return (
       <div className="space-y-3">
         <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-          <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+          <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
             {pick('Opções de Visualização das Frações', 'Fraction Display Options')}
           </div>
           <label className="flex items-center gap-1.5 cursor-pointer">
@@ -100,7 +100,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
         </div>
 
         <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-          <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+          <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
             {pick('Cores das Partes', 'Part Colors')}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -170,7 +170,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
     <div className="space-y-3">
       {/* Mode / Operation Selector */}
       <div className="p-2.5 rounded border space-y-1.5" style={inputStyle}>
-        <div className="font-medium text-[11px] text-[var(--accent-ink)]">
+        <div className="font-medium text-[14px] text-[var(--accent-ink)]">
           {pick('Modo / Operação com Frações', 'Fraction Mode / Operation')}
         </div>
         <div className="flex flex-wrap gap-1">
@@ -182,7 +182,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
                 type="button"
                 data-fraction-mode={m.id}
                 onClick={() => setFractionMode(m.id)}
-                className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                className="px-2 py-1 rounded border text-[14px] font-medium cursor-pointer transition-colors whitespace-nowrap"
                 style={{
                   backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                   borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -198,7 +198,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
 
       {/* Quick Presets for Proper vs Improper */}
       <div>
-        <div className="text-[11px] text-[var(--text-subtle)] mb-1">
+        <div className="text-[14px] text-[var(--text-subtle)] mb-1">
           {pick('Exemplos rápidos (1.ª fração)', 'Quick examples (1st fraction)')}
         </div>
         <div className="grid grid-cols-4 gap-1.5">
@@ -222,8 +222,8 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
                   color: active ? 'var(--accent-ink)' : 'var(--text-ink)',
                 }}
               >
-                <div className="font-mono font-bold text-xs">{preset.label}</div>
-                <div className="text-[10px] opacity-80">{pick(preset.notePt, preset.noteEn)}</div>
+                <div className="font-mono font-bold text-sm">{preset.label}</div>
+                <div className="text-[13px] opacity-80">{pick(preset.notePt, preset.noteEn)}</div>
               </button>
             );
           })}
@@ -324,7 +324,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
           </div>
         )}
 
-        <div className="text-[11px] text-[var(--text-muted)] flex items-center justify-between">
+        <div className="text-[14px] text-[var(--text-muted)] flex items-center justify-between">
           <span>
             {pick('Unidades necessárias:', 'Units required:')}{' '}
             <strong className="text-[var(--text-ink)]">
@@ -372,7 +372,7 @@ export const FractionControlsPanel: React.FC<FractionControlsPanelProps> = ({
                         : s.fractionRectLayout,
                   }))
                 }
-                className="py-1.5 px-2 rounded border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+                className="py-1.5 px-2 rounded border text-sm font-medium cursor-pointer transition-colors whitespace-nowrap"
                 style={{
                   backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                   borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',

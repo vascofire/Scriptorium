@@ -18,7 +18,8 @@ import {
 import { useUiLocale } from '../contexts/UiLocaleContext';
 import { DEFAULT_WORK_MODES } from '../data/academicCatalog';
 import { ARTICLE_TEMPLATES } from '../data/editorialData';
-import type { DocumentLaunchTarget, WorkModeId } from '../types/editor';
+import { DISSERTATION_SCHEMES } from '../data/editorialData';
+import type { DocumentLaunchTarget, WorkModeId, WritingStyleId } from '../types/editor';
 import { getLocalizedWorkMode } from '../utils/i18n';
 
 export interface NewDocumentCreationRequest {
@@ -26,6 +27,9 @@ export interface NewDocumentCreationRequest {
   modeId: WorkModeId;
   templateId?: string;
   title: string;
+  author?: string;
+  institution?: string;
+  writingStyleId?: WritingStyleId;
   category: string;
   useGuidedStructure: boolean;
   launchTarget: DocumentLaunchTarget;
@@ -127,6 +131,9 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
   const [search, setSearch] = useState('');
   const [selectedKey, setSelectedKey] = useState<string>('mode:monografia');
   const [docTitle, setDocTitle] = useState('');
+  const [docAuthor, setDocAuthor] = useState('');
+  const [docInstitution, setDocInstitution] = useState('');
+  const [writingStyleId, setWritingStyleId] = useState<WritingStyleId>('esquema-1');
   const [useGuidedStructure, setUseGuidedStructure] = useState(true);
   const [createAsMultiFileProject, setCreateAsMultiFileProject] = useState(true);
   const [launchTarget, setLaunchTarget] = useState<DocumentLaunchTarget>('edit');
@@ -139,10 +146,14 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
         ? presetKey
         : 'mode:monografia';
     const item = galleryItems.find((g) => g.key === initialKey) || galleryItems[0];
+    const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === item.modeId) || DEFAULT_WORK_MODES[0];
     setFilter('todos');
     setSearch('');
     setSelectedKey(item.key);
     setDocTitle('');
+    setDocAuthor('');
+    setDocInstitution('');
+    setWritingStyleId(modeDef.defaultStyleId);
     setUseGuidedStructure(item.modeId !== 'livre');
     setCreateAsMultiFileProject(item.modeId === 'tese-artigos');
     setLaunchTarget(item.defaultLaunch);
@@ -193,7 +204,9 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
     galleryItems.find((item) => item.key === selectedKey) || galleryItems[0];
 
   const handleSelectCard = (item: GalleryCardItem) => {
+    const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === item.modeId) || DEFAULT_WORK_MODES[0];
     setSelectedKey(item.key);
+    setWritingStyleId(modeDef.defaultStyleId);
     setLaunchTarget(item.defaultLaunch);
     setUseGuidedStructure(item.modeId !== 'livre');
     setCreateAsMultiFileProject(item.modeId === 'tese-artigos');
@@ -206,6 +219,9 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
       modeId: selectedItem.modeId,
       templateId: selectedItem.templateId,
       title: docTitle.trim(),
+      author: docAuthor.trim(),
+      institution: docInstitution.trim(),
+      writingStyleId,
       category: selectedItem.category,
       useGuidedStructure:
         selectedItem.kind === 'template'
@@ -260,7 +276,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
               <h2 className="font-editorial-display text-base sm:text-lg font-semibold leading-tight truncate">
                 {pick('Novo Documento — Modelos & Modos', 'New Document — Templates & Modes')}
               </h2>
-              <p className="text-[11.5px] text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5 truncate">
+              <p className="text-[14.5px] text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5 truncate">
                 <Lock className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
                 <span>
                   {pick(
@@ -285,7 +301,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
         {/* Unsaved Changes Guard */}
         {currentDirty && !savedBeforeCreate && (
           <div
-            className="px-5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
+            className="px-5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-sm shrink-0"
             style={{
               backgroundColor: 'var(--accent-soft)',
               borderColor: 'var(--border-strong)',
@@ -306,7 +322,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                 const ok = await onSaveCurrentBeforeNew();
                 if (ok) setSavedBeforeCreate(true);
               }}
-              className="px-2.5 py-1 rounded border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-90 shrink-0"
+              className="px-2.5 py-1 rounded border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-90 shrink-0"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--border-strong)',
@@ -342,7 +358,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                 role="tab"
                 aria-selected={filter === tab.id}
                 onClick={() => setFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
                   filter === tab.id
                     ? 'bg-[var(--accent-ink)] text-white'
                     : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-ink)]'
@@ -364,7 +380,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
               onChange={(e) => setSearch(e.target.value)}
               placeholder={pick('Procurar modelo ou secção…', 'Search template or section…')}
               aria-label={pick('Procurar modelo', 'Search template')}
-              className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
+              className="w-full pl-8 pr-2.5 py-1.5 rounded border text-sm"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--border-hairline)',
@@ -379,7 +395,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
           {/* Left: Word-style Thumbnail Card Gallery */}
           <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5">
             {filteredItems.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[var(--text-subtle)]">
+              <div className="py-12 text-center text-sm text-[var(--text-subtle)]">
                 {pick(`Nenhum modelo encontrado para “${search}”.`, `No templates found for “${search}”.`)}
               </div>
             ) : (
@@ -413,7 +429,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <span
-                            className="text-[9.5px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                            className="text-[12.5px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
                             style={{
                               backgroundColor: 'var(--bg-surface)',
                               color: 'var(--accent-ink)',
@@ -443,7 +459,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                           {item.previewSections.slice(0, 3).map((sec, idx) => (
                             <div
                               key={idx}
-                              className="flex items-center gap-1.5 text-[10px] text-[var(--text-muted)] truncate"
+                              className="flex items-center gap-1.5 text-[13px] text-[var(--text-muted)] truncate"
                             >
                               <span
                                 className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -479,10 +495,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                       </div>
 
                       {/* Card Title & Summary */}
-                      <div className="font-semibold text-xs text-[var(--text-ink)] leading-snug">
+                      <div className="font-semibold text-sm text-[var(--text-ink)] leading-snug">
                         {item.title}
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] mt-1 line-clamp-2 leading-relaxed">
+                      <p className="text-[14px] text-[var(--text-muted)] mt-1 line-clamp-2 leading-relaxed">
                         {item.subtitle}
                       </p>
                     </button>
@@ -494,13 +510,13 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
 
           {/* Right: Creation Options & Open Preference Panel */}
           <aside
-            className="w-full lg:w-[360px] shrink-0 border-t lg:border-t-0 lg:border-l p-4 sm:p-5 flex flex-col justify-between gap-4 overflow-y-auto"
+            className="w-full lg:w-[360px] shrink-0 border-t lg:border-t-0 lg:border-l flex flex-col min-h-0 overflow-hidden"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
               {/* Selected Model Summary */}
               <div
                 className="p-3 rounded-lg border space-y-1.5"
@@ -510,10 +526,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[var(--accent-ink)]">
+                  <span className="text-[13.5px] font-semibold uppercase tracking-wide text-[var(--accent-ink)]">
                     {pick('Modelo selecionado', 'Selected template')}
                   </span>
-                  <span className="font-code text-[10px] text-[var(--text-subtle)] flex items-center gap-1">
+                  <span className="font-code text-[13px] text-[var(--text-subtle)] flex items-center gap-1">
                     <Lock className="w-2.5 h-2.5" aria-hidden="true" />
                     <span>{selectedModeDef.shortName}</span>
                   </span>
@@ -521,7 +537,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                 <div className="text-sm font-semibold text-[var(--text-ink)]">
                   {selectedItem.title}
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                <p className="text-[14px] text-[var(--text-muted)] leading-relaxed">
                   {selectedItem.subtitle}
                 </p>
               </div>
@@ -530,7 +546,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
               <div>
                 <label
                   htmlFor="newDocTitleInput"
-                  className="block text-xs font-semibold text-[var(--text-ink)] mb-1"
+                  className="block text-sm font-semibold text-[var(--text-ink)] mb-1"
                 >
                   {pick('Título do documento', 'Document title')}
                 </label>
@@ -540,19 +556,99 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                   value={docTitle}
                   onChange={(e) => setDocTitle(e.target.value)}
                   placeholder={pick('Ex.: O impacto da leitura crítica…', 'E.g., The impact of critical reading…')}
-                  className="w-full px-3 py-2 rounded-md border text-xs"
+                  className="w-full px-3 py-2 rounded-md border text-sm"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-strong)',
                     color: 'var(--text-ink)',
                   }}
                 />
-                <p className="text-[10.5px] text-[var(--text-subtle)] mt-1">
+                <p className="text-[13.5px] text-[var(--text-subtle)] mt-1">
                   {pick(
                     'Opcional agora — pode definir ou ajustar o título durante a planificação ou edição.',
                     'Optional now — you can set or adjust the title during planning or editing.'
                   )}
                 </p>
+              </div>
+
+              {/* Per-document Identity (Author & Institution) + Rhetorical Scheme */}
+              <div className="grid grid-cols-1 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="newDocAuthorInput"
+                    className="block text-sm font-semibold text-[var(--text-ink)] mb-1"
+                  >
+                    {pick('Autor(a)', 'Author')}
+                  </label>
+                  <input
+                    id="newDocAuthorInput"
+                    type="text"
+                    value={docAuthor}
+                    onChange={(e) => setDocAuthor(e.target.value)}
+                    placeholder={pick('Ex.: Maria Silva', 'E.g., Maria Silva')}
+                    className="w-full px-3 py-1.5 rounded-md border text-sm"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="newDocInstitutionInput"
+                    className="block text-sm font-semibold text-[var(--text-ink)] mb-1"
+                  >
+                    {pick('Instituição', 'Institution')}
+                  </label>
+                  <input
+                    id="newDocInstitutionInput"
+                    type="text"
+                    value={docInstitution}
+                    onChange={(e) => setDocInstitution(e.target.value)}
+                    placeholder={pick('Ex.: Universidade de Lisboa', 'E.g., University of Lisbon')}
+                    className="w-full px-3 py-1.5 rounded-md border text-sm"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="newDocSchemeSelect"
+                    className="block text-sm font-semibold text-[var(--text-ink)] mb-1"
+                  >
+                    {pick('Esquema retórico inicial', 'Initial rhetorical scheme')}
+                  </label>
+                  <select
+                    id="newDocSchemeSelect"
+                    value={writingStyleId}
+                    onChange={(e) => setWritingStyleId(e.target.value as WritingStyleId)}
+                    className="w-full px-3 py-1.5 rounded-md border text-sm cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  >
+                    {DISSERTATION_SCHEMES.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.number} · {s.title}
+                      </option>
+                    ))}
+                    <option value="informativo">
+                      {pick('Artigo Informativo / Editorial', 'Informative / Editorial Article')}
+                    </option>
+                  </select>
+                  <p className="text-[13px] text-[var(--text-subtle)] mt-0.5">
+                    {pick(
+                      'Pode variar livremente durante a escrita no painel do assistente.',
+                      'You can switch freely anytime from the assistant panel.'
+                    )}
+                  </p>
+                </div>
               </div>
 
               {/* Thesis by Articles: Multi-file Compilation Workspace Toggle */}
@@ -575,13 +671,13 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                     className="mt-0.5 accent-[var(--accent-ink)]"
                   />
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-[var(--accent-ink)]">
+                    <div className="text-sm font-semibold text-[var(--accent-ink)]">
                       {pick(
                         'Criar como projeto multi-ficheiro (capítulos/artigos integrados)',
                         'Create as multi-file project (integrated article chapters)'
                       )}
                     </div>
-                    <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                    <p className="text-[13.5px] text-[var(--text-muted)] mt-0.5 leading-snug">
                       {pick(
                         'Organiza 6 ficheiros separados (Introdução Geral, Artigos 1–3 IMRaD, Discussão Integrada e Conclusões) com compilação única ou exportação isolada por artigo.',
                         'Sets up 6 separate files (General Intro, IMRaD Articles 1–3, Integrated Discussion, Conclusions) for full thesis compilation or standalone article export.'
@@ -596,14 +692,14 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                 selectedItem.modeId !== 'livre' &&
                 !(selectedItem.modeId === 'tese-artigos' && createAsMultiFileProject) && (
                 <div className="space-y-1.5">
-                  <div className="text-xs font-semibold text-[var(--text-ink)]">
+                  <div className="text-sm font-semibold text-[var(--text-ink)]">
                     {pick('Conteúdo inicial da folha', 'Initial page content')}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setUseGuidedStructure(true)}
-                      className={`p-2 rounded-md border text-left text-[11px] cursor-pointer transition-colors ${
+                      className={`p-2 rounded-md border text-left text-[14px] cursor-pointer transition-colors ${
                         useGuidedStructure
                           ? 'border-[var(--accent-ink)] bg-[var(--accent-soft)] text-[var(--accent-ink)] font-semibold'
                           : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
@@ -613,14 +709,14 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                         <Sparkles className="w-3.5 h-3.5 shrink-0" />
                         <span>{pick('Estrutura guiada', 'Guided outline')}</span>
                       </div>
-                      <div className="text-[10px] font-normal opacity-85 mt-0.5">
+                      <div className="text-[13px] font-normal opacity-85 mt-0.5">
                         {pick('Secções do modelo', 'Template sections')}
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => setUseGuidedStructure(false)}
-                      className={`p-2 rounded-md border text-left text-[11px] cursor-pointer transition-colors ${
+                      className={`p-2 rounded-md border text-left text-[14px] cursor-pointer transition-colors ${
                         !useGuidedStructure
                           ? 'border-[var(--accent-ink)] bg-[var(--accent-soft)] text-[var(--accent-ink)] font-semibold'
                           : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
@@ -630,7 +726,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                         <FileText className="w-3.5 h-3.5 shrink-0" />
                         <span>{pick('Folha em branco', 'Blank page')}</span>
                       </div>
-                      <div className="text-[10px] font-normal opacity-85 mt-0.5">
+                      <div className="text-[13px] font-normal opacity-85 mt-0.5">
                         {pick('Começar do zero', 'Start from scratch')}
                       </div>
                     </button>
@@ -640,7 +736,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
 
               {/* Prominent Open Mode Choice: Large Planning Window vs Direct Editor */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[var(--text-ink)]">
+                <div className="text-sm font-semibold text-[var(--text-ink)]">
                   {pick('Como deseja abrir este documento?', 'How would you like to open this document?')}
                 </div>
 
@@ -662,10 +758,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                     aria-hidden="true"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-[var(--text-ink)]">
+                    <div className="text-sm font-semibold text-[var(--text-ink)]">
                       {pick('Planificar antes (Janela grande do assistente)', 'Plan first (Expanded assistant studio)')}
                     </div>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                    <p className="text-[14px] text-[var(--text-muted)] mt-0.5 leading-snug">
                       {pick(
                         'Abre o estúdio amplo de Bússola, Ideias, 20Q e Esquemas antes de redigir.',
                         'Opens the wide Compass, Ideas, 20Q, and Schemes studio before drafting.'
@@ -692,10 +788,10 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
                     aria-hidden="true"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-[var(--text-ink)]">
+                    <div className="text-sm font-semibold text-[var(--text-ink)]">
                       {pick('Abrir direto no modo de edição', 'Open directly in editor mode')}
                     </div>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                    <p className="text-[14px] text-[var(--text-muted)] mt-0.5 leading-snug">
                       {pick(
                         'Entra imediatamente na folha WYSIWYG pronta a escrever.',
                         'Jumps straight into the WYSIWYG writing sheet.'
@@ -708,13 +804,16 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
 
             {/* Footer CTA Buttons */}
             <div
-              className="pt-3 border-t flex items-center justify-end gap-2 shrink-0"
-              style={{ borderColor: 'var(--border-hairline)' }}
+              className="px-4 sm:px-5 py-3 border-t flex items-center justify-end gap-2 shrink-0"
+              style={{
+                borderColor: 'var(--border-hairline)',
+                backgroundColor: 'var(--bg-surface)',
+              }}
             >
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-md border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
+                className="px-3.5 py-2 rounded-md border text-sm font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
                 style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-ink)' }}
               >
                 {pick('Cancelar', 'Cancel')}
@@ -722,7 +821,7 @@ export const NewDocumentModal: React.FC<NewDocumentModalProps> = ({
               <button
                 type="submit"
                 data-newdoc-submit="true"
-                className="px-4 py-2 rounded-md text-xs font-semibold text-white cursor-pointer hover:opacity-90 flex items-center gap-1.5"
+                className="px-4 py-2 rounded-md text-sm font-semibold text-white cursor-pointer hover:opacity-90 flex items-center gap-1.5"
                 style={{ backgroundColor: 'var(--accent-ink)' }}
               >
                 {launchTarget === 'plan' ? (

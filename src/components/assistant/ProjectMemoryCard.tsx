@@ -111,7 +111,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
         data-testid="project-memory-toggle"
         className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[var(--bg-elevated)] transition-colors"
       >
-        <div className="min-w-0 flex-1 flex items-center gap-1.5 text-[10.5px]">
+        <div className="min-w-0 flex-1 flex items-center gap-1.5 text-[13.5px]">
           <Layers className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
           <span className="font-semibold text-[var(--text-ink)] whitespace-nowrap shrink-0">
             {pick('Retrato', 'Snapshot')}
@@ -150,7 +150,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
 
       {open && (
         <div
-          className="px-3 pb-3 pt-2 border-t space-y-3 text-[11px] max-h-[50vh] overflow-y-auto"
+          className="px-3 pb-3 pt-2 border-t space-y-3 text-[14px] max-h-[50vh] overflow-y-auto"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',
@@ -163,14 +163,14 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <h4 className="text-[10.5px] font-semibold text-[var(--text-subtle)]">
+                <h4 className="text-[13.5px] font-semibold text-[var(--text-subtle)]">
                   {pick('Prioridades agora', 'Top priorities now')} ({allInsights.length})
                 </h4>
                 {extraInsightsCount > 0 && (
                   <button
                     type="button"
                     onClick={() => setShowAllInsights((v) => !v)}
-                    className="text-[10px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                    className="text-[13px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                   >
                     {showAllInsights
                       ? pick('Mostrar menos', 'Show fewer')
@@ -180,7 +180,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
               </div>
 
               {visibleInsights.length === 0 ? (
-                <p className="text-[10.5px] text-[var(--text-muted)]">
+                <p className="text-[13.5px] text-[var(--text-muted)]">
                   {pick(
                     'Nenhuma pendência cruzada prioritária neste momento.',
                     'No cross-section priority issues right now.'
@@ -198,7 +198,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                         borderColor: 'var(--border-hairline)',
                       }}
                     >
-                      <div className="flex items-center justify-between gap-2 text-[10px]">
+                      <div className="flex items-center justify-between gap-2 text-[13px]">
                         <span className="truncate">
                           <span
                             className="font-semibold"
@@ -221,10 +221,10 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                         </span>
                       </div>
 
-                      <div className="font-semibold text-[10.5px] text-[var(--text-ink)] leading-snug">
+                      <div className="font-semibold text-[13.5px] text-[var(--text-ink)] leading-snug">
                         {insight.title}
                       </div>
-                      <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                      <p className="text-[13px] text-[var(--text-muted)] leading-snug">
                         {insight.detail}
                       </p>
 
@@ -233,7 +233,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                           <button
                             type="button"
                             onClick={() => onExecuteInsight(insight)}
-                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                           >
                             <span>{insight.ctaLabel}</span>
                             <ArrowRight className="w-2.5 h-2.5" aria-hidden="true" />
@@ -245,7 +245,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                               type="button"
                               onClick={() => onDismissInsight(insight.id, 'resolvido', insight.title)}
                               aria-label={`${pick('Marcar prioridade como resolvida', 'Mark priority resolved')}: ${insight.title}`}
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[9.5px] font-medium text-[var(--ok-ink)] hover:bg-[var(--bg-canvas)] cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[12.5px] font-medium text-[var(--ok-ink)] hover:bg-[var(--bg-canvas)] cursor-pointer whitespace-nowrap"
                               style={{ borderColor: 'var(--border-hairline)' }}
                             >
                               <Check className="w-2.5 h-2.5" aria-hidden="true" />
@@ -255,7 +255,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                               type="button"
                               onClick={() => onDismissInsight(insight.id, 'intencional', insight.title)}
                               aria-label={`${pick('Marcar prioridade como intencional', 'Mark priority intentional')}: ${insight.title}`}
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[9.5px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[12.5px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] cursor-pointer whitespace-nowrap"
                               style={{ borderColor: 'var(--border-hairline)' }}
                             >
                               <EyeOff className="w-2.5 h-2.5" aria-hidden="true" />
@@ -274,15 +274,15 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
           {/* Cross-panel Planning & Sources Summary */}
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
-              <h4 className="text-[10.5px] font-semibold text-[var(--text-subtle)]">
+              <h4 className="text-[13.5px] font-semibold text-[var(--text-subtle)]">
                 {pick('Estado geral do trabalho', 'Overall project state')}
               </h4>
-              <span className="text-[10.5px] font-medium text-[var(--text-ink)]">
+              <span className="text-[13.5px] font-medium text-[var(--text-ink)]">
                 {snapshot.readinessLabel}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10.5px] text-[var(--text-muted)] tabular-nums">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[13.5px] text-[var(--text-muted)] tabular-nums">
               {isAcademicMode && (
                 <div className="flex items-center justify-between gap-2">
                   <span>{pick('Bússola', 'Compass')}</span>
@@ -340,16 +340,16 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <div className="flex items-baseline justify-between gap-2">
-              <h4 className="text-[10.5px] font-semibold text-[var(--text-subtle)]">
+              <h4 className="text-[13.5px] font-semibold text-[var(--text-subtle)]">
                 {pick('Maturidade por secção', 'Maturity by section')}
               </h4>
-              <span className="text-[10px] text-[var(--text-subtle)] tabular-nums">
+              <span className="text-[13px] text-[var(--text-subtle)] tabular-nums">
                 {snapshot.sectionsReadyCount}/{snapshot.sectionsTotalCount} {pick('prontas', 'ready')}
               </span>
             </div>
 
             {snapshot.sections.length === 0 ? (
-              <p className="text-[10.5px] text-[var(--text-muted)]">
+              <p className="text-[13.5px] text-[var(--text-muted)]">
                 {pick(
                   'Adicione títulos de secção ou gere o esqueleto para acompanhar cada capítulo aqui.',
                   'Add section headings or generate the outline to track each chapter here.'
@@ -378,7 +378,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                           {sec.heading}
                         </span>
                       )}
-                      <div className="text-[10px] text-[var(--text-subtle)] tabular-nums truncate">
+                      <div className="text-[13px] text-[var(--text-subtle)] tabular-nums truncate">
                         {sec.wordCount} {pick('pal.', 'w')}
                         {sec.citationCount > 0 && ` · ${sec.citationCount} ${pick('cit.', 'cite')}`}
                         {sec.alertCount > 0 && ` · ${sec.alertCount} ${pick('alerta(s)', 'alert(s)')}`}
@@ -398,7 +398,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                             onSetSectionMaturity(sec.key, val as SectionMaturityLevel);
                           }
                         }}
-                        className="py-0.5 px-1.5 rounded border text-[10px] font-medium cursor-pointer"
+                        className="py-0.5 px-1.5 rounded border text-[13px] font-medium cursor-pointer"
                         style={{
                           backgroundColor: 'var(--bg-elevated)',
                           borderColor: 'var(--border-hairline)',
@@ -427,14 +427,14 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-[10.5px] font-semibold text-[var(--text-subtle)]">
+              <h4 className="text-[13.5px] font-semibold text-[var(--text-subtle)]">
                 {pick('Alertas silenciados', 'Silenced alerts')} ({snapshot.dismissedCount})
               </h4>
               {snapshot.dismissedCount > 1 && (
                 <button
                   type="button"
                   onClick={onRestoreAllAlerts}
-                  className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
                   <span>{pick('Reativar todos', 'Restore all')}</span>
@@ -443,7 +443,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
             </div>
 
             {snapshot.dismissedAlerts.length === 0 ? (
-              <p className="text-[10.5px] text-[var(--text-muted)]">
+              <p className="text-[13.5px] text-[var(--text-muted)]">
                 {pick(
                   'Quando marcar um aviso como Resolvido ou Intencional na aba Revisão, ele fica guardado aqui.',
                   'When you mark an alert as Resolved or Intentional in Review, it is remembered here.'
@@ -461,10 +461,10 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                     }}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-medium text-[10.5px] text-[var(--text-ink)] truncate">
+                      <div className="font-medium text-[13.5px] text-[var(--text-ink)] truncate">
                         {alert.title}
                       </div>
-                      <div className="text-[10px] text-[var(--text-subtle)]">
+                      <div className="text-[13px] text-[var(--text-subtle)]">
                         {getDismissReasonLabel(alert.dismissReason || 'intencional', uiLocale)}
                       </div>
                     </div>
@@ -472,7 +472,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                       type="button"
                       onClick={() => onRestoreAlert(alert.id)}
                       aria-label={`${pick('Reativar alerta', 'Restore alert')}: ${alert.title}`}
-                      className="px-2 py-0.5 rounded border text-[10px] font-medium text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer shrink-0 whitespace-nowrap"
+                      className="px-2 py-0.5 rounded border text-[13px] font-medium text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer shrink-0 whitespace-nowrap"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     >
                       {pick('Reativar', 'Restore')}
@@ -489,14 +489,14 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
               className="pt-2.5 border-t space-y-1.5"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
-              <h4 className="text-[10.5px] font-semibold text-[var(--text-subtle)]">
+              <h4 className="text-[13.5px] font-semibold text-[var(--text-subtle)]">
                 {pick('Últimas decisões', 'Recent decisions')} ({recentActions.length})
               </h4>
               <ul className="space-y-1">
                 {recentActions.slice(0, 4).map((entry) => (
                   <li
                     key={`${entry.id}-${entry.timestamp}`}
-                    className="flex items-baseline justify-between gap-2 text-[10px]"
+                    className="flex items-baseline justify-between gap-2 text-[13px]"
                   >
                     <span className="min-w-0 truncate text-[var(--text-ink)]" title={entry.label}>
                       <span className="text-[var(--text-subtle)]">
@@ -519,7 +519,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
               className="pt-2.5 border-t flex items-center justify-between gap-2"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
-              <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[var(--text-ink)] min-w-0 truncate">
+              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--text-ink)] min-w-0 truncate">
                 <GitBranch className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   {pick('Projeto pronto? Evolua sem reescrever.', 'Ready? Evolve without rewriting.')}
@@ -528,7 +528,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
               <button
                 type="button"
                 onClick={onOpenEvolveModal}
-                className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-[13.5px] font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {pick('Evoluir', 'Evolve')} →
               </button>
@@ -537,7 +537,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
 
           {!canEvolveProposal && hasEvolutionBackup && onRestoreOriginalProposal && (
             <div
-              className="pt-2.5 border-t flex items-center justify-between gap-2 text-[10px]"
+              className="pt-2.5 border-t flex items-center justify-between gap-2 text-[13px]"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               <span className="text-[var(--text-muted)] truncate">

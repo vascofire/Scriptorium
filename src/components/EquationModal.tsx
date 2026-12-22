@@ -681,7 +681,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
 
           <div className="flex items-center gap-3 shrink-0">
             <span
-              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1 text-[14px] font-medium whitespace-nowrap"
               style={{
                 color:
                   ommlStatus.supported && !hasAnnotations
@@ -719,11 +719,11 @@ export const EquationModal: React.FC<EquationModalProps> = ({
         />
 
         {/* Scrollable Workspace */}
-        <div className="p-3.5 sm:p-4 overflow-y-auto space-y-3 text-xs flex-1">
+        <div className="p-3.5 sm:p-4 overflow-y-auto space-y-3 text-sm flex-1">
           {/* Interactive Visual Equation Sheet (Focal Hero Stage) */}
           <div className="space-y-2">
             {/* Slot Breadcrumb & Click-Friendly Navigation Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]">
               <nav aria-label={pick('Localização na equação', 'Location in equation')} className="flex items-center flex-wrap gap-1 min-w-0">
                 <span className="text-[var(--text-subtle)] mr-0.5">{pick('Posição:', 'Position:')}</span>
                 {breadcrumb.map((item, idx) => {
@@ -908,7 +908,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             {/* 1-Click Quick-Build Strip & Keyboard Hint */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5">
-                <span className="text-[11px] font-medium text-[var(--text-subtle)] shrink-0 mr-1">
+                <span className="text-[14px] font-medium text-[var(--text-subtle)] shrink-0 mr-1">
                   {pick('Blocos rápidos:', 'Quick blocks:')}
                 </span>
                 {quickBarStructures.map((qb) => (
@@ -918,7 +918,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     title={qb.title}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleInsertStructure(qb.spec)}
-                    className="px-2 py-1 rounded border text-xs font-serif cursor-pointer hover:border-[var(--accent-ink)] hover:bg-[var(--accent-soft)] whitespace-nowrap shrink-0"
+                    className="px-2 py-1 rounded border text-sm font-serif cursor-pointer hover:border-[var(--accent-ink)] hover:bg-[var(--accent-soft)] whitespace-nowrap shrink-0"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -930,7 +930,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 ))}
               </div>
 
-              <span className="text-[11px] text-[var(--text-subtle)]">
+              <span className="text-[14px] text-[var(--text-subtle)]">
                 {pick('Atalhos:', 'Shortcuts:')} <code className="font-mono">/</code> {pick('fração', 'fraction')} ·{' '}
                 <code className="font-mono">^</code> {pick('expoente', 'exponent')} ·{' '}
                 <code className="font-mono">_</code> {pick('índice', 'subscript')} ·{' '}
@@ -943,7 +943,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             {/* Contextual Selection Wrap Actions */}
             {hasSelection && (
               <div
-                className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px]"
+                className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[14px]"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   borderColor: 'var(--accent-ink)',
@@ -998,7 +998,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             {/* Live UnicodeMath Command Hint Bar */}
             {matchingHints.length > 0 && (
               <div
-                className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px]"
+                className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[14px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -1019,7 +1019,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                       borderColor: 'var(--border-hairline)',
                     }}
                   >
-                    <span className="font-serif font-semibold text-xs">{h.preview}</span>
+                    <span className="font-serif font-semibold text-sm">{h.preview}</span>
                     <span className="font-mono text-[var(--accent-ink)]">{h.cmd}</span>
                   </button>
                 ))}
@@ -1029,7 +1029,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             {/* Contextual Matrix / System / Aligned Editing Bar */}
             {matrixContext && (
               <div
-                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border text-[11px]"
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border text-[14px]"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   borderColor: 'var(--accent-ink)',
@@ -1171,18 +1171,18 @@ export const EquationModal: React.FC<EquationModalProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <label className="font-semibold text-xs" htmlFor="equation-raw-latex">
+                <label className="font-semibold text-sm" htmlFor="equation-raw-latex">
                   {pick('Tradução LaTeX', 'LaTeX Translation')}
                 </label>
-                <span className="text-[11px] text-[var(--text-subtle)]">
+                <span className="text-[14px] text-[var(--text-subtle)]">
                   {pick('(sincronizada em tempo real nos dois sentidos)', '(synced live in both directions)')}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 {rendered.error ? (
-                  <span className="text-[11px] text-[var(--danger-ink)]">{rendered.error}</span>
+                  <span className="text-[14px] text-[var(--danger-ink)]">{rendered.error}</span>
                 ) : (
-                  <span className="text-[11px] font-medium" style={{ color: 'var(--ok-ink, #047857)' }}>
+                  <span className="text-[14px] font-medium" style={{ color: 'var(--ok-ink, #047857)' }}>
                     {pick('Sintaxe válida', 'Valid syntax')}
                   </span>
                 )}
@@ -1190,7 +1190,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   type="button"
                   onClick={handleCopyLatex}
                   disabled={!effectiveLatex}
-                  className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer disabled:opacity-40 hover:border-[var(--accent-ink)]"
+                  className="px-2 py-1 rounded border text-[14px] font-medium flex items-center gap-1 cursor-pointer disabled:opacity-40 hover:border-[var(--accent-ink)]"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
@@ -1203,7 +1203,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                   type="button"
                   aria-expanded={showMathJaxPreview}
                   onClick={() => setShowMathJaxPreview((v) => !v)}
-                  className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:border-[var(--accent-ink)]"
+                  className="px-2 py-1 rounded border text-[14px] font-medium flex items-center gap-1 cursor-pointer hover:border-[var(--accent-ink)]"
                   style={{
                     backgroundColor: showMathJaxPreview ? 'var(--accent-soft)' : 'var(--bg-surface)',
                     borderColor: showMathJaxPreview ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -1222,7 +1222,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
               value={effectiveLatex}
               onChange={(e) => handleRawLatexChange(e.target.value)}
               placeholder={pick('Escreva ou cole código LaTeX diretamente aqui...', 'Type or paste LaTeX code directly here...')}
-              className="w-full p-2 rounded border font-code text-xs leading-relaxed"
+              className="w-full p-2 rounded border font-code text-sm leading-relaxed"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -1232,7 +1232,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
 
             {showMathJaxPreview && (
               <div className="flex items-center gap-3 pt-1">
-                <span className="text-[11px] text-[var(--text-subtle)] shrink-0">
+                <span className="text-[14px] text-[var(--text-subtle)] shrink-0">
                   {pick('Saída tipográfica (MathJax):', 'Typeset output (MathJax):')}
                 </span>
                 <div
@@ -1263,12 +1263,12 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             >
               <div className="flex items-center gap-2 min-w-0">
                 <MoveUpRight className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
-                <span className="font-semibold text-xs text-[var(--text-ink)] whitespace-nowrap">
+                <span className="font-semibold text-sm text-[var(--text-ink)] whitespace-nowrap">
                   {pick('Textos e Setas', 'Texts & Arrows')}
                 </span>
                 {(customTexts.length > 0 || customArrows.length > 0) && (
                   <span
-                    className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold"
+                    className="px-1.5 py-0.5 rounded text-[13px] font-mono font-semibold"
                     style={{
                       backgroundColor: 'var(--accent-soft)',
                       color: 'var(--accent-ink)',
@@ -1277,11 +1277,11 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     {customTexts.length + customArrows.length}
                   </span>
                 )}
-                <span className="text-[11px] text-[var(--text-subtle)] truncate hidden sm:inline">
+                <span className="text-[14px] text-[var(--text-subtle)] truncate hidden sm:inline">
                   {pick('Indicações visuais, textos livres e setas retas/curvas', 'Visual callouts, free text, and straight/curved arrows')}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent-ink)] font-medium shrink-0">
+              <div className="flex items-center gap-1.5 text-[14px] text-[var(--accent-ink)] font-medium shrink-0">
                 <span>{textsSectionOpen ? pick('Recolher', 'Collapse') : pick('Abrir', 'Open')}</span>
                 {textsSectionOpen ? (
                   <ChevronUp className="w-3.5 h-3.5" />
@@ -1326,7 +1326,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
 
                 <div className="lg:col-span-7 flex flex-col justify-center">
                   <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
-                    <div className="flex items-center justify-between gap-2 mb-2 text-[11px] text-slate-600">
+                    <div className="flex items-center justify-between gap-2 mb-2 text-[14px] text-slate-600">
                       <span className="font-semibold text-slate-800">
                         {pick('Pré-visualização anotada da equação', 'Annotated equation preview')}
                       </span>
@@ -1691,7 +1691,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                 id="equation-display-mode"
                 value={displayMode ? 'block' : 'inline'}
                 onChange={(e) => setDisplayMode(e.target.value === 'block')}
-                className="w-full px-2.5 py-1.5 rounded border text-xs"
+                className="w-full px-2.5 py-1.5 rounded border text-sm"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -1726,7 +1726,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     setFractionSize('reduced');
                     focusCanvas();
                   }}
-                  className="px-2 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                  className="px-2 py-1 rounded text-[14px] font-medium cursor-pointer transition-colors whitespace-nowrap"
                   style={{
                     backgroundColor: fractionSize === 'reduced' ? 'var(--accent-ink)' : 'transparent',
                     color: fractionSize === 'reduced' ? '#FFFFFF' : 'var(--text-ink)',
@@ -1743,7 +1743,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     setFractionSize('normal');
                     focusCanvas();
                   }}
-                  className="px-2 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                  className="px-2 py-1 rounded text-[14px] font-medium cursor-pointer transition-colors whitespace-nowrap"
                   style={{
                     backgroundColor: fractionSize === 'normal' ? 'var(--accent-ink)' : 'transparent',
                     color: fractionSize === 'normal' ? '#FFFFFF' : 'var(--text-ink)',
@@ -1766,7 +1766,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
                     placeholder="(1)"
-                    className="w-full px-2.5 py-1.5 rounded border text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded border text-sm font-mono"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -1787,7 +1787,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <span className="text-[11px] text-[var(--text-subtle)] hidden lg:inline">
+          <span className="text-[14px] text-[var(--text-subtle)] hidden lg:inline">
             {pick('Dica: prima', 'Tip: press')}{' '}
             <kbd className="font-mono px-1 py-0.5 rounded border border-[var(--border-hairline)]">Ctrl+Enter</kbd>{' '}
             {pick('para inserir rapidamente', 'to insert quickly')}
@@ -1805,7 +1805,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
+              className="px-3.5 py-1.5 rounded border text-sm cursor-pointer"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               {pick('Cancelar', 'Cancel')}
@@ -1813,7 +1813,7 @@ export const EquationModal: React.FC<EquationModalProps> = ({
             <button
               type="button"
               onClick={() => onInsert(buildCurrentSpec(), rendered.dataUrl)}
-              className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+              className="px-4 py-1.5 rounded text-sm font-semibold text-white cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: 'var(--accent-ink)' }}
             >
               {initialSpec

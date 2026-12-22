@@ -395,7 +395,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   };
 
   return (
-    <div className="space-y-3 text-xs">
+    <div className="space-y-3 text-sm">
       {/* Citation Style & Manager CTA */}
       <div
         className="p-3 rounded-lg border space-y-2"
@@ -409,7 +409,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
           <button
             type="button"
             onClick={onOpenCitationModal}
-            className="px-2.5 py-1 rounded text-[11px] font-semibold text-white cursor-pointer"
+            className="px-2.5 py-1 rounded text-[14px] font-semibold text-white cursor-pointer"
             style={{ backgroundColor: 'var(--accent-ink)' }}
           >
             {pick('+ Biblioteca / DOI / BibTeX', '+ Library / DOI / BibTeX')}
@@ -421,7 +421,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
             aria-label={pick('Norma de Citação', 'Citation Style')}
             value={citationStyle}
             onChange={(e) => onChangeStyle(e.target.value as CitationStyleId)}
-            className="flex-1 min-w-0 p-1.5 rounded border text-xs"
+            className="flex-1 min-w-0 p-1.5 rounded border text-sm"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
           >
             <optgroup label={pick('Normas Oficiais', 'Built-in Standards')}>
@@ -454,16 +454,16 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 'Abrir Oficina de Regras de Citação para editar ou criar normas personalizadas',
                 'Open Citation Rules Studio to customize or create citation rules'
               )}
-              className="px-2.5 py-1.5 rounded border text-[11px] font-medium hover:bg-[var(--bg-surface)] cursor-pointer shrink-0 whitespace-nowrap"
+              className="px-2.5 py-1.5 rounded border text-[14px] font-medium hover:bg-[var(--bg-surface)] cursor-pointer shrink-0 whitespace-nowrap"
               style={{ borderColor: 'var(--border-strong)', color: 'var(--accent-ink)' }}
             >
               {pick('Regras…', 'Rules…')}
             </button>
           )}
         </div>
-        <div className="text-[11px] text-[var(--text-muted)]">
+        <div className="text-[14px] text-[var(--text-muted)]">
           {styleMeta.keyRuleSummary}
-          <div className="mt-1 font-code text-[10.5px] text-[var(--text-subtle)]">
+          <div className="mt-1 font-code text-[13.5px] text-[var(--text-subtle)]">
             {pick('Ex.:', 'E.g.:')} {styleMeta.parentheticalExample} · {styleMeta.narrativeExample}
           </div>
         </div>
@@ -518,7 +518,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
               type="button"
               disabled={doiChecking}
               onClick={handleVerifyDois}
-              className="px-2.5 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-50"
+              className="px-2.5 py-1 rounded border text-[14px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-50"
               style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
             >
               <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
@@ -535,7 +535,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 onClick={() => handleExportLibrary('bib')}
                 title={pick('Exportar biblioteca em BibTeX (.bib)', 'Export library as BibTeX (.bib)')}
                 aria-label={pick('Exportar .BIB', 'Export .BIB')}
-                className="px-2 py-1 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40"
+                className="px-2 py-1 rounded border text-[13.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40"
                 style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-ink)' }}
               >
                 <Download className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
@@ -547,7 +547,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 onClick={() => handleExportLibrary('ris')}
                 title={pick('Exportar biblioteca em RIS (.ris)', 'Export library as RIS (.ris)')}
                 aria-label={pick('Exportar .RIS', 'Export .RIS')}
-                className="px-2 py-1 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40"
+                className="px-2 py-1 rounded border text-[13.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40"
                 style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-ink)' }}
               >
                 <Download className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
@@ -559,7 +559,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 onClick={() => handleExportLibrary('json')}
                 title={pick('Exportar biblioteca em CSL-JSON (.json)', 'Export library as CSL-JSON (.json)')}
                 aria-label={pick('Exportar .JSON (CSL-JSON)', 'Export .JSON (CSL-JSON)')}
-                className="px-2 py-1 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40"
+                className="px-2 py-1 rounded border text-[13.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40"
                 style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-ink)' }}
               >
                 <Download className="w-3 h-3 text-[var(--accent-ink)]" aria-hidden="true" />
@@ -570,7 +570,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
 
           {doiAuditSummary && (
             <div
-              className="p-2 rounded border text-[11px]"
+              className="p-2 rounded border text-[14px]"
               style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
             >
               {doiAuditSummary}
@@ -579,11 +579,11 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
 
           {auditIssues.length > 0 && (
             <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 space-y-1.5">
-              <div className="font-semibold flex items-center gap-1 text-[11px]">
+              <div className="font-semibold flex items-center gap-1 text-[14px]">
                 <AlertCircle className="w-3.5 h-3.5" /> {pick('Auditoria de Citações', 'Citation Audit')} ({auditIssues.length})
               </div>
               {auditIssues.slice(0, 4).map((iss) => (
-                <div key={iss.id} className="text-[11px]">
+                <div key={iss.id} className="text-[14px]">
                   • {iss.title}
                 </div>
               ))}
@@ -591,7 +591,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 <button
                   type="button"
                   onClick={onDeduplicateCitations}
-                  className="mt-1 px-2.5 py-1 rounded border border-amber-400 bg-white text-amber-950 font-semibold text-[11px] cursor-pointer hover:bg-amber-100"
+                  className="mt-1 px-2.5 py-1 rounded border border-amber-400 bg-white text-amber-950 font-semibold text-[14px] cursor-pointer hover:bg-amber-100"
                 >
                   {pick(
                     `Consolidar ${duplicateCount} duplicado(s)`,
@@ -616,11 +616,11 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   }}
                 >
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="font-code text-[10.5px] text-[var(--accent-ink)] font-semibold">
+                    <span className="font-code text-[13.5px] text-[var(--accent-ink)] font-semibold">
                       @{ref.citeKey}
                     </span>
                     <span
-                      className="px-1.5 py-0.5 rounded text-[10px] border"
+                      className="px-1.5 py-0.5 rounded text-[13px] border"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         borderColor: 'var(--border-hairline)',
@@ -631,13 +631,13 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                     </span>
                   </div>
                   <div
-                    className="text-[11px] leading-snug"
+                    className="text-[14px] leading-snug"
                     dangerouslySetInnerHTML={{
                       __html: formatBibliographyEntryHtml(ref, citationStyle, idx + 1),
                     }}
                   />
                   {ref.doiCheckStatus && ref.doiCheckStatus !== 'unchecked' && (
-                    <div className="flex items-center gap-1 text-[10.5px]">
+                    <div className="flex items-center gap-1 text-[13.5px]">
                       {ref.doiCheckStatus === 'valid' ? (
                         <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
                           <CheckCircle2 className="w-3 h-3" /> {ref.doiCheckMessage}
@@ -666,7 +666,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                           'Opcional: página (ex.: 42) ou intervalo (ex.: 42–45)',
                           'Optional: page (e.g. 42) or range (e.g. 42–45)'
                         )}
-                        className="w-16 px-1.5 py-0.5 rounded border text-[11px] outline-none focus:border-[var(--accent-ink)]"
+                        className="w-16 px-1.5 py-0.5 rounded border text-[14px] outline-none focus:border-[var(--accent-ink)]"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           borderColor: 'var(--border-hairline)',
@@ -686,7 +686,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                             setQuickLocators((prev) => ({ ...prev, [ref.id]: '' }));
                           }
                         }}
-                        className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
+                        className="px-2 py-0.5 rounded border text-[14px] cursor-pointer hover:border-[var(--accent-ink)]"
                         style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                       >
                         {pick('+ Parentética', '+ Parenthetical')}
@@ -704,7 +704,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                             setQuickLocators((prev) => ({ ...prev, [ref.id]: '' }));
                           }
                         }}
-                        className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
+                        className="px-2 py-0.5 rounded border text-[14px] cursor-pointer hover:border-[var(--accent-ink)]"
                         style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                       >
                         {pick('+ Narrativa', '+ Narrative')}
@@ -746,7 +746,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                     </div>
                   </div>
                   {isConfirming && (
-                    <div className="flex items-center justify-between gap-1.5 px-2 py-1 rounded border bg-red-50 border-red-200 text-red-950 text-[10.5px]">
+                    <div className="flex items-center justify-between gap-1.5 px-2 py-1 rounded border bg-red-50 border-red-200 text-red-950 text-[13.5px]">
                       <span>{pick(`Eliminar @${ref.citeKey}?`, `Delete @${ref.citeKey}?`)}</span>
                       <div className="flex items-center gap-1">
                         <button
@@ -807,7 +807,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 <button
                   type="button"
                   onClick={resetNoteForm}
-                  className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+                  className="text-[13.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
                 >
                   {pick('Cancelar edição', 'Cancel edit')}
                 </button>
@@ -819,7 +819,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 aria-label={pick('Obra associada à ficha', 'Associated reference')}
                 value={effectiveNoteKey}
                 onChange={(e) => setNoteKey(e.target.value)}
-                className="min-w-0 w-full p-1.5 rounded border text-xs"
+                className="min-w-0 w-full p-1.5 rounded border text-sm"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               >
                 {citations.map((c) => (
@@ -832,7 +832,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 aria-label={pick('Tipo de ficha', 'Reading note type')}
                 value={noteKind}
                 onChange={(e) => setNoteKind(e.target.value as ReadingNoteKind)}
-                className="min-w-0 w-full p-1.5 rounded border text-xs"
+                className="min-w-0 w-full p-1.5 rounded border text-sm"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               >
                 <option value="parafrase">{pick('Paráfrase', 'Paraphrase')}</option>
@@ -846,7 +846,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 onChange={(e) => setNotePage(e.target.value)}
                 aria-label={pick('Página ou intervalo da ficha', 'Reading note page or range')}
                 placeholder={noteKind === 'citacao-direta' ? 'p. 42' : 'p. / pp.'}
-                className="min-w-0 w-full p-1.5 rounded border text-xs"
+                className="min-w-0 w-full p-1.5 rounded border text-sm"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               />
             </div>
@@ -858,7 +858,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 onChange={(e) => setNoteTitle(e.target.value)}
                 aria-label={pick('Ideia atómica ou título da ficha', 'Atomic idea or note title')}
                 placeholder={pick('Ideia atómica / título curto (opcional)', 'Atomic idea / short title (optional)')}
-                className="min-w-0 w-full p-1.5 rounded border text-xs"
+                className="min-w-0 w-full p-1.5 rounded border text-sm"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               />
               <input
@@ -868,7 +868,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 aria-label={pick('Código Zettel', 'Zettel code')}
                 placeholder={generateNextZettelCode(readingNotes, noteInitialLinkId || undefined)}
                 title={pick('Código sequencial Zettelkasten (ex.: Z1, Z1a)', 'Sequential Zettelkasten ID (e.g. Z1, Z1a)')}
-                className="min-w-0 w-full p-1.5 rounded border text-xs font-code"
+                className="min-w-0 w-full p-1.5 rounded border text-sm font-code"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               />
             </div>
@@ -879,7 +879,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
               onChange={(e) => setNoteQuote(e.target.value)}
               aria-label={pick('Excerto ou conteúdo da ficha', 'Note excerpt or body')}
               placeholder={pick('Ideia ou excerto fiel da obra…', 'Key idea or verbatim excerpt from the source…')}
-              className="w-full p-1.5 rounded border text-xs"
+              className="w-full p-1.5 rounded border text-sm"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
             />
 
@@ -889,7 +889,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
               onChange={(e) => setNoteComment(e.target.value)}
               aria-label={pick('Comentário e articulação com o texto', 'Commentary and connection to thesis')}
               placeholder={pick('Comentário / ligação com a sua tese (opcional)', 'Commentary / connection to your thesis (optional)')}
-              className="w-full p-1.5 rounded border text-xs"
+              className="w-full p-1.5 rounded border text-sm"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
             />
 
@@ -900,7 +900,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 onChange={(e) => setNoteTagsInput(e.target.value)}
                 aria-label={pick('Etiquetas da ficha', 'Note tags')}
                 placeholder={pick('Tags: mobilidade, urbano…', 'Tags: mobility, urban…')}
-                className="min-w-0 w-full p-1.5 rounded border text-xs"
+                className="min-w-0 w-full p-1.5 rounded border text-sm"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               />
               {!editingNoteId && readingNotes.length > 0 && (
@@ -908,7 +908,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   aria-label={pick('Ligar inicialmente a ficha existente', 'Initially link to existing note')}
                   value={noteInitialLinkId}
                   onChange={(e) => setNoteInitialLinkId(e.target.value)}
-                  className="min-w-0 w-full p-1.5 rounded border text-xs"
+                  className="min-w-0 w-full p-1.5 rounded border text-sm"
                   style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                 >
                   <option value="">{pick('Sem ligação inicial', 'No initial link')}</option>
@@ -940,12 +940,12 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
               className="p-2.5 rounded-lg border space-y-2"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
             >
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+              <div className="flex items-center justify-between text-[14px] text-[var(--text-muted)]">
                 <span className="font-semibold text-[var(--text-ink)] flex items-center gap-1">
                   <GitFork className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
                   {pick('Rede Zettelkasten', 'Zettelkasten Network')}
                 </span>
-                <span className="font-code text-[10.5px]">
+                <span className="font-code text-[13.5px]">
                   {readingNotes.length} {readingNotes.length === 1 ? pick('ficha', 'note') : pick('fichas', 'notes')} · {totalZettelLinks}{' '}
                   {totalZettelLinks === 1 ? pick('ligação ↔', 'link ↔') : pick('ligações ↔', 'links ↔')}
                 </span>
@@ -963,7 +963,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                     onChange={(e) => setZettelQuery(e.target.value)}
                     aria-label={pick('Filtrar fichas Zettelkasten', 'Filter Zettelkasten notes')}
                     placeholder={pick('Pesquisar por ideia, @obra, código ou tag…', 'Search by idea, @key, code, or tag…')}
-                    className="w-full min-w-0 pl-6 pr-2 py-1 rounded border text-[11px]"
+                    className="w-full min-w-0 pl-6 pr-2 py-1 rounded border text-[14px]"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -977,7 +977,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   onChange={(e) =>
                     setZettelKindFilter(e.target.value as ReadingNoteKind | 'all')
                   }
-                  className="shrink-0 max-w-[120px] px-1.5 py-1 rounded border text-[11px]"
+                  className="shrink-0 max-w-[120px] px-1.5 py-1 rounded border text-[14px]"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-hairline)',
@@ -1002,7 +1002,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                         type="button"
                         aria-pressed={active}
                         onClick={() => setZettelTagFilter(active ? '' : t.tag)}
-                        className="px-1.5 py-0.5 rounded border text-[10px] inline-flex items-center gap-0.5 cursor-pointer"
+                        className="px-1.5 py-0.5 rounded border text-[13px] inline-flex items-center gap-0.5 cursor-pointer"
                         style={{
                           backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                           borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -1024,7 +1024,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                         setZettelKindFilter('all');
                         setZettelTagFilter('');
                       }}
-                      className="px-1.5 py-0.5 rounded text-[10px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer inline-flex items-center gap-0.5"
+                      className="px-1.5 py-0.5 rounded text-[13px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer inline-flex items-center gap-0.5"
                     >
                       <X className="w-2.5 h-2.5" aria-hidden="true" />
                       {pick('Limpar filtros', 'Clear filters')}
@@ -1051,7 +1051,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
           <div className="space-y-2">
             {filteredNotes.length === 0 && readingNotes.length > 0 && (
               <div
-                className="p-3 rounded border text-center text-[11px] text-[var(--text-muted)]"
+                className="p-3 rounded border text-center text-[14px] text-[var(--text-muted)]"
                 style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
               >
                 {pick(
@@ -1099,11 +1099,11 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   }}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="min-w-0 flex flex-wrap items-center gap-1.5 text-[14px]">
                       <GripVertical className="w-3 h-3 text-[var(--text-subtle)] shrink-0" aria-hidden="true" />
                       {n.zettelCode && (
                         <span
-                          className="px-1.5 py-0.5 rounded font-code font-bold text-[10px]"
+                          className="px-1.5 py-0.5 rounded font-code font-bold text-[13px]"
                           style={{
                             backgroundColor: 'var(--accent-soft)',
                             color: 'var(--accent-ink)',
@@ -1117,7 +1117,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                         {n.page ? ` · p. ${n.page}` : ''}
                       </span>
                       <span
-                        className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-muted)]"
+                        className="px-1.5 py-0.5 rounded border text-[13px] text-[var(--text-muted)]"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           borderColor: 'var(--border-hairline)',
@@ -1150,14 +1150,14 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   </div>
 
                   {n.title && (
-                    <div className="text-[11.5px] font-semibold text-[var(--text-ink)]">
+                    <div className="text-[14.5px] font-semibold text-[var(--text-ink)]">
                       {n.title}
                     </div>
                   )}
 
-                  <p className="text-[11px] leading-relaxed">{n.quoteText}</p>
+                  <p className="text-[14px] leading-relaxed">{n.quoteText}</p>
                   {n.comment && (
-                    <p className="text-[10.5px] text-[var(--text-muted)] italic">{n.comment}</p>
+                    <p className="text-[13.5px] text-[var(--text-muted)] italic">{n.comment}</p>
                   )}
 
                   {(n.tags ?? []).length > 0 && (
@@ -1167,7 +1167,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                           key={tag}
                           type="button"
                           onClick={() => setZettelTagFilter(tag)}
-                          className="px-1.5 py-0.5 rounded text-[10px] border text-[var(--text-muted)] hover:border-[var(--accent-ink)] cursor-pointer"
+                          className="px-1.5 py-0.5 rounded text-[13px] border text-[var(--text-muted)] hover:border-[var(--accent-ink)] cursor-pointer"
                           style={{
                             backgroundColor: 'var(--bg-surface)',
                             borderColor: 'var(--border-hairline)',
@@ -1186,14 +1186,14 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                   >
                     {connected.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-[10px] font-semibold text-[var(--text-subtle)] inline-flex items-center gap-0.5 mr-0.5">
+                        <span className="text-[13px] font-semibold text-[var(--text-subtle)] inline-flex items-center gap-0.5 mr-0.5">
                           <Link2 className="w-3 h-3" aria-hidden="true" />
                           {pick('Ligada a:', 'Linked to:')}
                         </span>
                         {connected.map((cn) => (
                           <span
                             key={cn.id}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10.5px]"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[13.5px]"
                             style={{
                               backgroundColor: 'var(--bg-surface)',
                               borderColor: 'var(--accent-ink)',
@@ -1245,7 +1245,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                             onLinkNotes(n.id, targetId);
                             setLinkPickerTargets((prev) => ({ ...prev, [n.id]: '' }));
                           }}
-                          className="min-w-0 w-full flex-1 px-1.5 py-0.5 rounded border text-[10.5px]"
+                          className="min-w-0 w-full flex-1 px-1.5 py-0.5 rounded border text-[13.5px]"
                           style={{
                             backgroundColor: 'var(--bg-surface)',
                             borderColor: 'var(--border-hairline)',
@@ -1270,7 +1270,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => handleInsertNoteIntoDoc(n, false)}
-                      className="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:border-[var(--accent-ink)]"
+                      className="px-2 py-0.5 rounded border text-[14px] cursor-pointer hover:border-[var(--accent-ink)]"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         borderColor: 'var(--border-hairline)',
@@ -1282,7 +1282,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => handleInsertNoteIntoDoc(n, true)}
-                        className="px-2 py-0.5 rounded border text-[11px] font-medium cursor-pointer"
+                        className="px-2 py-0.5 rounded border text-[14px] font-medium cursor-pointer"
                         style={{
                           backgroundColor: 'var(--accent-soft)',
                           borderColor: 'var(--accent-ink)',

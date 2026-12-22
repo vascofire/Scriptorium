@@ -650,7 +650,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
         </div>
 
         <div
-          className="flex flex-wrap items-center justify-between gap-2 px-5 py-2 border-b text-xs"
+          className="flex flex-wrap items-center justify-between gap-2 px-5 py-2 border-b text-sm"
           style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
         >
           <div className="flex flex-wrap gap-1">
@@ -681,12 +681,12 @@ export const CitationModal: React.FC<CitationModalProps> = ({
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-[11px] text-[var(--text-subtle)]">{pick('Norma:', 'Style:')}</label>
+            <label className="text-[14px] text-[var(--text-subtle)]">{pick('Norma:', 'Style:')}</label>
             <select
               aria-label={pick('Norma de citação', 'Citation style')}
               value={activeStyle}
               onChange={(e) => onChangeStyle(e.target.value as CitationStyleId)}
-              className="p-1 rounded border text-xs"
+              className="p-1 rounded border text-sm"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
             >
               {(allCitationStyles ?? getAllCitationStylePresets()).map((s) => (
@@ -699,7 +699,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
               <button
                 type="button"
                 onClick={onOpenCitationRulesModal}
-                className="px-2 py-1 rounded border text-[11px] font-medium hover:bg-[var(--bg-surface)] cursor-pointer whitespace-nowrap"
+                className="px-2 py-1 rounded border text-[14px] font-medium hover:bg-[var(--bg-surface)] cursor-pointer whitespace-nowrap"
                 style={{ borderColor: 'var(--border-strong)', color: 'var(--accent-ink)' }}
               >
                 {pick('Regras…', 'Rules…')}
@@ -708,7 +708,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
           </div>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-3 text-xs flex-1">
+        <div className="p-5 overflow-y-auto space-y-3 text-sm flex-1">
           {statusMsg && (
             <div className="px-3 py-2 rounded border bg-emerald-50 border-emerald-200 text-emerald-900 flex items-center justify-between gap-2">
               <span>{statusMsg}</span>
@@ -780,7 +780,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
               {totalLibraryDuplicates > 0 && onDeduplicateReferences && (
                 <div className="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-[11.5px]">
+                  <div className="flex items-center gap-1.5 text-[14.5px]">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {pick(
@@ -800,7 +800,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                         )
                       );
                     }}
-                    className="px-2.5 py-1 rounded border border-amber-400 bg-white text-amber-950 font-semibold text-[11px] cursor-pointer hover:bg-amber-100"
+                    className="px-2.5 py-1 rounded border border-amber-400 bg-white text-amber-950 font-semibold text-[14px] cursor-pointer hover:bg-amber-100"
                   >
                     {pick(
                       `Consolidar duplicados (${totalLibraryDuplicates})`,
@@ -840,11 +840,11 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                                   numericIndex: idx + 1,
                                 })}
                               </span>
-                              <span className="font-code text-[11px] text-[var(--text-subtle)]">
+                              <span className="font-code text-[14px] text-[var(--text-subtle)]">
                                 @{ref.citeKey}
                               </span>
                               <span
-                                className="px-1.5 py-0.5 rounded text-[10px] font-medium border"
+                                className="px-1.5 py-0.5 rounded text-[13px] font-medium border"
                                 style={{
                                   backgroundColor: 'var(--bg-surface)',
                                   borderColor: 'var(--border-hairline)',
@@ -854,7 +854,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                                 {itemMeta.shortLabel}
                               </span>
                             </div>
-                            <div className="text-[11px] text-[var(--text-muted)] mt-1 leading-relaxed">
+                            <div className="text-[14px] text-[var(--text-muted)] mt-1 leading-relaxed">
                               {formatBibliographyEntryText(ref, activeStyle, idx + 1)}
                             </div>
                           </div>
@@ -914,7 +914,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
                         {isConfirming && (
                           <div
-                            className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded border bg-red-50 border-red-200 text-red-950 text-[11px]"
+                            className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded border bg-red-50 border-red-200 text-red-950 text-[14px]"
                           >
                             <span>{pick(`Eliminar permanentemente «${ref.title}» (@${ref.citeKey})?`, `Permanently delete “${ref.title}” (@${ref.citeKey})?`)}</span>
                             <div className="flex items-center gap-1.5">
@@ -963,7 +963,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                       resetFormFields();
                       setTab('inserir');
                     }}
-                    className="text-[11px] underline cursor-pointer"
+                    className="text-[14px] underline cursor-pointer"
                   >
                     {pick('Cancelar edição', 'Cancel editing')}
                   </button>
@@ -972,7 +972,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
 
               {!editingRefId && manualDuplicateMatch && (
                 <div className="sm:col-span-2 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-[11.5px]">
+                  <div className="flex items-center gap-1.5 text-[14.5px]">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {pick(
@@ -984,7 +984,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                   <button
                     type="button"
                     onClick={() => populateFormForEdit(manualDuplicateMatch.existing)}
-                    className="px-2 py-1 rounded border border-amber-400 bg-white text-amber-950 font-semibold text-[11px] cursor-pointer hover:bg-amber-100"
+                    className="px-2 py-1 rounded border border-amber-400 bg-white text-amber-950 font-semibold text-[14px] cursor-pointer hover:bg-amber-100"
                   >
                     {pick(
                       `Editar @${manualDuplicateMatch.existing.citeKey}`,
@@ -1294,7 +1294,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     aria-label={pick('Base de busca bibliográfica', 'Bibliography lookup source')}
                     value={lookupSource}
                     onChange={(e) => setLookupSource(e.target.value as typeof lookupSource)}
-                    className="px-2 py-1 rounded border text-[11px]"
+                    className="px-2 py-1 rounded border text-[14px]"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                   >
                     <option value="auto">{pick('Detetar automaticamente', 'Auto-detect')}</option>
@@ -1343,7 +1343,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                         key={id}
                         type="button"
                         onClick={() => setCloudProvider(id)}
-                        className="px-2 py-1 rounded text-[11px] font-medium border cursor-pointer"
+                        className="px-2 py-1 rounded text-[14px] font-medium border cursor-pointer"
                         style={{
                           backgroundColor: cloudProvider === id ? 'var(--accent-ink)' : 'var(--bg-surface)',
                           borderColor: cloudProvider === id ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -1381,7 +1381,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     {cloudLoading ? pick('A sincronizar…', 'Syncing…') : pick('Carregar Registos', 'Load Records')}
                   </button>
                 </div>
-                <p className="text-[11px] text-[var(--text-subtle)]">
+                <p className="text-[14px] text-[var(--text-subtle)]">
                   {pick(
                     'Sincronização apenas de leitura: pré-visualize e selecione abaixo os registos a importar para a biblioteca do documento.',
                     'Read-only sync: preview and select records below to import into the document library.'
@@ -1408,7 +1408,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                           });
                           setCloudSelectedIds(all);
                         }}
-                        className="px-2 py-1 rounded border text-[11px] bg-white/80 dark:bg-black/20 cursor-pointer"
+                        className="px-2 py-1 rounded border text-[14px] bg-white/80 dark:bg-black/20 cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         {pick('Selecionar tudo', 'Select all')}
@@ -1416,7 +1416,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setCloudSelectedIds({})}
-                        className="px-2 py-1 rounded border text-[11px] bg-white/80 dark:bg-black/20 cursor-pointer"
+                        className="px-2 py-1 rounded border text-[14px] bg-white/80 dark:bg-black/20 cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         {pick('Limpar seleção', 'Clear selection')}
@@ -1428,7 +1428,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                           setCloudSelectedIds({});
                           setCloudPreviewSource(null);
                         }}
-                        className="px-2 py-1 rounded border text-[11px] bg-white/80 dark:bg-black/20 cursor-pointer"
+                        className="px-2 py-1 rounded border text-[14px] bg-white/80 dark:bg-black/20 cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         {pick('Fechar', 'Close')}
@@ -1465,7 +1465,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                                 {ref.title}
                               </span>
                               {dupHit && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-semibold shrink-0">
+                                <span className="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 text-[13px] font-semibold shrink-0">
                                   {pick(
                                     `Duplicado de @${dupHit.existing.citeKey} (${dupHit.reason === 'doi' ? 'DOI' : dupHit.reason === 'isbn' ? 'ISBN' : 'Título'})`,
                                     `Duplicate of @${dupHit.existing.citeKey}`
@@ -1473,7 +1473,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[var(--text-muted)]">
+                            <div className="text-[14px] text-[var(--text-muted)]">
                               @{ref.citeKey} · {ref.issuedYear}
                               {ref.containerTitle ? ` · ${ref.containerTitle}` : ''}
                               {ref.doi ? ` · DOI ${ref.doi}` : ''}
@@ -1518,28 +1518,28 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                     <button
                       type="button"
                       onClick={() => bibFileInputRef.current?.click()}
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
                       <FileUp className="w-3 h-3" /> {pick('Carregar Ficheiro (.bib / .ris / .json)', 'Upload File (.bib / .ris / .json)')}
                     </button>
                     <button
                       type="button"
                       onClick={handleDownloadBib}
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
                       <Download className="w-3 h-3" /> {pick('.bib', '.bib')}
                     </button>
                     <button
                       type="button"
                       onClick={handleDownloadRis}
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
                       <Download className="w-3 h-3" /> {pick('.ris', '.ris')}
                     </button>
                     <button
                       type="button"
                       onClick={handleDownloadCslJson}
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
                       <Download className="w-3 h-3" /> {pick('CSL-JSON', 'CSL-JSON')}
                     </button>
@@ -1550,7 +1550,7 @@ export const CitationModal: React.FC<CitationModalProps> = ({
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
                   placeholder="@article{silva2024, author={Silva, Maria}, title={...}, journal={...}, year={2024}}"
-                  className="w-full p-2.5 rounded border font-code text-[11.5px]"
+                  className="w-full p-2.5 rounded border font-code text-[14.5px]"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 />
                 <div className="flex justify-end gap-2 mt-2">

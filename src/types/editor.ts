@@ -331,7 +331,7 @@ export type LanguageVariant = 'pt-PT' | 'pt-BR' | 'en';
 export type OrthographyMode = 'ao90' | 'pre-ao90';
 export type UiLocale = 'pt' | 'en';
 
-export type InsigniaLayout = 'stacked-center' | 'split-top' | 'left-header';
+export type InsigniaLayout = 'stacked-center' | 'split-top' | 'left-header' | 'national-center-inst-left';
 export type RunningHeadMode = 'none' | 'apa7-professional' | 'apa6-prefix' | 'section-title';
 export type PageNumberPosition = 'top-right' | 'bottom-center' | 'bottom-right';
 export type PreTextualNumbering = 'none' | 'roman-lower' | 'arabic-continuous';
@@ -379,8 +379,13 @@ export interface InstitutionProfile {
     firstParaNoIndentAfterHeading?: boolean;
     defaultTextAlign?: TextAlignMode;
     longQuoteIndentCm: number;
+    longQuoteRightIndentCm?: number;
     longQuoteSizePt: number;
     longQuoteLineSpacing: number;
+    longQuoteAlign?: TextAlignMode;
+    longQuoteSpaceBeforePt?: number;
+    longQuoteSpaceAfterPt?: number;
+    longQuoteCustomized?: boolean;
     paragraphSpaceBeforePt?: number;
     paragraphSpaceAfterPt: number;
     bodyLetterSpacingEm?: number;
@@ -417,6 +422,13 @@ export interface InstitutionProfile {
   };
   cover: {
     enabled: boolean;
+    includeTitlePage?: boolean;
+    titlePageNoteAlign?: 'right' | 'center' | 'left';
+    titlePageNoteIndentCm?: number;
+    titlePageNoteWidthPct?: number;
+    titlePageNoteFontSizePt?: number;
+    titlePageNoteLineSpacing?: number;
+    tocLabel?: 'Sumário' | 'Índice' | 'Índice Geral';
     includeApprovalSheet: boolean;
     includeCatalogCardSpace: boolean;
     includeAbstract: boolean;
@@ -428,6 +440,18 @@ export interface InstitutionProfile {
     includeListOfSymbols?: boolean;
     insigniaLayout: InsigniaLayout;
     insigniaHeightCm: number;
+    countryInsigniaHeightCm?: number;
+    institutionInsigniaHeightCm?: number;
+    insigniaGapCm?: number;
+    headerTopOffsetCm?: number;
+    headerAlign?: 'center' | 'left' | 'right';
+    headerFontSizePt?: number;
+    headerLineSpacing?: number;
+    headerUppercase?: boolean;
+    headerCustomLines?: string;
+    headerMaxLines?: number;
+    showAuthorOnCover?: boolean;
+    authorFontSizePt?: number;
     countryInsigniaDataUrl?: string;
     countryInsigniaLabel?: string;
     institutionInsigniaDataUrl?: string;
@@ -475,7 +499,11 @@ export interface AcademicStylePreset {
   paragraphSpaceBeforePt?: number;
   paragraphSpaceAfterPt?: number;
   longQuoteIndentCm?: number;
+  longQuoteRightIndentCm?: number;
   longQuoteLineSpacing?: number;
+  longQuoteAlign?: TextAlignMode;
+  longQuoteSpaceBeforePt?: number;
+  longQuoteSpaceAfterPt?: number;
   bodyLetterSpacingEm?: number;
   headingLetterSpacingEm?: number;
   hyphensAuto?: boolean;
@@ -536,6 +564,7 @@ export interface AcademicMeta {
   runningHeadShort: string;
   orcid: string;
   authorNote: string;
+  natureNote?: string;
   apaPaperVariant: 'student' | 'professional';
 }
 

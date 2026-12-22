@@ -35,6 +35,7 @@ import {
   type NewDocumentCreationRequest,
 } from './components/NewDocumentModal';
 import { EvolveProjectModal } from './components/EvolveProjectModal';
+import { InstrumentStudioModal } from './components/InstrumentStudioModal';
 import { loadEditorSettings, saveEditorSettings, resolveFontFamilyCss } from './utils/appSettings';
 import { UiLocaleProvider } from './contexts/UiLocaleContext';
 import { DEFAULT_WORK_MODES } from './data/academicCatalog';
@@ -479,6 +480,7 @@ export default function App() {
   const [newDocModalOpen, setNewDocModalOpen] = useState(false);
   const [newDocPresetKey, setNewDocPresetKey] = useState<string | null>(null);
   const [evolveModalOpen, setEvolveModalOpen] = useState(false);
+  const [instrumentModalOpen, setInstrumentModalOpen] = useState(false);
   const [evolutionRevision, setEvolutionRevision] = useState(0);
   const [assistantExpanded, setAssistantExpanded] = useState(false);
   const [formatPainterMode, setFormatPainterMode] = useState<FormatPainterMode>('off');
@@ -1313,6 +1315,7 @@ export default function App() {
       const freshMeta: DocumentMeta = {
         ...DEFAULT_META(),
         title: req.title,
+        author: req.author || '',
         subtitle: '',
         tags: [],
         category: req.category,
@@ -1340,6 +1343,7 @@ export default function App() {
         initialHtml = `<p>${pickUi('Comece aqui a sua redação…', 'Start writing here…')}</p>`;
       }
 
+      const nextStyleId = req.writingStyleId || modeDef.defaultStyleId;
       const nextConfig: ProjectConfig = {
         ...projectConfig,
         mode: req.modeId,
@@ -1349,6 +1353,10 @@ export default function App() {
         citationStyle: defaultProfile.defaultCitationStyle,
         primarySectionNewPageOverride: undefined,
         doubleSidedOverride: undefined,
+        academicMeta: {
+          ...projectConfig.academicMeta,
+          institution: req.institution !== undefined ? req.institution : projectConfig.academicMeta.institution,
+        },
         compass: freshCompass,
       };
 
@@ -1369,7 +1377,7 @@ export default function App() {
         setProjectConfig(nextConfig);
         setNumberedSections(defaultProfile.headings.numberedSections);
         saveNumberedPreference(defaultProfile.headings.numberedSections);
-        setActiveStyleId(modeDef.defaultStyleId);
+        setActiveStyleId(nextStyleId);
         const firstSec = created.sections[0];
         const wsMeta: DocumentMeta = {
           ...freshMeta,
@@ -1426,7 +1434,7 @@ export default function App() {
       setProjectConfig(nextConfig);
       setNumberedSections(defaultProfile.headings.numberedSections);
       saveNumberedPreference(defaultProfile.headings.numberedSections);
-      setActiveStyleId(modeDef.defaultStyleId);
+      setActiveStyleId(nextStyleId);
       setMeta(freshMeta);
       setCurrentFile(null);
       setDirty(false);
@@ -2273,6 +2281,9 @@ export default function App() {
       case 'insert-chart':
         setChartModalState({ open: true, spec: null, editPos: null });
         break;
+      case 'open-instrument-studio':
+        setInstrumentModalOpen(true);
+        break;
       case 'insert-cross-ref':
         setCrossRefModalOpen(true);
         break;
@@ -2413,6 +2424,7 @@ export default function App() {
           zenMode ||
           newDocModalOpen ||
           evolveModalOpen ||
+          instrumentModalOpen ||
           metaModalOpen ||
           insertItemOpen ||
           Boolean(deleteConfirmNode) ||
@@ -2706,7 +2718,7 @@ export default function App() {
       {/* Non-intrusive Autosave Draft Recovery Banner */}
       {pendingDraft && (
         <div
-          className="zen-hide flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b text-xs shrink-0"
+          className="zen-hide flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b text-sm shrink-0"
           style={{
             backgroundColor: 'var(--accent-soft)',
             borderColor: 'var(--border-strong)',
@@ -3207,7 +3219,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-10 right-5 z-50 px-3.5 py-2 rounded-md border text-xs font-medium shadow-lg"
+          className="fixed bottom-10 right-5 z-50 px-3.5 py-2 rounded-md border text-sm font-medium shadow-lg"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-strong)',
@@ -3227,6 +3239,22 @@ export default function App() {
         onSaveCurrentBeforeNew={() => performSave(meta)}
         onClose={() => setNewDocModalOpen(false)}
         onCreate={handleCreateNewDocument}
+      />
+
+      <InstrumentStudioModal
+        open={instrumentModalOpen}
+        scopeKey={activeWorkspaceId || 'standalone'}
+        documentTitle={meta.title}
+        onClose={() => setInstrumentModalOpen(false)}
+        onInsertHtml={(html, title) => {
+          pmRef.current?.appendHtml(html);
+          showToast(
+            pickUi(
+              `Instrumento “${title}” adicionado ao final do documento`,
+              `Instrument “${title}” appended to end of document`
+            )
+          );
+        }}
       />
 
       <EvolveProjectModal
@@ -3645,6 +3673,9 @@ export default function App() {
               'Institutional details & cover updated'
             )
           );
+        }}
+        onSaveDocAuthor={(nextAuthor: string) => {
+          setMeta((m) => ({ ...m, author: nextAuthor }));
         }}
         customAcademicStyles={customAcademicStyles}
         customCitationStyles={customCitationStyles}

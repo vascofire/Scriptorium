@@ -418,10 +418,10 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
     tone === 'ok' ? 'var(--ok-ink)' : tone === 'warn' ? 'var(--warn-ink)' : 'var(--danger-ink)';
 
   return (
-    <div className="space-y-2.5 text-xs">
+    <div className="space-y-2.5 text-sm">
       {/* Resumo de Prontidão (3 semáforos — substitui o 3.º nível de abas) */}
       <section aria-label={pick('Resumo de prontidão', 'Readiness summary')} className="space-y-1.5">
-        <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+        <div className="text-[14px] font-semibold text-[var(--text-subtle)]">
           {pick('Resumo de Prontidão para Entrega', 'Submission Readiness Summary')}
         </div>
         <div className="grid grid-cols-3 gap-1.5">
@@ -455,7 +455,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                 }}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-semibold text-[var(--text-muted)] truncate">
+                  <span className="text-[13px] font-semibold text-[var(--text-muted)] truncate">
                     {label}
                   </span>
                   <span
@@ -464,10 +464,10 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                     aria-hidden="true"
                   />
                 </div>
-                <div className="font-code text-xs font-semibold text-[var(--text-ink)] tabular-nums">
+                <div className="font-code text-sm font-semibold text-[var(--text-ink)] tabular-nums">
                   {light.metric}
                 </div>
-                <div className="text-[9.5px] text-[var(--text-subtle)] leading-tight line-clamp-2">
+                <div className="text-[12.5px] text-[var(--text-subtle)] leading-tight line-clamp-2">
                   {light.detail}
                 </div>
               </button>
@@ -499,7 +499,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
 
         {openSection === 'normas' && (
         <div className="p-3 pt-2 border-t space-y-2.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}>
-          <div className="text-[11px] text-[var(--text-muted)]">
+          <div className="text-[14px] text-[var(--text-muted)]">
             {pick('Auditoria ativa:', 'Active audit:')} <strong>{activeProfile.shortName}</strong> ·{' '}
             {config.orthography === 'ao90' ? pick('AO90 (ação)', 'AO90 (ação)') : pick('Pré-AO90 (acção)', 'Pre-AO90 (acção)')}
           </div>
@@ -513,10 +513,10 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               }}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[11px] text-[var(--text-ink)]">
+                <span className="font-semibold text-[14px] text-[var(--text-ink)]">
                   {pick('Quotas de Submissão', 'Submission Quotas')}
                 </span>
-                <span className="text-[10px] text-[var(--text-subtle)]">
+                <span className="text-[13px] text-[var(--text-subtle)]">
                   {activeProfile.cover.enabled
                     ? pick('Com capa formal', 'With formal cover')
                     : pick('Artigo / Sem capa', 'Article / No cover')}
@@ -539,7 +539,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                     : 'var(--accent-ink)';
                   return (
                     <div key={m.key} className="space-y-0.5">
-                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                      <div className="flex items-center justify-between gap-2 text-[13.5px]">
                         <span className="text-[var(--text-muted)]">{metricLabel}</span>
                         <span
                           className="font-code font-semibold tabular-nums"
@@ -563,7 +563,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               </div>
               {limitsEval.structuredAbstractRequired && (
                 <div
-                  className="pt-1 border-t text-[10.5px]"
+                  className="pt-1 border-t text-[13.5px]"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
                   <span className="text-[var(--text-muted)]">
@@ -609,8 +609,8 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                   <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   <span>{item.title}</span>
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)]">{item.detail}</p>
-                <div className="text-[10px] text-[var(--text-subtle)]">
+                <p className="text-[14px] text-[var(--text-muted)]">{item.detail}</p>
+                <div className="text-[13px] text-[var(--text-subtle)]">
                   {item.ruleSourceRef ? (
                     <SourceTag src={item.ruleSourceRef} prefix={pick('Fonte: ', 'Source: ')} />
                   ) : (
@@ -663,7 +663,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                   <CheckSquare className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
                   <span>{pick('Checklist de Relato Vivo', 'Live Reporting Checklist')}</span>
                 </div>
-                <span className="font-code text-[10.5px] font-semibold text-[var(--accent-ink)]">
+                <span className="font-code text-[13.5px] font-semibold text-[var(--accent-ink)]">
                   {checklistEval.reportedCount}/{checklistEval.totalCount} {pick('ligados', 'linked')}
                 </span>
               </div>
@@ -671,7 +671,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="reportingChecklistSelect"
-                  className="text-[10.5px] text-[var(--text-subtle)] block"
+                  className="text-[13.5px] text-[var(--text-subtle)] block"
                 >
                   {pick('Diretriz científica (JARS / EQUATOR) · Metodologia:', 'Scientific guideline (JARS / EQUATOR) · Methodology:')} {methodDef.name}
                 </label>
@@ -680,7 +680,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                   aria-label={pick('Selecionar checklist de relato científico', 'Select scientific reporting checklist')}
                   value={activeChecklistPreset.id}
                   onChange={(e) => setSelectedChecklistId(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded border text-[11px] font-medium cursor-pointer"
+                  className="w-full px-2 py-1.5 rounded border text-[14px] font-medium cursor-pointer"
                   style={{
                     backgroundColor: 'var(--bg-paper)',
                     borderColor: 'var(--border-strong)',
@@ -696,10 +696,10 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                 </select>
               </div>
 
-              <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+              <p className="text-[14px] text-[var(--text-muted)] leading-snug">
                 {activeChecklistPreset.description}
               </p>
-              <div className="text-[10px] text-[var(--text-subtle)]">
+              <div className="text-[13px] text-[var(--text-subtle)]">
                 <SourceTag src={activeChecklistPreset.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
               </div>
 
@@ -711,7 +711,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                   borderColor: 'var(--border-hairline)',
                 }}
               >
-                <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                <div className="flex items-center justify-between gap-2 text-[13.5px]">
                   <span className="text-[var(--text-muted)]">
                     <strong>{checklistEval.checkedCount}</strong> {pick('de', 'of')}{' '}
                     <strong>{checklistEval.totalCount}</strong> {pick('confirmados', 'confirmed')} ({checklistEval.completionPct}
@@ -764,17 +764,17 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                       />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="text-[10.5px] font-semibold text-[var(--accent-ink)]">
+                          <span className="text-[13.5px] font-semibold text-[var(--accent-ink)]">
                             {item.code} · [{item.sectionHint}]
                           </span>
                           <span
-                            className="px-1.5 py-0.5 rounded text-[9.5px] font-semibold shrink-0"
+                            className="px-1.5 py-0.5 rounded text-[12.5px] font-semibold shrink-0"
                             style={{ color: badge.color, backgroundColor: badge.bg }}
                           >
                             {badge.label}
                           </span>
                         </div>
-                        <div className="text-[11.5px] text-[var(--text-ink)] leading-snug">
+                        <div className="text-[14.5px] text-[var(--text-ink)] leading-snug">
                           {item.label}
                         </div>
                       </div>
@@ -788,7 +788,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                       <div className="flex items-center justify-between gap-1.5">
                         <label
                           htmlFor={`link-${item.itemId}`}
-                          className="text-[10px] font-semibold text-[var(--text-subtle)] flex items-center gap-1 shrink-0"
+                          className="text-[13px] font-semibold text-[var(--text-subtle)] flex items-center gap-1 shrink-0"
                         >
                           <Link2 className="w-3 h-3" aria-hidden="true" />
                           <span>{pick('Onde é reportado:', 'Reported in:')}</span>
@@ -797,7 +797,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => onJumpToOutlineIndex(item.linkedOutlineIndexInParent!)}
-                            className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                            className="text-[13.5px] font-semibold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-0.5 cursor-pointer shrink-0"
                             title={pick(`Saltar para a secção "${item.linkedHeadingText}" no documento`, `Jump to section "${item.linkedHeadingText}"`)}
                           >
                             <span>{pick('Ir para secção', 'Go to section')}</span>
@@ -811,7 +811,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                         aria-label={pick(`Onde é reportado ${item.code}`, `Where ${item.code} is reported`)}
                         value={item.isManualLink && item.linkedHeadingText ? item.linkedHeadingText : ''}
                         onChange={(e) => onSetSectionLink(item.itemId, e.target.value)}
-                        className="w-full px-2 py-1 rounded border text-[10.5px] cursor-pointer"
+                        className="w-full px-2 py-1 rounded border text-[13.5px] cursor-pointer"
                         style={{
                           backgroundColor: 'var(--bg-paper)',
                           borderColor: 'var(--border-hairline)',
@@ -832,7 +832,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                       </select>
 
                       {item.evidenceSnippet && (
-                        <div className="text-[10px] text-[var(--text-muted)] italic leading-snug bg-[var(--bg-canvas)] px-2 py-1 rounded">
+                        <div className="text-[13px] text-[var(--text-muted)] italic leading-snug bg-[var(--bg-canvas)] px-2 py-1 rounded">
                           {pick('Evidência:', 'Evidence:')} “{item.evidenceSnippet}”
                         </div>
                       )}
@@ -847,14 +847,14 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               className="pt-2 border-t space-y-1.5"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
-              <div className="text-[10.5px] font-semibold text-[var(--text-subtle)]">
+              <div className="text-[13.5px] font-semibold text-[var(--text-subtle)]">
                 {pick('Exportar para submissão', 'Export for submission')} ({activeChecklistPreset.shortName})
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={handleCopyChecklistMarkdown}
-                  className="py-1.5 px-2 rounded border text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                  className="py-1.5 px-2 rounded border text-[14px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
                   style={{
                     borderColor: 'var(--border-strong)',
                     color: copiedMarkdown ? '#065F46' : 'var(--text-ink)',
@@ -876,7 +876,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleDownloadChecklistCsv}
-                  className="py-1.5 px-2 rounded border text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                  className="py-1.5 px-2 rounded border text-[14px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
                   style={{
                     borderColor: 'var(--accent-ink)',
                     color: 'var(--accent-ink)',
@@ -889,7 +889,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               </div>
             </div>
 
-            <div className="text-[10px] text-[var(--text-subtle)]">
+            <div className="text-[13px] text-[var(--text-subtle)]">
               <SourceTag src={activeChecklistPreset.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
             </div>
           </div>
@@ -906,7 +906,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               <GitBranch className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
               {pick('Gerador de Fluxograma PRISMA 2020', 'PRISMA 2020 Flow Diagram Builder')}
             </div>
-            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+            <div className="grid grid-cols-2 gap-1.5 text-[14px]">
               {(
                 [
                   ['identified', pick('Identificados', 'Identified')],
@@ -987,7 +987,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               </div>
               {hypothesisAlign.hasHypothesis && (
                 <span
-                  className={`text-[10.5px] font-semibold ${
+                  className={`text-[13.5px] font-semibold ${
                     hypothesisAlign.missingSections.length === 0
                       ? 'text-emerald-600'
                       : 'text-amber-600'
@@ -997,11 +997,11 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug">
               {hypothesisAlign.summaryText}
             </p>
             {hypothesisAlign.hasHypothesis && (
-              <div className="flex flex-wrap gap-1.5 text-[10px]">
+              <div className="flex flex-wrap gap-1.5 text-[13px]">
                 {(
                   [
                     ['introducao', pick('Introdução', 'Introduction'), hypothesisAlign.coveredInIntro],
@@ -1062,7 +1062,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               {pick('Matriz de Amarração (Objetivos → Texto)', 'Alignment Matrix (Objectives → Text)')}
             </div>
             {matrixRows.length === 0 ? (
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[14px] text-[var(--text-muted)]">
                 {pick(
                   'Defina objetivos específicos no separador Planejar para verificar a amarração automática.',
                   'Define specific objectives under Plan → Compass to check automatic alignment.'
@@ -1076,7 +1076,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                   return (
                     <div
                       key={row.objectiveId}
-                      className="p-2 rounded border text-[11px] space-y-1"
+                      className="p-2 rounded border text-[14px] space-y-1"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         borderColor: 'var(--border-hairline)',
@@ -1091,7 +1091,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                             <button
                               type="button"
                               onClick={() => onJumpToOutlineIndex(linkedHeadingNode.indexInParent)}
-                              className="text-[10px] font-semibold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                              className="text-[13px] font-semibold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                               title={pick(`Saltar para "${linkedHeadingNode.text}"`, `Jump to "${linkedHeadingNode.text}"`)}
                             >
                               <span>{pick('Ir', 'Go')}</span>
@@ -1112,7 +1112,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                         </div>
                       </div>
                       <div className="text-[var(--text-muted)]">{row.objectiveText}</div>
-                      <div className="text-[10px] text-[var(--text-subtle)]">
+                      <div className="text-[13px] text-[var(--text-subtle)]">
                         {row.evidenceHint}
                       </div>
                       {onChangeConfig && headingNodes.length > 0 && (
@@ -1134,7 +1134,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                                 },
                               }));
                             }}
-                            className="w-full px-2 py-1 rounded border text-[10.5px] cursor-pointer"
+                            className="w-full px-2 py-1 rounded border text-[13.5px] cursor-pointer"
                             style={{
                               backgroundColor: 'var(--bg-paper)',
                               borderColor: 'var(--border-hairline)',
@@ -1170,11 +1170,11 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="font-semibold">{pick('Esboço Reverso Interativo', 'Interactive Reverse Outline')}</div>
-                <div className="text-[10.5px] text-[var(--text-subtle)]">
+                <div className="text-[13.5px] text-[var(--text-subtle)]">
                   {reverseConfirmedCount}/{reverseOutline.length} {pick('blocos validados na revisão', 'blocks validated in review')}
                 </div>
               </div>
-              <label className="inline-flex items-center gap-1 text-[10.5px] cursor-pointer">
+              <label className="inline-flex items-center gap-1 text-[13.5px] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={onlyAlertsReverse}
@@ -1201,7 +1201,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                       className="flex-1 min-w-0 text-left hover:opacity-80 cursor-pointer"
                       title={pick(`Saltar para o parágrafo ${row.paragraphIndex}`, `Jump to paragraph ${row.paragraphIndex}`)}
                     >
-                      <div className="flex items-center justify-between text-[10.5px] font-semibold text-[var(--accent-ink)]">
+                      <div className="flex items-center justify-between text-[13.5px] font-semibold text-[var(--accent-ink)]">
                         <span className="truncate">
                           ¶{row.paragraphIndex} · {row.sectionTitle}
                         </span>
@@ -1209,11 +1209,11 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                           {row.roleGuess} · {row.wordCount}{pick('p', 'w')}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                      <div className="text-[14px] text-[var(--text-muted)] truncate mt-0.5">
                         {row.summarySentence}
                       </div>
                       {row.balanceNote && (
-                        <div className="text-[10px] text-amber-700 mt-0.5">{row.balanceNote}</div>
+                        <div className="text-[13px] text-amber-700 mt-0.5">{row.balanceNote}</div>
                       )}
                     </button>
                     <button
@@ -1226,7 +1226,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                           [row.paragraphIndex]: !prev[row.paragraphIndex],
                         }))
                       }
-                      className="px-2 py-1 rounded border text-[10px] font-semibold shrink-0 cursor-pointer inline-flex items-center gap-1"
+                      className="px-2 py-1 rounded border text-[13px] font-semibold shrink-0 cursor-pointer inline-flex items-center gap-1"
                       style={{
                         backgroundColor: isConfirmed ? '#D1FAE5' : 'var(--bg-elevated)',
                         borderColor: isConfirmed ? '#065F46' : 'var(--border-hairline)',
@@ -1289,7 +1289,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                     'Carregar rubrica oficial UCAN · ISUP JP II (20 valores)',
                     'Load official UCAN · ISUP JP II rubric (20 points)'
                   )}
-                  className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                  className="text-[13.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                 >
                   {pick('UCAN (20 val.)', 'UCAN (20 pts)')}
                 </button>
@@ -1297,7 +1297,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                   type="button"
                   onClick={() => updateRubrics(() => DEFAULT_JURY_RUBRICS)}
                   title={pick('Repor rubricas padrão', 'Reset default rubrics')}
-                  className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] inline-flex items-center gap-1 cursor-pointer"
+                  className="text-[13.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>{pick('Repor', 'Reset')}</span>
@@ -1326,7 +1326,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                           list.map((r) => (r.id === rub.id ? { ...r, criterion: e.target.value } : r))
                         )
                       }
-                      className="flex-1 min-w-0 px-1.5 py-0.5 rounded border text-[11px] font-medium"
+                      className="flex-1 min-w-0 px-1.5 py-0.5 rounded border text-[14px] font-medium"
                       style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                     />
                     <button
@@ -1351,7 +1351,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                         )
                       }
                       placeholder={pick('Peso (ex: 20%)', 'Weight (e.g. 20%)')}
-                      className="w-20 px-1.5 py-0.5 rounded border text-center text-[10.5px] font-code"
+                      className="w-20 px-1.5 py-0.5 rounded border text-center text-[13.5px] font-code"
                       style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                     />
                     <select
@@ -1366,7 +1366,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                           )
                         )
                       }
-                      className="flex-1 px-1.5 py-0.5 rounded border text-[10.5px]"
+                      className="flex-1 px-1.5 py-0.5 rounded border text-[13.5px]"
                       style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                     >
                       <option value="pendente">{pick('Pendente', 'Pending')}</option>
@@ -1384,7 +1384,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                       )
                     }
                     placeholder={pick('Onde está demonstrado / nota de defesa…', 'Where demonstrated / defense note…')}
-                    className="w-full px-1.5 py-0.5 rounded border text-[10.5px]"
+                    className="w-full px-1.5 py-0.5 rounded border text-[13.5px]"
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   />
                 </div>
@@ -1413,7 +1413,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                   }
                 }}
                 placeholder={pick('Novo critério da instituição…', 'New institutional criterion…')}
-                className="flex-1 px-2 py-1 rounded border text-[11px]"
+                className="flex-1 px-2 py-1 rounded border text-[14px]"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               />
               <button
@@ -1433,7 +1433,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
                   ]);
                   setNewRubricName('');
                 }}
-                className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                className="px-2 py-1 rounded border text-[14px] font-medium inline-flex items-center gap-1 cursor-pointer"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               >
                 <Plus className="w-3 h-3" />
@@ -1455,7 +1455,7 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
             headingLabel={pick('Arguição IA (Opcional)', 'Optional AI Defense Drill')}
           />
 
-          <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+          <div className="text-[14px] text-[var(--text-muted)] flex items-center gap-1.5">
             <GraduationCap className="w-4 h-4 text-[var(--accent-ink)]" />
             <span>{pick('Simulador de Banca de Arguição (baseado no seu desenho e manuscrito)', 'Defense Committee Simulator (based on your design and draft)')}</span>
           </div>
@@ -1469,13 +1469,13 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
               }}
             >
               <div className="font-semibold text-[var(--accent-ink)]">“{q.question}”</div>
-              <div className="text-[11px] text-[var(--text-muted)]">
+              <div className="text-[14px] text-[var(--text-muted)]">
                 <strong>{pick('Por que o júri pergunta:', 'Why the committee asks:')}</strong> {q.whyAsked}
               </div>
-              <div className="text-[11px]">
+              <div className="text-[14px]">
                 <strong>{pick('Como defender:', 'How to defend:')}</strong> {q.howToDefend}
               </div>
-              <div className="text-[10px] text-[var(--text-subtle)]">
+              <div className="text-[13px] text-[var(--text-subtle)]">
                 <SourceTag src={q.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
               </div>
             </div>

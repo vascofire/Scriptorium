@@ -71,7 +71,7 @@ export const PhaseWeakStrongCard: React.FC<PhaseWeakStrongCardProps> = ({
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-[11px] text-[var(--text-ink)] truncate">
+          <span className="font-semibold text-[14px] text-[var(--text-ink)] truncate">
             {pick('Comparador: Fraco vs. Forte', 'Compare: Weak vs. Strong')}
           </span>
         </span>
@@ -101,7 +101,7 @@ export const PhaseWeakStrongCard: React.FC<PhaseWeakStrongCardProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setLocalArea(area.id)}
-                  className="px-1.5 py-0.5 rounded border text-[10px] font-medium whitespace-nowrap cursor-pointer transition-colors"
+                  className="px-1.5 py-0.5 rounded border text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors"
                   style={{
                     backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                     borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -122,11 +122,11 @@ export const PhaseWeakStrongCard: React.FC<PhaseWeakStrongCardProps> = ({
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="flex items-center gap-1 text-[10px] font-semibold text-[var(--danger-ink)]">
+            <div className="flex items-center gap-1 text-[13px] font-semibold text-[var(--danger-ink)]">
               <XCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>{pick('Fraco (evitar)', 'Weak (avoid)')}</span>
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug italic">
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug italic">
               “{example.weak}”
             </p>
           </div>
@@ -139,14 +139,14 @@ export const PhaseWeakStrongCard: React.FC<PhaseWeakStrongCardProps> = ({
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="flex items-center gap-1 text-[10px] font-semibold text-[var(--ok-ink)]">
+            <div className="flex items-center gap-1 text-[13px] font-semibold text-[var(--ok-ink)]">
               <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>{pick('Forte (exemplo ilustrativo)', 'Strong (illustrative example)')}</span>
             </div>
-            <p className="text-[11px] text-[var(--text-ink)] leading-snug">
+            <p className="text-[14px] text-[var(--text-ink)] leading-snug">
               “{example.strong}”
             </p>
-            <p className="text-[10.5px] text-[var(--text-muted)] leading-snug pt-0.5">
+            <p className="text-[13.5px] text-[var(--text-muted)] leading-snug pt-0.5">
               <strong className="font-semibold text-[var(--text-ink)]">
                 {pick('Porquê funciona: ', 'Why it works: ')}
               </strong>
@@ -156,7 +156,7 @@ export const PhaseWeakStrongCard: React.FC<PhaseWeakStrongCardProps> = ({
 
           {/* Scaffold Insert Action */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <span className="text-[10px] text-[var(--text-subtle)] leading-tight">
+            <span className="text-[13px] text-[var(--text-subtle)] leading-tight">
               {pick(
                 'Insere molde editável com campos […] no cursor.',
                 'Inserts an editable […] scaffold at the cursor.'
@@ -165,7 +165,7 @@ export const PhaseWeakStrongCard: React.FC<PhaseWeakStrongCardProps> = ({
             <button
               type="button"
               onClick={handleInsertTemplate}
-              className="px-2.5 py-1 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:opacity-95"
+              className="px-2.5 py-1 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:opacity-95"
               style={{
                 backgroundColor: inserted ? 'var(--ok-ink)' : 'var(--bg-surface)',
                 borderColor: inserted ? 'var(--ok-ink)' : 'var(--accent-ink)',

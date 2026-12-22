@@ -20,6 +20,12 @@ import {
   resolveEffectiveHeadingLevel,
   shouldOmitDocumentTitleInBody,
 } from './sectionBreakPolicy';
+import {
+  buildTitlePageNoteText,
+  resolveIncludeTitlePage,
+  resolveTitlePageNoteLayout,
+  resolveTocLabel,
+} from './ondaAHelpers';
 
 export const CM_TO_PX = 96 / 2.54; // ~37.7953 px/cm at 96 DPI
 
@@ -1425,12 +1431,19 @@ export function buildPreTextualBlocks(params: {
 
   if (
     includeFormalFrontMatter &&
-    (profile.cover.includeCatalogCardSpace || profile.cover.includeApprovalSheet)
+    resolveIncludeTitlePage(profile.cover)
   ) {
     const locationStr = [academicMeta.city, academicMeta.country, academicMeta.year]
       .filter(Boolean)
       .join(' · ');
-    const natureNote = `${academicMeta.course ? `${academicMeta.course} — ` : ''}Trabalho académico apresentado à ${academicMeta.institution || 'Instituição'}${academicMeta.advisor ? `, sob orientação de ${academicMeta.advisor}` : ''}.`;
+    const noteLayout = resolveTitlePageNoteLayout(profile);
+    const natureNote = buildTitlePageNoteText(academicMeta);
+    const noteStyle =
+      noteLayout.align === 'center'
+        ? `width: ${noteLayout.widthPct}%; margin: 0 auto; font-size: ${noteLayout.fontSizePt}pt; line-height: ${noteLayout.lineSpacing}; text-align: center;`
+        : noteLayout.align === 'left'
+        ? `margin-left: ${noteLayout.indentCm}cm; width: ${noteLayout.widthPct}%; font-size: ${noteLayout.fontSizePt}pt; line-height: ${noteLayout.lineSpacing}; text-align: left;`
+        : `margin-left: ${noteLayout.indentCm}cm; font-size: ${noteLayout.fontSizePt}pt; line-height: ${noteLayout.lineSpacing}; text-align: justify;`;
     const cipHtml = profile.cover.includeCatalogCardSpace
       ? [
           '<div style="border: 1px solid #64748b; padding: 10px 14px; font-size: 0.78em; line-height: 1.35; text-align: left; max-width: 440px; margin: 0 auto;">',
@@ -1443,7 +1456,7 @@ export function buildPreTextualBlocks(params: {
       '<div class="flex flex-col justify-between" style="min-height: 760px;">',
       `<div class="text-center font-medium pt-4">${escapeHtml(safeAuthor)}</div>`,
       `<div class="text-center my-10"><h2 class="font-bold uppercase">${escapeHtml(safeTitle)}</h2></div>`,
-      `<div style="margin-left: 42%; font-size: 0.9em; line-height: 1.25; text-align: justify;">${escapeHtml(natureNote)}</div>`,
+      `<div style="${noteStyle}">${escapeHtml(natureNote)}</div>`,
       '<div class="space-y-4 pt-12">',
       `<div class="text-center text-sm">${escapeHtml(locationStr)}</div>`,
       cipHtml,
@@ -1735,10 +1748,13 @@ export function buildPreTextualBlocks(params: {
   }
 
   if (profile.cover.includeToc && indices.toc.length > 0) {
+    const resolvedTocHeading = profile.cover.tocLabel
+      ? resolveTocLabel(profile)
+      : labels.toc;
     blocks.push({
       id: 'pre-toc-heading',
       tagName: 'H2',
-      html: `<h2 class="font-bold text-center mb-2">${escapeHtml(labels.toc)}</h2>`,
+      html: `<h2 class="font-bold text-center mb-2">${escapeHtml(resolvedTocHeading)}</h2>`,
       isPageBreak: false,
       forceNewPageBefore: blocks.length > 0,
       keepWithNext: true,

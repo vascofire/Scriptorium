@@ -152,7 +152,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
         </button>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[10.5px] font-medium text-[var(--accent-ink)]">
+          <span className="text-[13.5px] font-medium text-[var(--accent-ink)]">
             {completeness.filled}/{completeness.total} ({completeness.percent}%)
           </span>
           {hasAnyContent && isExpanded && (
@@ -170,7 +170,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
       </div>
 
       {!isExpanded ? (
-        <p className="text-[11px] text-[var(--text-muted)]">
+        <p className="text-[14px] text-[var(--text-muted)]">
           {pick(
             'Estruture perguntas de revisão sistemática (PICO/PICOS/PECO) ou de escopo (PCC/JBI) e gere strings booleanas reprodutíveis.',
             'Structure systematic review (PICO/PICOS/PECO) or scoping review (PCC/JBI) questions and generate reproducible Boolean search strings.'
@@ -188,7 +188,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                     key={fw.id}
                     type="button"
                     onClick={() => updateSpec({ framework: fw.id })}
-                    className="px-2 py-0.5 rounded border text-[10.5px] font-semibold cursor-pointer"
+                    className="px-2 py-0.5 rounded border text-[13.5px] font-semibold cursor-pointer"
                     style={{
                       backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                       color: active ? '#FFFFFF' : 'var(--text-ink)',
@@ -211,7 +211,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                 className="p-2 rounded border space-y-1"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               >
-                <label className="block text-[11px] font-semibold text-[var(--text-ink)]">
+                <label className="block text-[14px] font-semibold text-[var(--text-ink)]">
                   <span className="text-[var(--accent-ink)] mr-1">{facet.code}</span>
                   {facet.label}
                 </label>
@@ -220,7 +220,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                   value={spec[facet.key] || ''}
                   onChange={(e) => updateSpec({ [facet.key]: e.target.value } as Partial<PicoPccSpec>)}
                   placeholder={facet.placeholder}
-                  className="w-full p-1.5 rounded border text-[11px]"
+                  className="w-full p-1.5 rounded border text-[14px]"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 />
                 {facet.synonymKey && (
@@ -234,7 +234,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                       `Sinónimos p/ busca: ${facet.synonymPlaceholder || ''}`,
                       `Search synonyms: ${facet.synonymPlaceholder || ''}`
                     )}
-                    className="w-full px-1.5 py-1 rounded border text-[10px] text-[var(--text-muted)]"
+                    className="w-full px-1.5 py-1 rounded border text-[13px] text-[var(--text-muted)]"
                     style={{ backgroundColor: 'var(--bg-paper)', borderColor: 'var(--border-hairline)' }}
                   />
                 )}
@@ -247,7 +247,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
             <button
               type="button"
               onClick={() => setShowCriteria((v) => !v)}
-              className="text-[11px] text-[var(--accent-ink)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              className="text-[14px] text-[var(--accent-ink)] hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
               <Layers className="w-3 h-3" />
               <span>
@@ -260,7 +260,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
             {showCriteria && (
               <div className={expanded ? 'grid grid-cols-1 md:grid-cols-2 gap-2 mt-1.5' : 'grid grid-cols-1 gap-2 mt-1.5'}>
                 <div>
-                  <label className="block text-[10.5px] font-medium mb-0.5 text-[var(--text-subtle)]">
+                  <label className="block text-[13.5px] font-medium mb-0.5 text-[var(--text-subtle)]">
                     {pick('Janela temporal', 'Timeframe')}
                   </label>
                   <input
@@ -268,12 +268,12 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                     value={spec.timeframe || ''}
                     onChange={(e) => updateSpec({ timeframe: e.target.value })}
                     placeholder={pick('ex.: 2018–2026', 'e.g. 2018–2026')}
-                    className="w-full p-1.5 rounded border text-[11px]"
+                    className="w-full p-1.5 rounded border text-[14px]"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                   />
                 </div>
                 <div>
-                  <label className="block text-[10.5px] font-medium mb-0.5 text-[var(--text-subtle)]">
+                  <label className="block text-[13.5px] font-medium mb-0.5 text-[var(--text-subtle)]">
                     {pick('Bases de dados', 'Databases')}
                   </label>
                   <input
@@ -281,12 +281,12 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                     value={spec.databases || ''}
                     onChange={(e) => updateSpec({ databases: e.target.value })}
                     placeholder={pick('ex.: Scopus, PubMed, SciELO', 'e.g. Scopus, PubMed, SciELO')}
-                    className="w-full p-1.5 rounded border text-[11px]"
+                    className="w-full p-1.5 rounded border text-[14px]"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                   />
                 </div>
                 <div>
-                  <label className="block text-[10.5px] font-medium mb-0.5 text-[var(--text-subtle)]">
+                  <label className="block text-[13.5px] font-medium mb-0.5 text-[var(--text-subtle)]">
                     {pick('Critérios de inclusão', 'Inclusion criteria')}
                   </label>
                   <textarea
@@ -294,12 +294,12 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                     value={spec.inclusionCriteria || ''}
                     onChange={(e) => updateSpec({ inclusionCriteria: e.target.value })}
                     placeholder={pick('Estudos primários revistos por pares, PT/EN…', 'Peer-reviewed primary studies, EN/PT…')}
-                    className="w-full p-1.5 rounded border text-[11px]"
+                    className="w-full p-1.5 rounded border text-[14px]"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                   />
                 </div>
                 <div>
-                  <label className="block text-[10.5px] font-medium mb-0.5 text-[var(--text-subtle)]">
+                  <label className="block text-[13.5px] font-medium mb-0.5 text-[var(--text-subtle)]">
                     {pick('Critérios de exclusão', 'Exclusion criteria')}
                   </label>
                   <textarea
@@ -307,7 +307,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                     value={spec.exclusionCriteria || ''}
                     onChange={(e) => updateSpec({ exclusionCriteria: e.target.value })}
                     placeholder={pick('Editoriais, duplicados, sem texto completo…', 'Editorials, duplicates, no full text…')}
-                    className="w-full p-1.5 rounded border text-[11px]"
+                    className="w-full p-1.5 rounded border text-[14px]"
                     style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                   />
                 </div>
@@ -324,13 +324,13 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
               {formulatedQuestion && (
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold text-[var(--text-subtle)]">
+                    <span className="text-[13.5px] font-semibold text-[var(--text-subtle)]">
                       {pick('Pergunta formulada', 'Formulated question')} ({spec.framework})
                     </span>
                     <button
                       type="button"
                       onClick={handleApplyQuestion}
-                      className="px-2 py-0.5 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                      className="px-2 py-0.5 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
                       style={{ borderColor: 'var(--accent-ink)', color: 'var(--accent-ink)' }}
                     >
                       {appliedQuestion ? (
@@ -346,7 +346,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                       )}
                     </button>
                   </div>
-                  <p className="text-[11px] font-medium text-[var(--text-ink)] leading-snug">
+                  <p className="text-[14px] font-medium text-[var(--text-ink)] leading-snug">
                     {formulatedQuestion}
                   </p>
                 </div>
@@ -355,13 +355,13 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
               {booleanQuery && (
                 <div className="space-y-1 pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold text-[var(--text-subtle)]">
+                    <span className="text-[13.5px] font-semibold text-[var(--text-subtle)]">
                       {pick('String de busca booleana', 'Boolean search string')}
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyQuery}
-                      className="px-2 py-0.5 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                      className="px-2 py-0.5 rounded border text-[13.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
                       style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-ink)' }}
                     >
                       {copiedQuery ? (
@@ -378,7 +378,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                     </button>
                   </div>
                   <code
-                    className="block p-1.5 rounded text-[10.5px] break-words select-all"
+                    className="block p-1.5 rounded text-[13.5px] break-words select-all"
                     style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-ink)' }}
                   >
                     {booleanQuery}
@@ -394,7 +394,7 @@ export const PicoPccBuilderCard: React.FC<PicoPccBuilderCardProps> = ({
                 type="button"
                 disabled={!hasAnyContent}
                 onClick={() => onInsertHtml(buildPicoSummaryTableHtml(spec, uiLocale))}
-                className="px-2.5 py-1.5 rounded border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:border-[var(--accent-ink)]"
+                className="px-2.5 py-1.5 rounded border text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:border-[var(--accent-ink)]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-strong)',

@@ -138,7 +138,7 @@ export const GlossaryPopover: React.FC<GlossaryPopoverProps> = ({
             }}
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[var(--accent-ink)] leading-snug">
+              <span className="text-[14px] font-semibold text-[var(--accent-ink)] leading-snug">
                 {term}
               </span>
               <button
@@ -154,11 +154,11 @@ export const GlossaryPopover: React.FC<GlossaryPopoverProps> = ({
               </button>
             </div>
 
-            <p className="text-[10.5px] text-[var(--text-ink)] leading-snug">
+            <p className="text-[13.5px] text-[var(--text-ink)] leading-snug">
               {definition}
             </p>
 
-            <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+            <p className="text-[13px] text-[var(--text-muted)] leading-snug">
               <strong className="font-semibold text-[var(--text-ink)]">
                 {pick('Porque importa agora: ', 'Why it matters now: ')}
               </strong>
@@ -166,7 +166,7 @@ export const GlossaryPopover: React.FC<GlossaryPopoverProps> = ({
             </p>
 
             <div
-              className="rounded border px-2 py-1.5 text-[10px] text-[var(--text-muted)] leading-snug"
+              className="rounded border px-2 py-1.5 text-[13px] text-[var(--text-muted)] leading-snug"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',

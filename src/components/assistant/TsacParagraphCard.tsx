@@ -54,7 +54,7 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
 
   return (
     <div
-      className="rounded-lg border overflow-hidden text-xs"
+      className="rounded-lg border overflow-hidden text-sm"
       style={{ borderColor: 'var(--border-hairline)' }}
     >
       <button
@@ -72,12 +72,12 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
         </span>
         <span className="flex items-center gap-1.5 shrink-0">
           {isDraft ? (
-            <span className="text-[10px] font-medium text-[var(--text-muted)]">
+            <span className="text-[13px] font-medium text-[var(--text-muted)]">
               {pick('Pausado', 'Paused')}
             </span>
           ) : (
             <span
-              className="text-[10px] font-semibold"
+              className="text-[13px] font-semibold"
               style={{
                 color:
                   showWarning
@@ -107,7 +107,7 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
           }}
         >
           {isDraft ? (
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug">
               {pick(
                 'Modo Rascunho ativo: alertas de estrutura e tempo verbal ficam pausados para manter o fluxo. Mude para Revisão quando quiser auditar o parágrafo.',
                 'Draft mode active: structure and verb-tense checks are paused to keep your flow. Switch to Review to audit the paragraph.'
@@ -127,7 +127,7 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
                     }}
                   >
                     <span
-                      className="text-[10px] font-bold shrink-0 mt-0.5"
+                      className="text-[13px] font-bold shrink-0 mt-0.5"
                       style={{
                         color: block.present ? 'var(--ok-ink)' : 'var(--text-subtle)',
                       }}
@@ -135,10 +135,10 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
                       {block.id}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-[10.5px] font-semibold text-[var(--text-ink)] truncate">
+                      <div className="text-[13.5px] font-semibold text-[var(--text-ink)] truncate">
                         {block.label}
                       </div>
-                      <div className="text-[10px] text-[var(--text-muted)] leading-snug">
+                      <div className="text-[13px] text-[var(--text-muted)] leading-snug">
                         {block.present ? pick('Presente', 'Present') : pick('Em falta', 'Missing')}
                       </div>
                     </div>
@@ -149,7 +149,7 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
               {/* Mosaic plagiarism warning */}
               {tsac.mosaicWarning && (
                 <div
-                  className="rounded border p-2 flex items-start gap-1.5 text-[10.5px] leading-snug"
+                  className="rounded border p-2 flex items-start gap-1.5 text-[13.5px] leading-snug"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--warn-ink)',
@@ -167,7 +167,7 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
 
               {/* Cliché topic-sentence tip */}
               {tsac.topicClicheWarning && (
-                <p className="text-[10.5px] text-[var(--text-muted)] leading-snug">
+                <p className="text-[13.5px] text-[var(--text-muted)] leading-snug">
                   <strong className="text-[var(--text-ink)] font-semibold">
                     {pick('Tópico frasal: ', 'Topic sentence: ')}
                   </strong>
@@ -178,13 +178,13 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
               {/* Recommended 1-click starter for first missing block */}
               {tsac.recommendedStarter && (
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <span className="text-[10.5px] text-[var(--text-muted)] truncate">
+                  <span className="text-[13.5px] text-[var(--text-muted)] truncate">
                     “{tsac.recommendedStarter.trim()}…”
                   </span>
                   <button
                     type="button"
                     onClick={() => onInsertHtml(tsac.recommendedStarter!)}
-                    className="px-2 py-1 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer hover:bg-[var(--accent-soft)]"
+                    className="px-2 py-1 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer hover:bg-[var(--accent-soft)]"
                     style={{
                       borderColor: 'var(--accent-ink)',
                       color: 'var(--accent-ink)',
@@ -199,7 +199,7 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
 
               {tsac.presentCount === 4 && !tsac.mosaicWarning && (
                 <div
-                  className="flex items-center gap-1.5 text-[10.5px] font-medium"
+                  className="flex items-center gap-1.5 text-[13.5px] font-medium"
                   style={{ color: 'var(--ok-ink)' }}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -219,19 +219,19 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
             className="pt-2 border-t space-y-1"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
-            <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[var(--text-ink)]">
+            <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--text-ink)]">
               <Clock className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
               <span>
                 {pick('Tempo verbal em', 'Verb tense in')} {phaseLabel}:
               </span>
             </div>
-            <div className="text-[10.5px] text-[var(--accent-ink)] font-medium">
+            <div className="text-[13.5px] text-[var(--accent-ink)] font-medium">
               {tense.recommendedLabel}
             </div>
             {!isDraft && (
               <>
                 <p
-                  className="text-[10.5px] leading-snug"
+                  className="text-[13.5px] leading-snug"
                   style={{
                     color: tense.status === 'check' ? 'var(--warn-ink)' : 'var(--text-muted)',
                   }}
@@ -239,7 +239,7 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
                   {tense.tip}
                 </p>
                 {tense.flaggedExamples.length > 0 && (
-                  <p className="text-[10px] text-[var(--text-muted)]">
+                  <p className="text-[13px] text-[var(--text-muted)]">
                     {pick('Ocorrências: ', 'Found: ')}
                     {tense.flaggedExamples.map((ex) => `“${ex}”`).join(', ')}
                   </p>

@@ -89,7 +89,7 @@ export const ValidationHintsList: React.FC<{ hints: FieldValidationHint[] }> = (
         return (
           <li
             key={idx}
-            className="flex items-start gap-1.5 text-[10.5px] leading-snug"
+            className="flex items-start gap-1.5 text-[13.5px] leading-snug"
             style={{
               color: isOk
                 ? 'var(--ok-ink)'
@@ -221,7 +221,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <span
-            className="font-code text-[10.5px] font-semibold tabular-nums"
+            className="font-code text-[13.5px] font-semibold tabular-nums"
             style={{ color: report.isReady ? 'var(--ok-ink)' : 'var(--accent-ink)' }}
           >
             {report.score}%
@@ -240,7 +240,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           {isBeginner && (
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug">
               {isAcademic
                 ? pick(
                     'Transforme uma ideia ampla num tema concreto e possível de concluir. Basta preencher os recortes abaixo.',
@@ -257,7 +257,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
           {isAcademic && (
             <div>
               <div className="flex items-center gap-1 mb-1">
-                <span className="text-[10.5px] font-medium text-[var(--text-subtle)]">
+                <span className="text-[13.5px] font-medium text-[var(--text-subtle)]">
                   {pick('Área do conhecimento', 'Field of study')}
                 </span>
               </div>
@@ -270,7 +270,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                       type="button"
                       aria-pressed={active}
                       onClick={() => patchSetup({ areaId: area.id })}
-                      className="px-2 py-0.5 rounded border text-[10px] font-medium whitespace-nowrap cursor-pointer transition-colors"
+                      className="px-2 py-0.5 rounded border text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors"
                       style={{
                         backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                         borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -289,7 +289,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
           <div>
             <label
               htmlFor="topicBroadInterestInput"
-              className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-ink)] mb-0.5"
+              className="flex items-center gap-1 text-[14px] font-medium text-[var(--text-ink)] mb-0.5"
             >
               <span>
                 {isAcademic
@@ -308,7 +308,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                   ? pick('Ex.: Saúde mental, tecnologia na escola, gestão de pequenas empresas…', 'E.g., Mental health, edtech, small business management…')
                   : pick('Ex.: Como organizar rotinas de estudo em casa', 'E.g., How to structure study routines at home')
               }
-              className="w-full p-1.5 rounded border text-xs"
+              className="w-full p-1.5 rounded border text-sm"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -321,7 +321,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
               <div>
                 <label
                   htmlFor="topicAudienceInput"
-                  className="block text-[10.5px] font-medium text-[var(--text-subtle)] mb-0.5"
+                  className="block text-[13.5px] font-medium text-[var(--text-subtle)] mb-0.5"
                 >
                   {pick('Público-alvo', 'Target audience')}
                 </label>
@@ -331,7 +331,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                   value={setup.targetAudience || ''}
                   onChange={(e) => patchSetup({ targetAudience: e.target.value })}
                   placeholder={pick('Ex.: Estudantes universitários', 'E.g., University students')}
-                  className="w-full p-1.5 rounded border text-xs"
+                  className="w-full p-1.5 rounded border text-sm"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
@@ -341,7 +341,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
               <div>
                 <label
                   htmlFor="topicToneInput"
-                  className="block text-[10.5px] font-medium text-[var(--text-subtle)] mb-0.5"
+                  className="block text-[13.5px] font-medium text-[var(--text-subtle)] mb-0.5"
                 >
                   {pick('Tom desejado', 'Desired tone')}
                 </label>
@@ -351,7 +351,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                   value={setup.tone || ''}
                   onChange={(e) => patchSetup({ tone: e.target.value })}
                   placeholder={pick('Ex.: Didático, direto, conversacional', 'E.g., Practical, direct, conversational')}
-                  className="w-full p-1.5 rounded border text-xs"
+                  className="w-full p-1.5 rounded border text-sm"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
@@ -366,7 +366,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                 <div>
                   <label
                     htmlFor="topicScopeWhat"
-                    className="block text-[10.5px] font-medium text-[var(--text-subtle)] mb-0.5"
+                    className="block text-[13.5px] font-medium text-[var(--text-subtle)] mb-0.5"
                   >
                     {pick('O quê? (fenómeno ou foco)', 'What? (phenomenon or focus)')}
                   </label>
@@ -382,7 +382,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                       });
                     }}
                     placeholder={pick('Ex.: Esgotamento profissional', 'E.g., Burnout factors')}
-                    className="w-full p-1.5 rounded border text-xs"
+                    className="w-full p-1.5 rounded border text-sm"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-hairline)',
@@ -392,7 +392,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                 <div>
                   <label
                     htmlFor="topicScopeWho"
-                    className="block text-[10.5px] font-medium text-[var(--text-subtle)] mb-0.5"
+                    className="block text-[13.5px] font-medium text-[var(--text-subtle)] mb-0.5"
                   >
                     {pick('Quem / Qual contexto?', 'Who / Which group?')}
                   </label>
@@ -408,7 +408,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                       });
                     }}
                     placeholder={pick('Ex.: Enfermeiros de urgência', 'E.g., Emergency nurses')}
-                    className="w-full p-1.5 rounded border text-xs"
+                    className="w-full p-1.5 rounded border text-sm"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-hairline)',
@@ -418,7 +418,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                 <div>
                   <label
                     htmlFor="topicScopeWhere"
-                    className="block text-[10.5px] font-medium text-[var(--text-subtle)] mb-0.5"
+                    className="block text-[13.5px] font-medium text-[var(--text-subtle)] mb-0.5"
                   >
                     {pick('Onde? (local ou base)', 'Where? (setting or region)')}
                   </label>
@@ -434,7 +434,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                       });
                     }}
                     placeholder={pick('Ex.: Hospital público em Luanda', 'E.g., Public hospital in Lisbon')}
-                    className="w-full p-1.5 rounded border text-xs"
+                    className="w-full p-1.5 rounded border text-sm"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-hairline)',
@@ -444,7 +444,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                 <div>
                   <label
                     htmlFor="topicScopeWhen"
-                    className="block text-[10.5px] font-medium text-[var(--text-subtle)] mb-0.5"
+                    className="block text-[13.5px] font-medium text-[var(--text-subtle)] mb-0.5"
                   >
                     {pick('Quando? (período)', 'When? (timeframe)')}
                   </label>
@@ -460,7 +460,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                       });
                     }}
                     placeholder={pick('Ex.: 2024–2025', 'E.g., 2024–2025')}
-                    className="w-full p-1.5 rounded border text-xs"
+                    className="w-full p-1.5 rounded border text-sm"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-hairline)',
@@ -474,7 +474,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                 <div className="flex items-center justify-between gap-2 mb-0.5">
                   <label
                     htmlFor="topicDelimitedInput"
-                    className="flex items-center gap-1 text-[11px] font-semibold text-[var(--text-ink)]"
+                    className="flex items-center gap-1 text-[14px] font-semibold text-[var(--text-ink)]"
                   >
                     <span>{pick('Tema delimitado (editável)', 'Delimited topic (editable)')}</span>
                     <GlossaryPopover termId="tema-delimitado" emphasize={isBeginner} />
@@ -483,7 +483,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                     <button
                       type="button"
                       onClick={() => patchSetup({ delimitedTopic: composed })}
-                      className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       <RefreshCw className="w-2.5 h-2.5" aria-hidden="true" />
                       <span>{pick('Recompor', 'Recompose')}</span>
@@ -499,7 +499,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                     'A frase do tema delimitado aparece aqui — pode editá-la livremente.',
                     'Your delimited topic phrase appears here — feel free to edit it.'
                   )}
-                  className="w-full p-1.5 rounded border text-xs font-medium leading-snug"
+                  className="w-full p-1.5 rounded border text-sm font-medium leading-snug"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: report.isReady ? 'var(--ok-ink)' : 'var(--border-hairline)',
@@ -514,7 +514,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                   type="button"
                   disabled={!effectiveTopic}
                   onClick={handleApplyAsTitle}
-                  className="px-2.5 py-1.5 rounded text-[11px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap hover:opacity-95"
+                  className="px-2.5 py-1.5 rounded text-[14px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap hover:opacity-95"
                   style={{ backgroundColor: 'var(--accent-ink)' }}
                 >
                   <span>
@@ -544,7 +544,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                   borderColor: 'var(--border-hairline)',
                 }}
               >
-                <div className="text-[11px] font-semibold text-[var(--text-ink)]">
+                <div className="text-[14px] font-semibold text-[var(--text-ink)]">
                   {pick('Teste rápido de viabilidade (4 confirmações)', 'Quick feasibility check (4 items)')}
                 </div>
                 <div className="space-y-1.5">
@@ -553,14 +553,14 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                     return (
                       <div
                         key={item.key}
-                        className="flex items-start justify-between gap-2 text-[10.5px]"
+                        className="flex items-start justify-between gap-2 text-[13.5px]"
                       >
                         <div className="min-w-0">
                           <div className="text-[var(--text-ink)] leading-snug">
                             {uiLocale === 'en' ? item.labelEn : item.labelPt}
                           </div>
                           {isBeginner && (
-                            <div className="text-[9.5px] text-[var(--text-subtle)] leading-tight">
+                            <div className="text-[12.5px] text-[var(--text-subtle)] leading-tight">
                               {uiLocale === 'en' ? item.hintEn : item.hintPt}
                             </div>
                           )}
@@ -570,7 +570,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                             type="button"
                             aria-pressed={value === true}
                             onClick={() => setFeasibility(item.key, true)}
-                            className="px-2 py-0.5 rounded border text-[10px] font-medium cursor-pointer whitespace-nowrap"
+                            className="px-2 py-0.5 rounded border text-[13px] font-medium cursor-pointer whitespace-nowrap"
                             style={{
                               backgroundColor: value === true ? 'var(--ok-ink)' : 'var(--bg-elevated)',
                               borderColor: value === true ? 'var(--ok-ink)' : 'var(--border-hairline)',
@@ -583,7 +583,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                             type="button"
                             aria-pressed={value === false}
                             onClick={() => setFeasibility(item.key, false)}
-                            className="px-2 py-0.5 rounded border text-[10px] font-medium cursor-pointer whitespace-nowrap"
+                            className="px-2 py-0.5 rounded border text-[13px] font-medium cursor-pointer whitespace-nowrap"
                             style={{
                               backgroundColor: value === false ? 'var(--warn-ink)' : 'var(--bg-elevated)',
                               borderColor: value === false ? 'var(--warn-ink)' : 'var(--border-hairline)',
@@ -603,7 +603,7 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                     className="pt-2 border-t space-y-1.5"
                     style={{ borderColor: 'var(--border-hairline)' }}
                   >
-                    <div className="text-[10.5px] font-semibold text-[var(--warn-ink)] flex items-center gap-1">
+                    <div className="text-[13.5px] font-semibold text-[var(--warn-ink)] flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>
                         {pick('Alternativas imediatas recomendadas:', 'Recommended alternatives:')}
@@ -621,19 +621,19 @@ export const TopicSetupCard: React.FC<TopicSetupCardProps> = ({
                             borderColor: 'var(--border-hairline)',
                           }}
                         >
-                          <div className="text-[10.5px] font-semibold text-[var(--text-ink)]">
+                          <div className="text-[13.5px] font-semibold text-[var(--text-ink)]">
                             {title}
                           </div>
-                          <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                          <p className="text-[13px] text-[var(--text-muted)] leading-snug">
                             {uiLocale === 'en' ? alt.reasonEn : alt.reasonPt}
                           </p>
-                          <p className="text-[9.5px] text-[var(--text-subtle)] leading-snug">
+                          <p className="text-[12.5px] text-[var(--text-subtle)] leading-snug">
                             {uiLocale === 'en' ? alt.tradeoffEn : alt.tradeoffPt}
                           </p>
                           <button
                             type="button"
                             onClick={() => handleSwitchMethodology(alt.suggestedMethodology, title)}
-                            className="px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer whitespace-nowrap"
+                            className="px-2 py-0.5 rounded border text-[13px] font-semibold cursor-pointer whitespace-nowrap"
                             style={{
                               backgroundColor: isChosen ? 'var(--ok-ink)' : 'var(--bg-surface)',
                               borderColor: isChosen ? 'var(--ok-ink)' : 'var(--accent-ink)',

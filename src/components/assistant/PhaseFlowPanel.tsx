@@ -108,7 +108,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
   ).length;
 
   return (
-    <div className="space-y-3 text-xs">
+    <div className="space-y-3 text-sm">
       {/* Phase Auto-Detection Bar */}
       <div
         className="p-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2"
@@ -118,7 +118,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
         }}
       >
         <div className="min-w-0">
-          <div className="text-[10.5px] text-[var(--text-subtle)]">
+          <div className="text-[13.5px] text-[var(--text-subtle)]">
             {pick('Fase detetada no cursor', 'Phase detected at cursor')}
           </div>
           <div className="font-semibold text-[var(--text-ink)] truncate">
@@ -136,7 +136,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
             });
           }}
           aria-pressed={autoSyncCursor}
-          className="px-2 py-1 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
+          className="px-2 py-1 rounded border text-[13.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
           style={{
             borderColor: autoSyncCursor ? 'var(--accent-ink)' : 'var(--border-hairline)',
             backgroundColor: autoSyncCursor ? 'var(--accent-soft)' : 'var(--bg-surface)',
@@ -164,7 +164,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
               role="tab"
               aria-selected={isSelected}
               onClick={() => handleSelectPhase(p.id)}
-              className="px-2 py-1.5 rounded-md border text-[10.5px] font-semibold text-left transition-colors cursor-pointer relative"
+              className="px-2 py-1.5 rounded-md border text-[13.5px] font-semibold text-left transition-colors cursor-pointer relative"
               style={{
                 backgroundColor: isSelected ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                 borderColor: isSelected
@@ -193,11 +193,11 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="font-semibold text-xs text-[var(--accent-ink)] flex items-center gap-1.5">
+            <h3 className="font-semibold text-sm text-[var(--accent-ink)] flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{phase.title}</span>
             </h3>
-            <p className="text-[11.5px] text-[var(--text-muted)] mt-1 leading-relaxed">
+            <p className="text-[14.5px] text-[var(--text-muted)] mt-1 leading-relaxed">
               {phase.goalSummary}
             </p>
           </div>
@@ -205,7 +205,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
 
         {/* Compass Anchor & Readiness */}
         <div
-          className="p-2 rounded border space-y-1 text-[11px]"
+          className="p-2 rounded border space-y-1 text-[14px]"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: readiness.hasSectionInDoc ? 'var(--border-hairline)' : 'var(--warn-ink)',
@@ -220,14 +220,14 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
               <button
                 type="button"
                 onClick={onJumpToCompass}
-                className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                className="text-[13.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
                 {pick('Editar Bússola →', 'Edit Compass →')}
               </button>
             )}
           </div>
           <p className="text-[var(--text-ink)] leading-snug">{readiness.compassAnchorText}</p>
-          <ul className="space-y-0.5 text-[10.5px] text-[var(--text-muted)]">
+          <ul className="space-y-0.5 text-[13.5px] text-[var(--text-muted)]">
             {readiness.readinessNotes.map((note, idx) => (
               <li key={idx}>• {note}</li>
             ))}
@@ -244,10 +244,10 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <h4 className="font-semibold text-[11px] text-[var(--text-ink)]">
+          <h4 className="font-semibold text-[14px] text-[var(--text-ink)]">
             {pick('Movimentos essenciais da fase', 'Essential moves for this phase')}
           </h4>
-          <span className="font-code text-[10px] text-[var(--text-subtle)]">
+          <span className="font-code text-[13px] text-[var(--text-subtle)]">
             {completedMovesCount}/{phase.essentialMoves.length}
           </span>
         </div>
@@ -270,7 +270,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
                   className="mt-0.5 accent-[var(--accent-ink)] cursor-pointer shrink-0"
                 />
                 <span
-                  className={`text-[11px] leading-snug ${
+                  className={`text-[14px] leading-snug ${
                     checked ? 'line-through text-[var(--text-subtle)]' : 'text-[var(--text-ink)]'
                   }`}
                 >
@@ -290,21 +290,21 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <summary className="px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-ink)] cursor-pointer">
+            <summary className="px-2.5 py-1.5 text-[14px] font-semibold text-[var(--accent-ink)] cursor-pointer">
               {pick('Detalhe do Modelo CARS (Swales · 3 Movimentos)', 'CARS Model Detail (Swales · 3 Moves)')}
             </summary>
             <div
               className="px-2.5 pb-2.5 pt-2 space-y-2 border-t"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
-              <div className="flex items-center gap-1 text-[10.5px] text-[var(--text-muted)]">
+              <div className="flex items-center gap-1 text-[13.5px] text-[var(--text-muted)]">
                 <span>{pick('O que significa CARS?', 'What is CARS?')}</span>
                 <GlossaryPopover termId="cars" />
               </div>
               {CARS_MOVES.map((m) => (
                 <div key={m.id} className="space-y-0.5">
-                  <div className="font-semibold text-[11px] text-[var(--text-ink)]">{m.title}</div>
-                  <p className="text-[10.5px] text-[var(--text-muted)]">{m.subtitle}</p>
+                  <div className="font-semibold text-[14px] text-[var(--text-ink)]">{m.title}</div>
+                  <p className="text-[13.5px] text-[var(--text-muted)]">{m.subtitle}</p>
                 </div>
               ))}
             </div>
@@ -338,7 +338,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
         }}
       >
         <div>
-          <h4 className="font-semibold text-[11px] text-[var(--text-subtle)] mb-1">
+          <h4 className="font-semibold text-[14px] text-[var(--text-subtle)] mb-1">
             {pick('Verbos recomendados nesta fase (clique para inserir)', 'Recommended verbs for this phase (click to insert)')}
           </h4>
           <div className="flex flex-wrap gap-1">
@@ -347,7 +347,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
                 key={verb}
                 type="button"
                 onClick={() => onInsertHtml(`${verb} `)}
-                className="px-2 py-0.5 rounded border text-[11px] font-medium hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)] cursor-pointer"
+                className="px-2 py-0.5 rounded border text-[14px] font-medium hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)] cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -361,7 +361,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          <h4 className="font-semibold text-[11px] text-[var(--text-subtle)]">
+          <h4 className="font-semibold text-[14px] text-[var(--text-subtle)]">
             {pick('Arranques guiados (inserir no cursor)', 'Guided sentence starters (insert at cursor)')}
           </h4>
           {phase.starters.map((st, idx) => (
@@ -376,12 +376,12 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
               }}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                <span className="font-semibold text-[14px] text-[var(--accent-ink)]">
                   {st.label}
                 </span>
                 <Plus className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
               </div>
-              <p className="text-[11px] text-[var(--text-ink)] leading-snug">“{st.text}”</p>
+              <p className="text-[14px] text-[var(--text-ink)] leading-snug">“{st.text}”</p>
             </button>
           ))}
         </div>
@@ -396,11 +396,11 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
         }}
       >
         <div className="space-y-1">
-          <h4 className="font-semibold text-[11px] text-[var(--warn-ink)] flex items-center gap-1">
+          <h4 className="font-semibold text-[14px] text-[var(--warn-ink)] flex items-center gap-1">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{pick('Erros comuns a evitar', 'Common pitfalls to avoid')}</span>
           </h4>
-          <ul className="space-y-1 text-[11px] text-[var(--text-muted)]">
+          <ul className="space-y-1 text-[14px] text-[var(--text-muted)]">
             {phase.avoidPitfalls.map((pitfall, idx) => (
               <li key={idx}>• {pitfall}</li>
             ))}
@@ -408,7 +408,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
         </div>
 
         <div
-          className="p-2 rounded border text-[11px] flex items-start gap-2"
+          className="p-2 rounded border text-[14px] flex items-start gap-2"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',
@@ -421,7 +421,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
           </div>
         </div>
 
-        <div className="text-[10px] text-[var(--text-subtle)] flex items-center justify-between gap-2 pt-0.5">
+        <div className="text-[13px] text-[var(--text-subtle)] flex items-center justify-between gap-2 pt-0.5">
           <span>
             <SourceTag src={phase.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
           </span>
@@ -444,7 +444,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
           type="button"
           disabled={activeIndex === 0}
           onClick={() => handleSelectPhase(PHASE_WRITING_FLOWS[activeIndex - 1].id)}
-          className="px-2.5 py-1.5 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-2.5 py-1.5 rounded border text-[14px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
@@ -458,7 +458,7 @@ export const PhaseFlowPanel: React.FC<PhaseFlowPanelProps> = ({
           type="button"
           disabled={activeIndex >= PHASE_WRITING_FLOWS.length - 1}
           onClick={() => handleSelectPhase(PHASE_WRITING_FLOWS[activeIndex + 1].id)}
-          className="px-2.5 py-1.5 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-2.5 py-1.5 rounded border text-[14px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',

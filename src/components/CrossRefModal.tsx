@@ -63,8 +63,8 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-4 text-xs">
-          <p className="text-[11px] text-[var(--text-muted)]">
+        <div className="p-5 overflow-y-auto space-y-4 text-sm">
+          <p className="text-[14px] text-[var(--text-muted)]">
             {pick(
               'Selecione uma figura ou tabela do documento para inserir uma remissão dinâmica (ex.:',
               'Select a figure or table in the document to insert a dynamic cross-reference (e.g.,'
@@ -92,7 +92,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
                   'No figures or tables found in this document'
                 )}
               </div>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[14px] text-[var(--text-muted)]">
                 {pick(
                   'Insira primeiro uma figura gráfica (menu Ferramentas → Gráficos) ou uma tabela (menu Ferramentas → Inserir tabela) para poder referenciá-la no texto.',
                   'Insert a chart figure (Tools → Charts) or a table (Tools → Insert table) first to cross-reference it here.'
@@ -103,7 +103,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
             <>
               {indices.figures.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-semibold text-[11px] text-[var(--text-subtle)] uppercase tracking-wide">
+                  <div className="flex items-center gap-1.5 font-semibold text-[14px] text-[var(--text-subtle)] uppercase tracking-wide">
                     <BarChart3 className="w-3.5 h-3.5" />
                     <span>{pick(`Figuras (${indices.figures.length})`, `Figures (${indices.figures.length})`)}</span>
                   </div>
@@ -130,13 +130,13 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
                               {label} — {fig.caption}
                             </div>
                             {fig.source && (
-                              <div className="text-[10.5px] text-[var(--text-subtle)] truncate">
+                              <div className="text-[13.5px] text-[var(--text-subtle)] truncate">
                                 {pick('Fonte:', 'Source:')} {fig.source}
                               </div>
                             )}
                           </div>
                           <span
-                            className="px-2 py-0.5 rounded text-[10.5px] font-semibold shrink-0"
+                            className="px-2 py-0.5 rounded text-[13.5px] font-semibold shrink-0"
                             style={{
                               backgroundColor: 'var(--accent-soft)',
                               color: 'var(--accent-ink)',
@@ -153,7 +153,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
 
               {indices.tables.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-semibold text-[11px] text-[var(--text-subtle)] uppercase tracking-wide">
+                  <div className="flex items-center gap-1.5 font-semibold text-[14px] text-[var(--text-subtle)] uppercase tracking-wide">
                     <Table2 className="w-3.5 h-3.5" />
                     <span>{pick(`Tabelas (${indices.tables.length})`, `Tables (${indices.tables.length})`)}</span>
                   </div>
@@ -181,7 +181,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
                             </div>
                           </div>
                           <span
-                            className="px-2 py-0.5 rounded text-[10.5px] font-semibold shrink-0"
+                            className="px-2 py-0.5 rounded text-[13.5px] font-semibold shrink-0"
                             style={{
                               backgroundColor: 'var(--accent-soft)',
                               color: 'var(--accent-ink)',
@@ -207,7 +207,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
             <button
               type="button"
               onClick={onSyncAllCrossRefs}
-              className="px-2.5 py-1.5 rounded border text-[11px] font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
+              className="px-2.5 py-1.5 rounded border text-[14px] font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-surface)]"
               style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
             >
               <RefreshCw className="w-3 h-3" />
@@ -219,7 +219,7 @@ export const CrossRefModal: React.FC<CrossRefModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
+            className="px-3.5 py-1.5 rounded border text-sm cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {pick('Fechar', 'Close')}

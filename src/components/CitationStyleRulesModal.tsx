@@ -443,7 +443,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
     reader.readAsText(file);
   };
 
-  const fieldCls = 'w-full px-2.5 py-1.5 rounded border text-xs focus:outline-none';
+  const fieldCls = 'w-full px-2.5 py-1.5 rounded border text-sm focus:outline-none';
   const fieldStyle: React.CSSProperties = {
     backgroundColor: 'var(--bg-surface)',
     borderColor: 'var(--border-hairline)',
@@ -521,7 +521,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
               <h2 className="font-editorial-display text-base font-semibold truncate">
                 {pick('Oficina de Regras de Citação', 'Citation Rules Studio')}
               </h2>
-              <p className="text-[11px] text-[var(--text-muted)] truncate">
+              <p className="text-[14px] text-[var(--text-muted)] truncate">
                 {pick(
                   'Crie ou personalize manualmente normas de citação no texto, ordenação e modelos de bibliografia por tipo de obra.',
                   'Create or manually customize in-text citation rules, sorting, author formatting, and per-work-type bibliography templates.'
@@ -540,11 +540,11 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
         </div>
 
         {/* Main 2-column Workspace */}
-        <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden p-4 sm:p-5 text-xs grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden p-4 sm:p-5 text-sm grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Left column: Styles List */}
           <div className="lg:col-span-4 flex flex-col gap-2.5 min-h-0">
             <div className="flex items-center justify-between gap-2 shrink-0">
-              <h3 className="font-semibold text-[11px] uppercase tracking-wider text-[var(--text-subtle)]">
+              <h3 className="font-semibold text-[14px] uppercase tracking-wider text-[var(--text-subtle)]">
                 {pick('Normas & Modelos', 'Styles & Models')}
               </h3>
               <div className="flex items-center gap-1.5">
@@ -553,7 +553,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                   data-testid="duplicate-citation-style-btn"
                   onClick={() => handleDuplicateOrNew(false)}
                   title={pick('Duplicar norma selecionada para editar', 'Duplicate selected style to edit')}
-                  className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 hover:bg-[var(--bg-elevated)] cursor-pointer"
+                  className="px-2 py-1 rounded border text-[14px] font-medium inline-flex items-center gap-1 hover:bg-[var(--bg-elevated)] cursor-pointer"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
                   <Copy className="w-3 h-3" /> {pick('Duplicar', 'Duplicate')}
@@ -563,7 +563,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                   data-testid="new-citation-style-btn"
                   onClick={() => handleDuplicateOrNew(true)}
                   title={pick('Criar nova norma do zero', 'Create new style from scratch')}
-                  className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 hover:bg-[var(--bg-elevated)] cursor-pointer"
+                  className="px-2 py-1 rounded border text-[14px] font-medium inline-flex items-center gap-1 hover:bg-[var(--bg-elevated)] cursor-pointer"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
                   <Plus className="w-3 h-3" /> {pick('Nova', 'New')}
@@ -606,12 +606,12 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                     }}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-xs leading-snug">
+                      <div className="font-semibold text-sm leading-snug">
                         {st.name}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         {isDocActive && (
-                          <span className="text-[10px] font-semibold text-[var(--accent-ink)]">
+                          <span className="text-[13px] font-semibold text-[var(--accent-ink)]">
                             {pick('Ativa', 'Active')}
                           </span>
                         )}
@@ -639,7 +639,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                         )}
                       </div>
                     </div>
-                    <div className="mt-1 flex items-center justify-between text-[10.5px] text-[var(--text-muted)]">
+                    <div className="mt-1 flex items-center justify-between text-[13.5px] text-[var(--text-muted)]">
                       <span>
                         {st.inline.citationKind === 'numeric'
                           ? pick('Sistema Numérico', 'Numeric')
@@ -662,7 +662,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
             {feedback && (
               <div
                 role="status"
-                className="px-3 py-1.5 rounded border text-xs flex items-center justify-between gap-2 bg-emerald-50 border-emerald-200 text-emerald-900 shrink-0"
+                className="px-3 py-1.5 rounded border text-sm flex items-center justify-between gap-2 bg-emerald-50 border-emerald-200 text-emerald-900 shrink-0"
               >
                 <span className="flex items-center gap-2">
                   <Check className="w-4 h-4 shrink-0" />
@@ -681,7 +681,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
             {errorMsg && (
               <div
                 role="alert"
-                className="px-3 py-1.5 rounded border text-xs flex items-center justify-between gap-2 bg-red-50 border-red-200 text-red-900 shrink-0"
+                className="px-3 py-1.5 rounded border text-sm flex items-center justify-between gap-2 bg-red-50 border-red-200 text-red-900 shrink-0"
               >
                 <span>{errorMsg}</span>
                 <button
@@ -697,7 +697,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
 
             {draft.isBuiltIn && (
               <div
-                className="px-3 py-1.5 rounded border text-[11px] flex items-center justify-between gap-3 shrink-0"
+                className="px-3 py-1.5 rounded border text-[14px] flex items-center justify-between gap-3 shrink-0"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -713,7 +713,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                 <button
                   type="button"
                   onClick={() => handleDuplicateOrNew(false)}
-                  className="px-2.5 py-1 rounded border text-[11px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0 whitespace-nowrap"
+                  className="px-2.5 py-1 rounded border text-[14px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0 whitespace-nowrap"
                   style={{ borderColor: 'var(--accent-ink)' }}
                 >
                   {pick('Criar Cópia Editável', 'Create Editable Clone')}
@@ -730,7 +730,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
               }}
             >
               <div className="sm:col-span-5">
-                <label htmlFor="cite-rule-name" className="block text-[11px] font-semibold mb-1">
+                <label htmlFor="cite-rule-name" className="block text-[14px] font-semibold mb-1">
                   {pick('Nome da Norma', 'Style Name')}
                 </label>
                 <input
@@ -743,7 +743,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                 />
               </div>
               <div className="sm:col-span-3">
-                <label htmlFor="cite-rule-short" className="block text-[11px] font-semibold mb-1">
+                <label htmlFor="cite-rule-short" className="block text-[14px] font-semibold mb-1">
                   {pick('Rótulo Curto', 'Short Label')}
                 </label>
                 <input
@@ -756,7 +756,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                 />
               </div>
               <div className="sm:col-span-4">
-                <label htmlFor="cite-rule-desc" className="block text-[11px] font-semibold mb-1">
+                <label htmlFor="cite-rule-desc" className="block text-[14px] font-semibold mb-1">
                   {pick('Notas / Descrição', 'Description')}
                 </label>
                 <input
@@ -803,7 +803,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                     data-testid={`studio-tab-${t.id}`}
                     aria-selected={selected}
                     onClick={() => setStudioTab(t.id)}
-                    className="px-3 py-1.5 rounded border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded border text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer"
                     style={{
                       backgroundColor: selected ? 'var(--accent-soft)' : 'var(--bg-elevated)',
                       borderColor: selected ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -1353,7 +1353,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                     <button
                       type="button"
                       onClick={() => insertSnippetIntoTemplate('*texto*', true)}
-                      className="px-2 py-1 rounded border text-[11px] font-medium hover:bg-[var(--bg-surface)] cursor-pointer italic"
+                      className="px-2 py-1 rounded border text-[14px] font-medium hover:bg-[var(--bg-surface)] cursor-pointer italic"
                       style={{ borderColor: 'var(--border-hairline)' }}
                       title={pick('Envolver em itálico (*...*)', 'Wrap in italics (*...*)')}
                     >
@@ -1362,7 +1362,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                     <button
                       type="button"
                       onClick={() => insertSnippetIntoTemplate('**texto**', true)}
-                      className="px-2 py-1 rounded border text-[11px] font-bold hover:bg-[var(--bg-surface)] cursor-pointer"
+                      className="px-2 py-1 rounded border text-[14px] font-bold hover:bg-[var(--bg-surface)] cursor-pointer"
                       style={{ borderColor: 'var(--border-hairline)' }}
                       title={pick('Envolver em negrito (**...**)', 'Wrap in bold (**...**)')}
                     >
@@ -1371,7 +1371,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                     <button
                       type="button"
                       onClick={() => insertSnippetIntoTemplate('{{...}}', true)}
-                      className="px-2 py-1 rounded border text-[11px] font-code hover:bg-[var(--bg-surface)] cursor-pointer"
+                      className="px-2 py-1 rounded border text-[14px] font-code hover:bg-[var(--bg-surface)] cursor-pointer"
                       style={{ borderColor: 'var(--border-hairline)' }}
                       title={pick('Bloco condicional opcional: só aparece se o campo interior não estiver vazio', 'Conditional optional block: renders only when inner field is non-empty')}
                     >
@@ -1380,7 +1380,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                     <button
                       type="button"
                       onClick={handleResetTemplateToBase}
-                      className="px-2 py-1 rounded border text-[11px] inline-flex items-center gap-1 hover:bg-[var(--bg-surface)] cursor-pointer"
+                      className="px-2 py-1 rounded border text-[14px] inline-flex items-center gap-1 hover:bg-[var(--bg-surface)] cursor-pointer"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     >
                       <RotateCcw className="w-3 h-3" /> {pick('Repor', 'Reset')}
@@ -1403,10 +1403,10 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                           )
                         : ''
                     }
-                    className="w-full p-2.5 rounded border text-xs font-code leading-relaxed focus:outline-none"
+                    className="w-full p-2.5 rounded border text-sm font-code leading-relaxed focus:outline-none"
                     style={fieldStyle}
                   />
-                  <p className="mt-1 text-[10.5px] text-[var(--text-muted)] leading-snug">
+                  <p className="mt-1 text-[13.5px] text-[var(--text-muted)] leading-snug">
                     {pick(
                       'Sintaxe: {campo} insere valor · {campo|alternativa} usa valor alternativo se vazio · {{prefixo {campo}}} omite todo o bloco se o campo estiver vazio.',
                       'Syntax: {field} inserts value · {field|fallback} adds fallback when empty · {{prefix {field}}} hides the whole block if the field is empty.'
@@ -1415,7 +1415,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                 </div>
 
                 <div>
-                  <div className="text-[10.5px] font-semibold text-[var(--text-subtle)] mb-1.5">
+                  <div className="text-[13.5px] font-semibold text-[var(--text-subtle)] mb-1.5">
                     {pick('Clique num marcador para inserir no cursor:', 'Click a field token to insert at cursor:')}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -1425,7 +1425,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                         type="button"
                         onClick={() => insertSnippetIntoTemplate(item.token)}
                         title={`${pick(item.labelPt, item.labelEn)} — ex.: ${item.example}`}
-                        className="px-2 py-0.5 rounded border text-[10.5px] font-code hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)] cursor-pointer transition-colors"
+                        className="px-2 py-0.5 rounded border text-[13.5px] font-code hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)] cursor-pointer transition-colors"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           borderColor: 'var(--border-hairline)',
@@ -1451,7 +1451,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
               data-testid="citation-rules-live-preview"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-hairline)' }}>
-                <span className="font-semibold text-[11px] uppercase tracking-wider text-[var(--accent-ink)]">
+                <span className="font-semibold text-[14px] uppercase tracking-wider text-[var(--accent-ink)]">
                   {pick('Pré-visualização em Tempo Real', 'Real-Time Live Preview')}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1459,7 +1459,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                     aria-label={pick('Obra de teste para pré-visualização', 'Preview test reference')}
                     value={previewRefId}
                     onChange={(e) => setPreviewRefId(e.target.value)}
-                    className="px-2 py-1 rounded border text-[11px] max-w-[260px]"
+                    className="px-2 py-1 rounded border text-[14px] max-w-[260px]"
                     style={fieldStyle}
                   >
                     {previewRefOptions.map((o) => (
@@ -1469,7 +1469,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                     ))}
                   </select>
                   <div className="flex items-center gap-1">
-                    <label htmlFor="preview-locator" className="text-[11px] text-[var(--text-subtle)]">
+                    <label htmlFor="preview-locator" className="text-[14px] text-[var(--text-subtle)]">
                       {pick('Pág.:', 'Page:')}
                     </label>
                     <input
@@ -1477,19 +1477,19 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                       type="text"
                       value={previewLocator}
                       onChange={(e) => setPreviewLocator(e.target.value)}
-                      className="w-16 px-2 py-1 rounded border text-[11px] font-code"
+                      className="w-16 px-2 py-1 rounded border text-[14px] font-code"
                       style={fieldStyle}
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
                 <div
                   className="p-2 rounded border"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 >
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                  <div className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
                     {pick('No texto (Parentética)', 'In-text (Parenthetical)')}
                   </div>
                   <div className="mt-0.5 font-medium" data-testid="preview-inline-parenthetical">
@@ -1500,7 +1500,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                   className="p-2 rounded border"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 >
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                  <div className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
                     {pick('No texto (Narrativa)', 'In-text (Narrative)')}
                   </div>
                   <div className="mt-0.5 font-medium" data-testid="preview-inline-narrative">
@@ -1513,11 +1513,11 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
                 className="p-2.5 rounded border"
                 style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
               >
-                <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-subtle)] mb-1">
+                <div className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-subtle)] mb-1">
                   {pick('Entrada na Lista de Referências (Bibliografia)', 'Reference List Entry')}
                 </div>
                 <div
-                  className="text-xs leading-relaxed"
+                  className="text-sm leading-relaxed"
                   data-testid="preview-bibliography-html"
                   dangerouslySetInnerHTML={{ __html: liveBibliographyHtml }}
                 />
@@ -1548,7 +1548,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
             <button
               type="button"
               onClick={() => importInputRef.current?.click()}
-              className="px-2.5 py-1.5 rounded border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--bg-surface)] cursor-pointer"
+              className="px-2.5 py-1.5 rounded border text-sm font-medium inline-flex items-center gap-1.5 hover:bg-[var(--bg-surface)] cursor-pointer"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               <Upload className="w-3.5 h-3.5" /> {pick('Importar JSON', 'Import JSON')}
@@ -1556,7 +1556,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
             <button
               type="button"
               onClick={handleExportJson}
-              className="px-2.5 py-1.5 rounded border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--bg-surface)] cursor-pointer"
+              className="px-2.5 py-1.5 rounded border text-sm font-medium inline-flex items-center gap-1.5 hover:bg-[var(--bg-surface)] cursor-pointer"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               <Download className="w-3.5 h-3.5" /> {pick('Exportar JSON', 'Export JSON')}
@@ -1567,7 +1567,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded border text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer"
+              className="px-3 py-1.5 rounded border text-sm font-medium hover:bg-[var(--bg-surface)] cursor-pointer"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               {pick('Fechar', 'Close')}
@@ -1576,7 +1576,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
               type="button"
               data-testid="save-citation-style-btn"
               onClick={() => persistDraft(false)}
-              className="px-3 py-1.5 rounded border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--bg-surface)] cursor-pointer"
+              className="px-3 py-1.5 rounded border text-sm font-medium inline-flex items-center gap-1.5 hover:bg-[var(--bg-surface)] cursor-pointer"
               style={{ borderColor: 'var(--border-strong)' }}
             >
               <Save className="w-3.5 h-3.5" /> {pick('Guardar', 'Save')}
@@ -1585,7 +1585,7 @@ export const CitationStyleRulesModal: React.FC<CitationStyleRulesModalProps> = (
               type="button"
               data-testid="apply-citation-style-btn"
               onClick={() => persistDraft(true)}
-              className="px-3.5 py-1.5 rounded text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
+              className="px-3.5 py-1.5 rounded text-sm font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
               style={{ backgroundColor: 'var(--accent-ink)' }}
             >
               <Check className="w-3.5 h-3.5" /> {pick('Guardar & Aplicar', 'Save & Apply')}

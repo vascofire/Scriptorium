@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Award, Check, Copy, Download, FileUp, ImagePlus, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { Award, Check, Copy, Download, FileUp, ImagePlus, Languages, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { BUILT_IN_PROFILES, PRESET_INSIGNIA_SVGS } from '../data/academicCatalog';
 import type {
   AcademicMeta,
@@ -29,6 +29,96 @@ import {
 } from '../utils/projectStorage';
 import { SourceTag } from './SourceTag';
 import { useUiLocale } from '../contexts/UiLocaleContext';
+import {
+  buildTitlePageNoteText,
+  importProfileAdjustments,
+  resolveIncludeTitlePage,
+  resolveLongQuoteStyle,
+  resolveTitlePageNoteLayout,
+  type ProfileImportScope,
+  type TitlePageNoteAlign,
+  type TocLabelOption,
+} from '../utils/ondaAHelpers';
+import {
+  resolveCoverAuthorDisplay,
+  resolveCoverHeaderConfig,
+  resolveInsigniaConfig,
+} from '../utils/ondaBHelpers';
+import {
+  loadAiPreferences,
+  resolveActiveModel,
+  resolveActiveProvider,
+} from '../utils/aiProviders';
+
+interface NumberStepperProps {
+  id?: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit?: string;
+  onChange: (next: number) => void;
+}
+
+const NumberStepper: React.FC<NumberStepperProps> = ({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  onChange,
+}) => {
+  const decimals = step < 0.1 ? 2 : step < 1 ? 1 : 0;
+  const clampVal = (v: number) => {
+    const safe = Number.isFinite(v) ? v : min;
+    return Number(Math.min(max, Math.max(min, safe)).toFixed(decimals));
+  };
+  return (
+    <div>
+      <label htmlFor={id} className="block text-[14px] mb-1 font-medium">
+        {label}
+        {unit ? ` (${unit})` : ''}
+      </label>
+      <div className="flex items-stretch gap-1">
+        <button
+          type="button"
+          aria-label={`Diminuir ${label}`}
+          onClick={() => onChange(clampVal(value - step))}
+          className="px-2 rounded border text-sm font-semibold cursor-pointer hover:bg-[var(--bg-elevated)] shrink-0"
+          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+        >
+          −
+        </button>
+        <input
+          id={id}
+          type="number"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => {
+            const parsed = Number(e.target.value);
+            if (Number.isFinite(parsed)) onChange(clampVal(parsed));
+          }}
+          className="w-full min-w-0 p-1.5 rounded border text-center font-code"
+          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+        />
+        <button
+          type="button"
+          aria-label={`Aumentar ${label}`}
+          onClick={() => onChange(clampVal(value + step))}
+          className="px-2 rounded border text-sm font-semibold cursor-pointer hover:bg-[var(--bg-elevated)] shrink-0"
+          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+};
 
 interface ProfileCoverModalProps {
   open: boolean;
@@ -45,6 +135,7 @@ interface ProfileCoverModalProps {
   onSaveCustomProfile: (profile: InstitutionProfile) => void;
   onDeleteCustomProfile: (profileId: string) => void;
   onSaveAcademicMeta: (meta: AcademicMeta) => void;
+  onSaveDocAuthor?: (author: string) => void;
   customAcademicStyles?: import('../types/editor').AcademicStylePreset[];
   customCitationStyles?: import('../types/editor').CitationStylePreset[];
   juryRubrics?: import('../types/editor').JuryRubricCriterion[];
@@ -66,18 +157,24 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
   onSaveCustomProfile,
   onDeleteCustomProfile,
   onSaveAcademicMeta,
+  onSaveDocAuthor,
   customAcademicStyles,
   customCitationStyles,
   juryRubrics,
   onImportCatalogPack,
 }) => {
-  const { pick } = useUiLocale();
+  const { pick, uiLocale } = useUiLocale();
   const [tab, setTab] = useState<'perfil' | 'insignias' | 'paginacao' | 'metadados'>('perfil');
   const [draftProfile, setDraftProfile] = useState<InstitutionProfile>(activeProfile);
   const [draftMeta, setDraftMeta] = useState<AcademicMeta>(academicMeta);
+  const [draftAuthor, setDraftAuthor] = useState<string>(docAuthor);
+  const [translatingAbstract, setTranslatingAbstract] = useState(false);
+  const [translateError, setTranslateError] = useState<string | null>(null);
   const [kwInput, setKwInput] = useState(academicMeta.keywords.join(', '));
   const [indexTermsInput, setIndexTermsInput] = useState((academicMeta.indexTerms || []).join(', '));
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [importSourceId, setImportSourceId] = useState<string>('');
+  const [importScope, setImportScope] = useState<ProfileImportScope>('all');
   const importJsonRef = useRef<HTMLInputElement | null>(null);
   const templateDocxRef = useRef<HTMLInputElement | null>(null);
 
@@ -85,11 +182,17 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
     if (open) {
       setDraftProfile(activeProfile);
       setDraftMeta(academicMeta);
+      setDraftAuthor(docAuthor);
+      setTranslatingAbstract(false);
+      setTranslateError(null);
       setKwInput(academicMeta.keywords.join(', '));
       setIndexTermsInput((academicMeta.indexTerms || []).join(', '));
+      const firstOther = allProfiles.find((p) => p.id !== activeProfile.id);
+      setImportSourceId(firstOther?.id || '');
+      setImportScope('all');
       setFeedback(null);
     }
-  }, [open, activeProfile, academicMeta]);
+  }, [open, activeProfile, academicMeta, docAuthor, allProfiles]);
 
   if (!open) return null;
 
@@ -165,6 +268,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
         .filter(Boolean),
     };
     onSaveAcademicMeta(cleanMeta);
+    onSaveDocAuthor?.(draftAuthor.trim());
 
     if (draftProfile.isBuiltIn) {
       const isApaBuiltIn =
@@ -282,7 +386,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
 
         {/* Navigation Tabs */}
         <div
-          className="flex flex-wrap items-center gap-1 px-5 pt-2 border-b text-xs"
+          className="flex flex-wrap items-center gap-1 px-5 pt-2 border-b text-sm"
           style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
         >
           {(
@@ -309,9 +413,9 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-5 text-xs">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 text-sm">
           {feedback && (
-            <div className="mb-3 px-3 py-2 rounded border text-xs flex items-center gap-2 bg-emerald-50 border-emerald-200 text-emerald-900">
+            <div className="mb-3 px-3 py-2 rounded border text-sm flex items-center gap-2 bg-emerald-50 border-emerald-200 text-emerald-900">
               <Check className="w-4 h-4 shrink-0" />
               <span>{feedback}</span>
             </div>
@@ -327,7 +431,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       'Choose a Base Standard or Create a Reusable Profile'
                     )}
                   </h3>
-                  <p className="text-[11px] text-[var(--text-muted)]">
+                  <p className="text-[14px] text-[var(--text-muted)]">
                     {pick(
                       'APA 7.ª/6.ª, ABNT 2024/2011, NP ISO 690:2024, Revistas e perfis de Angola (UAN FCS/DGAP e UCAN ISUP JP II).',
                       'APA 7th/6th, ABNT 2024/2011, NP ISO 690:2024, Journals, and Angola profiles (UAN FCS/DGAP & UCAN ISUP JP II).'
@@ -421,6 +525,72 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 </div>
               </div>
 
+              {/* Import Adjustments from Another Existing Profile */}
+              {allProfiles.length > 1 && (
+                <div
+                  className="p-3 rounded-lg border flex flex-wrap items-end gap-2.5"
+                  style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
+                >
+                  <div className="min-w-[200px] flex-1">
+                    <label htmlFor="profile-import-source" className="block text-[14px] font-medium mb-1">
+                      {pick('Importar ajustes de outro perfil', 'Import settings from another profile')}
+                    </label>
+                    <select
+                      id="profile-import-source"
+                      value={importSourceId}
+                      onChange={(e) => setImportSourceId(e.target.value)}
+                      className="w-full p-1.5 rounded border text-sm"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    >
+                      {allProfiles
+                        .filter((p) => p.id !== draftProfile.id)
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.shortName} {p.isBuiltIn ? `(${pick('Nativo', 'Built-in')})` : `(${pick('Meu', 'Custom')})`}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="min-w-[190px]">
+                    <label htmlFor="profile-import-scope" className="block text-[14px] font-medium mb-1">
+                      {pick('Secção a importar', 'Section to import')}
+                    </label>
+                    <select
+                      id="profile-import-scope"
+                      value={importScope}
+                      onChange={(e) => setImportScope(e.target.value as ProfileImportScope)}
+                      className="w-full p-1.5 rounded border text-sm"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    >
+                      <option value="all">{pick('Tudo (mantém o nome)', 'Everything (keeps name)')}</option>
+                      <option value="cover">{pick('Capa, Insígnias & Sumário', 'Cover, Insignia & TOC')}</option>
+                      <option value="titlePage">{pick('Folha de Rosto & Nota', 'Title Page & Note')}</option>
+                      <option value="typography">{pick('Tipografia & Citações Longas', 'Typography & Block Quotes')}</option>
+                      <option value="pagination">{pick('Margens & Paginação', 'Margins & Pagination')}</option>
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const source = allProfiles.find((p) => p.id === importSourceId);
+                      if (!source) return;
+                      const merged = importProfileAdjustments(draftProfile, source, importScope);
+                      setDraftProfile(merged);
+                      setFeedback(
+                        pick(
+                          `Ajustes importados de "${source.shortName}". Clique em "Aplicar & Guardar" para confirmar.`,
+                          `Settings imported from "${source.shortName}". Click "Apply & Save" to confirm.`
+                        )
+                      );
+                    }}
+                    className="px-3 py-1.5 rounded border text-sm font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                    style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+                  >
+                    {pick('Importar ajustes', 'Import settings')}
+                  </button>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {allProfiles.map((prof) => {
                   const selected = draftProfile.id === prof.id;
@@ -462,7 +632,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       }}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="font-semibold text-xs">{prof.name}</div>
+                        <div className="font-semibold text-sm">{prof.name}</div>
                         {!prof.isBuiltIn && (
                           <button
                             type="button"
@@ -479,7 +649,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                           </button>
                         )}
                       </div>
-                      <div className="mt-1.5 text-[11px] text-[var(--text-muted)] space-y-0.5">
+                      <div className="mt-1.5 text-[14px] text-[var(--text-muted)] space-y-0.5">
                         <div>
                           {pick('Papel', 'Paper')} {effectivePaper} · {pick('Margens', 'Margins')} {prof.page.marginTopCm}/{prof.page.marginLeftCm}/{prof.page.marginBottomCm}/{prof.page.marginRightCm} cm
                         </div>
@@ -487,11 +657,11 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                           {prof.typography.fontFamily} {prof.typography.fontSizePt}pt · {pick('Entrelinha', 'Line spacing')} {prof.typography.lineSpacing}
                         </div>
                         {limitParts.length > 0 && (
-                          <div className="text-[10.5px] text-[var(--text-ink)] tabular-nums">
+                          <div className="text-[13.5px] text-[var(--text-ink)] tabular-nums">
                             {limitParts.join(' · ')}
                           </div>
                         )}
-                        <div className="text-[10px] text-[var(--text-subtle)] leading-snug pt-0.5">
+                        <div className="text-[13px] text-[var(--text-subtle)] leading-snug pt-0.5">
                           <SourceTag src={prof.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
                         </div>
                       </div>
@@ -509,7 +679,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     <div className="font-medium">
                       {pick('Papel nos perfis APA: A4 vs US Letter', 'APA profile paper size: A4 vs US Letter')}
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
+                    <div className="text-[14px] text-[var(--text-muted)]">
                       {pick(
                         'A norma americana especifica Letter (21,59 × 27,94 cm); instituições lusófonas usam A4 (21,0 × 29,7 cm).',
                         'US APA specifies Letter (21.59 × 27.94 cm); European and Lusophone universities use A4 (21.0 × 29.7 cm).'
@@ -530,7 +700,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                             });
                             onChangeApaPaperSize?.(sz);
                           }}
-                          className="px-2.5 py-1 rounded border text-xs font-medium cursor-pointer"
+                          className="px-2.5 py-1 rounded border text-sm font-medium cursor-pointer"
                           style={{
                             backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                             borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -582,7 +752,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                   <div className="font-medium">
                     {pick('Template Word Institucional (.docx) — Opcional', 'Institutional Word Template (.docx) — Optional')}
                   </div>
-                  <div className="text-[11px] text-[var(--text-muted)]">
+                  <div className="text-[14px] text-[var(--text-muted)]">
                     {draftProfile.templateDocxName
                       ? pick(
                           `Template ativo: ${draftProfile.templateDocxName} (será usado pelo Motor OpenXML Patcher)`,
@@ -672,7 +842,20 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         })
                       }
                     />
-                    {pick('Incluir Sumário (Índice)', 'Include Table of Contents')}
+                    {pick('Incluir Sumário / Índice', 'Include Table of Contents')}
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={resolveIncludeTitlePage(draftProfile.cover)}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          cover: { ...draftProfile.cover, includeTitlePage: e.target.checked },
+                        })
+                      }
+                    />
+                    {pick('Folha de Rosto', 'Title Page')}
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
@@ -726,7 +909,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                     {pick('Lista de Símbolos', 'List of Symbols')}
                   </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer sm:col-span-2">
+                  <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(draftProfile.cover.includeSpine)}
@@ -741,6 +924,153 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                   </label>
                 </div>
 
+                {/* TOC Label Choice (Sumário vs Índice) */}
+                {draftProfile.cover.includeToc && (
+                  <div className="p-3 rounded-lg border flex flex-wrap items-center justify-between gap-2.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
+                    <label htmlFor="profile-toc-label" className="text-[14px] font-medium">
+                      {pick('Título do Sumário no documento', 'TOC heading label in document')}
+                    </label>
+                    <select
+                      id="profile-toc-label"
+                      value={draftProfile.cover.tocLabel || 'Sumário'}
+                      onChange={(e) =>
+                        setDraftProfile({
+                          ...draftProfile,
+                          cover: { ...draftProfile.cover, tocLabel: e.target.value as TocLabelOption },
+                        })
+                      }
+                      className="p-1.5 rounded border text-sm min-w-[170px]"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    >
+                      <option value="Sumário">Sumário</option>
+                      <option value="Índice">Índice</option>
+                      <option value="Índice Geral">Índice Geral</option>
+                    </select>
+                  </div>
+                )}
+
+                {/* Title Page & Explanatory Note Fine Controls */}
+                {resolveIncludeTitlePage(draftProfile.cover) && (() => {
+                  const noteLayout = resolveTitlePageNoteLayout(draftProfile);
+                  const notePreview = buildTitlePageNoteText(draftMeta);
+                  return (
+                    <div
+                      className="p-3 rounded-lg border space-y-2.5"
+                      style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
+                    >
+                      <div className="font-semibold">
+                        {pick('Folha de Rosto & Nota Explicativa', 'Title Page & Explanatory Note')}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label htmlFor="note-align" className="block text-[14px] font-medium mb-1">
+                            {pick('Posição da Nota Explicativa', 'Note Placement')}
+                          </label>
+                          <select
+                            id="note-align"
+                            value={noteLayout.align}
+                            onChange={(e) => {
+                              const nextAlign = e.target.value as TitlePageNoteAlign;
+                              setDraftProfile({
+                                ...draftProfile,
+                                cover: {
+                                  ...draftProfile.cover,
+                                  titlePageNoteAlign: nextAlign,
+                                  titlePageNoteIndentCm: nextAlign === 'right' ? (draftProfile.cover.titlePageNoteIndentCm ?? 7.5) : 0,
+                                },
+                              });
+                            }}
+                            className="w-full p-1.5 rounded border text-sm"
+                            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                          >
+                            <option value="right">{pick('Direita / Recuada (ABNT)', 'Right / Indented (ABNT)')}</option>
+                            <option value="center">{pick('Centralizada', 'Centered')}</option>
+                            <option value="left">{pick('Esquerda', 'Left')}</option>
+                          </select>
+                        </div>
+                        <NumberStepper
+                          id="note-width-pct"
+                          label={pick('Largura do bloco', 'Block width')}
+                          value={noteLayout.widthPct}
+                          min={30}
+                          max={100}
+                          step={5}
+                          unit="%"
+                          onChange={(next) =>
+                            setDraftProfile({
+                              ...draftProfile,
+                              cover: { ...draftProfile.cover, titlePageNoteWidthPct: next },
+                            })
+                          }
+                        />
+                        {noteLayout.align !== 'center' && (
+                          <NumberStepper
+                            id="note-indent-cm"
+                            label={pick('Recuo esquerdo', 'Left indent')}
+                            value={noteLayout.indentCm}
+                            min={0}
+                            max={12}
+                            step={0.1}
+                            unit="cm"
+                            onChange={(next) =>
+                              setDraftProfile({
+                                ...draftProfile,
+                                cover: { ...draftProfile.cover, titlePageNoteIndentCm: next },
+                              })
+                            }
+                          />
+                        )}
+                        <NumberStepper
+                          id="note-font-pt"
+                          label={pick('Tamanho da letra', 'Font size')}
+                          value={noteLayout.fontSizePt}
+                          min={7}
+                          max={20}
+                          step={0.5}
+                          unit="pt"
+                          onChange={(next) =>
+                            setDraftProfile({
+                              ...draftProfile,
+                              cover: { ...draftProfile.cover, titlePageNoteFontSizePt: next },
+                            })
+                          }
+                        />
+                        <NumberStepper
+                          id="note-line-spacing"
+                          label={pick('Entrelinha da nota', 'Note line spacing')}
+                          value={noteLayout.lineSpacing}
+                          min={0.9}
+                          max={2.5}
+                          step={0.05}
+                          onChange={(next) =>
+                            setDraftProfile({
+                              ...draftProfile,
+                              cover: { ...draftProfile.cover, titlePageNoteLineSpacing: next },
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="meta-nature-note" className="block text-[14px] font-medium mb-1">
+                          {pick(
+                            'Texto da Nota Explicativa (opcional — se vazio usa geração automática)',
+                            'Nature Note Text (optional — auto-generated when empty)'
+                          )}
+                        </label>
+                        <textarea
+                          id="meta-nature-note"
+                          rows={3}
+                          value={draftMeta.natureNote || ''}
+                          placeholder={notePreview}
+                          onChange={(e) => setDraftMeta({ ...draftMeta, natureNote: e.target.value })}
+                          className="w-full p-2 rounded border text-sm"
+                          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Insignia Uploads */}
                 <div className="p-3 rounded-lg border space-y-3" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
                   <div className="font-semibold">
@@ -749,11 +1079,11 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <div className="text-[11px] font-medium mb-1">
+                      <div className="text-[14px] font-medium mb-1">
                         {pick('Insígnia do País / República', 'Country / Republic Emblem')}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        <label className="flex items-center gap-1 px-2 py-1 rounded border bg-[var(--bg-surface)] cursor-pointer text-[11px]" style={{ borderColor: 'var(--border-hairline)' }}>
+                        <label className="flex items-center gap-1 px-2 py-1 rounded border bg-[var(--bg-surface)] cursor-pointer text-[14px]" style={{ borderColor: 'var(--border-hairline)' }}>
                           <ImagePlus className="w-3.5 h-3.5" /> {pick('Carregar', 'Upload')}
                           <input
                             type="file"
@@ -770,10 +1100,10 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                               cover: { ...draftProfile.cover, countryInsigniaDataUrl: PRESET_INSIGNIA_SVGS.nationalEmblem },
                             })
                           }
-                          className="px-2 py-1 rounded border text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded border text-[14px] cursor-pointer"
                           style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                         >
-                          {pick('Usar Emblema Padrão', 'Use Default Emblem')}
+                          {pick('Emblema padrão', 'Default emblem')}
                         </button>
                         {draftProfile.cover.countryInsigniaDataUrl && (
                           <button
@@ -784,7 +1114,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                                 cover: { ...draftProfile.cover, countryInsigniaDataUrl: undefined },
                               })
                             }
-                            className="px-2 py-1 rounded border text-[11px] text-[var(--danger-ink)] cursor-pointer"
+                            className="px-2 py-1 rounded border text-[14px] text-[var(--danger-ink)] cursor-pointer"
                             style={{ borderColor: 'var(--border-hairline)' }}
                           >
                             {pick('Limpar', 'Clear')}
@@ -794,11 +1124,11 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     </div>
 
                     <div>
-                      <div className="text-[11px] font-medium mb-1">
+                      <div className="text-[14px] font-medium mb-1">
                         {pick('Brasão / Logótipo da Instituição', 'Institution Crest / Logo')}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        <label className="flex items-center gap-1 px-2 py-1 rounded border bg-[var(--bg-surface)] cursor-pointer text-[11px]" style={{ borderColor: 'var(--border-hairline)' }}>
+                        <label className="flex items-center gap-1 px-2 py-1 rounded border bg-[var(--bg-surface)] cursor-pointer text-[14px]" style={{ borderColor: 'var(--border-hairline)' }}>
                           <ImagePlus className="w-3.5 h-3.5" /> {pick('Carregar', 'Upload')}
                           <input
                             type="file"
@@ -815,10 +1145,10 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                               cover: { ...draftProfile.cover, institutionInsigniaDataUrl: PRESET_INSIGNIA_SVGS.universitySeal },
                             })
                           }
-                          className="px-2 py-1 rounded border text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded border text-[14px] cursor-pointer"
                           style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                         >
-                          {pick('Usar Selo Padrão', 'Use Default Seal')}
+                          {pick('Selo padrão', 'Default seal')}
                         </button>
                         {draftProfile.cover.institutionInsigniaDataUrl && (
                           <button
@@ -829,7 +1159,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                                 cover: { ...draftProfile.cover, institutionInsigniaDataUrl: undefined },
                               })
                             }
-                            className="px-2 py-1 rounded border text-[11px] text-[var(--danger-ink)] cursor-pointer"
+                            className="px-2 py-1 rounded border text-[14px] text-[var(--danger-ink)] cursor-pointer"
                             style={{ borderColor: 'var(--border-hairline)' }}
                           >
                             {pick('Limpar', 'Clear')}
@@ -839,126 +1169,396 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-medium mb-1">
-                        {pick('Posição Relativa Superior', 'Top Relative Placement')}
-                      </label>
-                      <select
-                        value={draftProfile.cover.insigniaLayout}
-                        onChange={(e) =>
-                          setDraftProfile({
-                            ...draftProfile,
-                            cover: { ...draftProfile.cover, insigniaLayout: e.target.value as InsigniaLayout },
-                          })
-                        }
-                        className="w-full p-1.5 rounded border"
-                        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                      >
-                        <option value="stacked-center">
-                          {pick('Empilhadas ao Centro (País → Instituição)', 'Stacked Center (Country → Institution)')}
-                        </option>
-                        <option value="split-top">
-                          {pick('Topo Dividido (País Esq. · Instituição Dir.)', 'Split Top (Country Left · Institution Right)')}
-                        </option>
-                        <option value="left-header">
-                          {pick('Cabeçalho Esquerdo (Insígnia + Texto)', 'Left Header (Crest + Text)')}
-                        </option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium mb-1">
-                        {pick('Altura das Insígnias (cm)', 'Insignia Height (cm)')}
-                      </label>
-                      <input
-                        type="number"
-                        step="0.2"
-                        min="0.8"
-                        max="4.0"
-                        value={draftProfile.cover.insigniaHeightCm}
-                        onChange={(e) =>
-                          setDraftProfile({
-                            ...draftProfile,
-                            cover: { ...draftProfile.cover, insigniaHeightCm: Number(e.target.value) || 1.8 },
-                          })
-                        }
-                        className="w-full p-1.5 rounded border"
-                        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                      />
-                    </div>
-                  </div>
+                  {(() => {
+                    const insigCfg = resolveInsigniaConfig(draftProfile.cover);
+                    const headerCfg = resolveCoverHeaderConfig(draftProfile, draftMeta);
+                    return (
+                      <div className="space-y-2.5">
+                        <div>
+                          <label htmlFor="profile-insignia-layout" className="block text-[14px] font-medium mb-1">
+                            {pick('Posição Relativa Superior', 'Top Relative Placement')}
+                          </label>
+                          <select
+                            id="profile-insignia-layout"
+                            value={draftProfile.cover.insigniaLayout}
+                            onChange={(e) =>
+                              setDraftProfile({
+                                ...draftProfile,
+                                cover: { ...draftProfile.cover, insigniaLayout: e.target.value as InsigniaLayout },
+                              })
+                            }
+                            className="w-full p-1.5 rounded border text-sm"
+                            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                          >
+                            <option value="stacked-center">
+                              {pick('Empilhadas ao Centro (País → Instituição)', 'Stacked Center (Country → Institution)')}
+                            </option>
+                            <option value="national-center-inst-left">
+                              {pick('Nacional ao Centro + Instituição à Esquerda (com texto)', 'National Center + Institution Left (with text)')}
+                            </option>
+                            <option value="split-top">
+                              {pick('Topo Dividido (País Esq. · Instituição Dir.)', 'Split Top (Country Left · Institution Right)')}
+                            </option>
+                            <option value="left-header">
+                              {pick('Cabeçalho Esquerdo (Insígnia + Texto)', 'Left Header (Crest + Text)')}
+                            </option>
+                          </select>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <NumberStepper
+                            id="insig-country-height"
+                            label={pick('País', 'Country')}
+                            value={insigCfg.countryHeightCm}
+                            min={0.6}
+                            max={6}
+                            step={0.1}
+                            unit="cm"
+                            onChange={(next) =>
+                              setDraftProfile({
+                                ...draftProfile,
+                                cover: {
+                                  ...draftProfile.cover,
+                                  countryInsigniaHeightCm: next,
+                                },
+                              })
+                            }
+                          />
+                          <NumberStepper
+                            id="insig-inst-height"
+                            label={pick('Instituição', 'Institution')}
+                            value={insigCfg.institutionHeightCm}
+                            min={0.6}
+                            max={6}
+                            step={0.1}
+                            unit="cm"
+                            onChange={(next) =>
+                              setDraftProfile({
+                                ...draftProfile,
+                                cover: {
+                                  ...draftProfile.cover,
+                                  institutionInsigniaHeightCm: next,
+                                },
+                              })
+                            }
+                          />
+                          <NumberStepper
+                            id="insig-gap"
+                            label={pick('Espaço', 'Gap')}
+                            value={insigCfg.gapCm}
+                            min={0}
+                            max={3}
+                            step={0.05}
+                            unit="cm"
+                            onChange={(next) =>
+                              setDraftProfile({
+                                ...draftProfile,
+                                cover: { ...draftProfile.cover, insigniaGapCm: next },
+                              })
+                            }
+                          />
+                        </div>
+
+                        <div
+                          className="p-2.5 rounded-lg border space-y-2"
+                          style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                        >
+                          <div className="font-semibold text-[14px]">
+                            {pick('Cabeçalho da Capa & Autor', 'Cover Header & Author')}
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <NumberStepper
+                              id="header-top-offset"
+                              label={pick('Topo', 'Top')}
+                              value={headerCfg.topOffsetCm}
+                              min={0}
+                              max={6}
+                              step={0.1}
+                              unit="cm"
+                              onChange={(next) =>
+                                setDraftProfile({
+                                  ...draftProfile,
+                                  cover: { ...draftProfile.cover, headerTopOffsetCm: next },
+                                })
+                              }
+                            />
+                            <NumberStepper
+                              id="header-font-pt"
+                              label={pick('Letra', 'Font')}
+                              value={headerCfg.fontSizePt}
+                              min={8}
+                              max={24}
+                              step={0.5}
+                              unit="pt"
+                              onChange={(next) =>
+                                setDraftProfile({
+                                  ...draftProfile,
+                                  cover: { ...draftProfile.cover, headerFontSizePt: next },
+                                })
+                              }
+                            />
+                            <NumberStepper
+                              id="header-line-spacing"
+                              label={pick('Entrelinha', 'Spacing')}
+                              value={headerCfg.lineSpacing}
+                              min={0.9}
+                              max={2.5}
+                              step={0.05}
+                              onChange={(next) =>
+                                setDraftProfile({
+                                  ...draftProfile,
+                                  cover: { ...draftProfile.cover, headerLineSpacing: next },
+                                })
+                              }
+                            />
+                            <NumberStepper
+                              id="header-max-lines"
+                              label={pick('Máx. linhas', 'Max lines')}
+                              value={headerCfg.maxLines}
+                              min={1}
+                              max={8}
+                              step={1}
+                              onChange={(next) =>
+                                setDraftProfile({
+                                  ...draftProfile,
+                                  cover: { ...draftProfile.cover, headerMaxLines: next },
+                                })
+                              }
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 items-end">
+                            <div>
+                              <label htmlFor="header-align" className="block text-[14px] font-medium mb-1">
+                                {pick('Alinhamento', 'Alignment')}
+                              </label>
+                              <select
+                                id="header-align"
+                                value={headerCfg.align}
+                                onChange={(e) =>
+                                  setDraftProfile({
+                                    ...draftProfile,
+                                    cover: {
+                                      ...draftProfile.cover,
+                                      headerAlign: e.target.value as 'center' | 'left' | 'right',
+                                    },
+                                  })
+                                }
+                                className="w-full p-1.5 rounded border text-sm"
+                                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                              >
+                                <option value="center">{pick('Centralizado', 'Centered')}</option>
+                                <option value="left">{pick('Esquerda', 'Left')}</option>
+                                <option value="right">{pick('Direita', 'Right')}</option>
+                              </select>
+                            </div>
+                            <label className="flex items-center gap-1.5 cursor-pointer pb-2 text-[14px]">
+                              <input
+                                type="checkbox"
+                                checked={headerCfg.uppercase}
+                                onChange={(e) =>
+                                  setDraftProfile({
+                                    ...draftProfile,
+                                    cover: { ...draftProfile.cover, headerUppercase: e.target.checked },
+                                  })
+                                }
+                              />
+                              {pick('Maiúsculas', 'Uppercase')}
+                            </label>
+                          </div>
+
+                          <div>
+                            <label htmlFor="header-custom-lines" className="block text-[13.5px] font-medium mb-1">
+                              {pick(
+                                'Linhas do cabeçalho (opcional — 1 por linha)',
+                                'Custom header lines (optional — 1 per line)'
+                              )}
+                            </label>
+                            <textarea
+                              id="header-custom-lines"
+                              rows={3}
+                              value={draftProfile.cover.headerCustomLines || ''}
+                              placeholder={[draftMeta.institution, draftMeta.faculty, draftMeta.department, draftMeta.course]
+                                .filter(Boolean)
+                                .join('\n')}
+                              onChange={(e) =>
+                                setDraftProfile({
+                                  ...draftProfile,
+                                  cover: { ...draftProfile.cover, headerCustomLines: e.target.value },
+                                })
+                              }
+                              className="w-full p-1.5 rounded border text-sm"
+                              style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 items-end pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+                            <label className="flex items-center gap-1.5 cursor-pointer pb-2 text-[14px]">
+                              <input
+                                type="checkbox"
+                                checked={headerCfg.showAuthorOnCover}
+                                onChange={(e) =>
+                                  setDraftProfile({
+                                    ...draftProfile,
+                                    cover: { ...draftProfile.cover, showAuthorOnCover: e.target.checked },
+                                  })
+                                }
+                              />
+                              {pick('Mostrar autor na capa', 'Show author on cover')}
+                            </label>
+                            {headerCfg.showAuthorOnCover && (
+                              <NumberStepper
+                                id="cover-author-font-pt"
+                                label={pick('Tam. autor', 'Author size')}
+                                value={headerCfg.authorFontSizePt}
+                                min={8}
+                                max={24}
+                                step={0.5}
+                                unit="pt"
+                                onChange={(next) =>
+                                  setDraftProfile({
+                                    ...draftProfile,
+                                    cover: { ...draftProfile.cover, authorFontSizePt: next },
+                                  })
+                                }
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
               {/* Live Cover Mini-Preview */}
               <div className="lg:col-span-6 flex justify-center">
-                <div
-                  className="w-full max-w-[340px] aspect-[210/297] bg-white text-slate-900 border border-slate-300 shadow-md p-6 flex flex-col justify-between text-center"
-                  style={{ fontFamily: draftProfile.typography.fontFamily }}
-                >
-                  <div>
-                    {/* Top Insignias Preview */}
-                    {(draftProfile.cover.countryInsigniaDataUrl || draftProfile.cover.institutionInsigniaDataUrl) && (
-                      <div
-                        className={`mb-3 ${
-                          draftProfile.cover.insigniaLayout === 'split-top'
-                            ? 'flex items-center justify-between'
-                            : draftProfile.cover.insigniaLayout === 'left-header'
-                            ? 'flex items-center gap-3 text-left'
-                            : 'flex flex-col items-center gap-1.5'
-                        }`}
-                      >
-                        {draftProfile.cover.countryInsigniaDataUrl && (
-                          <img
-                            src={draftProfile.cover.countryInsigniaDataUrl}
-                            alt={pick('Insígnia do País', 'Country Emblem')}
-                            className="h-9 w-auto object-contain"
-                          />
+                {(() => {
+                  const insigCfg = resolveInsigniaConfig(draftProfile.cover);
+                  const headerCfg = resolveCoverHeaderConfig(draftProfile, draftMeta);
+                  const previewScale = 0.5;
+                  const alignCls =
+                    headerCfg.align === 'left'
+                      ? 'text-left'
+                      : headerCfg.align === 'right'
+                      ? 'text-right'
+                      : 'text-center';
+                  const headerBlock = headerCfg.lines.length > 0 && (
+                    <div
+                      className={`${alignCls} ${headerCfg.uppercase ? 'uppercase' : ''}`}
+                      style={{
+                        fontSize: `${Math.max(9, Math.round(headerCfg.fontSizePt * 0.9))}px`,
+                        lineHeight: headerCfg.lineSpacing,
+                      }}
+                    >
+                      {headerCfg.lines.map((line, idx) => (
+                        <div key={idx} className={idx === 0 ? 'font-bold tracking-wide' : 'font-normal text-slate-700'}>
+                          {line}
+                        </div>
+                      ))}
+                    </div>
+                  );
+
+                  return (
+                    <div
+                      className="w-full max-w-[340px] aspect-[210/297] bg-white text-slate-900 border border-slate-300 shadow-md p-6 flex flex-col justify-between text-center"
+                      style={{ fontFamily: draftProfile.typography.fontFamily }}
+                    >
+                      <div style={{ marginTop: `${Math.min(2.2, headerCfg.topOffsetCm * previewScale)}cm` }}>
+                        {draftProfile.cover.insigniaLayout === 'national-center-inst-left' ? (
+                          <div className="space-y-2 mb-3">
+                            {draftProfile.cover.countryInsigniaDataUrl && (
+                              <div className="flex justify-center">
+                                <img
+                                  src={draftProfile.cover.countryInsigniaDataUrl}
+                                  alt={pick('Insígnia do País', 'Country Emblem')}
+                                  style={{ height: `${Math.max(18, Math.round(insigCfg.countryHeightCm * 20))}px` }}
+                                  className="w-auto object-contain"
+                                />
+                              </div>
+                            )}
+                            <div
+                              className="flex items-center"
+                              style={{ gap: `${Math.max(4, Math.round(insigCfg.gapCm * 18))}px` }}
+                            >
+                              {draftProfile.cover.institutionInsigniaDataUrl && (
+                                <img
+                                  src={draftProfile.cover.institutionInsigniaDataUrl}
+                                  alt={pick('Insígnia Institucional', 'Institutional Crest')}
+                                  style={{ height: `${Math.max(18, Math.round(insigCfg.institutionHeightCm * 20))}px` }}
+                                  className="w-auto object-contain shrink-0"
+                                />
+                              )}
+                              <div className="flex-1 min-w-0">{headerBlock}</div>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            {(draftProfile.cover.countryInsigniaDataUrl || draftProfile.cover.institutionInsigniaDataUrl) && (
+                              <div
+                                className={`mb-2.5 ${
+                                  draftProfile.cover.insigniaLayout === 'split-top'
+                                    ? 'flex items-center justify-between'
+                                    : draftProfile.cover.insigniaLayout === 'left-header'
+                                    ? 'flex items-center'
+                                    : 'flex flex-col items-center'
+                                }`}
+                                style={{ gap: `${Math.max(4, Math.round(insigCfg.gapCm * 16))}px` }}
+                              >
+                                {draftProfile.cover.countryInsigniaDataUrl && (
+                                  <img
+                                    src={draftProfile.cover.countryInsigniaDataUrl}
+                                    alt={pick('Insígnia do País', 'Country Emblem')}
+                                    style={{ height: `${Math.max(18, Math.round(insigCfg.countryHeightCm * 20))}px` }}
+                                    className="w-auto object-contain shrink-0"
+                                  />
+                                )}
+                                {draftProfile.cover.institutionInsigniaDataUrl && (
+                                  <img
+                                    src={draftProfile.cover.institutionInsigniaDataUrl}
+                                    alt={pick('Insígnia Institucional', 'Institutional Crest')}
+                                    style={{ height: `${Math.max(18, Math.round(insigCfg.institutionHeightCm * 20))}px` }}
+                                    className="w-auto object-contain shrink-0"
+                                  />
+                                )}
+                                {draftProfile.cover.insigniaLayout === 'left-header' && (
+                                  <div className="flex-1 min-w-0">{headerBlock}</div>
+                                )}
+                              </div>
+                            )}
+                            {draftProfile.cover.insigniaLayout !== 'left-header' && headerBlock}
+                          </>
                         )}
-                        {draftProfile.cover.institutionInsigniaDataUrl && (
-                          <img
-                            src={draftProfile.cover.institutionInsigniaDataUrl}
-                            alt={pick('Insígnia Institucional', 'Institutional Crest')}
-                            className="h-9 w-auto object-contain"
-                          />
+                      </div>
+
+                      <div className="my-auto px-2">
+                        <div className="text-sm font-bold leading-snug">
+                          {docTitle || pick('Título do Trabalho', 'Document Title')}
+                        </div>
+                        {headerCfg.showAuthorOnCover && (
+                          <div
+                            className="text-slate-800 font-medium mt-3"
+                            style={{ fontSize: `${Math.max(10, Math.round(headerCfg.authorFontSizePt * 0.95))}px` }}
+                          >
+                            {resolveCoverAuthorDisplay(draftAuthor, pick('Autor(a)', 'Author'))}
+                          </div>
                         )}
-                        {draftProfile.cover.insigniaLayout === 'left-header' && (
-                          <div className="text-[9px] font-bold uppercase leading-tight">
-                            {draftMeta.institution || pick('Instituição', 'Institution')}
+                        {draftMeta.course && (
+                          <div className="text-[12px] text-slate-500 mt-1">{draftMeta.course}</div>
+                        )}
+                        {draftMeta.advisor && (
+                          <div className="text-[12px] text-slate-500 mt-0.5">
+                            {pick('Orientação:', 'Advisor:')} {draftMeta.advisor}
                           </div>
                         )}
                       </div>
-                    )}
 
-                    {draftProfile.cover.insigniaLayout !== 'left-header' && (
-                      <div className="text-[10px] font-bold uppercase tracking-wide">
-                        {draftMeta.institution || pick('UNIVERSIDADE DE EXEMPLO', 'SAMPLE UNIVERSITY')}
-                        {draftMeta.faculty && (
-                          <div className="font-normal text-[9px] mt-0.5 normal-case text-slate-600">
-                            {draftMeta.faculty}
-                          </div>
-                        )}
+                      <div className="text-[12.5px] text-slate-700">
+                        {[draftMeta.city, draftMeta.country, draftMeta.year].filter(Boolean).join(' · ')}
                       </div>
-                    )}
-                  </div>
-
-                  <div className="my-auto px-2">
-                    <div className="text-xs font-bold leading-snug">{docTitle || pick('Título do Trabalho', 'Document Title')}</div>
-                    <div className="text-[10px] text-slate-700 mt-3">{docAuthor || pick('Autor(a)', 'Author')}</div>
-                    {draftMeta.course && (
-                      <div className="text-[9px] text-slate-500 mt-1">{draftMeta.course}</div>
-                    )}
-                    {draftMeta.advisor && (
-                      <div className="text-[9px] text-slate-500 mt-0.5">
-                        {pick('Orientação:', 'Advisor:')} {draftMeta.advisor}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="text-[9.5px] text-slate-700">
-                    {[draftMeta.city, draftMeta.country, draftMeta.year].filter(Boolean).join(' · ')}
-                  </div>
-                </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -1021,7 +1621,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     ] as const
                   ).map(([key, label]) => (
                     <div key={key}>
-                      <label className="block text-[11px] mb-1">{label}</label>
+                      <label className="block text-[14px] mb-1">{label}</label>
                       <input
                         type="number"
                         step="0.1"
@@ -1042,7 +1642,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-[11px] mb-1">{pick('Corpo (pt)', 'Body (pt)')}</label>
+                    <label className="block text-[14px] mb-1">{pick('Corpo (pt)', 'Body (pt)')}</label>
                     <input
                       type="number"
                       min="6"
@@ -1060,7 +1660,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">{pick('Entrelinha', 'Line Spacing')}</label>
+                    <label className="block text-[14px] mb-1">{pick('Entrelinha', 'Line Spacing')}</label>
                     <select
                       value={draftProfile.typography.lineSpacing}
                       onChange={(e) =>
@@ -1079,7 +1679,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">{pick('Recuo 1.ª Linha (cm)', '1st Line Indent (cm)')}</label>
+                    <label className="block text-[14px] mb-1">{pick('Recuo 1.ª Linha (cm)', '1st Line Indent (cm)')}</label>
                     <input
                       type="number"
                       step="0.05"
@@ -1097,9 +1697,9 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-4 gap-2 pt-1">
+                <div className="grid grid-cols-3 gap-2 pt-1">
                   <div>
-                    <label className="block text-[11px] mb-1">H1 (pt)</label>
+                    <label className="block text-[14px] mb-1">H1 (pt)</label>
                     <input
                       type="number"
                       min="6"
@@ -1117,7 +1717,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">H2 (pt)</label>
+                    <label className="block text-[14px] mb-1">H2 (pt)</label>
                     <input
                       type="number"
                       min="6"
@@ -1135,25 +1735,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">{pick('Citação (pt)', 'Quote (pt)')}</label>
-                    <input
-                      type="number"
-                      min="6"
-                      max="24"
-                      step="0.5"
-                      value={draftProfile.typography.longQuoteSizePt}
-                      onChange={(e) =>
-                        setDraftProfile({
-                          ...draftProfile,
-                          typography: { ...draftProfile.typography, longQuoteSizePt: Number(e.target.value) || 10 },
-                        })
-                      }
-                      className="w-full p-1.5 rounded border"
-                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] mb-1">{pick('Notas (pt)', 'Notes (pt)')}</label>
+                    <label className="block text-[14px] mb-1">{pick('Notas (pt)', 'Notes (pt)')}</label>
                     <input
                       type="number"
                       min="6"
@@ -1171,6 +1753,115 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     />
                   </div>
                 </div>
+
+                {/* Unified Long Quotes (+3 lines) Card */}
+                {(() => {
+                  const qStyle = resolveLongQuoteStyle(draftProfile.typography);
+                  const updateQuote = (patch: Partial<InstitutionProfile['typography']>) =>
+                    setDraftProfile({
+                      ...draftProfile,
+                      typography: {
+                        ...draftProfile.typography,
+                        longQuoteCustomized: true,
+                        ...patch,
+                      },
+                    });
+                  return (
+                    <div
+                      className="mt-2 p-3 rounded-lg border space-y-2.5"
+                      style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-semibold text-[14px]">
+                          {pick('Citações Longas (+3 linhas)', 'Block Quotes (+3 lines)')}
+                        </div>
+                        <span className="text-[12.5px] text-[var(--text-muted)]">
+                          {pick('Aplicado na Vista Paginada e DOCX', 'Applied in Paged Preview & DOCX')}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <NumberStepper
+                          id="quote-size-pt"
+                          label={pick('Tamanho', 'Size')}
+                          value={qStyle.sizePt}
+                          min={6}
+                          max={24}
+                          step={0.5}
+                          unit="pt"
+                          onChange={(next) => updateQuote({ longQuoteSizePt: next })}
+                        />
+                        <NumberStepper
+                          id="quote-indent-left"
+                          label={pick('Recuo Esq.', 'Left Indent')}
+                          value={qStyle.indentCm}
+                          min={0}
+                          max={8}
+                          step={0.1}
+                          unit="cm"
+                          onChange={(next) => updateQuote({ longQuoteIndentCm: next })}
+                        />
+                        <NumberStepper
+                          id="quote-indent-right"
+                          label={pick('Recuo Dir.', 'Right Indent')}
+                          value={qStyle.rightIndentCm}
+                          min={0}
+                          max={6}
+                          step={0.1}
+                          unit="cm"
+                          onChange={(next) => updateQuote({ longQuoteRightIndentCm: next })}
+                        />
+                        <NumberStepper
+                          id="quote-line-spacing"
+                          label={pick('Entrelinha', 'Line Spacing')}
+                          value={qStyle.lineSpacing}
+                          min={0.9}
+                          max={2.5}
+                          step={0.05}
+                          onChange={(next) => updateQuote({ longQuoteLineSpacing: next })}
+                        />
+                        <NumberStepper
+                          id="quote-space-before"
+                          label={pick('Antes', 'Space Before')}
+                          value={qStyle.spaceBeforePt}
+                          min={0}
+                          max={36}
+                          step={1}
+                          unit="pt"
+                          onChange={(next) => updateQuote({ longQuoteSpaceBeforePt: next })}
+                        />
+                        <NumberStepper
+                          id="quote-space-after"
+                          label={pick('Depois', 'Space After')}
+                          value={qStyle.spaceAfterPt}
+                          min={0}
+                          max={36}
+                          step={1}
+                          unit="pt"
+                          onChange={(next) => updateQuote({ longQuoteSpaceAfterPt: next })}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="quote-align" className="block text-[14px] font-medium mb-1">
+                          {pick('Alinhamento', 'Alignment')}
+                        </label>
+                        <select
+                          id="quote-align"
+                          value={qStyle.align}
+                          onChange={(e) =>
+                            updateQuote({ longQuoteAlign: e.target.value as InstitutionProfile['typography']['longQuoteAlign'] })
+                          }
+                          className="w-full p-1.5 rounded border text-sm"
+                          style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                        >
+                          <option value="justify">{pick('Justificado (ABNT / NP)', 'Justified (ABNT / NP)')}</option>
+                          <option value="left">{pick('Alinhado à esquerda (APA)', 'Left aligned (APA)')}</option>
+                          <option value="center">{pick('Centralizado', 'Centered')}</option>
+                          <option value="right">{pick('Alinhado à direita', 'Right aligned')}</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="p-3.5 rounded-lg border space-y-2.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
@@ -1179,7 +1870,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[11px] mb-1">
+                    <label className="block text-[14px] mb-1">
                       {pick('Posição do N.º de Página', 'Page Number Position')}
                     </label>
                     <select
@@ -1199,7 +1890,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] mb-1">
+                    <label className="block text-[14px] mb-1">
                       {pick('Numeração Pré-Textual', 'Front-Matter Numbering')}
                     </label>
                     <select
@@ -1221,7 +1912,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] mb-1">
+                  <label className="block text-[14px] mb-1">
                     {pick('Cabeçalho Corrente (Running Head)', 'Running Head')}
                   </label>
                   <select
@@ -1309,7 +2000,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                   <div className="font-semibold">
                     {pick('Limites de Submissão (Revista / Trabalho)', 'Submission Limits (Journal / Thesis)')}
                   </div>
-                  <div className="text-[11px] text-[var(--text-muted)]">
+                  <div className="text-[14px] text-[var(--text-muted)]">
                     {pick(
                       'Deixe em branco para não impor limite nessa métrica.',
                       'Leave blank to disable limit checks for that metric.'
@@ -1326,7 +2017,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     ] as const
                   ).map(([field, label, min, max]) => (
                     <div key={field}>
-                      <label htmlFor={`limit-${field}`} className="block text-[11px] mb-1">
+                      <label htmlFor={`limit-${field}`} className="block text-[14px] mb-1">
                         {label}
                       </label>
                       <input
@@ -1380,6 +2071,20 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
 
           {tab === 'metadados' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="md:col-span-2">
+                <label htmlFor="meta-doc-author" className="block font-medium mb-1">
+                  {pick('Autor(a) deste documento (exibido na Capa e Folha de Rosto)', 'Document Author (shown on Cover & Title Page)')}
+                </label>
+                <input
+                  id="meta-doc-author"
+                  type="text"
+                  value={draftAuthor}
+                  placeholder={pick('Ex.: Maria Silva', 'E.g., Maria Silva')}
+                  onChange={(e) => setDraftAuthor(e.target.value)}
+                  className="w-full p-2 rounded border"
+                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                />
+              </div>
               <div>
                 <label className="block font-medium mb-1">{pick('Instituição / Universidade', 'Institution / University')}</label>
                 <input type="text" value={draftMeta.institution} onChange={(e) => setDraftMeta({ ...draftMeta, institution: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
@@ -1423,8 +2128,97 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 <textarea rows={3} value={draftMeta.abstractPt} onChange={(e) => setDraftMeta({ ...draftMeta, abstractPt: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div className="md:col-span-2">
-                <label className="block font-medium mb-1">{pick('Abstract (English — opcional)', 'Abstract (English — optional)')}</label>
-                <textarea rows={2} value={draftMeta.abstractEn} onChange={(e) => setDraftMeta({ ...draftMeta, abstractEn: e.target.value })} className="w-full p-2 rounded border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }} />
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label htmlFor="meta-abstract-en" className="block font-medium">
+                    {pick('Abstract (English — opcional)', 'Abstract (English — optional)')}
+                  </label>
+                  <button
+                    type="button"
+                    disabled={translatingAbstract || !draftMeta.abstractPt.trim()}
+                    onClick={async () => {
+                      const source = draftMeta.abstractPt.trim();
+                      if (!source) return;
+                      setTranslatingAbstract(true);
+                      setTranslateError(null);
+                      try {
+                        const prefs = loadAiPreferences();
+                        const activeProvider = resolveActiveProvider(prefs);
+                        const activeModel = resolveActiveModel(prefs);
+                        const res = await fetch('/api/ai/suggest', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'translate-abstract',
+                            text: source,
+                            title: docTitle,
+                            locale: uiLocale,
+                            providerId: activeProvider.id,
+                            model: activeModel,
+                            baseUrl: activeProvider.baseUrl,
+                            protocol: activeProvider.protocol,
+                            apiKeyEnvVar: activeProvider.apiKeyEnvVar,
+                            requiresKey: activeProvider.requiresKey,
+                            isLocal: activeProvider.isLocal,
+                          }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data?.suggestion) {
+                          setTranslateError(
+                            data?.message ||
+                              pick(
+                                'Tradução automática indisponível sem IA ligada/configurada.',
+                                'Auto-translation is unavailable without an active AI provider.'
+                              )
+                          );
+                          return;
+                        }
+                        setDraftMeta((prev) => ({
+                          ...prev,
+                          abstractEn: String(data.suggestion).trim(),
+                        }));
+                        setFeedback(
+                          pick(
+                            'Resumo traduzido para inglês com sucesso. Reveja e clique em "Aplicar Norma & Perfil".',
+                            'Abstract translated to English. Review and click "Apply Standard & Profile".'
+                          )
+                        );
+                      } catch {
+                        setTranslateError(
+                          pick(
+                            'Sem ligação ao servidor de IA. O editor continua 100% funcional offline.',
+                            'Unable to reach the AI server. The editor continues working offline.'
+                          )
+                        );
+                      } finally {
+                        setTranslatingAbstract(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[13.5px] font-medium cursor-pointer hover:bg-[var(--bg-surface)] disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{
+                      borderColor: 'var(--border-strong)',
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-ink)',
+                    }}
+                  >
+                    <Languages className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {translatingAbstract
+                        ? pick('A traduzir…', 'Translating…')
+                        : pick('Traduzir resumo (PT → EN)', 'Translate abstract (PT → EN)')}
+                    </span>
+                  </button>
+                </div>
+                {translateError && (
+                  <p className="text-[13px] text-[var(--danger-ink)] mb-1">{translateError}</p>
+                )}
+                <textarea
+                  id="meta-abstract-en"
+                  rows={3}
+                  value={draftMeta.abstractEn}
+                  onChange={(e) => setDraftMeta({ ...draftMeta, abstractEn: e.target.value })}
+                  className="w-full p-2 rounded border"
+                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
+                />
               </div>
 
               {/* Optional Pre-textual Elements (ABNT NBR 14724) */}
@@ -1434,13 +2228,13 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="font-semibold text-xs">
+                    <h3 className="font-semibold text-sm">
                       {pick(
                         'Elementos Pré-textuais Opcionais (Dedicatória, Agradecimentos & Epígrafe)',
                         'Optional Front Matter (Dedication, Acknowledgments & Epigraph)'
                       )}
                     </h3>
-                    <p className="text-[11px] text-[var(--text-muted)]">
+                    <p className="text-[14px] text-[var(--text-muted)]">
                       {pick(
                         'Incluídos automaticamente antes do Resumo na Vista Paginada, DOCX e LaTeX quando preenchidos.',
                         'Included automatically before the Abstract in Paged Preview, DOCX, and LaTeX when filled.'
@@ -1504,11 +2298,11 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="font-semibold text-xs">
+                    <h3 className="font-semibold text-sm">
                       {pick('Lista de Abreviaturas e Siglas', 'List of Abbreviations and Acronyms')} (
                       {(draftMeta.acronyms || []).filter((a) => a.acronym.trim()).length})
                     </h3>
-                    <p className="text-[11px] text-[var(--text-muted)]">
+                    <p className="text-[14px] text-[var(--text-muted)]">
                       {pick(
                         'Deteta siglas no manuscrito (ex.: Organização Mundial da Saúde (OMS)) e ordena-as alfabeticamente.',
                         'Detects acronyms in the manuscript (e.g., World Health Organization (WHO)) and sorts alphabetically.'
@@ -1533,7 +2327,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                               )
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[14px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                       style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                     >
                       <Search className="w-3.5 h-3.5" />
@@ -1548,7 +2342,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         ];
                         setDraftMeta((prev) => ({ ...prev, acronyms: nextList }));
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[14px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                       style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -1558,7 +2352,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 </div>
 
                 {(draftMeta.acronyms || []).length === 0 ? (
-                  <p className="text-[11px] text-[var(--text-muted)] py-1">
+                  <p className="text-[14px] text-[var(--text-muted)] py-1">
                     {pick(
                       'Sem siglas definidas. Clique em "Detetar siglas no texto" ou adicione manualmente.',
                       'No acronyms defined yet. Click "Detect acronyms in text" or add manually.'
@@ -1627,7 +2421,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 className="md:col-span-2 p-3.5 rounded-lg border space-y-2"
                 style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
               >
-                <div className="font-semibold text-xs">
+                <div className="font-semibold text-sm">
                   {pick('Errata (Opcional — Pré-textual)', 'Errata (Optional — Pre-textual)')}
                 </div>
                 <textarea
@@ -1650,11 +2444,11 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="font-semibold text-xs">
+                    <h3 className="font-semibold text-sm">
                       {pick('Lista de Símbolos', 'List of Symbols')} (
                       {(draftMeta.symbols || []).filter((s) => s.symbol.trim()).length})
                     </h3>
-                    <p className="text-[11px] text-[var(--text-muted)]">
+                    <p className="text-[14px] text-[var(--text-muted)]">
                       {pick(
                         'Ative a opção "Lista de Símbolos" na aba Capa e Insígnias para incluir na prévia e exportação.',
                         'Enable "List of Symbols" in the Cover & Insignia tab to include in preview and export.'
@@ -1679,7 +2473,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                               )
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[14px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                       style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                     >
                       <Search className="w-3.5 h-3.5" />
@@ -1694,7 +2488,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                         ];
                         setDraftMeta((prev) => ({ ...prev, symbols: nextList }));
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[14px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                       style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -1766,7 +2560,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold text-xs">
+                  <h3 className="font-semibold text-sm">
                     {pick('Glossário (Pós-textual)', 'Glossary (Post-textual)')} (
                     {(draftMeta.glossary || []).filter((g) => g.term.trim()).length})
                   </h3>
@@ -1779,7 +2573,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                       ];
                       setDraftMeta((prev) => ({ ...prev, glossary: nextList }));
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[14px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1853,7 +2647,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                     style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-semibold text-xs">
+                      <h3 className="font-semibold text-sm">
                         {headingLabel} ({list.length})
                       </h3>
                       <button
@@ -1870,7 +2664,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                           ];
                           setDraftMeta((prev) => ({ ...prev, [field]: next }));
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[14px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                         style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -1886,7 +2680,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                           style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
                         >
                           <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-bold shrink-0">
+                            <span className="text-[14px] font-bold shrink-0">
                               {prefix} {letter}
                             </span>
                             <input
@@ -1948,10 +2742,10 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
                 className="md:col-span-2 p-3.5 rounded-lg border space-y-2"
                 style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
               >
-                <div className="font-semibold text-xs">
+                <div className="font-semibold text-sm">
                   {pick('Índice Remissivo (Pós-textual)', 'Subject Index (Post-textual)')}
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="text-[14px] text-[var(--text-muted)]">
                   {pick(
                     'Indique termos separados por vírgula ou quebra de linha; a prévia paginada calcula as páginas automaticamente.',
                     'Enter terms separated by commas or newlines; paged preview resolves page numbers automatically.'
@@ -1981,7 +2775,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
+            className="px-3.5 py-1.5 rounded border text-sm cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {pick('Cancelar', 'Cancel')}
@@ -1989,7 +2783,7 @@ export const ProfileCoverModal: React.FC<ProfileCoverModalProps> = ({
           <button
             type="button"
             onClick={handleApplyAndSave}
-            className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer"
+            className="px-4 py-1.5 rounded text-sm font-semibold text-white cursor-pointer"
             style={{ backgroundColor: 'var(--accent-ink)' }}
           >
             {pick('Aplicar Norma & Perfil', 'Apply Standard & Profile')}

@@ -397,8 +397,8 @@ export function loadPreferences(): {
   zoom: number;
 } {
   try {
-    const leftW = Number(localStorage.getItem(LEFT_W_KEY)) || 276;
-    const rightW = Number(localStorage.getItem(RIGHT_W_KEY)) || 360;
+    const leftW = Number(localStorage.getItem(LEFT_W_KEY)) || 304;
+    const rightW = Number(localStorage.getItem(RIGHT_W_KEY)) || 412;
     const themeRaw = localStorage.getItem(THEME_KEY);
     const theme: ThemeMode =
       themeRaw === 'light' ||
@@ -412,14 +412,14 @@ export function loadPreferences(): {
     const zoomRaw = Number(localStorage.getItem(ZOOM_KEY));
     const zoom = Number.isFinite(zoomRaw) && zoomRaw >= 50 && zoomRaw <= 200 ? Math.round(zoomRaw) : 100;
     return {
-      leftW: Math.min(440, Math.max(210, leftW)),
-      rightW: Math.min(520, Math.max(270, rightW)),
+      leftW: Math.min(480, Math.max(240, leftW)),
+      rightW: Math.min(560, Math.max(300, rightW)),
       theme,
       numbered,
       zoom,
     };
   } catch {
-    return { leftW: 276, rightW: 360, theme: 'light', numbered: false, zoom: 100 };
+    return { leftW: 304, rightW: 412, theme: 'light', numbered: false, zoom: 100 };
   }
 }
 

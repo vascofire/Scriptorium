@@ -40,7 +40,7 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="font-code text-[10.5px] font-semibold text-[var(--accent-ink)]">
+          <span className="font-code text-[13.5px] font-semibold text-[var(--accent-ink)]">
             {pick('MOTOR 20Q · PERGUNTA', '20Q ENGINE · QUESTION')} {answeredCount + (nextQuestion ? 1 : 0)}
           </span>
           <div className="flex items-center gap-1.5">
@@ -48,7 +48,7 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
               <button
                 type="button"
                 onClick={onUndo}
-                className="text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                className="text-[13.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
               >
                 {pick('Voltar', 'Back')}
               </button>
@@ -69,10 +69,10 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
 
         {nextQuestion ? (
           <>
-            <h4 className="text-xs font-semibold text-[var(--text-ink)] leading-snug">
+            <h4 className="text-sm font-semibold text-[var(--text-ink)] leading-snug">
               {nextQuestion.text}
             </h4>
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug">
               {nextQuestion.hint}
             </p>
             <div className="grid grid-cols-2 gap-1.5 pt-1">
@@ -88,7 +88,7 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
                   key={opt.ans}
                   type="button"
                   onClick={() => onAnswer(nextQuestion.id, opt.ans)}
-                  className="py-1.5 px-2.5 rounded border text-xs font-medium hover:bg-[var(--accent-soft)] hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)] cursor-pointer transition-colors"
+                  className="py-1.5 px-2.5 rounded border text-sm font-medium hover:bg-[var(--accent-soft)] hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)] cursor-pointer transition-colors"
                   style={{
                     borderColor: 'var(--border-hairline)',
                     color: 'var(--text-ink)',
@@ -100,11 +100,11 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
             </div>
           </>
         ) : (
-          <div className="text-xs space-y-1.5">
+          <div className="text-sm space-y-1.5">
             <p className="font-semibold text-[var(--ok-ink)]">
               {pick('Diagnóstico 20Q concluído!', '20Q Diagnosis complete!')}
             </p>
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="text-[14px] text-[var(--text-muted)]">
               {pick(
                 'A estrutura mais indicada está em 1º lugar abaixo. Ative-a no Ao Vivo, abra na Oficina ou gere a estrutura no editor.',
                 'The best-matched structure is ranked #1 below. Activate it in Live Coach, open it in the Workshop, or generate the outline in the editor.'
@@ -116,13 +116,13 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
 
       {/* Ranked Candidates */}
       <div className="space-y-2">
-        <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+        <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
           {pick('Estruturas mais indicadas (14 modelos disponíveis)', 'Best-matched structures (14 models available)')}
         </h4>
         {candidates.slice(0, 3).map((cand, idx) => (
           <div
             key={cand.id}
-            className="p-2.5 rounded border space-y-1.5 text-xs"
+            className="p-2.5 rounded border space-y-1.5 text-sm"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: idx === 0 ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -133,11 +133,11 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
                 <div className="font-semibold text-[var(--text-ink)]">
                   {idx + 1}. {cand.title}
                 </div>
-                <div className="text-[10.5px] text-[var(--text-subtle)]">
+                <div className="text-[13.5px] text-[var(--text-subtle)]">
                   {cand.subtitle}
                 </div>
               </div>
-              <span className="font-code text-[11px] font-semibold text-[var(--accent-ink)] shrink-0">
+              <span className="font-code text-[14px] font-semibold text-[var(--accent-ink)] shrink-0">
                 {cand.probability}%
               </span>
             </div>
@@ -155,13 +155,13 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
               />
             </div>
 
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">{cand.why}</p>
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug">{cand.why}</p>
 
             <div className="flex flex-wrap gap-1.5 pt-0.5">
               <button
                 type="button"
                 onClick={() => onApplyTarget(cand.id, 'style')}
-                className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                className="px-2 py-1 rounded border text-[14px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                 style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
               >
                 {pick('Ativar guia ao vivo', 'Activate live guide')}
@@ -169,7 +169,7 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenInWorkshop(cand.id)}
-                className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
+                className="px-2 py-1 rounded border text-[14px] font-medium cursor-pointer hover:bg-[var(--bg-surface)]"
                 style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
               >
                 {pick('Editar na Oficina', 'Edit in Workshop')}
@@ -177,7 +177,7 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onApplyTarget(cand.id, 'draft')}
-                className="px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer hover:opacity-90"
+                className="px-2.5 py-1 rounded text-[14px] font-semibold cursor-pointer hover:opacity-90"
                 style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
                 title={pick(
                   'Substitui o documento atual por esta estrutura (pede confirmação se já houver texto)',

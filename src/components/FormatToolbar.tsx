@@ -198,7 +198,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   };
 
   const cmdBtnClass = (active = false) =>
-    `p-1 rounded text-xs transition-colors cursor-pointer shrink-0 ${
+    `p-1 rounded text-sm transition-colors cursor-pointer shrink-0 ${
       active
         ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
         : 'text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-elevated)]'
@@ -261,7 +261,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
           onClick={(e) => {
             onFormatPainterClick(e.detail >= 2);
           }}
-          className={`p-1 rounded text-xs transition-colors cursor-pointer shrink-0 ${
+          className={`p-1 rounded text-sm transition-colors cursor-pointer shrink-0 ${
             formatPainterMode === 'locked'
               ? 'ring-2 ring-[var(--accent-soft)]'
               : formatPainterMode === 'once'
@@ -291,7 +291,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
         id="blockFormatSelect"
         value={activeBlockTag}
         onChange={(e) => onExecCmd('formatBlock', e.target.value)}
-        className="px-1.5 py-1 text-xs rounded border cursor-pointer max-w-[112px] min-[1600px]:max-w-[132px] shrink-0"
+        className="px-1.5 py-1 text-sm rounded border cursor-pointer max-w-[144px] min-[1600px]:max-w-[164px] shrink-0"
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderColor: 'var(--border-hairline)',
@@ -365,7 +365,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                   onSelectAcademicFontFamily?.(chosen);
                 }
               }}
-              className="px-1.5 py-1 text-xs bg-transparent cursor-pointer max-w-[116px] xl:max-w-[130px] min-[1600px]:max-w-[148px] truncate outline-none"
+              className="px-1.5 py-1 text-sm bg-transparent cursor-pointer max-w-[148px] xl:max-w-[164px] min-[1600px]:max-w-[180px] truncate outline-none"
               style={{
                 color: 'var(--text-ink)',
                 fontFamily: resolveAcademicFontCss(effectiveFontFamily),
@@ -451,10 +451,10 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                   commitFontSizeInput(fontSizeDraft);
                 }
               }}
-              className="w-11 px-1.5 py-1 text-xs text-right font-code bg-transparent outline-none"
+              className="w-12 px-1.5 py-1 text-sm text-right font-code bg-transparent outline-none"
               style={{ color: 'var(--text-ink)' }}
             />
-            <span className="text-[10px] text-[var(--text-subtle)] pr-1 select-none">pt</span>
+            <span className="text-[13px] text-[var(--text-subtle)] pr-1 select-none">pt</span>
             <label htmlFor="fontSizePtSelect" className="sr-only">
               {pick('Escolher tamanho predefinido em pontos', 'Choose preset size in points')}
             </label>
@@ -470,7 +470,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                   onExecCmd('fontSize', e.target.value);
                 }
               }}
-              className="w-5 py-1 text-xs bg-transparent border-l cursor-pointer outline-none"
+              className="w-5 py-1 text-sm bg-transparent border-l cursor-pointer outline-none"
               style={{
                 borderColor: 'var(--border-hairline)',
                 color: 'var(--text-muted)',
@@ -512,7 +512,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                   'Escolher estilo tipográfico guardado para o trabalho académico',
                   'Select a saved typographic style preset for your academic document'
                 )}
-                className="px-1.5 py-1 text-xs rounded border cursor-pointer max-w-[126px] xl:max-w-[142px] min-[1600px]:max-w-[168px] truncate shrink-0"
+                className="px-1.5 py-1 text-sm rounded border cursor-pointer max-w-[168px] xl:max-w-[186px] min-[1600px]:max-w-[204px] truncate shrink-0"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -537,7 +537,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                 'Definir, personalizar e guardar estilos académicos, parágrafos e micro-tipografia',
                 'Define, customize, and save academic styles, paragraph spacing, and micro-typography'
               )}
-              className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+              className="px-2 py-1 rounded border text-[14px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -561,7 +561,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                   'Precisão de parágrafo (entrelinha decimal, avanço em cm, tracking óptico anti-viúva)',
                   'Paragraph precision (decimal line spacing, cm indent, optical anti-widow tracking)'
                 )}
-                className="px-2 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                className="px-2 py-1 rounded border text-[14px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
                 style={{
                   backgroundColor: paraInspectorOpen ? 'var(--accent-soft)' : 'var(--bg-surface)',
                   borderColor:
@@ -947,7 +947,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
             'Modo do documento (escolhido ao criar o arquivo; fixo durante a edição)',
             'Document mode (chosen on creation; locked during editing)'
           )}
-          className="px-2 py-1 text-[11px] rounded border inline-flex items-center gap-1 font-medium select-none"
+          className="px-2 py-1 text-[14px] rounded border inline-flex items-center gap-1 font-medium select-none"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
@@ -972,7 +972,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
               'Evoluir este Projeto de Pesquisa para Monografia, Dissertação ou Tese',
               'Evolve this Research Proposal into a Thesis or Dissertation'
             )}
-            className="px-2 py-1 text-[11px] rounded border inline-flex items-center gap-1 font-semibold cursor-pointer hover:bg-[var(--accent-soft)] whitespace-nowrap"
+            className="px-2 py-1 text-[14px] rounded border inline-flex items-center gap-1 font-semibold cursor-pointer hover:bg-[var(--accent-soft)] whitespace-nowrap"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--accent-ink)',
@@ -992,7 +992,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
           value={orthography}
           onChange={(e) => onChangeOrthography(e.target.value as OrthographyMode)}
           title={pick('Variante pt-PT e Acordo Ortográfico', 'Portuguese Orthography Variant')}
-          className="px-2 py-1 text-[11px] rounded border cursor-pointer"
+          className="px-2 py-1 text-[14px] rounded border cursor-pointer"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',

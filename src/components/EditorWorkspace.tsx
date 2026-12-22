@@ -17,6 +17,7 @@ import type {
 import { DEFAULT_WORK_MODES, resolveAcademicFontCss } from '../data/academicCatalog';
 import { resolveFontFamilyCss } from '../utils/appSettings';
 import { extractDocumentIndices, syncCrossReferenceLabels } from '../utils/academicEngine';
+import { resolveIncludeTitlePage, resolveLongQuoteStyle } from '../utils/ondaAHelpers';
 import {
   extractCitedKeysFromHtml,
   formatBibliographyEntryHtml,
@@ -38,6 +39,11 @@ import {
   paginateBlocksToPages,
 } from '../utils/pagedPreview';
 import { analyzeDocumentSectionStructure } from '../utils/sectionBreakPolicy';
+import {
+  resolveCoverAuthorDisplay,
+  resolveCoverHeaderConfig,
+  resolveInsigniaConfig,
+} from '../utils/ondaBHelpers';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 import {
   ProseMirrorEditor,
@@ -198,7 +204,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     const h2Pt = t.h2SizePt ?? bodyPt;
     const h3Pt = t.h3SizePt ?? bodyPt;
     const h4Pt = t.h4SizePt ?? bodyPt;
-    const quotePt = t.longQuoteSizePt ?? Math.max(9, bodyPt - 2);
+    const quoteStyle = resolveLongQuoteStyle(t);
+    const quotePt = quoteStyle.sizePt;
     const numeralVariant =
       t.numeralStyle === 'tabular'
         ? 'tabular-nums'
@@ -220,8 +227,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       '--acad-para-space-before-pt': `${t.paragraphSpaceBeforePt ?? 0}pt`,
       '--acad-para-space-after-pt': `${t.paragraphSpaceAfterPt ?? 0}pt`,
       '--acad-default-align': t.defaultTextAlign || (activeProfile.standardFamily.startsWith('apa') ? 'left' : 'justify'),
-      '--acad-quote-indent-cm': `${t.longQuoteIndentCm ?? 4}cm`,
-      '--acad-quote-line-height': String(t.longQuoteLineSpacing ?? 1.15),
+      '--acad-quote-indent-cm': `${quoteStyle.indentCm}cm`,
+      '--acad-quote-right-indent-cm': `${quoteStyle.rightIndentCm}cm`,
+      '--acad-quote-line-height': String(quoteStyle.lineSpacing),
+      '--acad-quote-align': quoteStyle.align,
+      '--acad-quote-space-before-pt': `${quoteStyle.spaceBeforePt}pt`,
+      '--acad-quote-space-after-pt': `${quoteStyle.spaceAfterPt}pt`,
       '--acad-body-letter-spacing': `${t.bodyLetterSpacingEm ?? 0}em`,
       '--acad-heading-letter-spacing': `${t.headingLetterSpacingEm ?? 0}em`,
       '--acad-hyphens': t.hyphensAuto === false ? 'manual' : 'auto',
@@ -443,7 +454,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     (isAcademicMode &&
       (activeProfile.cover.includeSpine ||
         Boolean(projectConfig.academicMeta.errata?.trim()) ||
-        activeProfile.cover.includeCatalogCardSpace ||
+        resolveIncludeTitlePage(activeProfile.cover) ||
         activeProfile.cover.includeApprovalSheet ||
         Boolean(projectConfig.academicMeta.dedication?.trim()) ||
         Boolean(projectConfig.academicMeta.acknowledgments?.trim()) ||
@@ -729,7 +740,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       {srOpen && (
         <div
           id="srBar"
-          className="flex flex-wrap items-center gap-2 px-4 py-2 border-b text-xs shrink-0"
+          className="flex flex-wrap items-center gap-2 px-4 py-2 border-b text-sm shrink-0"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-strong)',
@@ -747,7 +758,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               onChange={(e) => handleCount(e.target.value)}
               placeholder={pick('Procurar no texto…', 'Find in document…')}
               autoFocus
-              className="px-2 py-1 rounded border text-xs w-44"
+              className="px-2 py-1 rounded border text-sm w-44"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -767,7 +778,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               value={replaceText}
               onChange={(e) => setReplaceText(e.target.value)}
               placeholder={pick('Substituir por…', 'Replace with…')}
-              className="px-2 py-1 rounded border text-xs w-44"
+              className="px-2 py-1 rounded border text-sm w-44"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -780,7 +791,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             type="button"
             onClick={handleReplaceAll}
             disabled={!findQuery}
-            className="px-2.5 py-1 rounded font-medium border text-xs cursor-pointer disabled:opacity-40"
+            className="px-2.5 py-1 rounded font-medium border text-sm cursor-pointer disabled:opacity-40"
             style={{
               backgroundColor: 'var(--accent-ink)',
               borderColor: 'var(--accent-ink)',
@@ -791,12 +802,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           </button>
 
           {matchCount !== null && (
-            <span className="font-code text-[11px] text-[var(--text-muted)]">
+            <span className="font-code text-[14px] text-[var(--text-muted)]">
               {pick(`${matchCount} ocorrência(s)`, `${matchCount} match(es)`)}
             </span>
           )}
           {replaceFeedback && (
-            <span className="font-code text-[11px] text-[var(--ok-ink)]">{replaceFeedback}</span>
+            <span className="font-code text-[14px] text-[var(--ok-ink)]">{replaceFeedback}</span>
           )}
 
           <button
@@ -820,7 +831,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 'Drop a Markdown (.md) file to import'
               )}
             </p>
-            <p className="text-xs text-[var(--text-muted)] mt-1">
+            <p className="text-sm text-[var(--text-muted)] mt-1">
               {pick(
                 'O front matter YAML e o corpo serão carregados no editor.',
                 'YAML front matter and body will be loaded into the editor.'
@@ -847,7 +858,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   'Apenas esta secção está visível no editor. O documento completo, a estrutura à esquerda e a exportação permanecem intactos.',
                   'Only this section is shown in the editor. The full document, left outline, and exports remain intact.'
                 )}
-                className={`${railWidthClass} mx-auto px-3 py-1 rounded-md border flex items-center justify-between gap-3 text-xs`}
+                className={`${railWidthClass} mx-auto px-3 py-1 rounded-md border flex items-center justify-between gap-3 text-sm`}
                 style={{
                   backgroundColor: 'color-mix(in srgb, var(--bg-surface) 88%, var(--accent-soft))',
                   borderColor: 'color-mix(in srgb, var(--accent-ink) 30%, var(--border-hairline))',
@@ -855,7 +866,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--accent-ink)]" aria-hidden="true" />
-                  <span className="text-[11px] font-medium text-[var(--accent-ink)] shrink-0">
+                  <span className="text-[14px] font-medium text-[var(--accent-ink)] shrink-0">
                     {pick('Secção isolada', 'Isolated section')}
                   </span>
                   <span aria-hidden="true" className="text-[var(--text-subtle)] shrink-0">
@@ -871,11 +882,11 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   onClick={onExitIsolation}
                   aria-label={pick('Mostrar documento completo', 'Show full document')}
                   title={pick('Mostrar documento completo (Esc)', 'Show full document (Esc)')}
-                  className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer shrink-0 inline-flex items-center gap-1 text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] transition-colors"
+                  className="px-2 py-0.5 rounded text-[14px] font-medium cursor-pointer shrink-0 inline-flex items-center gap-1 text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] transition-colors"
                 >
                   <X className="w-3 h-3" aria-hidden="true" />
                   <span>{pick('Mostrar tudo', 'Show all')}</span>
-                  <kbd className="hidden sm:inline text-[10px] font-mono text-[var(--text-subtle)] ml-0.5">
+                  <kbd className="hidden sm:inline text-[13px] font-mono text-[var(--text-subtle)] ml-0.5">
                     Esc
                   </kbd>
                 </button>
@@ -890,7 +901,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           >
             {/* Quiet unboxed metadata & profile strip aligned to sheet width */}
             <div
-              className={`${railWidthClass} mx-auto mb-2.5 editor-meta-strip text-xs text-[var(--text-subtle)] print:hidden`}
+              className={`${railWidthClass} mx-auto mb-2.5 editor-meta-strip text-sm text-[var(--text-subtle)] print:hidden`}
             >
               <div className="editor-meta-info">
                 <span className="shrink-0">{meta.category || pick('Geral', 'General')}</span>
@@ -927,7 +938,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onOpenAcademicStyleModal}
-                    className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                    className="text-sm font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                   >
                     {pick('Estilos & Fontes', 'Styles & Fonts')}
                   </button>
@@ -935,14 +946,14 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={onOpenProfileModal}
-                  className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-sm font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                 >
                   {pick('Capa & Perfil', 'Cover & Profile')}
                 </button>
                 <button
                   type="button"
                   onClick={onOpenMetadata}
-                  className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-sm font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                 >
                   {pick('Editar metadados', 'Edit metadata')}
                 </button>
@@ -962,7 +973,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                           'Fixed sheet width active — click to expand fluidly to available space'
                         )
                   }
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--accent-ink)] cursor-pointer whitespace-nowrap transition-colors"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--accent-ink)] cursor-pointer whitespace-nowrap transition-colors"
                 >
                   {isFluidSheet ? (
                     <>
@@ -1074,7 +1085,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             }}
           >
             <div
-              className="flex items-center justify-between px-4 py-2 border-b text-xs shrink-0 print:hidden"
+              className="flex items-center justify-between px-4 py-2 border-b text-sm shrink-0 print:hidden"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -1084,7 +1095,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onPreviewKindChange('paged')}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer"
+                  className="flex items-center gap-1 px-2.5 py-1 rounded border text-sm font-medium cursor-pointer"
                   style={{
                     backgroundColor:
                       previewKind === 'paged' ? 'var(--accent-ink)' : 'transparent',
@@ -1098,7 +1109,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onPreviewKindChange('markdown')}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer"
+                  className="flex items-center gap-1 px-2.5 py-1 rounded border text-sm font-medium cursor-pointer"
                   style={{
                     backgroundColor:
                       previewKind === 'markdown' ? 'var(--accent-ink)' : 'transparent',
@@ -1112,7 +1123,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               </div>
 
               {previewKind === 'paged' ? (
-                <span className="text-[11px] font-code text-[var(--text-muted)]">
+                <span className="text-[14px] font-code text-[var(--text-muted)]">
                   {isLetterPaper
                     ? 'US Letter (21,59 × 27,94 cm)'
                     : 'A4 (21,0 × 29,7 cm)'}
@@ -1121,7 +1132,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyMarkdown}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs cursor-pointer hover:bg-[var(--bg-elevated)]"
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded border text-sm cursor-pointer hover:bg-[var(--bg-elevated)]"
                   style={{
                     borderColor: 'var(--border-hairline)',
                     color: 'var(--text-ink)',
@@ -1144,7 +1155,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
 
             {previewKind === 'markdown' ? (
               <pre
-                className="flex-1 overflow-auto p-5 font-code text-[12.5px] leading-relaxed whitespace-pre-wrap"
+                className="flex-1 overflow-auto p-5 font-code text-[14.5px] leading-relaxed whitespace-pre-wrap"
                 style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-ink)' }}
               >
                 {markdownOutput}
@@ -1153,7 +1164,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               <div className="flex-1 flex flex-col min-h-0 print-flow-container">
                 {/* Page Navigator Strip */}
                 <div
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 border-b text-[11px] shrink-0 print:hidden"
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 border-b text-[14px] shrink-0 print:hidden"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-hairline)',
@@ -1193,7 +1204,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                         type="button"
                         onClick={() => setFollowCursor((v) => !v)}
                         aria-pressed={followCursor}
-                        className="px-2 py-0.5 rounded border text-[10.5px] font-medium cursor-pointer"
+                        className="px-2 py-0.5 rounded border text-[13.5px] font-medium cursor-pointer"
                         style={{
                           backgroundColor: followCursor ? 'var(--accent-soft)' : 'var(--bg-surface)',
                           borderColor: followCursor ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -1211,7 +1222,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                       aria-label={pick('Ir para página', 'Jump to page')}
                       value={currentSheetIdx}
                       onChange={(e) => jumpToSheet(Number(e.target.value))}
-                      className="px-2 py-0.5 rounded border text-[11px] cursor-pointer"
+                      className="px-2 py-0.5 rounded border text-[14px] cursor-pointer"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         borderColor: 'var(--border-hairline)',
@@ -1356,51 +1367,105 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                               </span>
                             </div>
 
-                            {(activeProfile.cover.countryInsigniaDataUrl ||
-                              activeProfile.cover.institutionInsigniaDataUrl) && (
-                              <div
-                                className={`mb-5 ${
-                                  activeProfile.cover.insigniaLayout === 'split-top'
-                                    ? 'flex items-center justify-between'
-                                    : activeProfile.cover.insigniaLayout === 'left-header'
-                                    ? 'flex items-center gap-4 text-left'
-                                    : 'flex flex-col items-center gap-3'
-                                }`}
-                              >
-                                {activeProfile.cover.countryInsigniaDataUrl && (
-                                  <img
-                                    src={activeProfile.cover.countryInsigniaDataUrl}
-                                    alt={pick('Insígnia Nacional', 'National Emblem')}
-                                    style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
-                                    className="w-auto object-contain"
-                                  />
-                                )}
-                                {activeProfile.cover.institutionInsigniaDataUrl && (
-                                  <img
-                                    src={activeProfile.cover.institutionInsigniaDataUrl}
-                                    alt={pick('Insígnia Institucional', 'Institutional Emblem')}
-                                    style={{ height: `${activeProfile.cover.insigniaHeightCm}cm` }}
-                                    className="w-auto object-contain"
-                                  />
-                                )}
-                                {activeProfile.cover.insigniaLayout === 'left-header' && (
-                                  <div className="font-bold uppercase text-sm">
-                                    {projectConfig.academicMeta.institution}
-                                  </div>
-                                )}
-                              </div>
-                            )}
+                            {(() => {
+                              const insigCfg = resolveInsigniaConfig(activeProfile.cover);
+                              const headerCfg = resolveCoverHeaderConfig(activeProfile, projectConfig.academicMeta);
+                              const headerAlignClass =
+                                headerCfg.align === 'left'
+                                  ? 'text-left'
+                                  : headerCfg.align === 'right'
+                                  ? 'text-right'
+                                  : 'text-center';
+                              const headerLinesEl = headerCfg.lines.length > 0 && (
+                                <div
+                                  className={`${headerAlignClass} ${headerCfg.uppercase ? 'uppercase' : ''}`}
+                                  style={{
+                                    fontSize: `${headerCfg.fontSizePt}pt`,
+                                    lineHeight: headerCfg.lineSpacing,
+                                  }}
+                                >
+                                  {headerCfg.lines.map((line, i) => (
+                                    <div key={i} className={i === 0 ? 'font-bold tracking-wide' : 'font-normal'}>
+                                      {line}
+                                    </div>
+                                  ))}
+                                </div>
+                              );
 
-                            {activeProfile.cover.insigniaLayout !== 'left-header' && (
-                              <div className="text-center font-bold uppercase tracking-wide">
-                                {projectConfig.academicMeta.institution}
-                                {projectConfig.academicMeta.faculty && (
-                                  <div className="font-normal normal-case text-sm mt-1">
-                                    {projectConfig.academicMeta.faculty}
-                                  </div>
-                                )}
-                              </div>
-                            )}
+                              return (
+                                <div style={{ marginTop: `${headerCfg.topOffsetCm}cm` }}>
+                                  {activeProfile.cover.insigniaLayout === 'national-center-inst-left' ? (
+                                    <div className="space-y-3 mb-4">
+                                      {activeProfile.cover.countryInsigniaDataUrl && (
+                                        <div className="flex justify-center">
+                                          <img
+                                            src={activeProfile.cover.countryInsigniaDataUrl}
+                                            alt={pick('Insígnia Nacional', 'National Emblem')}
+                                            style={{ height: `${insigCfg.countryHeightCm}cm` }}
+                                            className="w-auto object-contain"
+                                          />
+                                        </div>
+                                      )}
+                                      <div
+                                        className="flex items-center"
+                                        style={{ gap: `${insigCfg.gapCm}cm` }}
+                                      >
+                                        {activeProfile.cover.institutionInsigniaDataUrl && (
+                                          <img
+                                            src={activeProfile.cover.institutionInsigniaDataUrl}
+                                            alt={pick('Insígnia Institucional', 'Institutional Emblem')}
+                                            style={{ height: `${insigCfg.institutionHeightCm}cm` }}
+                                            className="w-auto object-contain shrink-0"
+                                          />
+                                        )}
+                                        <div className="flex-1 min-w-0">{headerLinesEl}</div>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <>
+                                      {(activeProfile.cover.countryInsigniaDataUrl ||
+                                        activeProfile.cover.institutionInsigniaDataUrl) && (
+                                        <div
+                                          className={`mb-4 ${
+                                            activeProfile.cover.insigniaLayout === 'split-top'
+                                              ? 'flex items-center justify-between'
+                                              : activeProfile.cover.insigniaLayout === 'left-header'
+                                              ? 'flex items-center'
+                                              : 'flex flex-col items-center'
+                                          }`}
+                                          style={{ gap: `${insigCfg.gapCm}cm` }}
+                                        >
+                                          {activeProfile.cover.countryInsigniaDataUrl && (
+                                            <img
+                                              src={activeProfile.cover.countryInsigniaDataUrl}
+                                              alt={pick('Insígnia Nacional', 'National Emblem')}
+                                              style={{ height: `${insigCfg.countryHeightCm}cm` }}
+                                              className="w-auto object-contain shrink-0"
+                                            />
+                                          )}
+                                          {activeProfile.cover.institutionInsigniaDataUrl && (
+                                            <img
+                                              src={activeProfile.cover.institutionInsigniaDataUrl}
+                                              alt={pick('Insígnia Institucional', 'Institutional Emblem')}
+                                              style={{ height: `${insigCfg.institutionHeightCm}cm` }}
+                                              className="w-auto object-contain shrink-0"
+                                            />
+                                          )}
+                                          {activeProfile.cover.insigniaLayout === 'left-header' && (
+                                            <div className="flex-1 min-w-0">{headerLinesEl}</div>
+                                          )}
+                                        </div>
+                                      )}
+                                      {activeProfile.cover.insigniaLayout !== 'left-header' && (
+                                        <div style={{ marginTop: `${activeProfile.cover.upperGapCm || 0}cm` }}>
+                                          {headerLinesEl}
+                                        </div>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           <div className="text-center my-auto space-y-3">
@@ -1416,9 +1481,19 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
                               {meta.title || pick('Sem título', 'Untitled')}
                             </h1>
                             {meta.subtitle && <p className="text-sm text-slate-600">{meta.subtitle}</p>}
-                            <div className="pt-4 font-medium">
-                              {meta.author || pick('Autor(a)', 'Author')}
-                            </div>
+                            {(() => {
+                              const headerCfg = resolveCoverHeaderConfig(activeProfile, projectConfig.academicMeta);
+                              return (
+                                headerCfg.showAuthorOnCover && (
+                                  <div
+                                    className="pt-4 font-medium"
+                                    style={{ fontSize: `${headerCfg.authorFontSizePt}pt` }}
+                                  >
+                                    {resolveCoverAuthorDisplay(meta.author, pick('Autor(a)', 'Author'))}
+                                  </div>
+                                )
+                              );
+                            })()}
                             {projectConfig.academicMeta.course && (
                               <div className="text-sm text-slate-700">{projectConfig.academicMeta.course}</div>
                             )}

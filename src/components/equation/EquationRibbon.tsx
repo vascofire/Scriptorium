@@ -413,7 +413,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
       label: pick('Fração', 'Fraction'),
       title: pick('Inserir fração, binomial ou derivada', 'Insert fraction, binomial, or derivative'),
       glyph: (
-        <span className="inline-flex flex-col items-center leading-none text-[11px] font-serif">
+        <span className="inline-flex flex-col items-center leading-none text-[14px] font-serif">
           <span className="italic">a</span>
           <span className="w-3.5 h-[1px] bg-current my-[1px]" />
           <span className="italic">b</span>
@@ -427,7 +427,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
       glyph: (
         <span className="font-serif text-sm leading-none">
           <span className="italic">x</span>
-          <sup className="text-[9px] italic">n</sup>
+          <sup className="text-[12px] italic">n</sup>
         </span>
       ),
     },
@@ -459,7 +459,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
       id: 'limit',
       label: pick('Funções', 'Functions'),
       title: pick('Inserir limites, trigonometria, logaritmos e operadores', 'Insert limits, trigonometry, logarithms, and operators'),
-      glyph: <span className="font-serif text-xs leading-none">lim</span>,
+      glyph: <span className="font-serif text-sm leading-none">lim</span>,
     },
     {
       id: 'accent',
@@ -474,7 +474,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
       glyph: (
         <span className="font-serif text-sm leading-none flex items-center">
           <span className="text-base">{'{'}</span>
-          <span className="text-[9px] leading-none flex flex-col ml-0.5">
+          <span className="text-[12px] leading-none flex flex-col ml-0.5">
             <span>x+y</span>
             <span>x−y</span>
           </span>
@@ -485,13 +485,13 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
       id: 'matrix',
       label: pick('Matriz', 'Matrix'),
       title: pick('Inserir matriz M×N ou determinante', 'Insert M×N matrix or determinant'),
-      glyph: <span className="font-mono text-xs leading-none">[M]</span>,
+      glyph: <span className="font-mono text-sm leading-none">[M]</span>,
     },
     {
       id: 'space',
       label: pick('Espaço', 'Space'),
       title: pick('Inserir espaços horizontais (Espaço, fino, médio, tabulação)', 'Insert horizontal spaces (Space, thin, medium, quad)'),
-      glyph: <span className="font-mono text-xs leading-none">␣</span>,
+      glyph: <span className="font-mono text-sm leading-none">␣</span>,
     },
   ];
 
@@ -518,7 +518,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                 aria-label={btn.label}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => toggleGallery(btn.id)}
-                className="flex flex-col items-center justify-center min-w-[50px] h-[42px] px-1.5 rounded-md border text-[11px] font-medium cursor-pointer transition-colors shrink-0 hover:border-[var(--accent-ink)]"
+                className="flex flex-col items-center justify-center min-w-[50px] h-[42px] px-1.5 rounded-md border text-[14px] font-medium cursor-pointer transition-colors shrink-0 hover:border-[var(--accent-ink)]"
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
                   borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -540,7 +540,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
             aria-label={pick('Texto normal', 'Plain text')}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => pickStructure({ kind: 'text' })}
-            className="flex flex-col items-center justify-center min-w-[46px] h-[42px] px-1.5 rounded-md border text-[11px] font-medium cursor-pointer transition-colors shrink-0 hover:border-[var(--accent-ink)]"
+            className="flex flex-col items-center justify-center min-w-[46px] h-[42px] px-1.5 rounded-md border text-[14px] font-medium cursor-pointer transition-colors shrink-0 hover:border-[var(--accent-ink)]"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-hairline)',
@@ -559,7 +559,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
             aria-expanded={openGallery === 'templates'}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => toggleGallery('templates')}
-            className="px-2.5 py-1.5 rounded-md border text-xs font-medium cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            className="px-2.5 py-1.5 rounded-md border text-sm font-medium cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             style={{
               backgroundColor: openGallery === 'templates' ? 'var(--accent-ink)' : 'var(--bg-surface)',
               borderColor: openGallery === 'templates' ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -615,7 +615,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
             }}
             title={pick('Limpar equação para começar do zero', 'Clear equation to start fresh')}
             aria-label={pick('Limpar equação', 'Clear equation')}
-            className="px-2 py-1.5 rounded-md border text-xs cursor-pointer flex items-center gap-1 hover:border-[var(--accent-ink)] whitespace-nowrap"
+            className="px-2 py-1.5 rounded-md border text-sm cursor-pointer flex items-center gap-1 hover:border-[var(--accent-ink)] whitespace-nowrap"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-hairline)',
@@ -633,7 +633,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
         className="px-3 sm:px-4 py-1.5 border-t flex items-center gap-1.5 overflow-x-auto"
         style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
       >
-        <span className="text-[11px] font-medium text-[var(--text-subtle)] shrink-0 mr-0.5">
+        <span className="text-[14px] font-medium text-[var(--text-subtle)] shrink-0 mr-0.5">
           {pick('Símbolos:', 'Symbols:')}
         </span>
         <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto">
@@ -665,7 +665,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
           aria-expanded={openGallery === 'symbols'}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => toggleGallery('symbols')}
-          className="px-2.5 py-1 rounded border text-[11px] font-medium shrink-0 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+          className="px-2.5 py-1 rounded border text-[14px] font-medium shrink-0 cursor-pointer flex items-center gap-1 whitespace-nowrap"
           style={{
             backgroundColor: openGallery === 'symbols' ? 'var(--accent-ink)' : 'var(--bg-elevated)',
             borderColor: openGallery === 'symbols' ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -693,7 +693,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
         >
           {openGallery === 'frac' && (
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Frações, Combinatória e Derivadas', 'Fractions, Combinatorics & Derivatives')}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -705,7 +705,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <MiniFrac num={<span className="italic">⬚</span>} den={<span className="italic">⬚</span>} />
-                  <div className="text-[11px] font-medium">{pick('Fração Empilhada', 'Stacked Fraction')}</div>
+                  <div className="text-[14px] font-medium">{pick('Fração Empilhada', 'Stacked Fraction')}</div>
                 </button>
                 <button
                   type="button"
@@ -716,13 +716,13 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                 >
                   <div className="inline-flex items-center font-serif text-sm">
                     <span className="text-lg font-light mr-0.5">(</span>
-                    <span className="inline-flex flex-col items-center leading-none text-xs">
+                    <span className="inline-flex flex-col items-center leading-none text-sm">
                       <span className="italic">n</span>
                       <span className="italic mt-0.5">k</span>
                     </span>
                     <span className="text-lg font-light ml-0.5">)</span>
                   </div>
-                  <div className="text-[11px] font-medium">{pick('Coeficiente Binomial', 'Binomial Coefficient')}</div>
+                  <div className="text-[14px] font-medium">{pick('Coeficiente Binomial', 'Binomial Coefficient')}</div>
                 </button>
                 <button
                   type="button"
@@ -732,7 +732,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <MiniFrac num={<span className="italic">dy</span>} den={<span className="italic">dx</span>} />
-                  <div className="text-[11px] font-medium">{pick('Derivada dy/dx', 'Derivative dy/dx')}</div>
+                  <div className="text-[14px] font-medium">{pick('Derivada dy/dx', 'Derivative dy/dx')}</div>
                 </button>
                 <button
                   type="button"
@@ -753,7 +753,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                       </span>
                     }
                   />
-                  <div className="text-[11px] font-medium">{pick('2.ª Derivada', '2nd Derivative')}</div>
+                  <div className="text-[14px] font-medium">{pick('2.ª Derivada', '2nd Derivative')}</div>
                 </button>
                 <button
                   type="button"
@@ -763,7 +763,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <MiniFrac num={<span>∂f</span>} den={<span>∂x</span>} />
-                  <div className="text-[11px] font-medium">{pick('Derivada Parcial', 'Partial Derivative')}</div>
+                  <div className="text-[14px] font-medium">{pick('Derivada Parcial', 'Partial Derivative')}</div>
                 </button>
                 <button
                   type="button"
@@ -773,7 +773,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <MiniFrac num={<span>Δy</span>} den={<span>Δx</span>} />
-                  <div className="text-[11px] font-medium">{pick('Taxa de Variação', 'Rate of Change')}</div>
+                  <div className="text-[14px] font-medium">{pick('Taxa de Variação', 'Rate of Change')}</div>
                 </button>
               </div>
             </div>
@@ -781,7 +781,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
 
           {openGallery === 'script' && (
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Expoentes e Subscritos (Atalhos no teclado: ^ e _)', 'Superscripts & Subscripts (Keyboard shortcuts: ^ and _)')}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -793,9 +793,9 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <div className="text-base font-serif mb-1">
-                    ⬚<sup className="text-xs">⬚</sup>
+                    ⬚<sup className="text-sm">⬚</sup>
                   </div>
-                  <div className="text-[11px] font-medium">{pick('Sobrescrito (^)', 'Superscript (^)')}</div>
+                  <div className="text-[14px] font-medium">{pick('Sobrescrito (^)', 'Superscript (^)')}</div>
                 </button>
                 <button
                   type="button"
@@ -805,9 +805,9 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <div className="text-base font-serif mb-1">
-                    ⬚<sub className="text-xs">⬚</sub>
+                    ⬚<sub className="text-sm">⬚</sub>
                   </div>
-                  <div className="text-[11px] font-medium">{pick('Subscrito (_)', 'Subscript (_)')}</div>
+                  <div className="text-[14px] font-medium">{pick('Subscrito (_)', 'Subscript (_)')}</div>
                 </button>
                 <button
                   type="button"
@@ -817,10 +817,10 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <div className="text-base font-serif mb-1">
-                    ⬚<sub className="text-xs">i</sub>
-                    <sup className="text-xs">n</sup>
+                    ⬚<sub className="text-sm">i</sub>
+                    <sup className="text-sm">n</sup>
                   </div>
-                  <div className="text-[11px] font-medium">{pick('Subscrito + Expoente', 'Subscript + Exponent')}</div>
+                  <div className="text-[14px] font-medium">{pick('Subscrito + Expoente', 'Subscript + Exponent')}</div>
                 </button>
                 <button
                   type="button"
@@ -832,7 +832,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   <div className="text-base font-serif italic mb-1">
                     x<sup>2</sup>
                   </div>
-                  <div className="text-[11px] font-medium">{pick('Quadrado (x²)', 'Square (x²)')}</div>
+                  <div className="text-[14px] font-medium">{pick('Quadrado (x²)', 'Square (x²)')}</div>
                 </button>
                 <button
                   type="button"
@@ -844,7 +844,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   <div className="text-base font-serif italic mb-1">
                     x<sup>−1</sup>
                   </div>
-                  <div className="text-[11px] font-medium">{pick('Inverso (x⁻¹)', 'Inverse (x⁻¹)')}</div>
+                  <div className="text-[14px] font-medium">{pick('Inverso (x⁻¹)', 'Inverse (x⁻¹)')}</div>
                 </button>
                 <button
                   type="button"
@@ -856,7 +856,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   <div className="text-base font-serif italic mb-1">
                     e<sup>x</sup>
                   </div>
-                  <div className="text-[11px] font-medium">{pick('Exponencial (eˣ)', 'Exponential (eˣ)')}</div>
+                  <div className="text-[14px] font-medium">{pick('Exponencial (eˣ)', 'Exponential (eˣ)')}</div>
                 </button>
               </div>
             </div>
@@ -864,7 +864,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
 
           {openGallery === 'sqrt' && (
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">{pick('Radicais', 'Radicals')}</div>
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">{pick('Radicais', 'Radicals')}</div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button
                   type="button"
@@ -874,7 +874,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <div className="text-base font-serif mb-1">√⬚</div>
-                  <div className="text-[11px] font-medium">{pick('Raiz Quadrada', 'Square Root')}</div>
+                  <div className="text-[14px] font-medium">{pick('Raiz Quadrada', 'Square Root')}</div>
                 </button>
                 <button
                   type="button"
@@ -884,7 +884,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <div className="text-base font-serif mb-1">∛x</div>
-                  <div className="text-[11px] font-medium">{pick('Raiz Cúbica', 'Cube Root')}</div>
+                  <div className="text-[14px] font-medium">{pick('Raiz Cúbica', 'Cube Root')}</div>
                 </button>
                 <button
                   type="button"
@@ -894,7 +894,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <div className="text-base font-serif mb-1">ⁿ√⬚</div>
-                  <div className="text-[11px] font-medium">{pick('Raiz de Índice n', 'n-th Root')}</div>
+                  <div className="text-[14px] font-medium">{pick('Raiz de Índice n', 'n-th Root')}</div>
                 </button>
                 <button
                   type="button"
@@ -904,7 +904,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <div className="text-sm font-serif mb-1">√(a²+b²)</div>
-                  <div className="text-[11px] font-medium">{pick('Norma / Pitágoras', 'Norm / Pythagorean')}</div>
+                  <div className="text-[14px] font-medium">{pick('Norma / Pitágoras', 'Norm / Pythagorean')}</div>
                 </button>
               </div>
             </div>
@@ -912,7 +912,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
 
           {openGallery === 'integral' && (
             <div className="space-y-3">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">{pick('Integrais', 'Integrals')}</div>
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">{pick('Integrais', 'Integrals')}</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {(
                   [
@@ -933,19 +933,19 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     <div className="text-lg font-serif mb-0.5">{glyph}</div>
-                    <div className="text-[11px] font-medium">{lbl}</div>
+                    <div className="text-[14px] font-medium">{lbl}</div>
                   </button>
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
-                <span className="text-[11px] text-[var(--text-subtle)] mr-1">{pick('Diferenciais rápidos:', 'Quick differentials:')}</span>
+                <span className="text-[14px] text-[var(--text-subtle)] mr-1">{pick('Diferenciais rápidos:', 'Quick differentials:')}</span>
                 {['dx', 'dy', 'dz', 'dt', 'd\\theta', 'dV'].map((diff) => (
                   <button
                     key={diff}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pickFragment(diff)}
-                    className="px-2 py-0.5 rounded border font-serif italic text-xs cursor-pointer hover:border-[var(--accent-ink)]"
+                    className="px-2 py-0.5 rounded border font-serif italic text-sm cursor-pointer hover:border-[var(--accent-ink)]"
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     {diff === 'd\\theta' ? 'dθ' : diff}
@@ -957,7 +957,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
 
           {openGallery === 'nary' && (
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Operadores Grandes (N-ários)', 'Large Operators (N-ary)')}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -984,9 +984,9 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   >
                     <div className="text-lg font-serif mb-0.5">
                       {glyph}
-                      {withLimits && <sub className="text-[10px]">i=1</sub>}
+                      {withLimits && <sub className="text-[13px]">i=1</sub>}
                     </div>
-                    <div className="text-[11px] font-medium">{lbl}</div>
+                    <div className="text-[14px] font-medium">{lbl}</div>
                   </button>
                 ))}
               </div>
@@ -995,7 +995,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
 
           {openGallery === 'delim' && (
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Delimitadores Adaptáveis & Sistemas por Partes', 'Adaptive Brackets & Piecewise Systems')}
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
@@ -1021,7 +1021,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     <div className="text-sm font-serif mb-0.5">{glyph}</div>
-                    <div className="text-[11px] font-medium">{label}</div>
+                    <div className="text-[14px] font-medium">{label}</div>
                   </button>
                 ))}
                 <button
@@ -1032,7 +1032,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   <div className="text-sm font-serif mb-0.5">{'{ Eq.'}</div>
-                  <div className="text-[11px] font-medium">{pick('Sistema de Equações', 'System of Equations')}</div>
+                  <div className="text-[14px] font-medium">{pick('Sistema de Equações', 'System of Equations')}</div>
                 </button>
               </div>
             </div>
@@ -1040,7 +1040,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
 
           {openGallery === 'limit' && (
             <div className="space-y-3">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Limites e Funções Padrão', 'Limits & Standard Functions')}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1048,7 +1048,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pickStructure({ kind: 'limit' })}
-                  className="px-3 py-1.5 rounded border font-serif text-xs font-semibold hover:border-[var(--accent-ink)] cursor-pointer"
+                  className="px-3 py-1.5 rounded border font-serif text-sm font-semibold hover:border-[var(--accent-ink)] cursor-pointer"
                   style={{
                     borderColor: 'var(--border-hairline)',
                     backgroundColor: 'var(--accent-soft)',
@@ -1061,7 +1061,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pickFragment('\\lim_{x \\to 0}')}
-                  className="px-2.5 py-1.5 rounded border font-serif text-xs hover:border-[var(--accent-ink)] cursor-pointer"
+                  className="px-2.5 py-1.5 rounded border font-serif text-sm hover:border-[var(--accent-ink)] cursor-pointer"
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                 >
                   lim (x → 0)
@@ -1093,7 +1093,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pickStructure({ kind: 'func', name: fn })}
-                    className="px-2.5 py-1.5 rounded border font-serif text-xs hover:border-[var(--accent-ink)] cursor-pointer"
+                    className="px-2.5 py-1.5 rounded border font-serif text-sm hover:border-[var(--accent-ink)] cursor-pointer"
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     {fn}
@@ -1105,7 +1105,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
 
           {openGallery === 'accent' && (
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Acentos, Chaves Horizontais e Estilos Matemáticos', 'Accents, Horizontal Braces & Math Styles')}
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -1135,7 +1135,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     <div className="text-sm font-serif mb-0.5">{glyph}</div>
-                    <div className="text-[11px] font-medium">{label}</div>
+                    <div className="text-[14px] font-medium">{label}</div>
                   </button>
                 ))}
               </div>
@@ -1144,7 +1144,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
 
           {openGallery === 'systems' && (
             <div className="space-y-3">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Sistemas de Equações (Estilo Caderno) & Ramos', 'Systems of Equations (Notebook Style) & Piecewise')}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1158,8 +1158,8 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                 >
                   <span className="font-serif text-2xl leading-none text-slate-800">{'{'}</span>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-semibold">{pick('Sistema 2 Equações', '2-Equation System')}</div>
-                    <div className="text-[10px] text-[var(--text-subtle)]">{pick('1 coluna · Enter adiciona linha', '1 column · Enter adds row')}</div>
+                    <div className="text-[14px] font-semibold">{pick('Sistema 2 Equações', '2-Equation System')}</div>
+                    <div className="text-[13px] text-[var(--text-subtle)]">{pick('1 coluna · Enter adiciona linha', '1 column · Enter adds row')}</div>
                   </div>
                 </button>
                 <button
@@ -1172,8 +1172,8 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                 >
                   <span className="font-serif text-2xl leading-none text-slate-800">{'{'}</span>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-semibold">{pick('Sistema 3 Equações', '3-Equation System')}</div>
-                    <div className="text-[10px] text-[var(--text-subtle)]">{pick('3 incógnitas (x, y, z)', '3 unknowns (x, y, z)')}</div>
+                    <div className="text-[14px] font-semibold">{pick('Sistema 3 Equações', '3-Equation System')}</div>
+                    <div className="text-[13px] text-[var(--text-subtle)]">{pick('3 incógnitas (x, y, z)', '3 unknowns (x, y, z)')}</div>
                   </div>
                 </button>
                 <button
@@ -1185,8 +1185,8 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                 >
                   <span className="font-serif text-2xl leading-none text-slate-800">{'{'}</span>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-semibold">{pick('Sistema 4 Equações', '4-Equation System')}</div>
-                    <div className="text-[10px] text-[var(--text-subtle)]">{pick('Bloco multi-linha limpo', 'Clean multi-line block')}</div>
+                    <div className="text-[14px] font-semibold">{pick('Sistema 4 Equações', '4-Equation System')}</div>
+                    <div className="text-[13px] text-[var(--text-subtle)]">{pick('Bloco multi-linha limpo', 'Clean multi-line block')}</div>
                   </div>
                 </button>
                 <button
@@ -1198,8 +1198,8 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                 >
                   <span className="font-serif text-2xl leading-none text-slate-800">{'{'}</span>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-semibold">{pick('Função por Ramos (2 col.)', 'Piecewise Function (2 cols)')}</div>
-                    <div className="text-[10px] text-[var(--text-subtle)]">{pick('Expressão + condição', 'Expression + condition')}</div>
+                    <div className="text-[14px] font-semibold">{pick('Função por Ramos (2 col.)', 'Piecewise Function (2 cols)')}</div>
+                    <div className="text-[13px] text-[var(--text-subtle)]">{pick('Expressão + condição', 'Expression + condition')}</div>
                   </div>
                 </button>
                 <button
@@ -1211,8 +1211,8 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                 >
                   <span className="font-serif text-base leading-none text-slate-800">=</span>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-semibold">{pick('Alinhamento pelo =', 'Align by =')}</div>
-                    <div className="text-[10px] text-[var(--text-subtle)]">{pick('Deduções passo a passo', 'Step-by-step derivations')}</div>
+                    <div className="text-[14px] font-semibold">{pick('Alinhamento pelo =', 'Align by =')}</div>
+                    <div className="text-[13px] text-[var(--text-subtle)]">{pick('Deduções passo a passo', 'Step-by-step derivations')}</div>
                   </div>
                 </button>
                 <button
@@ -1226,8 +1226,8 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                 >
                   <span className="font-serif text-2xl leading-none text-slate-800">{'{'}</span>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-semibold">{pick('Exemplo 2×2 preenchido', 'Filled 2×2 Example')}</div>
-                    <div className="text-[10px] text-[var(--text-subtle)]">{pick('Pronto a editar', 'Ready to edit')}</div>
+                    <div className="text-[14px] font-semibold">{pick('Exemplo 2×2 preenchido', 'Filled 2×2 Example')}</div>
+                    <div className="text-[13px] text-[var(--text-subtle)]">{pick('Pronto a editar', 'Ready to edit')}</div>
                   </div>
                 </button>
               </div>
@@ -1236,7 +1236,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
 
           {openGallery === 'space' && (
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <div className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Espaços Horizontais (ou prima a tecla Espaço no teclado)', 'Horizontal Spaces (or press the Space key)')}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -1258,8 +1258,8 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     <div className="font-mono text-sm mb-0.5">{glyph}</div>
-                    <div className="text-[11px] font-medium">{label}</div>
-                    <div className="text-[10px] font-mono text-[var(--text-subtle)]">{cmd}</div>
+                    <div className="text-[14px] font-medium">{label}</div>
+                    <div className="text-[13px] font-mono text-[var(--text-subtle)]">{cmd}</div>
                   </button>
                 ))}
               </div>
@@ -1269,14 +1269,14 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
           {openGallery === 'matrix' && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                <span className="text-[14px] font-semibold text-[var(--text-subtle)]">
                   {pick('Escolher Dimensão da Matriz', 'Choose Matrix Size')} ({matrixHover.r} × {matrixHover.c})
                 </span>
                 <select
                   value={matrixEnv}
                   onChange={(e) => setMatrixEnv(e.target.value as MatrixEnvKind)}
                   aria-label={pick('Tipo de delimitador da matriz', 'Matrix delimiter type')}
-                  className="px-2 py-1 rounded border text-xs"
+                  className="px-2 py-1 rounded border text-sm"
                   style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
                 >
                   <option value="pmatrix">{pick('( Parênteses )', '( Parentheses )')}</option>
@@ -1327,7 +1327,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pickStructure({ kind: 'matrix', env: matrixEnv, rows: 2, cols: 2 })}
-                    className="px-2.5 py-1.5 rounded border text-xs cursor-pointer hover:border-[var(--accent-ink)]"
+                    className="px-2.5 py-1.5 rounded border text-sm cursor-pointer hover:border-[var(--accent-ink)]"
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     {pick('Matriz 2×2', '2×2 Matrix')}
@@ -1336,7 +1336,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pickStructure({ kind: 'matrix', env: matrixEnv, rows: 3, cols: 3 })}
-                    className="px-2.5 py-1.5 rounded border text-xs cursor-pointer hover:border-[var(--accent-ink)]"
+                    className="px-2.5 py-1.5 rounded border text-sm cursor-pointer hover:border-[var(--accent-ink)]"
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     {pick('Matriz 3×3', '3×3 Matrix')}
@@ -1345,7 +1345,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pickStructure({ kind: 'matrix', env: matrixEnv, rows: 3, cols: 1 })}
-                    className="px-2.5 py-1.5 rounded border text-xs cursor-pointer hover:border-[var(--accent-ink)]"
+                    className="px-2.5 py-1.5 rounded border text-sm cursor-pointer hover:border-[var(--accent-ink)]"
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     {pick('Vetor Coluna 3×1', '3×1 Column Vector')}
@@ -1354,7 +1354,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pickStructure({ kind: 'matrix', env: 'cases', rows: 2, cols: 1 })}
-                    className="px-2.5 py-1.5 rounded border text-xs cursor-pointer hover:border-[var(--accent-ink)]"
+                    className="px-2.5 py-1.5 rounded border text-sm cursor-pointer hover:border-[var(--accent-ink)]"
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     {pick('{ Sistema (2 eq.)', '{ System (2 eq.)')}
@@ -1363,7 +1363,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pickStructure({ kind: 'matrix', env: 'aligned', rows: 2, cols: 2 })}
-                    className="px-2.5 py-1.5 rounded border text-xs cursor-pointer hover:border-[var(--accent-ink)]"
+                    className="px-2.5 py-1.5 rounded border text-sm cursor-pointer hover:border-[var(--accent-ink)]"
                     style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     {pick('Alinhamento (2 linhas)', 'Aligned (2 rows)')}
@@ -1385,7 +1385,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     onChange={(e) => setSymbolQuery(e.target.value)}
                     placeholder={pick('Pesquisar símbolo (ex.: alfa, seta, real, pertence)...', 'Search symbol (e.g., alpha, arrow, real, in)...')}
                     aria-label={pick('Pesquisar símbolo matemático', 'Search math symbol')}
-                    className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
+                    className="w-full pl-8 pr-2.5 py-1.5 rounded border text-sm"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -1397,7 +1397,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setKeepSymbolsOpen((v) => !v)}
-                  className="px-2 py-1.5 rounded border text-[11px] flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="px-2 py-1.5 rounded border text-[14px] flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   style={{
                     backgroundColor: keepSymbolsOpen ? 'var(--accent-soft)' : 'var(--bg-elevated)',
                     borderColor: keepSymbolsOpen ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -1427,7 +1427,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setSymbolTab(cat.id)}
-                    className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                    className="px-2.5 py-1 rounded text-[14px] font-medium cursor-pointer whitespace-nowrap"
                     style={{
                       backgroundColor: symbolTab === cat.id ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                       color: symbolTab === cat.id ? '#FFFFFF' : 'var(--text-ink)',
@@ -1438,7 +1438,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                 ))}
               </div>
               {filteredSymbols.length === 0 ? (
-                <div className="py-4 text-center text-xs text-[var(--text-subtle)]">
+                <div className="py-4 text-center text-sm text-[var(--text-subtle)]">
                   {pick(`Nenhum símbolo corresponde a "${symbolQuery}".`, `No symbols match "${symbolQuery}".`)}
                 </div>
               ) : (
@@ -1481,7 +1481,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                   onChange={(e) => setTemplateQuery(e.target.value)}
                   placeholder={pick('Pesquisar modelo (ex.: sistema, frações, bayes, matriz, taylor)...', 'Search template (e.g., system, fractions, bayes, matrix, taylor)...')}
                   aria-label={pick('Pesquisar modelos de equação', 'Search equation templates')}
-                  className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
+                  className="w-full pl-8 pr-2.5 py-1.5 rounded border text-sm"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-hairline)',
@@ -1491,7 +1491,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
               </div>
               {Object.entries(groupedTemplates).map(([cat, items]) => (
                 <div key={cat}>
-                  <div className="text-[11px] font-semibold text-[var(--text-subtle)] mb-1.5">
+                  <div className="text-[14px] font-semibold text-[var(--text-subtle)] mb-1.5">
                     {cat}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1510,7 +1510,7 @@ export const EquationRibbon: React.FC<EquationRibbonProps> = ({
                             borderColor: 'var(--border-hairline)',
                           }}
                         >
-                          <div className="text-[11px] font-semibold text-[var(--text-ink)] truncate">
+                          <div className="text-[14px] font-semibold text-[var(--text-ink)] truncate">
                             {isEn ? tpl.nameEn || tpl.name : tpl.name}
                           </div>
                           <div

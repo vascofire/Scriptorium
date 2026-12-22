@@ -96,7 +96,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
 
   return (
     <section
-      className="rounded-lg border overflow-hidden text-xs"
+      className="rounded-lg border overflow-hidden text-sm"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderColor: 'var(--border-hairline)',
@@ -110,7 +110,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <Link2 className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-[11px] text-[var(--text-ink)] truncate">
+          <span className="font-semibold text-[14px] text-[var(--text-ink)] truncate">
             {pick('Construtor de Citação (apud)', 'Secondary Citation Builder (apud)')}
           </span>
         </span>
@@ -126,7 +126,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
           className="px-3 pb-3 pt-2.5 border-t space-y-2.5"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
-          <p className="text-[10px] text-[var(--text-subtle)] leading-snug">
+          <p className="text-[13px] text-[var(--text-subtle)] leading-snug">
             {result.ruleLabel}
           </p>
 
@@ -146,7 +146,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setMode(m)}
-                    className="flex-1 py-1 text-[10px] font-medium cursor-pointer"
+                    className="flex-1 py-1 text-[13px] font-medium cursor-pointer"
                     style={{
                       backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                       color: active ? '#FFFFFF' : 'var(--text-muted)',
@@ -173,7 +173,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setKind(k)}
-                    className="flex-1 py-1 text-[10px] font-medium cursor-pointer"
+                    className="flex-1 py-1 text-[13px] font-medium cursor-pointer"
                     style={{
                       backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                       color: active ? '#FFFFFF' : 'var(--text-muted)',
@@ -188,7 +188,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
 
           {/* Original source (not directly read) */}
           <div className="space-y-1">
-            <span className="text-[10px] font-semibold text-[var(--text-ink)]">
+            <span className="text-[13px] font-semibold text-[var(--text-ink)]">
               {pick('1. Autor original (não lido diretamente)', '1. Original author (not read directly)')}
             </span>
             <div className="flex gap-1.5">
@@ -199,7 +199,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                 onChange={(e) => setOriginalAuthor(e.target.value)}
                 aria-label={pick('Apelido do autor original', 'Original author surname')}
                 placeholder={pick('Ex.: Cunha', 'E.g.: Cunha')}
-                className="min-w-0 flex-1 rounded border px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--accent-ink)]"
+                className="min-w-0 flex-1 rounded border px-2 py-1 text-[14px] focus:outline-none focus:border-[var(--accent-ink)]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -213,7 +213,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                 onChange={(e) => setOriginalYear(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
                 aria-label={pick('Ano da obra original', 'Original year')}
                 placeholder="2019"
-                className="w-16 shrink-0 rounded border px-1.5 py-1 text-[11px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
+                className="w-16 shrink-0 rounded border px-1.5 py-1 text-[14px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -228,7 +228,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                   onChange={(e) => setOriginalPage(e.target.value)}
                   aria-label={pick('Página original', 'Original page')}
                   placeholder="p."
-                  className="w-14 shrink-0 rounded border px-1.5 py-1 text-[11px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
+                  className="w-14 shrink-0 rounded border px-1.5 py-1 text-[14px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
@@ -242,7 +242,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
           {/* Secondary source (actually read) */}
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold text-[var(--text-ink)]">
+              <span className="text-[13px] font-semibold text-[var(--text-ink)]">
                 {pick('2. Obra lida (que citou o autor acima)', '2. Source read (citing the above)')}
               </span>
               {library.length > 0 && (
@@ -252,7 +252,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                   onChange={(e) => {
                     if (e.target.value) handlePickFromLibrary(e.target.value);
                   }}
-                  className="max-w-[130px] text-[10px] rounded border px-1 py-0.5 cursor-pointer"
+                  className="max-w-[130px] text-[13px] rounded border px-1 py-0.5 cursor-pointer"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
@@ -276,7 +276,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                 onChange={(e) => setSourceAuthor(e.target.value)}
                 aria-label={pick('Apelido do autor lido', 'Source read author surname')}
                 placeholder={pick('Ex.: Oliveira', 'E.g.: Oliveira')}
-                className="min-w-0 flex-1 rounded border px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--accent-ink)]"
+                className="min-w-0 flex-1 rounded border px-2 py-1 text-[14px] focus:outline-none focus:border-[var(--accent-ink)]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -290,7 +290,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                 onChange={(e) => setSourceYear(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
                 aria-label={pick('Ano da obra lida', 'Source read year')}
                 placeholder="2020"
-                className="w-16 shrink-0 rounded border px-1.5 py-1 text-[11px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
+                className="w-16 shrink-0 rounded border px-1.5 py-1 text-[14px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -305,7 +305,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                   onChange={(e) => setSourcePage(e.target.value)}
                   aria-label={pick('Página da obra lida', 'Source read page')}
                   placeholder="p."
-                  className="w-14 shrink-0 rounded border px-1.5 py-1 text-[11px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
+                  className="w-14 shrink-0 rounded border px-1.5 py-1 text-[14px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
@@ -325,11 +325,11 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                 borderColor: 'var(--accent-ink)',
               }}
             >
-              <code className="block font-code text-[11px] font-semibold text-[var(--text-ink)] break-words">
+              <code className="block font-code text-[14px] font-semibold text-[var(--text-ink)] break-words">
                 {result.formatted}
               </code>
               {result.missingPageWarning && (
-                <p className="flex items-start gap-1 text-[10px] text-[var(--warn-ink)] leading-snug">
+                <p className="flex items-start gap-1 text-[13px] text-[var(--warn-ink)] leading-snug">
                   <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{result.missingPageWarning}</span>
                 </p>
@@ -338,7 +338,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="flex-1 py-1 px-2 rounded border text-[10.5px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[var(--accent-ink)]"
+                  className="flex-1 py-1 px-2 rounded border text-[13.5px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[var(--accent-ink)]"
                   style={{
                     backgroundColor: copied ? 'var(--ok-ink)' : 'var(--bg-elevated)',
                     borderColor: copied ? 'var(--ok-ink)' : 'var(--border-hairline)',
@@ -360,7 +360,7 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                 <button
                   type="button"
                   onClick={handleInsert}
-                  className="flex-1 py-1 px-2 rounded border text-[10.5px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="flex-1 py-1 px-2 rounded border text-[13.5px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
                   style={{
                     backgroundColor: inserted ? 'var(--ok-ink)' : 'var(--accent-ink)',
                     borderColor: inserted ? 'var(--ok-ink)' : 'var(--accent-ink)',
@@ -380,12 +380,12 @@ export const ApudBuilderCard: React.FC<ApudBuilderCardProps> = ({
                   )}
                 </button>
               </div>
-              <p className="text-[9.5px] text-[var(--text-subtle)] leading-snug">
+              <p className="text-[12.5px] text-[var(--text-subtle)] leading-snug">
                 {result.referenceReminder}
               </p>
             </div>
           ) : (
-            <p className="text-[10px] text-[var(--text-subtle)] leading-snug">
+            <p className="text-[13px] text-[var(--text-subtle)] leading-snug">
               {result.referenceReminder}
             </p>
           )}

@@ -366,7 +366,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           role="tab"
           aria-selected={activeTab === 'outline'}
           onClick={() => setActiveTab('outline')}
-          className={`flex-1 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+          className={`flex-1 py-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
             activeTab === 'outline'
               ? 'border-[var(--accent-ink)] text-[var(--text-ink)]'
               : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -379,7 +379,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           role="tab"
           aria-selected={activeTab === 'files'}
           onClick={() => setActiveTab('files')}
-          className={`flex-1 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+          className={`flex-1 py-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
             activeTab === 'files'
               ? 'border-[var(--accent-ink)] text-[var(--text-ink)]'
               : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -392,7 +392,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           role="tab"
           aria-selected={activeTab === 'projects'}
           onClick={() => setActiveTab('projects')}
-          className={`flex-1 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+          className={`flex-1 py-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
             activeTab === 'projects'
               ? 'border-[var(--accent-ink)] text-[var(--text-ink)]'
               : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -406,7 +406,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       {activeTab === 'outline' && (
         <div className="flex-1 flex flex-col min-h-0">
           <div
-            className="flex items-center justify-between px-3 py-2 border-b text-xs shrink-0"
+            className="flex items-center justify-between px-3 py-2 border-b text-sm shrink-0"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <label className="flex items-center gap-1.5 text-[var(--text-muted)] cursor-pointer select-none">
@@ -432,7 +432,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     )
                   : contextHint
               }
-              className="px-2 py-1 rounded border text-xs font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-2 py-1 rounded border text-sm font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-40 disabled:cursor-not-allowed"
               style={{
                 borderColor: 'var(--border-strong)',
                 color: 'var(--text-ink)',
@@ -444,7 +444,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </div>
 
           <div
-            className="px-3 py-1.5 border-b text-[10.5px] text-[var(--text-subtle)] truncate shrink-0"
+            className="px-3 py-1.5 border-b text-[13.5px] text-[var(--text-subtle)] truncate shrink-0"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-hairline)',
@@ -457,7 +457,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           <div className="flex-1 overflow-y-auto p-2">
             {/* Root Document node (selectable so user can insert top-level sections from root) */}
             <div
-              className={`flex items-center gap-1 px-1.5 py-1 rounded text-xs font-semibold transition-colors ${
+              className={`flex items-center gap-1 px-1.5 py-1 rounded text-sm font-semibold transition-colors ${
                 effectiveSelectedNodeIndex === null
                   ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                   : 'text-[var(--text-ink)] hover:bg-[var(--bg-elevated)]'
@@ -494,7 +494,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             {docExpanded && (
               <div className="mt-1 space-y-0.5">
                 {visibleOutline.length === 0 ? (
-                  <p className="text-xs text-[var(--text-subtle)] px-3 py-3">
+                  <p className="text-sm text-[var(--text-subtle)] px-3 py-3">
                     {pick('Nenhum título ou bloco no documento. Clique em "+ Inserir" para começar.', 'No headings or blocks yet. Click "+ Insert" to start.')}
                   </p>
                 ) : (
@@ -523,7 +523,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     return (
                       <div
                         key={node.id}
-                        className={`group flex items-center gap-1 rounded px-1.5 py-1 text-xs transition-colors ${
+                        className={`group flex items-center gap-1 rounded px-1.5 py-1 text-sm transition-colors ${
                           isSelected
                             ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                             : 'hover:bg-[var(--bg-elevated)] text-[var(--text-ink)]'
@@ -553,7 +553,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             )}
                           </button>
                         ) : (
-                          <span className="w-4 shrink-0 text-center font-code text-[10px] text-[var(--text-subtle)]">
+                          <span className="w-4 shrink-0 text-center font-code text-[13px] text-[var(--text-subtle)]">
                             {node.kind === 'body' ? '¶' : `H${node.level}`}
                           </span>
                         )}
@@ -564,7 +564,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           className={`flex-1 min-w-0 text-left truncate cursor-pointer ${
                             node.kind === 'heading'
                               ? 'font-medium'
-                              : 'text-[var(--text-muted)] text-[11px]'
+                              : 'text-[var(--text-muted)] text-[14px]'
                           }`}
                           title={item.displayText}
                         >
@@ -728,7 +728,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <button
               type="button"
               onClick={onNewDocument}
-              className="w-full px-2.5 py-1.5 rounded text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+              className="w-full px-2.5 py-1.5 rounded text-sm font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
               style={{ backgroundColor: 'var(--accent-ink)' }}
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -740,7 +740,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <button
                   type="button"
                   onClick={onPickFolder}
-                  className="flex-1 px-2.5 py-1.5 rounded border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap"
+                  className="flex-1 px-2.5 py-1.5 rounded border text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap"
                   style={{
                     borderColor: 'var(--border-strong)',
                     color: 'var(--text-ink)',
@@ -752,7 +752,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               )}
 
               <label
-                className="flex-1 px-2.5 py-1.5 rounded border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap"
+                className="flex-1 px-2.5 py-1.5 rounded border text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap"
                 style={{
                   borderColor: 'var(--border-strong)',
                   color: 'var(--text-ink)',
@@ -779,7 +779,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               <button
                 type="button"
                 onClick={onDownloadCurrent}
-                className="flex-1 px-2 py-1 rounded border text-[11px] flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+                className="flex-1 px-2 py-1 rounded border text-[14px] flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] text-[var(--text-muted)]"
                 style={{ borderColor: 'var(--border-hairline)' }}
               >
                 <Download className="w-3 h-3" aria-hidden="true" />
@@ -788,7 +788,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               <button
                 type="button"
                 onClick={onOpenHistory}
-                className="flex-1 px-2 py-1 rounded border text-[11px] flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+                className="flex-1 px-2 py-1 rounded border text-[14px] flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)] text-[var(--text-muted)]"
                 style={{ borderColor: 'var(--border-hairline)' }}
               >
                 <History className="w-3 h-3" aria-hidden="true" />
@@ -797,14 +797,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">
-              <label htmlFor="filterCat" className="text-[11px] text-[var(--text-subtle)] shrink-0">
+              <label htmlFor="filterCat" className="text-[14px] text-[var(--text-subtle)] shrink-0">
                 {pick('Categoria:', 'Category:')}
               </label>
               <select
                 id="filterCat"
                 value={filterCat}
                 onChange={(e) => onFilterCatChange(e.target.value)}
-                className="flex-1 px-2 py-1 text-xs rounded border cursor-pointer"
+                className="flex-1 px-2 py-1 text-sm rounded border cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -819,7 +819,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               </select>
             </div>
 
-            <p className="text-[11px] text-[var(--text-subtle)] truncate">
+            <p className="text-[14px] text-[var(--text-subtle)] truncate">
               {hasFolderConnected && folderName
                 ? pick(`Pasta ativa: ${folderName}`, `Active folder: ${folderName}`)
                 : pick('Biblioteca local (IndexedDB)', 'Local library (IndexedDB)')}
@@ -828,13 +828,13 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
           <div className="flex-1 overflow-y-auto p-2 space-y-3">
             {groupedFiles.length === 0 ? (
-              <p className="text-xs text-[var(--text-subtle)] px-2 py-4">
+              <p className="text-sm text-[var(--text-subtle)] px-2 py-4">
                 {pick('Nenhum ficheiro Markdown encontrado nesta categoria.', 'No Markdown files found in this category.')}
               </p>
             ) : (
               groupedFiles.map(([category, items]) => (
                 <div key={category}>
-                  <div className="px-2 py-1 text-[11px] font-semibold text-[var(--text-subtle)]">
+                  <div className="px-2 py-1 text-[14px] font-semibold text-[var(--text-subtle)]">
                     {category === 'Geral' ? pick('Geral', 'General') : category} · {items.length}
                   </div>
                   <div className="space-y-1">
@@ -860,10 +860,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 aria-hidden="true"
                               />
                               <div className="min-w-0">
-                                <div className="text-xs font-medium text-[var(--text-ink)] truncate">
+                                <div className="text-sm font-medium text-[var(--text-ink)] truncate">
                                   {file.title || file.name}
                                 </div>
-                                <div className="font-code text-[10px] text-[var(--text-subtle)] truncate">
+                                <div className="font-code text-[13px] text-[var(--text-subtle)] truncate">
                                   {file.name}
                                 </div>
                               </div>
@@ -871,7 +871,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           </div>
 
                           <div className="mt-1.5 flex items-center justify-between gap-2">
-                            <span className="font-code text-[10px] text-[var(--text-subtle)] truncate">
+                            <span className="font-code text-[13px] text-[var(--text-subtle)] truncate">
                               {pick('Criado:', 'Created:')}{' '}
                               {new Date(file.createdAt ?? file.updatedAt).toLocaleDateString(dateLocale)}
                             </span>
@@ -920,7 +920,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       {activeTab === 'projects' && (
         <div className="flex-1 flex flex-col min-h-0">
           <div
-            className="p-3 border-b space-y-2.5 shrink-0 text-xs"
+            className="p-3 border-b space-y-2.5 shrink-0 text-sm"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -946,7 +946,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     <button
                       type="button"
                       onClick={() => zipInputRef.current?.click()}
-                      className="px-2 py-0.5 rounded border text-[10.5px] font-medium flex items-center gap-1 hover:bg-[var(--bg-elevated)] cursor-pointer"
+                      className="px-2 py-0.5 rounded border text-[13.5px] font-medium flex items-center gap-1 hover:bg-[var(--bg-elevated)] cursor-pointer"
                       style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
                       title={pick('Importar pacote .ZIP de projeto Scriptorium', 'Import Scriptorium project .ZIP bundle')}
                     >
@@ -959,7 +959,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectWorkspace(null)}
-                    className="px-2 py-0.5 rounded border text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                    className="px-2 py-0.5 rounded border text-[13.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
                     style={{ borderColor: 'var(--border-hairline)' }}
                     title={pick('Voltar ao modo de ficheiro avulso', 'Return to standalone document mode')}
                   >
@@ -978,7 +978,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   id="workspaceSelect"
                   value={activeWorkspaceId || ''}
                   onChange={(e) => onSelectWorkspace(e.target.value || null)}
-                  className="w-full px-2 py-1.5 rounded border text-xs cursor-pointer"
+                  className="w-full px-2 py-1.5 rounded border text-sm cursor-pointer"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: activeWorkspace ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -1009,7 +1009,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   borderColor: 'var(--border-hairline)',
                 }}
               >
-                <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+                <div className="text-[14px] font-semibold text-[var(--text-muted)]">
                   {pick('Criar novo projeto com armazenamento próprio', 'Create new project with isolated storage')}
                 </div>
                 <input
@@ -1017,14 +1017,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   value={newProjectName}
                   onChange={(e) => setNewProjectName(e.target.value)}
                   placeholder={pick('Nome do projeto (ex.: Dissertação 2026)', 'Project name (e.g., Thesis 2026)')}
-                  className="w-full px-2 py-1 rounded border text-xs"
+                  className="w-full px-2 py-1 rounded border text-sm"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
                     color: 'var(--text-ink)',
                   }}
                 />
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] text-[var(--text-muted)]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13.5px] text-[var(--text-muted)]">
                   <label className="flex items-center gap-1 cursor-pointer">
                     <input
                       type="radio"
@@ -1055,7 +1055,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
                 <button
                   type="submit"
-                  className="w-full px-2.5 py-1.5 rounded text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+                  className="w-full px-2.5 py-1.5 rounded text-sm font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
                   style={{ backgroundColor: 'var(--accent-ink)' }}
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1065,9 +1065,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2.5 space-y-3 text-xs">
+          <div className="flex-1 overflow-y-auto p-2.5 space-y-3 text-sm">
             {!activeWorkspace ? (
-              <div className="p-3 rounded border text-[11px] text-[var(--text-muted)] space-y-1.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
+              <div className="p-3 rounded border text-[14px] text-[var(--text-muted)] space-y-1.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-elevated)' }}>
                 <p className="font-semibold text-[var(--text-ink)]">{pick('Modo de documento único', 'Single-document mode')}</p>
                 <p>
                   {pick(
@@ -1090,10 +1090,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       <div className="font-semibold text-[var(--text-ink)] truncate">
                         {activeWorkspace.name}
                       </div>
-                      <div className="text-[10.5px] text-[var(--text-subtle)]">
+                      <div className="text-[13.5px] text-[var(--text-subtle)]">
                         {orderedSections.length} {pick('secção(ões)', 'section(s)')} · {activeWorkspaceWords} {t('words')}
                       </div>
-                      <div className="text-[10.5px] text-[var(--text-subtle)]">
+                      <div className="text-[13.5px] text-[var(--text-subtle)]">
                         {activeWorkspace.citations.length} ref. ·{' '}
                         {activeWorkspace.readingNotes.length} {pick('fichas', 'notes')}
                       </div>
@@ -1104,7 +1104,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       <button
                         type="button"
                         onClick={onOpenExportModal}
-                        className="flex-1 px-2 py-1 rounded text-[11px] font-semibold text-white flex items-center justify-center gap-1 cursor-pointer hover:opacity-90"
+                        className="flex-1 px-2 py-1 rounded text-[14px] font-semibold text-white flex items-center justify-center gap-1 cursor-pointer hover:opacity-90"
                         style={{ backgroundColor: 'var(--accent-ink)' }}
                       >
                         <FileDown className="w-3.5 h-3.5" />
@@ -1119,7 +1119,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       <button
                         type="button"
                         onClick={onExportProjectZip}
-                        className="px-2 py-1 rounded border text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
+                        className="px-2 py-1 rounded border text-[14px] font-medium flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
                         style={{ borderColor: 'var(--border-strong)', color: 'var(--text-ink)' }}
                       >
                         <FileArchive className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
@@ -1132,7 +1132,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         onClick={() => onDeleteWorkspace(activeWorkspace.id)}
                         title={pick('Eliminar projeto', 'Delete project')}
                         aria-label={pick(`Eliminar projeto ${activeWorkspace.name}`, `Delete project ${activeWorkspace.name}`)}
-                        className="px-2 py-1 rounded border text-[11px] text-[var(--danger-ink)] flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
+                        className="px-2 py-1 rounded border text-[14px] text-[var(--danger-ink)] flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1151,16 +1151,16 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[var(--accent-ink)] flex items-center gap-1">
+                      <span className="text-[14px] font-semibold text-[var(--accent-ink)] flex items-center gap-1">
                         <BookOpen className="w-3.5 h-3.5" />
                         <span>{pick('Compilação: Tese por Artigos', 'Compilation: Paper Thesis')}</span>
                       </span>
-                      <span className="font-code text-[10px] text-[var(--text-subtle)]">
+                      <span className="font-code text-[13px] text-[var(--text-subtle)]">
                         {thesisSummary.articleCount} {pick('art.', 'art.')} · {thesisSummary.frontCount + thesisSummary.synthesisCount} {pick('cap.', 'ch.')}
                       </span>
                     </div>
 
-                    <div className="text-[10.5px] text-[var(--text-muted)] leading-relaxed">
+                    <div className="text-[13.5px] text-[var(--text-muted)] leading-relaxed">
                       {pick('Publicado', 'Published')}: <strong>{thesisSummary.statusCounts.publicado}</strong> ·{' '}
                       {pick('Aceite', 'Accepted')}: <strong>{thesisSummary.statusCounts.aceite}</strong> ·{' '}
                       {pick('Submetido', 'Submitted')}: <strong>{thesisSummary.statusCounts.submetido + thesisSummary.statusCounts.revisao}</strong> ·{' '}
@@ -1169,7 +1169,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
                     {thesisSummary.warnings.length > 0 && (
                       <div
-                        className="p-1.5 rounded border text-[10.5px] space-y-0.5"
+                        className="p-1.5 rounded border text-[13.5px] space-y-0.5"
                         style={{
                           backgroundColor: 'var(--bg-elevated)',
                           borderColor: 'var(--border-hairline)',
@@ -1181,7 +1181,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           <span>{pick('Checklist da compilação', 'Compilation checklist')}</span>
                         </div>
                         {thesisSummary.warnings.slice(0, 2).map((w, i) => (
-                          <div key={i} className="text-[10px] text-[var(--text-muted)] leading-snug">
+                          <div key={i} className="text-[13px] text-[var(--text-muted)] leading-snug">
                             • {w}
                           </div>
                         ))}
@@ -1204,7 +1204,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           value={newArticleTitle}
                           onChange={(e) => setNewArticleTitle(e.target.value)}
                           placeholder={pick('Novo artigo (título IMRaD)…', 'New article (IMRaD title)…')}
-                          className="flex-1 min-w-0 px-2 py-1 rounded border text-[11px]"
+                          className="flex-1 min-w-0 px-2 py-1 rounded border text-[14px]"
                           style={{
                             backgroundColor: 'var(--bg-elevated)',
                             borderColor: 'var(--border-hairline)',
@@ -1214,7 +1214,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         <button
                           type="submit"
                           aria-label={pick('Adicionar capítulo-artigo IMRaD', 'Add IMRaD article chapter')}
-                          className="px-2 py-1 rounded text-[11px] font-semibold text-white flex items-center gap-1 shrink-0 cursor-pointer hover:opacity-90"
+                          className="px-2 py-1 rounded text-[14px] font-semibold text-white flex items-center gap-1 shrink-0 cursor-pointer hover:opacity-90"
                           style={{ backgroundColor: 'var(--accent-ink)' }}
                         >
                           <FilePlus2 className="w-3 h-3" />
@@ -1229,7 +1229,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           aria-label={pick('Importar documento da biblioteca como artigo', 'Import library file as article')}
                           value={importSourceFileId}
                           onChange={(e) => setImportSourceFileId(e.target.value)}
-                          className="flex-1 min-w-0 px-1.5 py-1 rounded border text-[10.5px]"
+                          className="flex-1 min-w-0 px-1.5 py-1 rounded border text-[13.5px]"
                           style={{
                             backgroundColor: 'var(--bg-elevated)',
                             borderColor: 'var(--border-hairline)',
@@ -1255,7 +1255,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                               setImportSourceFileId('');
                             }
                           }}
-                          className="px-2 py-1 rounded border text-[10.5px] font-medium disabled:opacity-40 cursor-pointer hover:bg-[var(--bg-elevated)] shrink-0"
+                          className="px-2 py-1 rounded border text-[13.5px] font-medium disabled:opacity-40 cursor-pointer hover:bg-[var(--bg-elevated)] shrink-0"
                           style={{
                             borderColor: 'var(--border-strong)',
                             color: 'var(--text-ink)',
@@ -1269,7 +1269,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 )}
 
                 <div className="space-y-1">
-                  <div className="px-1 text-[11px] font-semibold text-[var(--text-subtle)] uppercase tracking-wide">
+                  <div className="px-1 text-[14px] font-semibold text-[var(--text-subtle)] uppercase tracking-wide">
                     {isArticleThesisWorkspace
                       ? pick('Capítulos & Artigos da Tese', 'Thesis Chapters & Articles')
                       : pick('Secções do Projeto', 'Project Sections')}
@@ -1322,7 +1322,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                               type="text"
                               value={editingSecTitle}
                               onChange={(e) => setEditingSecTitle(e.target.value)}
-                              className="flex-1 px-1.5 py-0.5 rounded border text-xs"
+                              className="flex-1 px-1.5 py-0.5 rounded border text-sm"
                               style={{
                                 backgroundColor: 'var(--bg-elevated)',
                                 borderColor: 'var(--border-strong)',
@@ -1342,11 +1342,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                               <div className="font-medium text-[var(--text-ink)] truncate">
                                 {sec.title}
                               </div>
-                              <div className="font-code text-[10px] text-[var(--text-subtle)] truncate">
+                              <div className="font-code text-[13px] text-[var(--text-subtle)] truncate">
                                 {sec.filename} · {secWords} {pick('pal.', 'words')}
                               </div>
                               {roleTag && (
-                                <div className="text-[10px] font-medium text-[var(--accent-ink)] truncate mt-0.5">
+                                <div className="text-[13px] font-medium text-[var(--accent-ink)] truncate mt-0.5">
                                   {roleTag}
                                   {sec.articleMeta?.journalTarget
                                     ? ` · ${sec.articleMeta.journalTarget}`
@@ -1416,14 +1416,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         borderColor: 'var(--border-hairline)',
                       }}
                     >
-                      <div className="text-[11px] font-semibold text-[var(--text-ink)] truncate">
+                      <div className="text-[14px] font-semibold text-[var(--text-ink)] truncate">
                         {pick('Ficha do capítulo ativo', 'Active chapter metadata')}
                       </div>
 
                       <div className="space-y-1">
                         <label
                           htmlFor="secRoleSelect"
-                          className="block text-[10px] font-medium text-[var(--text-muted)]"
+                          className="block text-[13px] font-medium text-[var(--text-muted)]"
                         >
                           {pick('Papel na compilação', 'Role in compilation')}
                         </label>
@@ -1435,7 +1435,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                               sectionRole: e.target.value as WorkspaceSectionRole,
                             })
                           }
-                          className="w-full px-2 py-1 rounded border text-[11px]"
+                          className="w-full px-2 py-1 rounded border text-[14px]"
                           style={{
                             backgroundColor: 'var(--bg-surface)',
                             borderColor: 'var(--border-hairline)',
@@ -1459,7 +1459,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           <div>
                             <label
                               htmlFor="articleStatusSelect"
-                              className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5"
+                              className="block text-[13px] font-medium text-[var(--text-muted)] mb-0.5"
                             >
                               {pick('Estado editorial', 'Editorial status')}
                             </label>
@@ -1473,7 +1473,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                   },
                                 })
                               }
-                              className="w-full px-2 py-1 rounded border text-[11px]"
+                              className="w-full px-2 py-1 rounded border text-[14px]"
                               style={{
                                 backgroundColor: 'var(--bg-surface)',
                                 borderColor: 'var(--border-hairline)',
@@ -1493,7 +1493,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           <div>
                             <label
                               htmlFor="articleJournalInput"
-                              className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5"
+                              className="block text-[13px] font-medium text-[var(--text-muted)] mb-0.5"
                             >
                               {pick('Periódico / Conferência', 'Journal / Venue')}
                             </label>
@@ -1507,7 +1507,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 })
                               }
                               placeholder={pick('Ex.: Urban Studies', 'E.g., Urban Studies')}
-                              className="w-full px-2 py-1 rounded border text-[11px]"
+                              className="w-full px-2 py-1 rounded border text-[14px]"
                               style={{
                                 backgroundColor: 'var(--bg-surface)',
                                 borderColor: 'var(--border-hairline)',
@@ -1520,7 +1520,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             <div>
                               <label
                                 htmlFor="articleDoiInput"
-                                className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5"
+                                className="block text-[13px] font-medium text-[var(--text-muted)] mb-0.5"
                               >
                                 DOI
                               </label>
@@ -1534,7 +1534,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                   })
                                 }
                                 placeholder="10.xxxx/..."
-                                className="w-full px-2 py-1 rounded border text-[11px]"
+                                className="w-full px-2 py-1 rounded border text-[14px]"
                                 style={{
                                   backgroundColor: 'var(--bg-surface)',
                                   borderColor: 'var(--border-hairline)',
@@ -1545,7 +1545,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             <div>
                               <label
                                 htmlFor="articleCoauthorsInput"
-                                className="block text-[10px] font-medium text-[var(--text-muted)] mb-0.5"
+                                className="block text-[13px] font-medium text-[var(--text-muted)] mb-0.5"
                               >
                                 {pick('Coautoria', 'Co-authors')}
                               </label>
@@ -1559,7 +1559,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                   })
                                 }
                                 placeholder={pick('Autor 75%, Orient. 25%', 'Lead 75%, Advisor 25%')}
-                                className="w-full px-2 py-1 rounded border text-[11px]"
+                                className="w-full px-2 py-1 rounded border text-[14px]"
                                 style={{
                                   backgroundColor: 'var(--bg-surface)',
                                   borderColor: 'var(--border-hairline)',
@@ -1569,7 +1569,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             </div>
                           </div>
 
-                          <label className="flex items-center gap-1.5 text-[10.5px] text-[var(--text-muted)] cursor-pointer pt-0.5">
+                          <label className="flex items-center gap-1.5 text-[13.5px] text-[var(--text-muted)] cursor-pointer pt-0.5">
                             <input
                               type="checkbox"
                               checked={activeWorkspaceSection.articleMeta?.includeArticleNotice !== false}
@@ -1608,7 +1608,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       value={newSectionTitle}
                       onChange={(e) => setNewSectionTitle(e.target.value)}
                       placeholder={pick('Nova secção (ex.: Anexos)…', 'New section (e.g., Appendices)…')}
-                      className="flex-1 px-2 py-1 rounded border text-xs"
+                      className="flex-1 px-2 py-1 rounded border text-sm"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
                         borderColor: 'var(--border-hairline)',
@@ -1618,7 +1618,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     <button
                       type="submit"
                       aria-label={pick('Adicionar secção', 'Add section')}
-                      className="px-2 py-1 rounded border text-xs font-semibold flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                      className="px-2 py-1 rounded border text-sm font-semibold flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
                       style={{
                         borderColor: 'var(--border-strong)',
                         color: 'var(--accent-ink)',
@@ -1658,20 +1658,20 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       }}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                        <span className="text-[14px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                           {pick('Pastas do pacote .ZIP', 'Bundle .ZIP folders')}
                         </span>
-                        <span className="text-[10.5px] font-mono text-[var(--text-muted)]">
+                        <span className="text-[13.5px] font-mono text-[var(--text-muted)]">
                           {allAssets.length} {pick('fich.', 'files')}
                         </span>
                       </div>
 
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-1.5">
-                          <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--text-ink)]">
+                          <div className="flex items-center gap-1.5 text-[14.5px] font-medium text-[var(--text-ink)]">
                             <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
                             <span className="font-mono">figuras/</span>
-                            <span className="text-[10.5px] text-[var(--text-muted)]">
+                            <span className="text-[13.5px] text-[var(--text-muted)]">
                               ({figuraAssets.length})
                             </span>
                           </div>
@@ -1693,7 +1693,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 onClick={() => figurasInputRef.current?.click()}
                                 aria-label={pick('Adicionar figura à pasta figuras/', 'Add figure to figuras/')}
                                 title={pick('Adicionar imagem (máx. 2 MB)', 'Add image (max 2 MB)')}
-                                className="px-1.5 py-0.5 rounded border text-[10.5px] flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                                className="px-1.5 py-0.5 rounded border text-[13.5px] flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
                                 style={{
                                   borderColor: 'var(--border-hairline)',
                                   color: 'var(--accent-ink)',
@@ -1705,7 +1705,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           )}
                         </div>
                         {figuraAssets.length === 0 ? (
-                          <div className="text-[10.5px] text-[var(--text-muted)] pl-5">
+                          <div className="text-[13.5px] text-[var(--text-muted)] pl-5">
                             {pick(
                               'Imagens inline são extraídas automaticamente no .ZIP.',
                               'Inline images are auto-extracted into the .ZIP.'
@@ -1716,7 +1716,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             {figuraAssets.map((asset) => (
                               <li
                                 key={asset.id}
-                                className="flex items-center justify-between gap-1.5 text-[11px] rounded px-1.5 py-1 border"
+                                className="flex items-center justify-between gap-1.5 text-[14px] rounded px-1.5 py-1 border"
                                 style={{
                                   backgroundColor: 'var(--bg-elevated)',
                                   borderColor: 'var(--border-hairline)',
@@ -1728,7 +1728,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 >
                                   {asset.filename}
                                 </span>
-                                <span className="flex items-center gap-1 shrink-0 text-[10px] text-[var(--text-muted)]">
+                                <span className="flex items-center gap-1 shrink-0 text-[13px] text-[var(--text-muted)]">
                                   <span>{formatAssetSize(asset.sizeBytes)}</span>
                                   {onRemoveWorkspaceAsset && (
                                     <button
@@ -1752,10 +1752,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         <div className="flex items-center justify-between gap-1.5">
-                          <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--text-ink)]">
+                          <div className="flex items-center gap-1.5 text-[14.5px] font-medium text-[var(--text-ink)]">
                             <Paperclip className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
                             <span className="font-mono">anexos/</span>
-                            <span className="text-[10.5px] text-[var(--text-muted)]">
+                            <span className="text-[13.5px] text-[var(--text-muted)]">
                               ({anexoAssets.length}
                               {totalStructuredAnexos > 0 ? ` + ${totalStructuredAnexos}` : ''})
                             </span>
@@ -1778,7 +1778,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 onClick={() => anexosInputRef.current?.click()}
                                 aria-label={pick('Adicionar ficheiro à pasta anexos/', 'Add file to anexos/')}
                                 title={pick('Adicionar anexo (máx. 2 MB)', 'Add annex (max 2 MB)')}
-                                className="px-1.5 py-0.5 rounded border text-[10.5px] flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                                className="px-1.5 py-0.5 rounded border text-[13.5px] flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-elevated)]"
                                 style={{
                                   borderColor: 'var(--border-hairline)',
                                   color: 'var(--accent-ink)',
@@ -1790,7 +1790,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           )}
                         </div>
                         {totalStructuredAnexos > 0 && (
-                          <div className="text-[10.5px] text-[var(--text-muted)] pl-5">
+                          <div className="text-[13.5px] text-[var(--text-muted)] pl-5">
                             {pick(
                               `${structuredAppendicesCount} apêndice(s) e ${structuredAnnexesCount} anexo(s) estruturados incluídos no .ZIP.`,
                               `${structuredAppendicesCount} structured appendix(es) and ${structuredAnnexesCount} annex(es) included in .ZIP.`
@@ -1798,7 +1798,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           </div>
                         )}
                         {anexoAssets.length === 0 ? (
-                          <div className="text-[10.5px] text-[var(--text-muted)] pl-5">
+                          <div className="text-[13.5px] text-[var(--text-muted)] pl-5">
                             {pick(
                               'Nenhum ficheiro anexado ainda.',
                               'No attached files yet.'
@@ -1809,7 +1809,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             {anexoAssets.map((asset) => (
                               <li
                                 key={asset.id}
-                                className="flex items-center justify-between gap-1.5 text-[11px] rounded px-1.5 py-1 border"
+                                className="flex items-center justify-between gap-1.5 text-[14px] rounded px-1.5 py-1 border"
                                 style={{
                                   backgroundColor: 'var(--bg-elevated)',
                                   borderColor: 'var(--border-hairline)',
@@ -1821,7 +1821,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 >
                                   {asset.filename}
                                 </span>
-                                <span className="flex items-center gap-1 shrink-0 text-[10px] text-[var(--text-muted)]">
+                                <span className="flex items-center gap-1 shrink-0 text-[13px] text-[var(--text-muted)]">
                                   <span>{formatAssetSize(asset.sizeBytes)}</span>
                                   {onRemoveWorkspaceAsset && (
                                     <button

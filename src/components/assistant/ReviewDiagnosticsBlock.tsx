@@ -105,30 +105,30 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="text-[11px] font-medium text-[var(--text-subtle)]">
+            <div className="text-[14px] font-medium text-[var(--text-subtle)]">
               {pick('Esquema identificado · Confiança', 'Detected outline · Confidence')} {report.detectedScheme.confidence}
             </div>
-            <h3 className="text-xs font-semibold text-[var(--text-ink)] mt-0.5">
+            <h3 className="text-sm font-semibold text-[var(--text-ink)] mt-0.5">
               {report.detectedScheme.label}
             </h3>
           </div>
           <Compass className="w-4 h-4 text-[var(--accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
         </div>
-        <p className="text-[11.5px] leading-relaxed text-[var(--text-muted)]">
+        <p className="text-[14.5px] leading-relaxed text-[var(--text-muted)]">
           {report.detectedScheme.reason}
         </p>
         {report.detectedScheme.id !== styleIdToSchemeId(activeStyleId) && (
           <button
             type="button"
             onClick={() => onStyleChange(report.detectedScheme.id)}
-            className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer inline-flex items-center gap-1"
+            className="text-[14px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer inline-flex items-center gap-1"
           >
             <span>{pick('Ativar este estilo no Ao Vivo e Ideias', 'Activate this style in Live Coach & Ideas')}</span>
             <ArrowRight className="w-3 h-3" />
           </button>
         )}
         <div
-          className="pt-2 border-t grid grid-cols-2 gap-2 text-[11px]"
+          className="pt-2 border-t grid grid-cols-2 gap-2 text-[14px]"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           <div>
@@ -146,7 +146,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
         </div>
         {academicProfile && onChangeVoiceOverride && (
           <div
-            className="pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[10.5px]"
+            className="pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[13.5px]"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <span className="text-[var(--text-muted)]">
@@ -175,7 +175,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChangeVoiceOverride(val)}
-                    className="px-1.5 py-0.5 rounded text-[10px] font-medium cursor-pointer transition-colors"
+                    className="px-1.5 py-0.5 rounded text-[13px] font-medium cursor-pointer transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                       color: active ? 'var(--accent-ink)' : 'var(--text-muted)',
@@ -191,11 +191,11 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
       </section>
 
       <section className="space-y-1.5">
-        <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+        <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
           {pick('Título vs. Tema (Cap. VII)', 'Title vs. Theme (Ch. VII)')}
         </h4>
         <div
-          className="p-2.5 rounded border text-[11.5px] space-y-1"
+          className="p-2.5 rounded border text-[14.5px] space-y-1"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
@@ -210,7 +210,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
             <span>{report.titleEval.message}</span>
           </div>
           <p className="text-[var(--text-muted)]">{report.themeEval.message}</p>
-          <p className="font-code text-[10.5px] text-[var(--text-subtle)]">
+          <p className="font-code text-[13.5px] text-[var(--text-subtle)]">
             {report.structureEval.summary}
           </p>
         </div>
@@ -218,7 +218,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
 
       {writingPhase === 'draft' ? (
         <section
-          className="p-3 rounded-md border text-[11.5px] space-y-2"
+          className="p-3 rounded-md border text-[14.5px] space-y-2"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
@@ -230,7 +230,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
               'Draft mode active — style alerts paused so you can focus on writing.'
             )}
           </p>
-          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+          <p className="text-[14px] text-[var(--text-muted)] leading-snug">
             {pick(
               'Escreva primeiro sem interromper o raciocínio (mesmo fora de ordem). Quando terminar a secção, mude para Revisão.',
               'Draft first without breaking your flow (even out of order). Switch to Review when ready to polish.'
@@ -240,7 +240,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
             <button
               type="button"
               onClick={() => onChangeWritingPhase('review')}
-              className="px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"
+              className="px-2.5 py-1 rounded text-[14px] font-semibold cursor-pointer"
               style={{
                 backgroundColor: 'var(--accent-soft)',
                 color: 'var(--accent-ink)',
@@ -255,14 +255,14 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
           {(calibratedAlerts.length > 0 || dismissedCount > 0) && (
             <section className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
                   {pick('Clareza & Rigor (prioritários)', 'Clarity & Rigor (priority)')}
                 </h4>
                 {dismissedCount > 0 && onRestoreDismissed && (
                   <button
                     type="button"
                     onClick={onRestoreDismissed}
-                    className="inline-flex items-center gap-1 text-[10px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[13px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
                   >
                     <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
                     <span>
@@ -277,7 +277,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                   {cappedCalibrated.visible.map((alert) => (
                     <article
                       key={alert.id}
-                      className="p-2.5 rounded border text-xs space-y-1"
+                      className="p-2.5 rounded border text-sm space-y-1"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
                         borderColor: 'var(--border-hairline)',
@@ -290,7 +290,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                           <Info className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="text-[10px] text-[var(--text-subtle)]">
+                          <div className="text-[13px] text-[var(--text-subtle)]">
                             {alert.ruleLabel}
                           </div>
                           <h5 className="font-semibold text-[var(--text-ink)] leading-snug">
@@ -298,7 +298,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                           </h5>
                         </div>
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                      <p className="text-[14px] text-[var(--text-muted)] leading-snug">
                         {alert.detail}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -306,7 +306,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                           <button
                             type="button"
                             onClick={() => onJumpToParagraph(alert.paragraphIndex!)}
-                            className="px-2 py-0.5 rounded border text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                            className="px-2 py-0.5 rounded border text-[13.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
                             style={{ borderColor: 'var(--border-hairline)' }}
                           >
                             {pick(`Ir ao parágrafo ${alert.paragraphIndex + 1}`, `Go to paragraph ${alert.paragraphIndex + 1}`)}
@@ -318,7 +318,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                             onClick={() =>
                               onApplyQuickFix(alert.fixAction!.find, alert.fixAction!.replace)
                             }
-                            className="px-2 py-0.5 rounded text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                            className="px-2 py-0.5 rounded text-[13.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
                             style={{
                               backgroundColor: 'var(--accent-soft)',
                               color: 'var(--accent-ink)',
@@ -334,7 +334,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                               type="button"
                               onClick={() => onDismissAlert(`calibrated:${alert.id}`, 'resolvido', alert.title)}
                               aria-label={`${pick('Marcar como resolvido', 'Mark as resolved')}: ${alert.title}`}
-                              className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-subtle)] hover:text-[var(--ok-ink)] cursor-pointer"
+                              className="px-1.5 py-0.5 rounded border text-[13px] text-[var(--text-subtle)] hover:text-[var(--ok-ink)] cursor-pointer"
                               style={{ borderColor: 'var(--border-hairline)' }}
                             >
                               {pick('Resolvido', 'Resolved')}
@@ -343,7 +343,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                               type="button"
                               onClick={() => onDismissAlert(`calibrated:${alert.id}`, 'intencional', alert.title)}
                               aria-label={`${pick('Marcar como intencional', 'Mark as intentional')}: ${alert.title}`}
-                              className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
+                              className="px-1.5 py-0.5 rounded border text-[13px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
                               style={{ borderColor: 'var(--border-hairline)' }}
                             >
                               <EyeOff className="w-2.5 h-2.5" aria-hidden="true" />
@@ -358,7 +358,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowAllCalibrated(true)}
-                      className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                      className="text-[13.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
                       {pick(
                         `Ver mais ${cappedCalibrated.hiddenCount} sugestão(ões)`,
@@ -370,7 +370,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowAllCalibrated(false)}
-                      className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+                      className="text-[13.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
                     >
                       {pick('Mostrar apenas 3 prioritários', 'Show top 3 only')}
                     </button>
@@ -382,10 +382,10 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
 
       <section className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] whitespace-nowrap">
+          <h4 className="text-[14px] font-semibold text-[var(--text-subtle)] whitespace-nowrap">
             {pick('Revisão de Escrita & Gramática', 'Writing & Grammar Review')}
           </h4>
-          <span className="font-code text-[10.5px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
+          <span className="font-code text-[13.5px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
             {visibleErrorCount} {pick('crítico(s)', 'critical')} · {visibleWarnCount} {pick('alerta(s)', 'warning(s)')}
           </span>
         </div>
@@ -404,7 +404,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                 type="button"
                 aria-pressed={severityFilter === val}
                 onClick={() => setSeverityFilter(val)}
-                className="px-2 py-0.5 rounded border text-[10.5px] font-medium cursor-pointer transition-colors"
+                className="px-2 py-0.5 rounded border text-[13.5px] font-medium cursor-pointer transition-colors"
                 style={{
                   backgroundColor:
                     severityFilter === val ? 'var(--accent-soft)' : 'var(--bg-canvas)',
@@ -422,7 +422,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
 
         {visibleBaseIssues.length === 0 ? (
           <div
-            className="p-3 rounded border text-xs flex items-start gap-2"
+            className="p-3 rounded border text-sm flex items-start gap-2"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-hairline)',
@@ -433,7 +433,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
               <p className="font-semibold text-[var(--text-ink)]">
                 {pick('Texto alinhado às Técnicas de Redação', 'Text aligned with Composition Standards')}
               </p>
-              <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
+              <p className="text-[14.5px] text-[var(--text-muted)] mt-0.5">
                 {pick(
                   'Sem desvios de registo, 1ª pessoa do singular ou erros gramaticais críticos detetados.',
                   'No register shifts, 1st-person singular, or critical grammar issues detected.'
@@ -442,7 +442,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
             </div>
           </div>
         ) : filteredIssues.length === 0 ? (
-          <p className="text-[11px] text-[var(--text-muted)] p-2.5 rounded border border-dashed" style={{ borderColor: 'var(--border-hairline)' }}>
+          <p className="text-[14px] text-[var(--text-muted)] p-2.5 rounded border border-dashed" style={{ borderColor: 'var(--border-hairline)' }}>
             {pick('Nenhum alerta nesta categoria.', 'No alerts in this category.')}
           </p>
         ) : (
@@ -455,7 +455,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
               return (
                 <article
                   key={issue.id}
-                  className="p-2.5 rounded border text-xs space-y-1.5"
+                  className="p-2.5 rounded border text-sm space-y-1.5"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-hairline)',
@@ -479,7 +479,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                       />
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="text-[10.5px] text-[var(--text-subtle)]">
+                      <div className="text-[13.5px] text-[var(--text-subtle)]">
                         {issue.ruleRef}
                       </div>
                       <h5 className="font-semibold text-[var(--text-ink)] leading-snug">
@@ -488,7 +488,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                     </div>
                   </div>
 
-                  <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
+                  <p className="text-[14.5px] text-[var(--text-muted)] leading-relaxed">
                     {issue.detail}
                   </p>
 
@@ -497,7 +497,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                       <button
                         type="button"
                         onClick={() => onJumpToParagraph(issue.paragraphIndex!)}
-                        className="px-2 py-0.5 rounded border text-[11px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                        className="px-2 py-0.5 rounded border text-[14px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         {pick(`Ir ao parágrafo ${issue.paragraphIndex + 1}`, `Go to paragraph ${issue.paragraphIndex + 1}`)}
@@ -510,7 +510,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                         onClick={() =>
                           onApplyQuickFix(issue.fixAction!.find, issue.fixAction!.replace)
                         }
-                        className="px-2 py-0.5 rounded text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                        className="px-2 py-0.5 rounded text-[14px] font-medium flex items-center gap-1 cursor-pointer"
                         style={{
                           backgroundColor: 'var(--accent-soft)',
                           color: 'var(--accent-ink)',
@@ -533,7 +533,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                             )
                           )
                         }
-                        className="px-2 py-0.5 rounded border text-[11px] font-medium text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                        className="px-2 py-0.5 rounded border text-[14px] font-medium text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] cursor-pointer"
                         style={{ borderColor: 'var(--accent-ink)' }}
                       >
                         {pick('Gerar contraponto em Ideias →', 'Generate counterpoint in Ideas →')}
@@ -544,7 +544,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                       type="button"
                       onClick={() => toggleWhy(whyKey)}
                       aria-expanded={showWhy}
-                      className="px-1.5 py-0.5 rounded border text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
+                      className="px-1.5 py-0.5 rounded border text-[13.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     >
                       {pick('Porquê?', 'Why?')}
@@ -556,7 +556,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                           type="button"
                           onClick={() => onDismissAlert(`diagnostic:${issue.id}`, 'resolvido', issue.title)}
                           aria-label={`${pick('Marcar como resolvido', 'Mark as resolved')}: ${issue.title}`}
-                          className="px-1.5 py-0.5 rounded border text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--ok-ink)] cursor-pointer"
+                          className="px-1.5 py-0.5 rounded border text-[13.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--ok-ink)] cursor-pointer"
                           style={{ borderColor: 'var(--border-hairline)' }}
                         >
                           {pick('Resolvido', 'Resolved')}
@@ -565,7 +565,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                           type="button"
                           onClick={() => onDismissAlert(`diagnostic:${issue.id}`, 'intencional', issue.title)}
                           aria-label={`${pick('Marcar como intencional', 'Mark as intentional')}: ${issue.title}`}
-                          className="px-1.5 py-0.5 rounded border text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
+                          className="px-1.5 py-0.5 rounded border text-[13.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
                           style={{ borderColor: 'var(--border-hairline)' }}
                         >
                           <EyeOff className="w-2.5 h-2.5" aria-hidden="true" />
@@ -578,7 +578,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                       <button
                         type="button"
                         onClick={() => onJumpToRuleInGuia(issue.ruleRef)}
-                        className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
+                        className="text-[13.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                       >
                         {pick('Ver regra no Guia →', 'View rule in Guide →')}
                       </button>
@@ -587,7 +587,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
 
                   {showWhy && (
                     <div
-                      className="p-2 rounded border text-[10.5px] space-y-1"
+                      className="p-2 rounded border text-[13.5px] space-y-1"
                       style={{
                         backgroundColor: 'var(--bg-canvas)',
                         borderColor: 'var(--border-hairline)',
@@ -601,7 +601,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                           {pick('Trecho sinalizado:', 'Flagged excerpt:')} “{issue.excerpt}”
                         </p>
                       )}
-                      <div className="text-[10px] text-[var(--text-subtle)]">
+                      <div className="text-[13px] text-[var(--text-subtle)]">
                         <SourceTag
                           src={resolveIssueSourceRef(issue.ruleRef)}
                           prefix={pick('Fonte: ', 'Source: ')}
@@ -618,11 +618,11 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
 
       {report.repetitions.length > 0 && (
         <section className="space-y-1.5">
-          <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+          <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
             {pick('Radar de Repetições & Sinónimos (Cap. XIV)', 'Repetition & Synonym Radar (Ch. XIV)')}
           </h4>
           <div
-            className="p-2.5 rounded border divide-y text-xs"
+            className="p-2.5 rounded border divide-y text-sm"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-hairline)',
@@ -636,11 +636,11 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-[var(--text-ink)]">{rep.word}</span>
-                  <span className="font-code text-[11px] text-[var(--warn-ink)]">
+                  <span className="font-code text-[14px] text-[var(--warn-ink)]">
                     {rep.count}x
                   </span>
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                   {pick('Sinónimos:', 'Synonyms:')} {rep.synonyms.join(', ')}
                 </p>
               </div>

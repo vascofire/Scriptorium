@@ -121,7 +121,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
       ref={panelRef}
       role="dialog"
       aria-label={pick('Inspetor de precisão de parágrafo', 'Paragraph precision inspector')}
-      className="fixed z-40 w-[356px] max-w-[calc(100vw-24px)] rounded-xl border shadow-2xl overflow-hidden text-xs"
+      className="fixed z-40 w-[356px] max-w-[calc(100vw-24px)] rounded-xl border shadow-2xl overflow-hidden text-sm"
       style={{
         top: Math.max(48, top),
         left,
@@ -139,13 +139,13 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
         }}
       >
         <div>
-          <div className="font-semibold text-xs flex items-center gap-1.5">
+          <div className="font-semibold text-sm flex items-center gap-1.5">
             <span>{pick('Precisão de Parágrafo', 'Paragraph Precision')}</span>
-            <span className="text-[10.5px] font-normal text-[var(--text-subtle)]">
+            <span className="text-[13.5px] font-normal text-[var(--text-subtle)]">
               · {blockLabel}
             </span>
           </div>
-          <div className="text-[10.5px] font-code text-[var(--text-muted)] mt-0.5">
+          <div className="text-[13.5px] font-code text-[var(--text-muted)] mt-0.5">
             {pick(
               `${metrics.words} palavras · ${metrics.chars} car. · ~${metrics.estimatedLines} ${metrics.estimatedLines === 1 ? 'linha' : 'linhas'}`,
               `${metrics.words} words · ${metrics.chars} chars · ~${metrics.estimatedLines} ${metrics.estimatedLines === 1 ? 'line' : 'lines'}`
@@ -167,12 +167,12 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
         {/* Alignment */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="font-medium text-[11px]">{pick('Alinhamento do bloco', 'Block alignment')}</span>
+            <span className="font-medium text-[14px]">{pick('Alinhamento do bloco', 'Block alignment')}</span>
             {paragraphProps.textAlign && (
               <button
                 type="button"
                 onClick={() => onApplyParagraphProps({ textAlign: null })}
-                className="text-[10px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                className="text-[13px] text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
                 {pick('Usar do estilo', 'Use style default')}
               </button>
@@ -187,7 +187,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                   type="button"
                   onClick={() => onApplyParagraphProps({ textAlign: c.id })}
                   title={c.label}
-                  className="py-1.5 px-2 rounded border flex items-center justify-center gap-1 text-[11px] cursor-pointer"
+                  className="py-1.5 px-2 rounded border flex items-center justify-center gap-1 text-[14px] cursor-pointer"
                   style={{
                     backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-elevated)',
                     borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -205,7 +205,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
         {/* Decimal Line Height */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label htmlFor="paraLineHeightInput" className="font-medium text-[11px]">
+            <label htmlFor="paraLineHeightInput" className="font-medium text-[14px]">
               {pick('Entrelinha decimal', 'Line spacing (decimal)')}
             </label>
             <div className="flex items-center gap-1.5">
@@ -214,7 +214,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                   key={v}
                   type="button"
                   onClick={() => onApplyParagraphProps({ lineHeight: v })}
-                  className="px-1.5 py-0.5 rounded border text-[10px] font-code cursor-pointer"
+                  className="px-1.5 py-0.5 rounded border text-[13px] font-code cursor-pointer"
                   style={{
                     backgroundColor:
                       Math.abs(effLineHeight - v) < 0.01
@@ -257,7 +257,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                 const n = Number(e.target.value);
                 if (Number.isFinite(n)) onApplyParagraphProps({ lineHeight: n });
               }}
-              className="w-16 px-1.5 py-1 rounded border text-right font-code text-[11px]"
+              className="w-16 px-1.5 py-1 rounded border text-right font-code text-[14px]"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor:
@@ -272,7 +272,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
         {/* Vertical spacing pt */}
         <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label htmlFor="paraSpaceBeforeInput" className="block font-medium text-[11px] mb-1">
+            <label htmlFor="paraSpaceBeforeInput" className="block font-medium text-[14px] mb-1">
               {pick('Espaço Antes (pt)', 'Space Before (pt)')}
             </label>
             <input
@@ -286,7 +286,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                 const n = Number(e.target.value);
                 if (Number.isFinite(n)) onApplyParagraphProps({ spaceBeforePt: n });
               }}
-              className="w-full px-2 py-1 rounded border font-code text-[11px]"
+              className="w-full px-2 py-1 rounded border font-code text-[14px]"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor:
@@ -297,7 +297,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
             />
           </div>
           <div>
-            <label htmlFor="paraSpaceAfterInput" className="block font-medium text-[11px] mb-1">
+            <label htmlFor="paraSpaceAfterInput" className="block font-medium text-[14px] mb-1">
               {pick('Espaço Depois (pt)', 'Space After (pt)')}
             </label>
             <input
@@ -311,7 +311,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                 const n = Number(e.target.value);
                 if (Number.isFinite(n)) onApplyParagraphProps({ spaceAfterPt: n });
               }}
-              className="w-full px-2 py-1 rounded border font-code text-[11px]"
+              className="w-full px-2 py-1 rounded border font-code text-[14px]"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor:
@@ -326,14 +326,14 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
         {/* Indents in cm */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="font-medium text-[11px]">{pick('Avanços e Recuos (cm)', 'Indentation (cm)')}</span>
-            <span className="text-[10px] text-[var(--text-subtle)]">
+            <span className="font-medium text-[14px]">{pick('Avanços e Recuos (cm)', 'Indentation (cm)')}</span>
+            <span className="text-[13px] text-[var(--text-subtle)]">
               {pick('Negativo em 1.ª linha = pendente', 'Negative 1st line = hanging indent')}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label htmlFor="paraFirstIndentInput" className="block text-[10px] text-[var(--text-muted)] mb-0.5">
+              <label htmlFor="paraFirstIndentInput" className="block text-[13px] text-[var(--text-muted)] mb-0.5">
                 {pick('1.ª Linha', '1st Line')}
               </label>
               <input
@@ -347,7 +347,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                   const n = Number(e.target.value);
                   if (Number.isFinite(n)) onApplyParagraphProps({ firstLineIndentCm: n });
                 }}
-                className="w-full px-1.5 py-1 rounded border font-code text-[11px]"
+                className="w-full px-1.5 py-1 rounded border font-code text-[14px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor:
@@ -359,7 +359,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
               />
             </div>
             <div>
-              <label htmlFor="paraLeftIndentInput" className="block text-[10px] text-[var(--text-muted)] mb-0.5">
+              <label htmlFor="paraLeftIndentInput" className="block text-[13px] text-[var(--text-muted)] mb-0.5">
                 {pick('Esquerdo', 'Left')}
               </label>
               <input
@@ -373,7 +373,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                   const n = Number(e.target.value);
                   if (Number.isFinite(n)) onApplyParagraphProps({ leftIndentCm: n });
                 }}
-                className="w-full px-1.5 py-1 rounded border font-code text-[11px]"
+                className="w-full px-1.5 py-1 rounded border font-code text-[14px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor:
@@ -384,7 +384,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
               />
             </div>
             <div>
-              <label htmlFor="paraRightIndentInput" className="block text-[10px] text-[var(--text-muted)] mb-0.5">
+              <label htmlFor="paraRightIndentInput" className="block text-[13px] text-[var(--text-muted)] mb-0.5">
                 {pick('Direito', 'Right')}
               </label>
               <input
@@ -398,7 +398,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                   const n = Number(e.target.value);
                   if (Number.isFinite(n)) onApplyParagraphProps({ rightIndentCm: n });
                 }}
-                className="w-full px-1.5 py-1 rounded border font-code text-[11px]"
+                className="w-full px-1.5 py-1 rounded border font-code text-[14px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor:
@@ -421,7 +421,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor="paraTrackingInput" className="font-medium text-[11px] flex items-center gap-1">
+            <label htmlFor="paraTrackingInput" className="font-medium text-[14px] flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-[var(--accent-ink)]" />
               <span>{pick('Micro-tracking óptico (em)', 'Optical micro-tracking (em)')}</span>
             </label>
@@ -436,7 +436,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                 const n = Number(e.target.value);
                 if (Number.isFinite(n)) onApplyParagraphProps({ letterSpacingEm: n });
               }}
-              className="w-18 px-1.5 py-0.5 rounded border text-right font-code text-[11px]"
+              className="w-18 px-1.5 py-0.5 rounded border text-right font-code text-[14px]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -465,7 +465,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
                 'Comprime ligeiramente os espaços entre caracteres para eliminar uma linha viúva de 1–2 palavras sem alterar o tamanho da fonte',
                 'Slightly tightens character spacing to pull back a 1–2 word widow line without changing font size'
               )}
-              className="flex-1 px-2 py-1 rounded border text-[10.5px] flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
+              className="flex-1 px-2 py-1 rounded border text-[13.5px] flex items-center justify-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
               style={{ borderColor: 'var(--border-hairline)', color: 'var(--accent-ink)' }}
             >
               <Wand2 className="w-3 h-3" />
@@ -474,7 +474,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
             <button
               type="button"
               onClick={() => onApplyParagraphProps({ letterSpacingEm: 0 })}
-              className="px-2 py-1 rounded border text-[10.5px] cursor-pointer hover:bg-[var(--bg-surface)]"
+              className="px-2 py-1 rounded border text-[13.5px] cursor-pointer hover:bg-[var(--bg-surface)]"
               style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-muted)' }}
             >
               0 em
@@ -495,7 +495,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
           type="button"
           onClick={() => onApplyParagraphProps('reset')}
           disabled={!metrics.hasCustomOverrides}
-          className="px-2.5 py-1 rounded border text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 hover:bg-[var(--bg-surface)]"
+          className="px-2.5 py-1 rounded border text-[14px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 hover:bg-[var(--bg-surface)]"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           <RotateCcw className="w-3 h-3" />
@@ -509,7 +509,7 @@ export const ParagraphInspectorPopover: React.FC<ParagraphInspectorPopoverProps>
             'Guarda estes ajustes diretamente no Estilo Académico ativo para aplicar a todo o trabalho',
             'Save these adjustments directly into the active Academic Style preset'
           )}
-          className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer disabled:opacity-40"
+          className="px-2.5 py-1 rounded text-[14px] font-medium cursor-pointer disabled:opacity-40"
           style={{
             backgroundColor: 'var(--accent-ink)',
             color: '#FFFFFF',

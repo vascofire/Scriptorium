@@ -115,7 +115,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
             <Type className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
             <span>{pick('Textos Personalizados no Desenho', 'Custom Texts on Drawing')}</span>
           </div>
-          <p className="text-[11px] text-[var(--text-subtle)] leading-snug">
+          <p className="text-[14px] text-[var(--text-subtle)] leading-snug">
             {pick(
               'Insira quantos textos quiser diretamente dentro da área do desenho gráfico, mova em qualquer direção ou arraste na pré-visualização e ajuste o grau de giro.',
               'Insert as many texts as you want directly inside the drawing area, move in any direction or drag on the preview, and adjust rotation angle.'
@@ -128,7 +128,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
         type="button"
         data-testid="add-custom-text-btn"
         onClick={addCustomText}
-        className="w-full py-2 px-3 rounded border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+        className="w-full py-2 px-3 rounded border text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
         style={{
           backgroundColor: 'var(--accent-ink)',
           borderColor: 'var(--accent-ink)',
@@ -141,7 +141,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
 
       {items.length === 0 ? (
         <div
-          className="p-4 rounded border border-dashed text-center text-[11px] text-[var(--text-subtle)]"
+          className="p-4 rounded border border-dashed text-center text-[14px] text-[var(--text-subtle)]"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           {pick(
@@ -153,7 +153,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
         <>
           {/* Selector chips for all added texts */}
           <div className="space-y-1">
-            <div className="text-[11px] font-medium text-[var(--text-subtle)]">
+            <div className="text-[14px] font-medium text-[var(--text-subtle)]">
               {pick(
                 `Textos no desenho (${items.length}) — clique para editar:`,
                 `Texts on drawing (${items.length}) — click to edit:`
@@ -170,7 +170,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                     type="button"
                     data-testid={`custom-text-chip-${idx}`}
                     onClick={() => onSelectId(item.id)}
-                    className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1.5 cursor-pointer max-w-[180px]"
+                    className="px-2 py-1 rounded border text-[14px] font-medium flex items-center gap-1.5 cursor-pointer max-w-[180px]"
                     style={{
                       backgroundColor: isSel ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                       borderColor: isSel ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -182,7 +182,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                       style={{ backgroundColor: item.color || '#0F172A' }}
                     />
                     <span className="truncate">{previewLabel || fallbackName}</span>
-                    <span className="opacity-75 text-[10px] font-mono shrink-0">
+                    <span className="opacity-75 text-[13px] font-mono shrink-0">
                       {Math.round(item.rotation)}°
                     </span>
                   </button>
@@ -201,7 +201,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
               }}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[11.5px]">
+                <span className="font-semibold text-[14.5px]">
                   {pick('Editar Texto Selecionado', 'Edit Selected Text')}
                 </span>
                 <div className="flex items-center gap-1">
@@ -241,7 +241,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                     'Escreva o texto a colocar no desenho...',
                     'Write the text to place on the drawing...'
                   )}
-                  className="w-full p-1.5 rounded border text-xs resize-y"
+                  className="w-full p-1.5 rounded border text-sm resize-y"
                   style={surfaceInputStyle}
                 />
               </div>
@@ -252,7 +252,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                   <span className="font-medium">
                     {pick('Posição livre no desenho (todas as direções)', 'Free position on drawing (all directions)')}
                   </span>
-                  <span className="text-[10.5px] text-[var(--text-subtle)]">
+                  <span className="text-[13.5px] text-[var(--text-subtle)]">
                     {pick('ou arraste no gráfico', 'or drag on preview')}
                   </span>
                 </div>
@@ -353,7 +353,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                   <div className="flex-1 space-y-2 min-w-0">
                     <div>
                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <label className="text-[11px] font-medium">Horizontal X (%)</label>
+                        <label className="text-[14px] font-medium">Horizontal X (%)</label>
                         <input
                           type="number"
                           step={1}
@@ -363,7 +363,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                             const v = parseFloat(e.target.value);
                             if (Number.isFinite(v)) updateItem(activeItem.id, { xPct: v });
                           }}
-                          className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[11px]"
+                          className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[14px]"
                           style={surfaceInputStyle}
                         />
                       </div>
@@ -379,7 +379,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                     </div>
                     <div>
                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <label className="text-[11px] font-medium">Vertical Y (%)</label>
+                        <label className="text-[14px] font-medium">Vertical Y (%)</label>
                         <input
                           type="number"
                           step={1}
@@ -389,7 +389,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                             const v = parseFloat(e.target.value);
                             if (Number.isFinite(v)) updateItem(activeItem.id, { yPct: v });
                           }}
-                          className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[11px]"
+                          className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[14px]"
                           style={surfaceInputStyle}
                         />
                       </div>
@@ -421,10 +421,10 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                         const v = parseFloat(e.target.value);
                         if (Number.isFinite(v)) updateItem(activeItem.id, { rotation: v });
                       }}
-                      className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[11px]"
+                      className="w-16 px-1.5 py-0.5 rounded border text-right font-mono tabular-nums text-[14px]"
                       style={surfaceInputStyle}
                     />
-                    <span className="font-mono text-[11px]">°</span>
+                    <span className="font-mono text-[14px]">°</span>
                     {activeItem.rotation !== 0 && (
                       <button
                         type="button"
@@ -456,7 +456,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                         key={deg}
                         type="button"
                         onClick={() => updateItem(activeItem.id, { rotation: deg })}
-                        className="px-1.5 py-0.5 rounded border font-mono text-[10.5px] cursor-pointer"
+                        className="px-1.5 py-0.5 rounded border font-mono text-[13.5px] cursor-pointer"
                         style={{
                           backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                           borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -474,7 +474,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
               <div className="space-y-2 pt-1 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
                 <div className="grid grid-cols-3 gap-2 items-end">
                   <div>
-                    <label className="block mb-1 text-[11px] font-medium">
+                    <label className="block mb-1 text-[14px] font-medium">
                       {pick('Tamanho (px)', 'Size (px)')}
                     </label>
                     <input
@@ -489,12 +489,12 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                           updateItem(activeItem.id, { fontSize: Math.max(8, Math.min(48, v)) });
                         }
                       }}
-                      className="w-full p-1 rounded border font-mono tabular-nums text-[11px]"
+                      className="w-full p-1 rounded border font-mono tabular-nums text-[14px]"
                       style={surfaceInputStyle}
                     />
                   </div>
                   <div>
-                    <label className="block mb-1 text-[11px] font-medium">
+                    <label className="block mb-1 text-[14px] font-medium">
                       {pick('Cor do texto', 'Text color')}
                     </label>
                     <div className="flex items-center gap-1">
@@ -504,7 +504,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                         onChange={(e) => updateItem(activeItem.id, { color: e.target.value })}
                         className="w-7 h-7 rounded border-0 cursor-pointer shrink-0"
                       />
-                      <span className="font-mono text-[10px] truncate">
+                      <span className="font-mono text-[13px] truncate">
                         {activeItem.color || '#0F172A'}
                       </span>
                     </div>
@@ -541,13 +541,13 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
 
                 <div className="grid grid-cols-2 gap-2 items-center">
                   <div>
-                    <label className="block mb-1 text-[11px] font-medium">
+                    <label className="block mb-1 text-[14px] font-medium">
                       {pick('Fundo / Etiqueta', 'Background / Label')}
                     </label>
                     <select
                       value={activeItem.bgColor || 'none'}
                       onChange={(e) => updateItem(activeItem.id, { bgColor: e.target.value })}
-                      className="w-full p-1 rounded border text-[11px]"
+                      className="w-full p-1 rounded border text-[14px]"
                       style={inputStyle}
                     >
                       {BG_SWATCHES.map((sw) => (
@@ -565,7 +565,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                       disabled={!!activeItem.bgColor && activeItem.bgColor !== 'none'}
                       className="accent-[var(--accent-ink)]"
                     />
-                    <span className="text-[11px]">
+                    <span className="text-[14px]">
                       {pick('Contorno de leitura', 'Readability halo')}
                     </span>
                   </label>
@@ -579,7 +579,7 @@ export const CustomTextsControlsPanel: React.FC<CustomTextsControlsPanelProps> =
                     onChange={(e) => updateItem(activeItem.id, { hidePoint: e.target.checked })}
                     className="accent-[var(--accent-ink)]"
                   />
-                  <span className="text-[11px]">
+                  <span className="text-[14px]">
                     {pick('Ocultar ponto na pré-visualização', 'Hide anchor dot on preview')}
                   </span>
                 </label>

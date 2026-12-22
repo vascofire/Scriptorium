@@ -108,7 +108,8 @@ export type MenuAction =
   | 'assistant-diag'
   | 'assistant-schemes'
   | 'assistant-connectors'
-  | 'assistant-tips';
+  | 'assistant-tips'
+  | 'open-instrument-studio';
 
 interface TopBarProps {
   view: ViewMode;
@@ -246,6 +247,7 @@ function buildMenus(uiLocale: UiLocale): { id: string; label: string; items: Men
         { label: p('Inserir Nota de Rodapé…', 'Insert Footnote…'), action: 'insert-footnote' },
         { label: p('Editor Visual de Equações…', 'Visual Equation Editor…'), action: 'insert-equation' },
         { label: p('Gráficos & Eixo Numérico…', 'Charts & Number Line…'), action: 'insert-chart' },
+        { label: p('Questionários & Guiões de Entrevista…', 'Questionnaires & Interview Guides…'), action: 'open-instrument-studio' },
         { label: p('Inserir Referência Cruzada (Fig./Tab.)…', 'Insert Cross-Reference (Fig./Tab.)…'), action: 'insert-cross-ref' },
         { label: p('Quebra de Página', 'Page Break'), action: 'page-break' },
         { divider: true, label: '' },
@@ -262,6 +264,7 @@ function buildMenus(uiLocale: UiLocale): { id: string; label: string; items: Men
       label: t(uiLocale, 'menuAssistant'),
       items: [
         { label: p('Estúdio de Planificação (janela grande)', 'Planning Studio (floating window)'), action: 'assistant-expanded' },
+        { label: p('Sub-assistente: Questionários & Guiões…', 'Sub-assistant: Questionnaires & Guides…'), action: 'open-instrument-studio' },
         { divider: true, label: '' },
         { label: p('Fluxos guiados (6 Fases)', 'Guided flows (6 Phases)'), action: 'assistant-fases' },
         { label: p('Bússola de Pesquisa & Metodologia', 'Research Compass & Methodology'), action: 'assistant-bussola' },
@@ -372,10 +375,10 @@ export const TopBar: React.FC<TopBarProps> = ({
               role="menuitem"
               aria-expanded={templatesExpanded}
               onClick={() => setTemplatesExpanded((v) => !v)}
-              className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer font-medium"
+              className="w-full px-3 py-1.5 text-left text-sm flex items-center justify-between hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer font-medium"
             >
               <span>{item.label}</span>
-              <span className="flex items-center gap-1 text-[10px] text-[var(--text-subtle)]">
+              <span className="flex items-center gap-1 text-[13px] text-[var(--text-subtle)]">
                 <span>{ARTICLE_TEMPLATES.length}</span>
                 {templatesExpanded ? (
                   <ChevronDown className="w-3.5 h-3.5" />
@@ -401,10 +404,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                     }}
                     className="w-full px-2 py-1 text-left rounded hover:bg-[var(--bg-surface)] cursor-pointer"
                   >
-                    <div className="text-[11.5px] font-medium text-[var(--text-ink)] truncate">
+                    <div className="text-[14.5px] font-medium text-[var(--text-ink)] truncate">
                       {p(tpl.name, tpl.nameEn || tpl.name)}
                     </div>
-                    <div className="text-[10px] text-[var(--text-subtle)] truncate">
+                    <div className="text-[13px] text-[var(--text-subtle)] truncate">
                       {p(tpl.category, tpl.categoryEn || tpl.category)}
                     </div>
                   </button>
@@ -424,7 +427,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             setOpenMenu(null);
             if (item.action) onMenuAction(item.action);
           }}
-          className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer"
+          className="w-full px-3 py-1.5 text-left text-sm flex items-center justify-between hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer"
         >
           <span className="flex items-center gap-1.5 whitespace-nowrap">
             {activeEntry ? (
@@ -435,12 +438,12 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span>{item.label}</span>
           </span>
           {item.action === 'zoom-reset' ? (
-            <span className="font-code text-[11px] text-[var(--text-subtle)] ml-3">
+            <span className="font-code text-[14px] text-[var(--text-subtle)] ml-3">
               {zoom}% · {item.shortcut}
             </span>
           ) : (
             item.shortcut && (
-              <span className="font-code text-[11px] text-[var(--text-subtle)] ml-4">
+              <span className="font-code text-[14px] text-[var(--text-subtle)] ml-4">
                 {item.shortcut}
               </span>
             )
@@ -473,7 +476,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-label={p('Abrir menus', 'Open menus')}
             aria-expanded={openMenu === '__mobile__'}
             onClick={() => setOpenMenu((c) => (c === '__mobile__' ? null : '__mobile__'))}
-            className="px-2 py-1.5 rounded border text-xs font-medium flex items-center gap-1 cursor-pointer"
+            className="px-2 py-1.5 rounded border text-sm font-medium flex items-center gap-1 cursor-pointer"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-hairline)',
@@ -487,7 +490,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           {openMenu === '__mobile__' && (
             <div
               role="menu"
-              className="fixed left-2.5 top-12 w-72 max-w-[calc(100vw-20px)] rounded-md border py-2 z-50 shadow-xl max-h-[80vh] overflow-y-auto"
+              className="fixed left-2.5 top-12 w-80 max-w-[calc(100vw-20px)] rounded-md border py-2 z-50 shadow-xl max-h-[80vh] overflow-y-auto"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--border-strong)',
@@ -502,7 +505,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     key={m.id}
                     type="button"
                     onClick={() => setMobileMenuSection(m.id)}
-                    className={`px-2 py-1 rounded text-[11px] font-medium cursor-pointer ${
+                    className={`px-2 py-1 rounded text-[14px] font-medium cursor-pointer ${
                       mobileMenuSection === m.id
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                         : 'text-[var(--text-muted)]'
@@ -531,7 +534,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     setOpenMenu((cur) => (cur === menu.id ? null : menu.id));
                     if (menu.id !== 'arquivo') setTemplatesExpanded(false);
                   }}
-                  className={`px-2 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap flex items-center cursor-pointer ${
+                  className={`px-2 py-1.5 text-sm font-medium rounded transition-colors whitespace-nowrap flex items-center cursor-pointer ${
                     openMenu === menu.id
                       ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-elevated)]'
@@ -543,7 +546,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 {openMenu === menu.id && (
                   <div
                     role="menu"
-                    className="absolute left-0 top-full mt-1 w-64 rounded-md border py-1 z-50 shadow-lg max-h-[78vh] overflow-y-auto"
+                    className="absolute left-0 top-full mt-1 w-80 rounded-md border py-1 z-50 shadow-lg max-h-[78vh] overflow-y-auto"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-strong)',
@@ -586,7 +589,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             'Modo Foco (atenua blocos fora do cursor; distinto do ícone Olho para isolar uma secção)',
             'Focus Mode (dims blocks outside cursor; distinct from Outline Eye section isolation)'
           )}
-          className={`hidden xl:flex px-2 py-1.5 text-xs font-medium rounded border items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+          className={`hidden xl:flex px-2 py-1.5 text-sm font-medium rounded border items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
             focusMode
               ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent-ink)]'
               : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-hairline)] hover:text-[var(--text-ink)]'
@@ -646,7 +649,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 ? p('Voltar ao modo de edição', 'Back to editor mode')
                 : p('Abrir janela grande do assistente para planificar', 'Open floating assistant studio')
             }
-            className={`hidden sm:flex px-2 py-1.5 text-xs font-medium rounded border items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`hidden sm:flex px-2 py-1.5 text-sm font-medium rounded border items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
               assistantExpanded
                 ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent-ink)]'
                 : 'bg-[var(--bg-elevated)] text-[var(--text-ink)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
@@ -680,7 +683,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={() => onMenuAction('export-docx')}
           title={p('Exportar documento Word (.DOCX)', 'Export Word (.DOCX) / LaTeX / ZIP')}
-          className="px-2.5 py-1.5 text-xs font-medium rounded-md border flex items-center gap-1 whitespace-nowrap cursor-pointer hover:bg-[var(--bg-elevated)]"
+          className="px-2.5 py-1.5 text-sm font-medium rounded-md border flex items-center gap-1 whitespace-nowrap cursor-pointer hover:bg-[var(--bg-elevated)]"
           style={{
             borderColor: 'var(--border-hairline)',
             color: 'var(--text-ink)',
@@ -693,7 +696,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onMenuAction('save')}
-          className="px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-md flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-opacity hover:opacity-90"
+          className="px-2.5 sm:px-3 py-1.5 text-sm font-semibold rounded-md flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-opacity hover:opacity-90"
           style={{
             backgroundColor: 'var(--accent-ink)',
             color: '#FFFFFF',

@@ -1447,13 +1447,13 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 <h2 className="font-editorial-display text-sm font-semibold text-[var(--text-ink)] truncate">
                   {pick('Assistente Flutuante', 'Floating Assistant')} — {currentTitle || pick('Novo Documento', 'New Document')}
                 </h2>
-                <span className="inline-flex items-center gap-1 text-[10.5px] text-[var(--text-muted)] shrink-0">
+                <span className="inline-flex items-center gap-1 text-[13.5px] text-[var(--text-muted)] shrink-0">
                   <Lock className="w-2.5 h-2.5 text-[var(--accent-ink)]" aria-hidden="true" />
                   <span>{activeModeDef.shortName}</span>
                 </span>
               </div>
               {!isShaded && (
-                <p className="text-[10.5px] text-[var(--text-subtle)] truncate">
+                <p className="text-[13.5px] text-[var(--text-subtle)] truncate">
                   {pick(
                     'Janela livre e não-bloqueante — continue a escrever e clicar no documento normalmente.',
                     'Non-blocking floating window — keep writing and clicking in your document freely.'
@@ -1469,7 +1469,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               onClick={() => setIsShaded((s) => !s)}
               title={isShaded ? pick('Expandir conteúdo da janela', 'Expand window content') : pick('Enrolar para barra compacta', 'Shade to compact bar')}
               aria-label={isShaded ? pick('Expandir janela flutuante', 'Expand floating window') : pick('Enrolar janela flutuante', 'Shade floating window')}
-              className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
+              className="px-2 py-1 rounded border text-[14px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
               style={{
                 borderColor: 'var(--border-hairline)',
                 color: 'var(--text-ink)',
@@ -1492,7 +1492,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 type="button"
                 onClick={onToggleExpanded}
                 title={pick('Encaixar de volta no painel lateral direito', 'Dock back into right sidebar')}
-                className="px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
+                className="px-2 py-1 rounded border text-[14px] font-medium flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-surface)]"
                 style={{
                   borderColor: 'var(--border-hairline)',
                   color: 'var(--text-ink)',
@@ -1571,7 +1571,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             title={tab.title}
             aria-selected={activeTab === tab.id}
             onClick={() => onTabChange(tab.id)}
-            className={`py-2 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap px-1 truncate ${
+            className={`py-2 text-[14px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap px-1 truncate ${
               activeTab === tab.id
                 ? 'border-[var(--accent-ink)] text-[var(--text-ink)]'
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -1584,7 +1584,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
       {/* Persistent Unified Context Strip (Connects Style, Ideas, Cohesion, and Active Scheme) */}
       <div
-        className="px-3 py-1.5 border-b text-[10.5px] flex items-center justify-between gap-2 shrink-0"
+        className="px-3 py-1.5 border-b text-[13.5px] flex items-center justify-between gap-2 shrink-0"
         style={{
           backgroundColor: 'var(--bg-canvas)',
           borderColor: 'var(--border-hairline)',
@@ -1609,7 +1609,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               <button
                 type="button"
                 onClick={() => onStyleChange(report.detectedScheme.id)}
-                className="text-[10px] font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-[13px] font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                 title={pick(`Sincronizar guia com o esquema detetado (${report.detectedScheme.label})`, `Sync coach with detected scheme (${report.detectedScheme.label})`)}
               >
                 {pick('Sincronizar estilo', 'Sync style')}
@@ -1637,7 +1637,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => handleChangeExperienceLevel(lvl)}
-                  className="px-1.5 py-0.5 rounded text-[9.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                  className="px-1.5 py-0.5 rounded text-[12.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
                   style={{
                     backgroundColor: active ? 'var(--accent-ink)' : 'transparent',
                     color: active ? '#FFFFFF' : 'var(--text-muted)',
@@ -1708,7 +1708,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             {isAcademicMode ? (
               <>
                 <div
-                  className="grid grid-cols-2 p-0.5 rounded-md border text-[11px]"
+                  className="grid grid-cols-2 p-0.5 rounded-md border text-[14px]"
                   style={{
                     backgroundColor: 'var(--bg-canvas)',
                     borderColor: 'var(--border-hairline)',
@@ -1755,7 +1755,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     type="button"
                     aria-expanded={showAdvancedPlanning}
                     onClick={() => setShowAdvancedPlanning((v) => !v)}
-                    className="w-full px-1 py-0.5 text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] flex items-center justify-between cursor-pointer"
+                    className="w-full px-1 py-0.5 text-[13.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] flex items-center justify-between cursor-pointer"
                   >
                     <span>
                       {pick(
@@ -1775,7 +1775,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
                   {showAdvancedPlanning && (
                     <div
-                      className="mt-1 grid grid-cols-3 p-0.5 rounded-md border text-[10.5px]"
+                      className="mt-1 grid grid-cols-3 p-0.5 rounded-md border text-[13.5px]"
                       style={{
                         backgroundColor: 'var(--bg-canvas)',
                         borderColor: 'var(--border-hairline)',
@@ -1831,7 +1831,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               </>
             ) : (
               <div
-                className="grid grid-cols-3 p-0.5 rounded-md border text-[10.5px]"
+                className="grid grid-cols-3 p-0.5 rounded-md border text-[13.5px]"
                 style={{
                   backgroundColor: 'var(--bg-canvas)',
                   borderColor: 'var(--border-hairline)',
@@ -2032,7 +2032,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <div
-              className="grid grid-cols-3 p-0.5 rounded-md border text-[11px]"
+              className="grid grid-cols-3 p-0.5 rounded-md border text-[14px]"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-hairline)',
@@ -2090,7 +2090,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="liveStyleSelect"
-                      className="text-[11px] font-semibold text-[var(--text-subtle)]"
+                      className="text-[14px] font-semibold text-[var(--text-subtle)]"
                     >
                       {pick('Estilo orientador ao vivo', 'Live coaching style')}
                     </label>
@@ -2100,7 +2100,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         onTabChange('planejar');
                         onPlanningSubTabChange('20q');
                       }}
-                      className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                      className="text-[13.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
                       {pick('Descobrir via 20Q', 'Discover via 20Q')}
                     </button>
@@ -2109,7 +2109,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     id="liveStyleSelect"
                     value={activeStyleId}
                     onChange={(e) => onStyleChange(e.target.value as WritingStyleId)}
-                    className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
+                    className="w-full px-2.5 py-1.5 rounded border text-sm cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-strong)',
@@ -2134,15 +2134,15 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             }}
           >
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">
+              <span className="text-[14px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">
                 {paragraphCoach.roleLabel}
                 {activeAcademicPhaseLabel ? ` · ${activeAcademicPhaseLabel}` : ''}
               </span>
-              <span className="font-code tabular-nums text-[10.5px] text-[var(--text-subtle)] shrink-0">
+              <span className="font-code tabular-nums text-[13.5px] text-[var(--text-subtle)] shrink-0">
                 {paragraphCoach.wordCount} {pick('pal.', 'words')} · {doneSteps}/{paragraphCoach.steps.length} {pick('passos', 'steps')}
               </span>
             </div>
-            <p className="text-[11.5px] text-[var(--text-ink)] leading-relaxed font-medium">
+            <p className="text-[14.5px] text-[var(--text-ink)] leading-relaxed font-medium">
               {paragraphCoach.nextMoveSummary}
             </p>
             {isAcademicMode && (() => {
@@ -2154,7 +2154,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   className="pt-2 border-t space-y-1"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
-                  <div className="text-[11px] text-[var(--text-muted)] leading-snug">
+                  <div className="text-[14px] text-[var(--text-muted)] leading-snug">
                     <span className="font-semibold text-[var(--text-ink)]">{pick('Próximo foco:', 'Next focus:')}</span>{' '}
                     {st.label}
                   </div>
@@ -2162,7 +2162,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     <button
                       type="button"
                       onClick={() => onInsertConnector(st.insertSample!)}
-                      className="px-2 py-0.5 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                      className="px-2 py-0.5 rounded border text-[13.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
                       style={{
                         borderColor: 'var(--accent-ink)',
                         color: 'var(--accent-ink)',
@@ -2177,7 +2177,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               );
             })()}
             {sectionCitationStatus?.needsCitation && (
-              <div className="p-2 rounded border border-amber-300 bg-amber-50 text-amber-950 flex items-center justify-between gap-2 text-[10.5px]">
+              <div className="p-2 rounded border border-amber-300 bg-amber-50 text-amber-950 flex items-center justify-between gap-2 text-[13.5px]">
                 <span className="min-w-0 leading-snug">
                   {pick(
                     `0 citações em ${sectionCitationStatus.phaseLabel}. Sustente as afirmações.`,
@@ -2202,7 +2202,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           {matchingBrainstormForRole.length > 0 && (
             <section className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+                <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
                   {pick('Do seu mural de ideias para este bloco', 'From your idea board for this block')}
                 </h4>
                 <button
@@ -2211,7 +2211,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     onTabChange('planejar');
                     onPlanningSubTabChange('ideias');
                   }}
-                  className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                  className="text-[13.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                 >
                   {pick('Editar ideias', 'Edit ideas')}
                 </button>
@@ -2230,10 +2230,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     title={pick('Inserir ideia no cursor', 'Insert idea at cursor')}
                   >
                     <div className="min-w-0">
-                      <span className="text-[10px] font-semibold text-[var(--accent-ink)] block">
+                      <span className="text-[13px] font-semibold text-[var(--accent-ink)] block">
                         {BRAINSTORM_CATEGORY_META[card.category].badge}
                       </span>
-                      <span className="text-[11px] text-[var(--text-ink)] line-clamp-2">
+                      <span className="text-[14px] text-[var(--text-ink)] line-clamp-2">
                         {card.text}
                       </span>
                     </div>
@@ -2247,13 +2247,13 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           {/* Real-time Connector & Path Suggester with inline (i) detail expansion */}
           <section className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Sugestor de conectivos no cursor', 'Connector suggester at cursor')}
               </h4>
               <button
                 type="button"
                 onClick={() => onLiveSubTabChange('conectivos')}
-                className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                className="text-[13.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
                 {pick('Ver todos (64)', 'View all (64)')}
               </button>
@@ -2278,19 +2278,19 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         className="flex-1 min-w-0 text-left cursor-pointer group"
                       >
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-xs font-semibold text-[var(--accent-ink)] group-hover:underline">
+                          <span className="text-sm font-semibold text-[var(--accent-ink)] group-hover:underline">
                             “{sug.connector.trim()}”
                           </span>
-                          <span className="text-[10px] font-medium text-[var(--text-subtle)] shrink-0">
+                          <span className="text-[13px] font-medium text-[var(--text-subtle)] shrink-0">
                             {sug.pathLabel}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                        <p className="text-[14px] text-[var(--text-muted)] mt-0.5 leading-snug">
                           {sug.why}
                         </p>
                         {sug.exampleSnippet && (
-                          <p className="mt-1.5 text-[11px] font-editorial-prose italic text-[var(--text-ink)] leading-snug">
-                            <span className="not-italic font-sans font-semibold text-[10px] text-[var(--text-subtle)] mr-1">
+                          <p className="mt-1.5 text-[14px] font-editorial-prose italic text-[var(--text-ink)] leading-snug">
+                            <span className="not-italic font-sans font-semibold text-[13px] text-[var(--text-subtle)] mr-1">
                               {pick('Ex.:', 'E.g.:')}
                             </span>
                             “{sug.exampleSnippet}”
@@ -2329,7 +2329,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
 
                     {isExpanded && infoMatch && (
                       <div
-                        className="px-2.5 pb-2.5 pt-2 border-t text-[11px] space-y-1"
+                        className="px-2.5 pb-2.5 pt-2 border-t text-[14px] space-y-1"
                         style={{
                           borderColor: 'var(--border-hairline)',
                           backgroundColor: 'var(--bg-canvas)',
@@ -2366,11 +2366,11 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 borderColor: 'var(--border-hairline)',
               }}
             >
-              <summary className="px-3 py-2 text-[11px] font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between gap-2">
+              <summary className="px-3 py-2 text-[14px] font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between gap-2">
                 <span>
                   {pick('Ajuste retórico & estilo', 'Rhetorical fine-tuning & style')}
                 </span>
-                <span className="font-code text-[10px] font-normal text-[var(--text-subtle)]">
+                <span className="font-code text-[13px] font-normal text-[var(--text-subtle)]">
                   {activeStyleMeta.label.split('—')[0].trim()} · {doneSteps}/{paragraphCoach.steps.length}
                 </span>
               </summary>
@@ -2385,7 +2385,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="liveStyleSelect"
-                      className="text-[10.5px] font-semibold text-[var(--text-subtle)]"
+                      className="text-[13.5px] font-semibold text-[var(--text-subtle)]"
                     >
                       {pick('Estilo retórico do parágrafo', 'Paragraph rhetorical style')}
                     </label>
@@ -2395,7 +2395,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         onTabChange('planejar');
                         onPlanningSubTabChange('20q');
                       }}
-                      className="text-[10px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                      className="text-[13px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
                       {pick('Descobrir via 20Q', 'Discover via 20Q')}
                     </button>
@@ -2404,7 +2404,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                     id="liveStyleSelect"
                     value={activeStyleId}
                     onChange={(e) => onStyleChange(e.target.value as WritingStyleId)}
-                    className="w-full px-2 py-1 rounded border text-[11px] cursor-pointer"
+                    className="w-full px-2 py-1 rounded border text-[14px] cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-strong)',
@@ -2423,7 +2423,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   {paragraphCoach.steps.map((step) => (
                     <div
                       key={step.id}
-                      className="p-2 rounded border text-xs space-y-1"
+                      className="p-2 rounded border text-sm space-y-1"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
                         borderColor: step.done ? 'var(--ok-ink)' : 'var(--border-hairline)',
@@ -2439,14 +2439,14 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                           <div className="font-semibold text-[var(--text-ink)] leading-snug">
                             {step.label}
                           </div>
-                          <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                          <p className="text-[13.5px] text-[var(--text-muted)] mt-0.5 leading-snug">
                             {step.hint}
                           </p>
                           {!step.done && step.insertSample && (
                             <button
                               type="button"
                               onClick={() => onInsertConnector(step.insertSample!)}
-                              className="mt-1 px-2 py-0.5 rounded border text-[10px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                              className="mt-1 px-2 py-0.5 rounded border text-[13px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
                               style={{
                                 borderColor: 'var(--accent-ink)',
                                 color: 'var(--accent-ink)',
@@ -2465,14 +2465,14 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             </details>
           ) : (
             <section className="space-y-1.5">
-              <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+              <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
                 {pick('Passos para construir este parágrafo', 'Steps to build this paragraph')}
               </h4>
               <div className="space-y-1.5">
                 {paragraphCoach.steps.map((step) => (
                   <div
                     key={step.id}
-                    className="p-2.5 rounded border text-xs space-y-1"
+                    className="p-2.5 rounded border text-sm space-y-1"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: step.done ? 'var(--ok-ink)' : 'var(--border-hairline)',
@@ -2488,14 +2488,14 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         <div className="font-semibold text-[var(--text-ink)] leading-snug">
                           {step.label}
                         </div>
-                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                        <p className="text-[14px] text-[var(--text-muted)] mt-0.5 leading-snug">
                           {step.hint}
                         </p>
                         {!step.done && step.insertSample && (
                           <button
                             type="button"
                             onClick={() => onInsertConnector(step.insertSample!)}
-                            className="mt-1.5 px-2 py-0.5 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
+                            className="mt-1.5 px-2 py-0.5 rounded border text-[13.5px] font-medium inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)]"
                             style={{
                               borderColor: 'var(--accent-ink)',
                               color: 'var(--accent-ink)',
@@ -2516,7 +2516,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           {/* Active Paragraph Warnings / Errors to Avoid */}
           {paragraphCoach.warnings.length > 0 && (
             <section className="space-y-1.5">
-              <h4 className="text-[11px] font-semibold text-[var(--danger-ink)]">
+              <h4 className="text-[14px] font-semibold text-[var(--danger-ink)]">
                 {pick('Atenção neste parágrafo', 'Watch out in this paragraph')}
               </h4>
               <div className="space-y-1.5">
@@ -2526,20 +2526,20 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                   return (
                   <div
                     key={w.id}
-                    className="p-2.5 rounded border text-xs space-y-1.5"
+                    className="p-2.5 rounded border text-sm space-y-1.5"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--warn-ink)',
                     }}
                   >
                     <div className="font-semibold text-[var(--text-ink)]">{w.title}</div>
-                    <p className="text-[11px] text-[var(--text-muted)]">{w.detail}</p>
+                    <p className="text-[14px] text-[var(--text-muted)]">{w.detail}</p>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {w.fixAction && (
                         <button
                           type="button"
                           onClick={() => onApplyQuickFix(w.fixAction!.find, w.fixAction!.replace)}
-                          className="px-2 py-0.5 rounded text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-0.5 rounded text-[14px] font-medium inline-flex items-center gap-1 cursor-pointer"
                           style={{
                             backgroundColor: 'var(--accent-soft)',
                             color: 'var(--accent-ink)',
@@ -2553,7 +2553,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         type="button"
                         onClick={() => toggleWhy(whyKey)}
                         aria-expanded={showWhy}
-                        className="px-1.5 py-0.5 rounded border text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
+                        className="px-1.5 py-0.5 rounded border text-[13.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--accent-ink)] cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         {pick('Porquê?', 'Why?')}
@@ -2561,14 +2561,14 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       <button
                         type="button"
                         onClick={() => handleJumpToRuleInGuia(w.ruleRef)}
-                        className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
+                        className="text-[13.5px] text-[var(--text-subtle)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                       >
                         {pick('Ver regra →', 'View rule →')}
                       </button>
                     </div>
                     {showWhy && (
                       <div
-                        className="p-2 rounded border text-[10.5px] space-y-1"
+                        className="p-2 rounded border text-[13.5px] space-y-1"
                         style={{
                           backgroundColor: 'var(--bg-canvas)',
                           borderColor: 'var(--border-hairline)',
@@ -2577,7 +2577,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         <div className="font-semibold text-[var(--text-ink)]">
                           {pick('Fundamento:', 'Rationale:')} {w.ruleRef}
                         </div>
-                        <div className="text-[10px] text-[var(--text-subtle)]">
+                        <div className="text-[13px] text-[var(--text-subtle)]">
                           <SourceTag
                             src={resolveIssueSourceRef(w.ruleRef)}
                             prefix={pick('Fonte: ', 'Source: ')}
@@ -2601,12 +2601,12 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 borderColor: 'var(--border-hairline)',
               }}
             >
-              <summary className="px-3 py-2 text-[11px] font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between gap-2">
+              <summary className="px-3 py-2 text-[14px] font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5">
                   <GitFork className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
                   <span>{pick('Fichas Zettelkasten ao lado', 'Zettelkasten Notes at Hand')}</span>
                 </span>
-                <span className="text-[10px] font-normal text-[var(--text-subtle)]">
+                <span className="text-[13px] font-normal text-[var(--text-subtle)]">
                   {rankedReadingNotes.length}{' '}
                   {rankedReadingNotes.some((r) => r.matchedTerms.length > 0)
                     ? pick('relevante(s)', 'matched')
@@ -2627,7 +2627,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       onTabChange('citacoes');
                       onCitationsSubTabChange?.('fichamento');
                     }}
-                    className="text-[10.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
+                    className="text-[13.5px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                   >
                     {pick('Abrir rede →', 'Open network →')}
                   </button>
@@ -2657,7 +2657,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                       title={pick('Inserir ficha com citação no cursor', 'Insert note with citation at cursor')}
                     >
                       <div className="min-w-0">
-                        <div className="text-[10px] font-semibold text-[var(--accent-ink)] flex flex-wrap items-center gap-1">
+                        <div className="text-[13px] font-semibold text-[var(--accent-ink)] flex flex-wrap items-center gap-1">
                           {note.zettelCode && <span className="font-code">{note.zettelCode}</span>}
                           <span>@{note.citeKey}</span>
                           {connected.length > 0 && (
@@ -2671,7 +2671,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                             </span>
                           )}
                         </div>
-                        <span className="text-[11px] text-[var(--text-ink)] line-clamp-2">
+                        <span className="text-[14px] text-[var(--text-ink)] line-clamp-2">
                           {note.title ? `${note.title} — ` : ''}
                           {note.quoteText}
                         </span>
@@ -2786,7 +2786,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <div
-              className="grid grid-cols-2 p-0.5 rounded-md border text-[11px]"
+              className="grid grid-cols-2 p-0.5 rounded-md border text-[14px]"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 borderColor: 'var(--border-hairline)',
@@ -2824,7 +2824,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
               </button>
             </div>
             {reviewSubTab === 'revisao' && (
-              <div className="flex items-center justify-between gap-2 text-[10.5px]">
+              <div className="flex items-center justify-between gap-2 text-[13.5px]">
                 <span className="text-[var(--text-subtle)] truncate">
                   {uiLocale === 'en' ? academicProfile.labelEn : academicProfile.labelPt}
                 </span>
@@ -2850,7 +2850,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                         type="button"
                         aria-pressed={active}
                         onClick={() => handleChangeWritingPhase(phase)}
-                        className="px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer transition-colors"
+                        className="px-2 py-0.5 rounded text-[13px] font-semibold cursor-pointer transition-colors"
                         style={{
                           backgroundColor: active ? 'var(--accent-ink)' : 'transparent',
                           color: active ? '#FFFFFF' : 'var(--text-muted)',

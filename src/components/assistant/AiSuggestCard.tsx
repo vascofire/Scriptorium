@@ -191,29 +191,29 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
           <Bot className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
           <span>{resolvedHeading}</span>
         </span>
-        <span className="flex items-center gap-1.5 text-[10px] font-normal text-[var(--text-subtle)]">
+        <span className="flex items-center gap-1.5 text-[13px] font-normal text-[var(--text-subtle)]">
           <span>{!statusLoaded ? '…' : available ? pick('Pronto', 'Ready') : 'Offline'}</span>
           {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
         </span>
       </button>
 
       {open && (
-        <div className="p-3 space-y-2 text-xs" style={{ backgroundColor: 'var(--bg-surface)' }}>
-          <p className="text-[10.5px] text-[var(--text-muted)] leading-snug">
+        <div className="p-3 space-y-2 text-sm" style={{ backgroundColor: 'var(--bg-surface)' }}>
+          <p className="text-[13.5px] text-[var(--text-muted)] leading-snug">
             {t('ai.subtitle')}
-            <span className="block text-[10px] text-[var(--text-subtle)] mt-0.5 font-code truncate">
+            <span className="block text-[13px] text-[var(--text-subtle)] mt-0.5 font-code truncate">
               {activeProvider.name} · {activeModel || pick('modelo padrão', 'default model')}
             </span>
           </p>
 
           {statusLoaded && !available && (
             <div
-              className="p-2 rounded border text-[11px] text-[var(--text-muted)] space-y-1"
+              className="p-2 rounded border text-[14px] text-[var(--text-muted)] space-y-1"
               style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
             >
               <p>{t('ai.offlineNotice')}</p>
               {offlineHint && (
-                <p className="text-[10.5px] text-[var(--text-subtle)]">{offlineHint}</p>
+                <p className="text-[13.5px] text-[var(--text-subtle)]">{offlineHint}</p>
               )}
             </div>
           )}
@@ -225,7 +225,7 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
                 type="button"
                 disabled={!available || loadingAction !== null}
                 onClick={() => runAction(act.id)}
-                className="px-2.5 py-1 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 hover:border-[var(--accent-ink)]"
+                className="px-2.5 py-1 rounded border text-[14px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 hover:border-[var(--accent-ink)]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-strong)',
@@ -239,14 +239,14 @@ export const AiSuggestCard: React.FC<AiSuggestCardProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="p-2 rounded border border-amber-300 bg-amber-50 text-amber-950 text-[11px]">
+            <div className="p-2 rounded border border-amber-300 bg-amber-50 text-amber-950 text-[14px]">
               {errorMsg}
             </div>
           )}
 
           {resultText && (
             <div
-              className="p-2.5 rounded border text-[11px] whitespace-pre-wrap leading-relaxed"
+              className="p-2.5 rounded border text-[14px] whitespace-pre-wrap leading-relaxed"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--accent-ink)',

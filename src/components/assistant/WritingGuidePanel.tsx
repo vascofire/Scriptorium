@@ -15,7 +15,7 @@ export const WritingGuidePanel: React.FC<WritingGuidePanelProps> = ({
   return (
     <div className="space-y-4">
       <section className="space-y-2">
-        <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+        <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
           {pick('Lembretes Gramaticais do Guia', 'Guide Grammar Reminders')}
         </h4>
         <div className="space-y-2">
@@ -31,14 +31,14 @@ export const WritingGuidePanel: React.FC<WritingGuidePanelProps> = ({
                   borderColor: isHighlighted ? 'var(--accent-ink)' : 'var(--border-hairline)',
                 }}
               >
-                <summary className="px-2.5 py-2 text-xs font-semibold text-[var(--text-ink)] cursor-pointer flex items-center justify-between">
+                <summary className="px-2.5 py-2 text-sm font-semibold text-[var(--text-ink)] cursor-pointer flex items-center justify-between">
                   <span>{card.title}</span>
-                  <span className="font-code text-[10px] text-[var(--text-subtle)]">
+                  <span className="font-code text-[13px] text-[var(--text-subtle)]">
                     {card.chapter}
                   </span>
                 </summary>
                 <div
-                  className="px-2.5 pb-2.5 pt-2 border-t text-[11.5px] space-y-1.5"
+                  className="px-2.5 pb-2.5 pt-2 border-t text-[14.5px] space-y-1.5"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
                   <p className="text-[var(--text-muted)]">{card.summary}</p>
@@ -55,7 +55,7 @@ export const WritingGuidePanel: React.FC<WritingGuidePanelProps> = ({
       </section>
 
       <section className="space-y-2">
-        <h4 className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1.5">
+        <h4 className="text-[14px] font-semibold text-[var(--text-subtle)] flex items-center gap-1.5">
           <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{pick('12 Boas Práticas de Redação', '12 Writing Best Practices')}</span>
         </h4>
@@ -63,7 +63,7 @@ export const WritingGuidePanel: React.FC<WritingGuidePanelProps> = ({
           {BEST_PRACTICES.map((tip, i) => (
             <div
               key={tip.id}
-              className="p-2.5 rounded border text-xs space-y-1"
+              className="p-2.5 rounded border text-sm space-y-1"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--border-hairline)',
@@ -73,11 +73,11 @@ export const WritingGuidePanel: React.FC<WritingGuidePanelProps> = ({
                 <span className="font-semibold text-[var(--text-ink)]">
                   {String(i + 1).padStart(2, '0')}. {tip.title}
                 </span>
-                <span className="font-code text-[10px] text-[var(--text-subtle)] shrink-0">
+                <span className="font-code text-[13px] text-[var(--text-subtle)] shrink-0">
                   {tip.chapter}
                 </span>
               </div>
-              <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
+              <p className="text-[14.5px] text-[var(--text-muted)] leading-relaxed">
                 {tip.detail}
               </p>
             </div>

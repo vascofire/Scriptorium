@@ -15,7 +15,7 @@ export function SourceTag({ src, prefix = '' }: { src: SourceRef; prefix?: strin
       {src.citation}
       {pending && (
         <span
-          className="ml-1 rounded px-1 py-[1px] text-[9px] font-semibold uppercase tracking-wide"
+          className="ml-1 rounded px-1 py-[1px] text-[12px] font-semibold uppercase tracking-wide"
           style={{ background: '#FEF3C7', color: '#92400E' }}
           title={pick('Fonte ainda não confirmada no original', 'Source not yet confirmed in primary edition')}
         >

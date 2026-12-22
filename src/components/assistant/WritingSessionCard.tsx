@@ -102,7 +102,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
           <Timer className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
           <span>{t('session.title')} ({mm}:{ss})</span>
         </span>
-        <span className="flex items-center gap-2 text-[10.5px] font-normal text-[var(--text-subtle)]">
+        <span className="flex items-center gap-2 text-[13.5px] font-normal text-[var(--text-subtle)]">
           <span>
             +{wordsWritten}/{wordGoal} {pick('pal.', 'w.')}
           </span>
@@ -111,7 +111,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
       </button>
 
       {open && (
-        <div className="p-3 space-y-2.5 text-xs" style={{ backgroundColor: 'var(--bg-surface)' }}>
+        <div className="p-3 space-y-2.5 text-sm" style={{ backgroundColor: 'var(--bg-surface)' }}>
           {/* Preset duration & timer controls */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1">
@@ -120,7 +120,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
                   key={mins}
                   type="button"
                   onClick={() => handleSelectPreset(mins)}
-                  className="px-2 py-0.5 rounded border text-[11px] font-medium cursor-pointer"
+                  className="px-2 py-0.5 rounded border text-[14px] font-medium cursor-pointer"
                   style={{
                     backgroundColor:
                       sessionState.presetMinutes === mins
@@ -146,7 +146,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
                 type="button"
                 onClick={() => setRunning((v) => !v)}
                 aria-label={running ? pick('Pausar temporizador', 'Pause timer') : pick('Iniciar temporizador', 'Start timer')}
-                className="px-2 py-1 rounded text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
+                className="px-2 py-1 rounded text-[14px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
                 style={{ backgroundColor: 'var(--accent-ink)' }}
               >
                 {running ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
@@ -167,7 +167,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
 
           {/* Non-punitive word goal */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center justify-between gap-2 text-[14px]">
               <label htmlFor="sessionWordGoalInput" className="flex items-center gap-1 text-[var(--text-muted)]">
                 <Target className="w-3 h-3 text-[var(--accent-ink)]" />
                 <span>{pick('Meta gentil da sessão (palavras):', 'Gentle session goal (words):')}</span>
@@ -186,7 +186,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
                     lastUpdatedAt: Date.now(),
                   }))
                 }
-                className="w-16 px-1.5 py-0.5 rounded border text-right font-code text-[11px]"
+                className="w-16 px-1.5 py-0.5 rounded border text-right font-code text-[14px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -205,7 +205,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
                 }}
               />
             </div>
-            <div className="text-[10.5px] text-[var(--text-subtle)]">
+            <div className="text-[13.5px] text-[var(--text-subtle)]">
               {secondsLeft === 0
                 ? pick(
                     'Sessão concluída! Faça uma pausa breve ou registe onde retomar.',
@@ -227,7 +227,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
           <div>
             <label
               htmlFor="sessionResumeNote"
-              className="block text-[11px] font-medium text-[var(--text-muted)] mb-1"
+              className="block text-[14px] font-medium text-[var(--text-muted)] mb-1"
             >
               {t('session.resumeNote')}
             </label>
@@ -243,7 +243,7 @@ export const WritingSessionCard: React.FC<WritingSessionCardProps> = ({ currentW
                 }))
               }
               placeholder={t('session.resumePlaceholder')}
-              className="w-full px-2 py-1.5 rounded border text-xs"
+              className="w-full px-2 py-1.5 rounded border text-sm"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--border-hairline)',

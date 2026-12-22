@@ -27,7 +27,7 @@ export const PlagiarismAndCcCard: React.FC = () => {
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <Scale className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-          <span className="text-[10.5px] font-semibold text-[var(--text-ink)] truncate">
+          <span className="text-[13.5px] font-semibold text-[var(--text-ink)] truncate">
             {pick('Tipos de Plágio & Licenças CC', 'Plagiarism Types & CC Licenses')}
           </span>
         </span>
@@ -54,7 +54,7 @@ export const PlagiarismAndCcCard: React.FC = () => {
               role="tab"
               aria-selected={tab === 'plagio'}
               onClick={() => setTab('plagio')}
-              className="flex-1 py-1 text-[10px] font-medium cursor-pointer"
+              className="flex-1 py-1 text-[13px] font-medium cursor-pointer"
               style={{
                 backgroundColor: tab === 'plagio' ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                 color: tab === 'plagio' ? '#FFFFFF' : 'var(--text-muted)',
@@ -67,7 +67,7 @@ export const PlagiarismAndCcCard: React.FC = () => {
               role="tab"
               aria-selected={tab === 'cc'}
               onClick={() => setTab('cc')}
-              className="flex-1 py-1 text-[10px] font-medium cursor-pointer"
+              className="flex-1 py-1 text-[13px] font-medium cursor-pointer"
               style={{
                 backgroundColor: tab === 'cc' ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                 color: tab === 'cc' ? '#FFFFFF' : 'var(--text-muted)',
@@ -88,13 +88,13 @@ export const PlagiarismAndCcCard: React.FC = () => {
                     borderColor: 'var(--border-hairline)',
                   }}
                 >
-                  <div className="font-semibold text-[10.5px] text-[var(--text-ink)]">
+                  <div className="font-semibold text-[13.5px] text-[var(--text-ink)]">
                     {item.title}
                   </div>
-                  <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                  <p className="text-[13px] text-[var(--text-muted)] leading-snug">
                     {item.definition}
                   </p>
-                  <p className="text-[10px] text-[var(--ok-ink)] leading-snug">
+                  <p className="text-[13px] text-[var(--ok-ink)] leading-snug">
                     <strong>{pick('Como evitar: ', 'How to avoid: ')}</strong>
                     {item.avoidTip}
                   </p>
@@ -103,7 +103,7 @@ export const PlagiarismAndCcCard: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-1.5">
-              <p className="text-[9.5px] text-[var(--text-subtle)] leading-snug">
+              <p className="text-[12.5px] text-[var(--text-subtle)] leading-snug">
                 {pick(
                   'Da mais livre à mais restritiva — verifique antes de reutilizar figuras, dados ou textos abertos:',
                   'From most permissive to most restrictive — check before reusing open figures, datasets, or text:'
@@ -119,16 +119,16 @@ export const PlagiarismAndCcCard: React.FC = () => {
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-code text-[10px] font-semibold text-[var(--accent-ink)]">
+                    <span className="font-code text-[13px] font-semibold text-[var(--accent-ink)]">
                       {cc.code}
                     </span>
-                    <span className="text-[9.5px] text-[var(--text-subtle)]">
+                    <span className="text-[12.5px] text-[var(--text-subtle)]">
                       {cc.commercialOk ? pick('Comercial: sim', 'Commercial: yes') : pick('Comercial: não', 'Commercial: no')}
                       {' · '}
                       {cc.derivativesOk ? pick('Adaptar: sim', 'Remix: yes') : pick('Adaptar: não', 'Remix: no')}
                     </span>
                   </div>
-                  <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                  <p className="text-[13px] text-[var(--text-muted)] leading-snug">
                     {cc.note}
                   </p>
                 </div>

@@ -101,7 +101,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       : menu.y;
 
   const itemBtn =
-    'w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer transition-colors';
+    'w-full px-3 py-1.5 text-left text-sm flex items-center justify-between gap-2 hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer transition-colors';
 
   const runAndClose = (fn: () => void) => {
     onClose();
@@ -129,21 +129,21 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
           <Scissors className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
           <span>{pick('Cortar', 'Cut')}</span>
         </span>
-        <span className="font-code text-[10px] text-[var(--text-subtle)]">Ctrl+X</span>
+        <span className="font-code text-[13px] text-[var(--text-subtle)]">Ctrl+X</span>
       </button>
       <button type="button" role="menuitem" onClick={() => runAndClose(onCopy)} className={itemBtn}>
         <span className="flex items-center gap-2">
           <Copy className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
           <span>{pick('Copiar', 'Copy')}</span>
         </span>
-        <span className="font-code text-[10px] text-[var(--text-subtle)]">Ctrl+C</span>
+        <span className="font-code text-[13px] text-[var(--text-subtle)]">Ctrl+C</span>
       </button>
       <button type="button" role="menuitem" onClick={() => runAndClose(onPaste)} className={itemBtn}>
         <span className="flex items-center gap-2">
           <Clipboard className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
           <span>{pick('Colar', 'Paste')}</span>
         </span>
-        <span className="font-code text-[10px] text-[var(--text-subtle)]">Ctrl+V</span>
+        <span className="font-code text-[13px] text-[var(--text-subtle)]">Ctrl+V</span>
       </button>
 
       {/* Synonyms section if cursor/selection matches editorial dictionary */}
@@ -151,7 +151,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         <>
           <div className="my-1 border-t" style={{ borderColor: 'var(--border-hairline)' }} />
           <div className="px-3 py-1">
-            <div className="text-[10.5px] font-semibold text-[var(--text-subtle)] mb-1">
+            <div className="text-[13.5px] font-semibold text-[var(--text-subtle)] mb-1">
               {pick(`Sinónimos para “${menu.wordAtCursor}”`, `Synonyms for “${menu.wordAtCursor}”`)}
             </div>
             <div className="flex flex-wrap gap-1">
@@ -162,7 +162,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                   onClick={() =>
                     runAndClose(() => onReplaceWordWithSynonym(menu.wordAtCursor, syn))
                   }
-                  className="px-2 py-0.5 rounded border text-[11px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] cursor-pointer"
+                  className="px-2 py-0.5 rounded border text-[14px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] cursor-pointer"
                   style={{
                     borderColor: 'var(--border-hairline)',
                     color: 'var(--text-ink)',
@@ -243,7 +243,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             key={tag}
             type="button"
             onClick={() => runAndClose(() => onExecCmd('formatBlock', tag))}
-            className={`flex-1 py-1 rounded border text-[11px] font-semibold cursor-pointer ${
+            className={`flex-1 py-1 rounded border text-[14px] font-semibold cursor-pointer ${
               menu.activeTag === tag
                 ? 'bg-[var(--accent-soft)] border-[var(--accent-ink)] text-[var(--accent-ink)]'
                 : 'border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -283,7 +283,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
           <LinkIcon className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
           <span>{pick('Inserir ligação…', 'Insert link…')}</span>
         </span>
-        <span className="font-code text-[10px] text-[var(--text-subtle)]">Ctrl+K</span>
+        <span className="font-code text-[13px] text-[var(--text-subtle)]">Ctrl+K</span>
       </button>
       <button
         type="button"

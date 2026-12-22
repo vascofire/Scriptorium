@@ -477,12 +477,12 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
           {/* Controls Column */}
           <div
-            className="lg:col-span-5 p-4 border-b lg:border-b-0 lg:border-r overflow-y-auto space-y-3 text-xs"
+            className="lg:col-span-5 p-4 border-b lg:border-b-0 lg:border-r overflow-y-auto space-y-3 text-sm"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {/* 8-Mode Kind Switch */}
             <div>
-              <div className="text-[11px] font-medium text-[var(--text-subtle)] mb-1.5">
+              <div className="text-[14px] font-medium text-[var(--text-subtle)] mb-1.5">
                 {pick('Tipo de Gráfico / Representação', 'Chart / Diagram Type')}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -496,7 +496,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       data-chart-kind={item.id}
                       onClick={() => switchKind(item.id)}
                       title={pick(item.labelPt, item.labelEn)}
-                      className="py-1.5 px-1.5 rounded border text-[11px] font-medium flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+                      className="py-1.5 px-1.5 rounded border text-[14px] font-medium flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
                       style={{
                         backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                         borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -534,7 +534,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                   type="button"
                   data-chart-tab={id}
                   onClick={() => setActiveTab(id)}
-                  className="px-2.5 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap cursor-pointer"
+                  className="px-2.5 py-1.5 text-sm font-medium border-b-2 whitespace-nowrap cursor-pointer"
                   style={{
                     borderColor: activeTab === id ? 'var(--accent-ink)' : 'transparent',
                     color: activeTab === id ? 'var(--accent-ink)' : 'var(--text-muted)',
@@ -571,7 +571,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                         type="button"
                         data-pie-shape="pie"
                         onClick={() => setSpec((s) => ({ ...s, donutInnerRatio: 0 }))}
-                        className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                        className="px-2.5 py-1 rounded text-[14px] font-medium cursor-pointer transition-colors whitespace-nowrap"
                         style={{
                           backgroundColor:
                             (spec.donutInnerRatio ?? 0) <= 0.01 ? 'var(--accent-ink)' : 'transparent',
@@ -589,7 +589,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             donutInnerRatio: (s.donutInnerRatio ?? 0) > 0.05 ? s.donutInnerRatio : 0.54,
                           }))
                         }
-                        className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+                        className="px-2.5 py-1 rounded text-[14px] font-medium cursor-pointer transition-colors whitespace-nowrap"
                         style={{
                           backgroundColor:
                             (spec.donutInnerRatio ?? 0) > 0.01 ? 'var(--accent-ink)' : 'transparent',
@@ -602,7 +602,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between text-[11px] text-[var(--text-subtle)] mb-1">
+                    <div className="flex items-center justify-between text-[14px] text-[var(--text-subtle)] mb-1">
                       <label htmlFor="pie-donut-ratio">
                         {pick('Abertura do Anel (0% = Pizza cheia)', 'Donut cutout (0% = Full pie)')}
                       </label>
@@ -669,21 +669,21 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 pieDeclaredTotal: Number.isFinite(num) && num >= 0 ? num : null,
                               });
                             }}
-                            className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                            className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-sm"
                             style={surfaceInputStyle}
                           />
                           {declared !== null && (
                             <button
                               type="button"
                               onClick={() => setSpec({ ...spec, pieDeclaredTotal: null })}
-                              className="text-[10.5px] text-[var(--text-subtle)] hover:underline cursor-pointer"
+                              className="text-[13.5px] text-[var(--text-subtle)] hover:underline cursor-pointer"
                             >
                               {pick('Livre', 'Auto')}
                             </button>
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                      <div className="flex items-center justify-between text-[14px] text-[var(--text-muted)]">
                         <span>{pick('Soma atual das fatias:', 'Current slice sum:')}</span>
                         <span
                           className="font-mono font-semibold"
@@ -697,7 +697,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                         <div
                           role="alert"
                           data-testid="pie-total-warning"
-                          className="text-[11px] text-red-700 dark:text-red-300 space-y-1 pt-0.5"
+                          className="text-[14px] text-red-700 dark:text-red-300 space-y-1 pt-0.5"
                         >
                           <div>
                             {pick(
@@ -711,14 +711,14 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             onClick={() =>
                               setSpec({ ...spec, pieDeclaredTotal: Number(sliceSum.toFixed(2)) })
                             }
-                            className="px-2 py-0.5 rounded border border-red-400 bg-white/80 text-red-700 text-[10.5px] font-medium cursor-pointer hover:bg-red-50"
+                            className="px-2 py-0.5 rounded border border-red-400 bg-white/80 text-red-700 text-[13.5px] font-medium cursor-pointer hover:bg-red-50"
                           >
                             {pick('Ajustar total para', 'Adjust total to')} {Number(sliceSum.toFixed(2))}
                           </button>
                         </div>
                       )}
                       {missingToTotal && (
-                        <div className="flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-subtle)] pt-0.5">
+                        <div className="flex items-center justify-between gap-2 text-[13.5px] text-[var(--text-subtle)] pt-0.5">
                           <span>
                             {pick(
                               `Faltam ${(declared! - sliceSum).toFixed(2).replace(/\.00$/, '')} para completar ${Number(declared!.toFixed(2))}.`,
@@ -775,7 +775,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           };
                         })
                       }
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline whitespace-nowrap"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] cursor-pointer hover:underline whitespace-nowrap"
                     >
                       <Plus className="w-3 h-3" /> {pick('Nova Fatia', 'New Slice')}
                     </button>
@@ -811,7 +811,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             setSpec({ ...spec, pieSlices: next });
                           }}
                           placeholder={pick('Categoria', 'Category')}
-                          className="flex-1 min-w-0 px-2 py-1 rounded border text-xs"
+                          className="flex-1 min-w-0 px-2 py-1 rounded border text-sm"
                           style={surfaceInputStyle}
                         />
                         <input
@@ -826,7 +826,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             setSpec({ ...spec, pieSlices: next });
                           }}
                           aria-label={pick(`Valor de ${sl.label}`, `Value of ${sl.label}`)}
-                          className="w-16 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                          className="w-16 px-1.5 py-1 rounded border font-mono tabular-nums text-sm"
                           style={surfaceInputStyle}
                         />
                         <button
@@ -838,7 +838,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           }}
                           title={pick('Destacar / Separar fatia (Explode)', 'Explode / Highlight slice')}
                           aria-pressed={!!sl.exploded}
-                          className="px-1.5 py-1 rounded border text-[10.5px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+                          className="px-1.5 py-1 rounded border text-[13.5px] font-medium cursor-pointer whitespace-nowrap shrink-0"
                           style={{
                             backgroundColor: sl.exploded ? 'var(--accent-soft)' : 'var(--bg-surface)',
                             borderColor: sl.exploded ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -899,7 +899,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           ],
                         }))
                       }
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] cursor-pointer hover:underline"
                     >
                       <Plus className="w-3 h-3" /> {pick('Adicionar curva', 'Add curve')}
                     </button>
@@ -932,7 +932,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               setSpec({ ...spec, functions: next });
                             }}
                             placeholder={pick('ex: 0.5*x^2 - 1', 'e.g. 0.5*x^2 - 1')}
-                            className="flex-1 px-2 py-1 rounded border font-code text-xs"
+                            className="flex-1 px-2 py-1 rounded border font-code text-sm"
                             style={surfaceInputStyle}
                           />
                           <button
@@ -959,7 +959,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               setSpec({ ...spec, functions: next });
                             }}
                             placeholder={pick('Etiqueta na legenda', 'Legend label')}
-                            className="flex-1 px-2 py-1 rounded border text-[11px]"
+                            className="flex-1 px-2 py-1 rounded border text-[14px]"
                             style={surfaceInputStyle}
                           />
                           <input
@@ -974,10 +974,10 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               setSpec({ ...spec, functions: next });
                             }}
                             title={pick('Espessura (px)', 'Width (px)')}
-                            className="w-12 px-1 py-1 rounded border font-mono text-[11px]"
+                            className="w-12 px-1 py-1 rounded border font-mono text-[14px]"
                             style={surfaceInputStyle}
                           />
-                          <label className="flex items-center gap-1 text-[11px] cursor-pointer">
+                          <label className="flex items-center gap-1 text-[14px] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={!!fn.dashed}
@@ -1024,7 +1024,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           };
                         })
                       }
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] cursor-pointer hover:underline"
                     >
                       <Plus className="w-3 h-3" /> {pick('Adicionar ponto', 'Add point')}
                     </button>
@@ -1079,7 +1079,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 'Designação do ponto (ex.: A, P, V). As coordenadas (x, y) são anexadas automaticamente.',
                                 'Point label (e.g., A, P, V). Coordinates (x, y) are appended automatically.'
                               )}
-                              className="w-12 px-1.5 py-1 rounded border text-xs font-semibold text-center"
+                              className="w-12 px-1.5 py-1 rounded border text-sm font-semibold text-center"
                               style={surfaceInputStyle}
                             />
                             <input
@@ -1092,7 +1092,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 next[idx] = { ...pt, x: Number(e.target.value) };
                                 setSpec({ ...spec, points: next });
                               }}
-                              className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                              className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-sm"
                               style={surfaceInputStyle}
                             />
                             <input
@@ -1105,11 +1105,11 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 next[idx] = { ...pt, y: Number(e.target.value) };
                                 setSpec({ ...spec, points: next });
                               }}
-                              className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                              className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-sm"
                               style={surfaceInputStyle}
                             />
                             <span
-                              className="flex-1 text-[11px] font-mono text-[var(--text-subtle)] truncate px-1"
+                              className="flex-1 text-[14px] font-mono text-[var(--text-subtle)] truncate px-1"
                               title={pick('Texto exibido no gráfico', 'Text shown on chart')}
                             >
                               {previewTag}
@@ -1129,7 +1129,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             </button>
                           </div>
 
-                          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
+                          <div className="flex items-center justify-between gap-2 pt-0.5 text-[14px]">
                             <label className="flex items-center gap-1 cursor-pointer">
                               <input
                                 type="checkbox"
@@ -1149,7 +1149,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 'Nudge label position to avoid line overlap'
                               )}
                             >
-                              <span className="text-[10px] text-[var(--text-subtle)] mr-1">
+                              <span className="text-[13px] text-[var(--text-subtle)] mr-1">
                                 {pick('Posição:', 'Offset:')}
                               </span>
                               <button
@@ -1297,7 +1297,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 ),
                               }))
                             }
-                            className="px-2 py-1 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors"
+                            className="px-2 py-1 rounded text-[14px] font-medium cursor-pointer whitespace-nowrap transition-colors"
                             style={{
                               backgroundColor: active ? 'var(--accent-ink)' : 'transparent',
                               color: active ? '#FFFFFF' : 'var(--text-ink)',
@@ -1309,7 +1309,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       })}
                     </div>
                   </div>
-                  <div className="text-[10.5px] text-[var(--text-muted)]">
+                  <div className="text-[13.5px] text-[var(--text-muted)]">
                     {(spec.intervalNotation || 'pt') === 'pt'
                       ? pick(
                           'Padrão de Portugal: colchetes invertidos para aberto (]a, b[, [a, +∞[).',
@@ -1351,7 +1351,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           };
                         })
                       }
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] cursor-pointer hover:underline"
                     >
                       <Plus className="w-3 h-3" /> {pick('Intervalo', 'Interval')}
                     </button>
@@ -1400,10 +1400,10 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 ? pick('Extremo esquerdo em -∞', 'Left endpoint at -∞')
                                 : pick('Valor inicial', 'Start value')
                             }
-                            className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs disabled:opacity-45"
+                            className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-sm disabled:opacity-45"
                             style={surfaceInputStyle}
                           />
-                          <span className="text-[11px] text-[var(--text-subtle)]">{pick('até', 'to')}</span>
+                          <span className="text-[14px] text-[var(--text-subtle)]">{pick('até', 'to')}</span>
                           <input
                             type="number"
                             value={iv.to}
@@ -1415,7 +1415,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 ? pick('Extremo direito em +∞', 'Right endpoint at +∞')
                                 : pick('Valor final', 'End value')
                             }
-                            className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-xs disabled:opacity-45"
+                            className="w-14 px-1.5 py-1 rounded border font-mono tabular-nums text-sm disabled:opacity-45"
                             style={surfaceInputStyle}
                           />
                           <input
@@ -1425,7 +1425,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               updateIv({ label: e.target.value, autoLabel: false }, true)
                             }
                             aria-label={pick(`Rótulo do intervalo ${idx + 1}`, `Label of interval ${idx + 1}`)}
-                            className="flex-1 min-w-0 px-1.5 py-1 rounded border font-mono text-xs"
+                            className="flex-1 min-w-0 px-1.5 py-1 rounded border font-mono text-sm"
                             style={surfaceInputStyle}
                           />
                           {iv.autoLabel === false && (
@@ -1433,7 +1433,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               type="button"
                               onClick={() => updateIv({ autoLabel: true })}
                               title={pick('Sincronizar etiqueta automática com a notação', 'Sync auto label with notation')}
-                              className="px-1.5 py-1 rounded border text-[10px] cursor-pointer whitespace-nowrap"
+                              className="px-1.5 py-1 rounded border text-[13px] cursor-pointer whitespace-nowrap"
                               style={surfaceInputStyle}
                             >
                               Auto
@@ -1456,7 +1456,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[14px]">
                           <label className="flex items-center gap-1.5 cursor-pointer">
                             <input
                               type="checkbox"
@@ -1520,7 +1520,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           numberLineSetOp: e.target.value as NumberLineSetOp,
                         })
                       }
-                      className="w-full p-1.5 rounded border text-xs"
+                      className="w-full p-1.5 rounded border text-sm"
                       style={surfaceInputStyle}
                     >
                       <option value="none">{pick('Nenhuma (mostrar apenas intervalos)', 'None (intervals only)')}</option>
@@ -1545,7 +1545,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             numberLineHatchHeightMode: e.target.value as 'low' | 'highest-bar',
                           })
                         }
-                        className="w-full p-1.5 rounded border text-xs"
+                        className="w-full p-1.5 rounded border text-sm"
                         style={surfaceInputStyle}
                       >
                         <option value="low">{pick('Base junto à reta', 'Base along the line')}</option>
@@ -1557,7 +1557,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                   )}
                   {(spec.numberLineSetOp || 'none') !== 'none' &&
                     spec.numberLineIntervals.length < 2 && (
-                      <div className="text-[10.5px] text-amber-700 dark:text-amber-300">
+                      <div className="text-[13.5px] text-amber-700 dark:text-amber-300">
                         {pick(
                           'Adicione pelo menos 2 intervalos acima (A e B) para hachurar o resultado na reta.',
                           'Add at least 2 intervals above (A and B) to hatch the result on the line.'
@@ -1592,7 +1592,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           ],
                         }))
                       }
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] cursor-pointer hover:underline"
                     >
                       <Plus className="w-3 h-3" /> {pick('Marcador', 'Marker')}
                     </button>
@@ -1635,7 +1635,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               };
                               setSpec({ ...spec, numberLineMarkers: next });
                             }}
-                            className="px-1.5 py-1 rounded border text-xs"
+                            className="px-1.5 py-1 rounded border text-sm"
                             style={surfaceInputStyle}
                           >
                             <option value="text">{pick('Etiqueta livre', 'Free label')}</option>
@@ -1661,10 +1661,10 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                   };
                                   setSpec({ ...spec, numberLineMarkers: next });
                                 }}
-                                className="w-12 px-1.5 py-1 rounded border font-mono tabular-nums text-xs text-center"
+                                className="w-12 px-1.5 py-1 rounded border font-mono tabular-nums text-sm text-center"
                                 style={surfaceInputStyle}
                               />
-                              <span className="font-bold text-xs">/</span>
+                              <span className="font-bold text-sm">/</span>
                               <input
                                 type="number"
                                 min="1"
@@ -1682,7 +1682,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                   };
                                   setSpec({ ...spec, numberLineMarkers: next });
                                 }}
-                                className="w-12 px-1.5 py-1 rounded border font-mono tabular-nums text-xs text-center"
+                                className="w-12 px-1.5 py-1 rounded border font-mono tabular-nums text-sm text-center"
                                 style={surfaceInputStyle}
                               />
                             </div>
@@ -1697,7 +1697,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 next[idx] = { ...mk, value: Number(e.target.value) };
                                 setSpec({ ...spec, numberLineMarkers: next });
                               }}
-                              className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                              className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-sm"
                               style={surfaceInputStyle}
                             />
                           )}
@@ -1728,7 +1728,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               };
                               setSpec({ ...spec, numberLineMarkers: next });
                             }}
-                            className="px-1.5 py-1 rounded border text-[11px]"
+                            className="px-1.5 py-1 rounded border text-[14px]"
                             style={surfaceInputStyle}
                           >
                             <option value="closed-dot">{pick('Bola ●', 'Closed ●')}</option>
@@ -1742,7 +1742,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               next[idx] = { ...mk, position: e.target.value as 'below' | 'above' };
                               setSpec({ ...spec, numberLineMarkers: next });
                             }}
-                            className="px-1.5 py-1 rounded border text-[11px]"
+                            className="px-1.5 py-1 rounded border text-[14px]"
                             style={surfaceInputStyle}
                           >
                             <option value="below">{pick('Abaixo da reta', 'Below line')}</option>
@@ -1762,7 +1762,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 next[idx] = { ...mk, label: e.target.value };
                                 setSpec({ ...spec, numberLineMarkers: next });
                               }}
-                              className="flex-1 min-w-0 px-1.5 py-1 rounded border text-xs"
+                              className="flex-1 min-w-0 px-1.5 py-1 rounded border text-sm"
                               style={surfaceInputStyle}
                             />
                           )}
@@ -1802,7 +1802,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           };
                         })
                       }
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline whitespace-nowrap"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] cursor-pointer hover:underline whitespace-nowrap"
                     >
                       <Plus className="w-3 h-3" /> {pick('Nova Série', 'New Series')}
                     </button>
@@ -1835,7 +1835,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             setSpec({ ...spec, dataSeries: next });
                           }}
                           placeholder={pick(`Série ${sIdx + 1}`, `Series ${sIdx + 1}`)}
-                          className="flex-1 min-w-0 px-2 py-1 rounded border text-xs"
+                          className="flex-1 min-w-0 px-2 py-1 rounded border text-sm"
                           style={surfaceInputStyle}
                         />
                         {spec.kind === 'line' && (
@@ -1863,10 +1863,10 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 };
                                 setSpec({ ...spec, dataSeries: next });
                               }}
-                              className="w-12 px-1 py-0.5 rounded border font-mono tabular-nums text-[11px] text-center"
+                              className="w-12 px-1 py-0.5 rounded border font-mono tabular-nums text-[14px] text-center"
                               style={surfaceInputStyle}
                             />
-                            <label className="flex items-center gap-1 text-[11px] cursor-pointer whitespace-nowrap">
+                            <label className="flex items-center gap-1 text-[14px] cursor-pointer whitespace-nowrap">
                               <input
                                 type="checkbox"
                                 checked={!!ser.dashed}
@@ -1919,7 +1919,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           };
                         })
                       }
-                      className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline whitespace-nowrap"
+                      className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] cursor-pointer hover:underline whitespace-nowrap"
                     >
                       <Plus className="w-3 h-3" /> {pick('Adicionar Linha', 'Add Row')}
                     </button>
@@ -1929,7 +1929,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                     className="rounded border overflow-x-auto"
                     style={inputStyle}
                   >
-                    <table className="w-full text-[11px] border-collapse">
+                    <table className="w-full text-[14px] border-collapse">
                       <thead>
                         <tr className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
                           <th className="text-left px-2 py-1.5 font-semibold text-[var(--text-subtle)]">
@@ -1964,7 +1964,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                   setSpec({ ...spec, categories: nextCats });
                                 }}
                                 aria-label={pick(`Categoria ${rIdx + 1}`, `Category ${rIdx + 1}`)}
-                                className="w-24 px-1.5 py-1 rounded border text-xs"
+                                className="w-24 px-1.5 py-1 rounded border text-sm"
                                 style={surfaceInputStyle}
                               />
                             </td>
@@ -1984,7 +1984,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                     setSpec({ ...spec, dataSeries: nextSeries });
                                   }}
                                   aria-label={`${ser.label} — ${cat}`}
-                                  className="w-16 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                                  className="w-16 px-1.5 py-1 rounded border font-mono tabular-nums text-sm"
                                   style={surfaceInputStyle}
                                 />
                               </td>
@@ -2051,7 +2051,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                         };
                       })
                     }
-                    className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline whitespace-nowrap"
+                    className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] cursor-pointer hover:underline whitespace-nowrap"
                   >
                     <Plus className="w-3 h-3" /> {pick('Nova Série', 'New Series')}
                   </button>
@@ -2085,7 +2085,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             setSpec({ ...spec, dataSeries: next });
                           }}
                           placeholder={pick('Nome da amostra', 'Sample name')}
-                          className="flex-1 min-w-0 px-2 py-1 rounded border text-xs"
+                          className="flex-1 min-w-0 px-2 py-1 rounded border text-sm"
                           style={surfaceInputStyle}
                         />
                         <button
@@ -2102,7 +2102,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             };
                             setSpec({ ...spec, dataSeries: next });
                           }}
-                          className="px-2 py-1 rounded border text-[11px] text-[var(--accent-ink)] cursor-pointer whitespace-nowrap"
+                          className="px-2 py-1 rounded border text-[14px] text-[var(--accent-ink)] cursor-pointer whitespace-nowrap"
                           style={surfaceInputStyle}
                         >
                           {pick('+ Ponto', '+ Point')}
@@ -2127,10 +2127,10 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       <div className="grid grid-cols-1 gap-1 max-h-44 overflow-y-auto pr-0.5">
                         {pts.map((pt, pIdx) => (
                           <div key={pIdx} className="flex items-center gap-1.5">
-                            <span className="text-[10px] font-mono text-[var(--text-subtle)] w-5">
+                            <span className="text-[13px] font-mono text-[var(--text-subtle)] w-5">
                               #{pIdx + 1}
                             </span>
-                            <label className="text-[10px] text-[var(--text-subtle)]">X</label>
+                            <label className="text-[13px] text-[var(--text-subtle)]">X</label>
                             <input
                               type="number"
                               step="any"
@@ -2142,10 +2142,10 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 next[sIdx] = { ...ser, xyPoints: nextPts };
                                 setSpec({ ...spec, dataSeries: next });
                               }}
-                              className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                              className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-sm"
                               style={surfaceInputStyle}
                             />
-                            <label className="text-[10px] text-[var(--text-subtle)]">Y</label>
+                            <label className="text-[13px] text-[var(--text-subtle)]">Y</label>
                             <input
                               type="number"
                               step="any"
@@ -2157,7 +2157,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 next[sIdx] = { ...ser, xyPoints: nextPts };
                                 setSpec({ ...spec, dataSeries: next });
                               }}
-                              className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-xs"
+                              className="w-20 px-1.5 py-1 rounded border font-mono tabular-nums text-sm"
                               style={surfaceInputStyle}
                             />
                             {pts.length > 1 && (
@@ -2190,7 +2190,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setCsvOpen((v) => !v)}
-                    className="flex items-center gap-1.5 font-semibold text-xs cursor-pointer text-[var(--accent-ink)]"
+                    className="flex items-center gap-1.5 font-semibold text-sm cursor-pointer text-[var(--accent-ink)]"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
                     <span>
@@ -2218,7 +2218,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                         );
                         setCsvFeedback(null);
                       }}
-                      className="text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                      className="text-[14px] text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       {pick('Exemplo', 'Example')}
                     </button>
@@ -2247,20 +2247,20 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               'Paste table (Category;Series 1;Series 2) with header on row 1...'
                             )
                       }
-                      className="w-full p-2 rounded border font-mono text-[11px]"
+                      className="w-full p-2 rounded border font-mono text-[14px]"
                       style={surfaceInputStyle}
                     />
                     <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={handleApplyCsv}
-                        className="px-2.5 py-1 rounded text-[11px] font-medium text-white cursor-pointer whitespace-nowrap"
+                        className="px-2.5 py-1 rounded text-[14px] font-medium text-white cursor-pointer whitespace-nowrap"
                         style={{ backgroundColor: 'var(--accent-ink)' }}
                       >
                         {pick('Aplicar dados colados', 'Apply pasted data')}
                       </button>
                       {csvFeedback && (
-                        <span className="text-[11px] text-[var(--text-muted)]">{csvFeedback}</span>
+                        <span className="text-[14px] text-[var(--text-muted)]">{csvFeedback}</span>
                       )}
                     </div>
                   </div>
@@ -2419,7 +2419,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
                     {(spec.donutInnerRatio ?? 0) > 0.15 && (
                       <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-                        <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                        <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
                           {pick('Texto no Centro do Anel', 'Donut Center Text')}
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -2435,7 +2435,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 setSpec({ ...spec, donutCenterTitle: e.target.value })
                               }
                               placeholder={pick('Ex.: 100% ou n=240', 'E.g., 100% or n=240')}
-                              className="w-full p-1.5 rounded border text-xs"
+                              className="w-full p-1.5 rounded border text-sm"
                               style={surfaceInputStyle}
                             />
                           </div>
@@ -2451,7 +2451,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 setSpec({ ...spec, donutCenterSubtitle: e.target.value })
                               }
                               placeholder={pick('Ex.: Total', 'E.g., Total')}
-                              className="w-full p-1.5 rounded border text-xs"
+                              className="w-full p-1.5 rounded border text-sm"
                               style={surfaceInputStyle}
                             />
                           </div>
@@ -2600,7 +2600,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                     };
                                   })
                                 }
-                                className="py-1 px-2 rounded text-[11px] font-serif font-semibold cursor-pointer transition-colors"
+                                className="py-1 px-2 rounded text-[14px] font-serif font-semibold cursor-pointer transition-colors"
                                 style={{
                                   backgroundColor: active ? 'var(--accent-ink)' : 'transparent',
                                   color: active ? '#FFFFFF' : 'var(--text-ink)',
@@ -2625,7 +2625,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               cartesianPointSize: e.target.value as 'small' | 'medium' | 'large',
                             })
                           }
-                          className="w-full p-1.5 rounded border text-xs"
+                          className="w-full p-1.5 rounded border text-sm"
                           style={inputStyle}
                         >
                           <option value="small">{pick('Pequeno', 'Small')}</option>
@@ -2672,7 +2672,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
                     {/* Tick label positioning */}
                     <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-                      <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                      <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
                         {pick('Posição da Legenda dos Traços', 'Tick Label Positioning')}
                       </div>
                       <div className="grid grid-cols-2 gap-2">
@@ -2689,7 +2689,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 cartesianXTickPosition: e.target.value as 'below' | 'above' | 'none',
                               })
                             }
-                            className="w-full p-1.5 rounded border text-xs"
+                            className="w-full p-1.5 rounded border text-sm"
                             style={surfaceInputStyle}
                           >
                             <option value="below">{pick('Abaixo do eixo', 'Below axis')}</option>
@@ -2710,7 +2710,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 cartesianYTickPosition: e.target.value as 'left' | 'right' | 'none',
                               })
                             }
-                            className="w-full p-1.5 rounded border text-xs"
+                            className="w-full p-1.5 rounded border text-sm"
                             style={surfaceInputStyle}
                           >
                             <option value="left">{pick('À esquerda do eixo', 'Left of axis')}</option>
@@ -2720,7 +2720,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                         </div>
                       </div>
                       <div>
-                        <div className="flex justify-between text-[11px] mb-0.5">
+                        <div className="flex justify-between text-[14px] mb-0.5">
                           <label htmlFor="cartesian-tick-offset">{pick('Afastamento dos números ao eixo', 'Tick label offset from axis')}</label>
                           <span className="font-mono">{spec.cartesianTickOffset ?? 0}px</span>
                         </div>
@@ -2741,11 +2741,11 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
                     {/* Aspect ratio 1:1 & Ruler Graduations */}
                     <div className="p-2.5 rounded border space-y-2.5" style={inputStyle}>
-                      <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                      <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
                         {pick('Proporção & Régua Graduada dos Eixos', 'Aspect Ratio & Graduated Axis Ruler')}
                       </div>
                       <div className="flex items-center gap-2">
-                        <label htmlFor="cartesian-aspect-mode" className="text-[11px] shrink-0">
+                        <label htmlFor="cartesian-aspect-mode" className="text-[14px] shrink-0">
                           {pick('Proporção visual (X : Y)', 'Visual aspect (X : Y)')}
                         </label>
                         <select
@@ -2757,7 +2757,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               cartesianAspectMode: e.target.value as ChartBuilderSpec['cartesianAspectMode'],
                             })
                           }
-                          className="flex-1 p-1.5 rounded border text-xs"
+                          className="flex-1 p-1.5 rounded border text-sm"
                           style={surfaceInputStyle}
                         >
                           <option value="auto">{pick('Automática (preencher área)', 'Auto (fill area)')}</option>
@@ -2780,17 +2780,17 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               })
                             }
                             aria-label={pick('Razão personalizada X:Y', 'Custom X:Y ratio')}
-                            className="w-16 p-1 rounded border font-mono text-xs"
+                            className="w-16 p-1 rounded border font-mono text-sm"
                             style={surfaceInputStyle}
                           />
                         )}
                       </div>
 
                       <div>
-                        <div className="text-[11px] font-medium mb-1">
+                        <div className="text-[14px] font-medium mb-1">
                           {pick('Marcas da régua graduada', 'Graduated ruler ticks')}
                         </div>
-                        <div className="flex flex-wrap gap-3 text-[11px]">
+                        <div className="flex flex-wrap gap-3 text-[14px]">
                           <label className="flex items-center gap-1 cursor-pointer">
                             <input
                               type="checkbox"
@@ -2826,7 +2826,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <div className="flex justify-between text-[11px] mb-0.5">
+                          <div className="flex justify-between text-[14px] mb-0.5">
                             <label>{pick('Espessura dos eixos', 'Axis thickness')}</label>
                             <span className="font-mono">{(spec.axisThickness ?? 1.6).toFixed(1)}px</span>
                           </div>
@@ -2843,7 +2843,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           />
                         </div>
                         <div>
-                          <div className="flex justify-between text-[11px] mb-0.5">
+                          <div className="flex justify-between text-[14px] mb-0.5">
                             <label>{pick('Espessura dos traços', 'Tick thickness')}</label>
                             <span className="font-mono">{(spec.tickThickness ?? 1.1).toFixed(1)}px</span>
                           </div>
@@ -2912,12 +2912,12 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                     </div>
 
                     <div className="p-2.5 rounded border space-y-2.5" style={inputStyle}>
-                      <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                      <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
                         {pick('Régua Graduada & Espessuras da Reta', 'Graduated Ruler & Line Thickness')}
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <div className="flex justify-between text-[11px] mb-1">
+                          <div className="flex justify-between text-[14px] mb-1">
                             <label>{pick('Espessura do eixo', 'Axis thickness')}</label>
                             <span className="font-mono">{(spec.numberLineThickness ?? 2).toFixed(1)}px</span>
                           </div>
@@ -2934,7 +2934,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           />
                         </div>
                         <div>
-                          <div className="flex justify-between text-[11px] mb-1">
+                          <div className="flex justify-between text-[14px] mb-1">
                             <label>{pick('Espessura dos traços', 'Tick thickness')}</label>
                             <span className="font-mono">{(spec.tickThickness ?? 1.2).toFixed(1)}px</span>
                           </div>
@@ -2952,7 +2952,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap gap-3 text-[11px]">
+                      <div className="flex flex-wrap gap-3 text-[14px]">
                         <label className="flex items-center gap-1 cursor-pointer">
                           <input
                             type="checkbox"
@@ -2987,7 +2987,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
                       {!spec.rulerShowTenths && (
                         <div className="flex items-center justify-between gap-2 pt-0.5">
-                          <label className="flex items-center gap-1.5 cursor-pointer text-[11px]">
+                          <label className="flex items-center gap-1.5 cursor-pointer text-[14px]">
                             <input
                               type="checkbox"
                               checked={!!spec.numberLineShowSubticks}
@@ -3003,7 +3003,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               onChange={(e) =>
                                 setSpec({ ...spec, numberLineSubdivisions: Number(e.target.value) })
                               }
-                              className="px-2 py-1 rounded border text-xs"
+                              className="px-2 py-1 rounded border text-sm"
                               style={surfaceInputStyle}
                             >
                               <option value={2}>÷ 2</option>
@@ -3017,11 +3017,11 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                     </div>
 
                     <div className="p-2.5 rounded border space-y-2.5" style={inputStyle}>
-                      <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                      <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
                         {pick('Barras dos Intervalos & Delimitadores', 'Interval Bars & Delimiters')}
                       </div>
                       <div>
-                        <div className="flex justify-between text-[11px] mb-1">
+                        <div className="flex justify-between text-[14px] mb-1">
                           <label htmlFor="nl-iv-elevation">{pick('Altura da barra superior', 'Upper bar elevation')}</label>
                           <span className="font-mono">{spec.numberLineIntervalElevation ?? 24}px</span>
                         </div>
@@ -3043,7 +3043,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <div className="flex justify-between text-[11px] mb-1">
+                          <div className="flex justify-between text-[14px] mb-1">
                             <label>{pick('Espessura da barra', 'Bar thickness')}</label>
                             <span className="font-mono">
                               {(spec.numberLineIntervalStrokeWidth ?? 3.6).toFixed(1)}px
@@ -3065,7 +3065,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                           />
                         </div>
                         <div>
-                          <div className="flex justify-between text-[11px] mb-1">
+                          <div className="flex justify-between text-[14px] mb-1">
                             <label>{pick('Traços delimitadores', 'Delimiter lines')}</label>
                             <span className="font-mono">
                               {(spec.numberLineDropStrokeWidth ?? 1.2).toFixed(1)}px
@@ -3088,7 +3088,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                         </div>
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="nl-drop-style" className="text-[11px]">
+                        <label htmlFor="nl-drop-style" className="text-[14px]">
                           {pick('Estilo dos traços delimitadores', 'Delimiter line style')}
                         </label>
                         <select
@@ -3100,7 +3100,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               numberLineDropStyle: e.target.value as 'dashed' | 'solid',
                             })
                           }
-                          className="px-2 py-1 rounded border text-xs"
+                          className="px-2 py-1 rounded border text-sm"
                           style={surfaceInputStyle}
                         >
                           <option value="dashed">{pick('Tracejado', 'Dashed')}</option>
@@ -3137,7 +3137,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                     {/* Mode-Specific Rich Customizations */}
                     {spec.kind === 'line' && (
                       <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-                        <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                        <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
                           {pick('Personalização de Linhas', 'Line Customization')}
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -3210,7 +3210,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
                     {spec.kind === 'bar' && (
                       <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-                        <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                        <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
                           {pick('Personalização de Barras', 'Bar Customization')}
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -3285,7 +3285,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
 
                     {spec.kind === 'scatter' && (
                       <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-                        <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+                        <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
                           {pick('Personalização da Dispersão', 'Scatter Customization')}
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -3603,7 +3603,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                 {pick('Tamanho da legenda (independente)', 'Legend scale (independent)')}
                               </label>
                               <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-[11px]">
+                                <span className="font-mono text-[14px]">
                                   {Math.round((spec.legendScale ?? 1) * 100)}%
                                 </span>
                                 {Math.abs((spec.legendScale ?? 1) - 1) > 0.01 && (
@@ -3611,7 +3611,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                     type="button"
                                     data-testid="chart-legend-scale-reset"
                                     onClick={() => setSpec({ ...spec, legendScale: 1 })}
-                                    className="px-1.5 py-0.5 rounded border text-[10px] hover:bg-black/5 cursor-pointer"
+                                    className="px-1.5 py-0.5 rounded border text-[13px] hover:bg-black/5 cursor-pointer"
                                     style={{ borderColor: 'var(--border-color)' }}
                                   >
                                     100%
@@ -3648,12 +3648,12 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               return (
                                 <>
                                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                                    <span className="font-medium text-[11px]">
+                                    <span className="font-medium text-[14px]">
                                       {pick('Movimentação fina da legenda', 'Fine legend positioning')}
                                     </span>
                                     <span
                                       data-testid="legend-offset-readout"
-                                      className="font-mono text-[10.5px] opacity-80"
+                                      className="font-mono text-[13.5px] opacity-80"
                                     >
                                       X: {dx > 0 ? `+${dx}` : dx}px · Y: {dy > 0 ? `+${dy}` : dy}px
                                     </span>
@@ -3713,7 +3713,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                               legendOffsetY: 0,
                                             }))
                                           }
-                                          className="px-2 py-1 rounded border text-[10.5px] flex items-center gap-1 hover:bg-black/5 cursor-pointer ml-1"
+                                          className="px-2 py-1 rounded border text-[13.5px] flex items-center gap-1 hover:bg-black/5 cursor-pointer ml-1"
                                           style={inputStyle}
                                         >
                                           <RotateCcw className="w-3 h-3" />
@@ -3722,14 +3722,14 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                                       )}
                                     </div>
                                     <div className="flex items-center gap-1" title={pick('Passo de deslocamento por clique', 'Step size per click')}>
-                                      <span className="text-[10px] opacity-75">{pick('Passo:', 'Step:')}</span>
+                                      <span className="text-[13px] opacity-75">{pick('Passo:', 'Step:')}</span>
                                       {([2, 6, 14] as const).map((stepVal) => (
                                         <button
                                           key={stepVal}
                                           type="button"
                                           data-testid={`legend-step-${stepVal}`}
                                           onClick={() => setLegendNudgeStep(stepVal)}
-                                          className={`px-1.5 py-0.5 rounded border text-[10px] cursor-pointer ${
+                                          className={`px-1.5 py-0.5 rounded border text-[13px] cursor-pointer ${
                                             legendNudgeStep === stepVal
                                               ? 'font-semibold bg-[var(--accent-soft)] border-[var(--accent-ink)]'
                                               : 'hover:bg-black/5'
@@ -3793,7 +3793,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <label className="font-medium">{pick('Cor de todos os textos', 'Color of all texts')}</label>
-                          <div className="inline-flex rounded border overflow-hidden text-[11px]" style={{ borderColor: 'var(--border-color)' }}>
+                          <div className="inline-flex rounded border overflow-hidden text-[14px]" style={{ borderColor: 'var(--border-color)' }}>
                             <button
                               type="button"
                               data-testid="chart-text-color-default-btn"
@@ -3854,7 +3854,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                               }
                               className="w-7 h-7 rounded border-0 cursor-pointer shrink-0"
                             />
-                            <span className="font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                            <span className="font-mono text-[14px]" style={{ color: 'var(--text-secondary)' }}>
                               {spec.textColor || '#0F172A'}
                             </span>
                             <div className="flex items-center gap-1 ml-auto">
@@ -3883,7 +3883,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             </div>
                           </div>
                         ) : (
-                          <p className="text-[10.5px]" style={{ color: 'var(--text-secondary)' }}>
+                          <p className="text-[13.5px]" style={{ color: 'var(--text-secondary)' }}>
                             {pick(
                               'Mantém as cores padrão de títulos, eixos, legendas, séries e anotações.',
                               'Keeps default colors for titles, axes, legends, series, and annotations.'
@@ -3905,7 +3905,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                             <select
                               value={spec.backgroundColor || '#FFFFFF'}
                               onChange={(e) => setSpec({ ...spec, backgroundColor: e.target.value })}
-                              className="flex-1 p-1.5 rounded border text-xs"
+                              className="flex-1 p-1.5 rounded border text-sm"
                               style={inputStyle}
                             >
                               <option value="#FFFFFF">{pick('Branco puro', 'Pure white')}</option>
@@ -4028,12 +4028,12 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
           <div className="lg:col-span-7 p-4 sm:p-5 overflow-y-auto flex flex-col justify-center bg-slate-50 dark:bg-slate-900/40">
             <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-sm text-center">
               <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                <div className="text-xs font-semibold text-slate-800 text-left truncate min-w-0 flex-1">
+                <div className="text-sm font-semibold text-slate-800 text-left truncate min-w-0 flex-1">
                   {spec.caption || spec.title}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <div
-                    className="inline-flex items-center rounded border border-slate-200 bg-slate-50 p-0.5 gap-0.5 text-[11px] text-slate-700"
+                    className="inline-flex items-center rounded border border-slate-200 bg-slate-50 p-0.5 gap-0.5 text-[14px] text-slate-700"
                     title={pick(
                       'Zoom interno delimitado (títulos, legendas e moldura permanecem fixos e visíveis)',
                       'Bounded internal zoom (titles, legends, and frame stay fixed and visible)'
@@ -4460,7 +4460,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
               {((spec.chartZoom ?? 1) !== 1 ||
                 (spec.chartPanX ?? 0) !== 0 ||
                 (spec.chartPanY ?? 0) !== 0) && (
-                <div className="text-[10.5px] text-slate-500 mt-1.5">
+                <div className="text-[13.5px] text-slate-500 mt-1.5">
                   {pick(
                     'Zoom interno ativo dentro da moldura do gráfico (o título, subtítulo e legenda mantêm-se visíveis). Arraste para ajustar.',
                     'Internal zoom active inside chart frame (title, subtitle, and legend remain visible). Drag to pan.'
@@ -4468,13 +4468,13 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
                 </div>
               )}
               {spec.sourceNote && (
-                <div className="text-[11px] text-slate-500 mt-2">
+                <div className="text-[14px] text-slate-500 mt-2">
                   {pick('Fonte:', 'Source:')} {spec.sourceNote}
                 </div>
               )}
             </div>
             {rendered.errors.length > 0 && (
-              <div className="mt-2 p-2 rounded border border-red-300 bg-red-50 text-red-800 text-xs">
+              <div className="mt-2 p-2 rounded border border-red-300 bg-red-50 text-red-800 text-sm">
                 {rendered.errors.map((e, i) => (
                   <div key={i}>{e}</div>
                 ))}
@@ -4502,7 +4502,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
+            className="px-3.5 py-1.5 rounded border text-sm cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {pick('Cancelar', 'Cancel')}
@@ -4510,7 +4510,7 @@ export const ChartBuilderModal: React.FC<ChartBuilderModalProps> = ({
           <button
             type="button"
             onClick={() => onInsert(spec, svgDataUrl)}
-            className="px-4 py-1.5 rounded text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+            className="px-4 py-1.5 rounded text-sm font-semibold text-white cursor-pointer whitespace-nowrap"
             style={{ backgroundColor: 'var(--accent-ink)' }}
           >
             {initialSpec

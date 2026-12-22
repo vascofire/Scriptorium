@@ -7,6 +7,7 @@ import {
   Footer,
   Header,
   HeadingLevel,
+  HeightRule,
   ImageRun,
   LeaderType,
   Math as DocxMath,
@@ -24,6 +25,7 @@ import {
   TableOfContents,
   TableRow,
   TextRun,
+  VerticalAlign,
   WidthType,
   type ISectionOptions,
 } from 'docx';
@@ -65,6 +67,22 @@ import {
   stripLeadingSectionNumber,
 } from './sectionBreakPolicy';
 
+import {
+  buildTitlePageNoteText,
+  estimateTocPageNumbers,
+  injectCachedTocIntoDocumentXml,
+  resolveIncludeTitlePage,
+  resolveLongQuoteStyle,
+  resolveTitlePageNoteLayout,
+  resolveTocLabel,
+  type CachedTocEntry,
+} from './ondaAHelpers';
+import {
+  resolveCoverAuthorDisplay,
+  resolveCoverHeaderConfig,
+  resolveInsigniaConfig,
+} from './ondaBHelpers';
+
 export { buildDocxMathFromLatex };
 
 export type DocxEngineMode = 'auto' | 'ast' | 'template';
@@ -80,6 +98,7 @@ export interface DocxExportParams {
   citationStyle: CitationStyleId;
   citations: CslReference[];
   engine?: DocxEngineMode;
+  tocPageMap?: Record<number, string>;
 }
 
 export interface DocxExportResult {
@@ -584,6 +603,14 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     left: cmToTwips(profile.page.marginLeftCm),
     right: cmToTwips(profile.page.marginRightCm),
   };
+  const pageContentHeightTwips = Math.max(
+    6000,
+    pageSizeTwips.height - pageMargins.top - pageMargins.bottom - 240
+  );
+  const pageContentWidthTwips = Math.max(
+    4000,
+    pageSizeTwips.width - pageMargins.left - pageMargins.right
+  );
 
   const libMap = new Map(citations.map((c) => [c.citeKey, c]));
   const citedKeysOrder = extractCitedKeysFromHtml(docHtml);
@@ -594,6 +621,16 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   });
 
   const preIndices = extractDocumentIndices(docHtml);
+  const tocPlaceholderMarker = '__SCRIPTORIUM_TOC_FIELD__';
+  let hasInjectedTocPlaceholder = false;
+  const collectedTocEntries: Array<{
+    index: number;
+    level: number;
+    title: string;
+    numberLabel?: string;
+    approxCharsBefore: number;
+    bookmarkName: string;
+  }> = [];
   let preTextualEstimatedSheetCount = 0;
   const coverCountsTowardNumbering =
     profile.cover.enabled &&
@@ -609,23 +646,121 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   // -------------------------------------------------------------------------
   if (profile.cover.enabled && isAcademic) {
     const coverChildren: (Paragraph | Table)[] = [];
-    const insigniaPx = cmToPx(profile.cover.insigniaHeightCm || 1.8);
-    const countryImg = await dataUrlToPngBytes(profile.cover.countryInsigniaDataUrl, insigniaPx);
-    const instImg = await dataUrlToPngBytes(profile.cover.institutionInsigniaDataUrl, insigniaPx);
+    const insigCfg = resolveInsigniaConfig(profile.cover);
+    const headerCfg = resolveCoverHeaderConfig(profile, meta);
+    const countryPx = cmToPx(insigCfg.countryHeightCm);
+    const instPx = cmToPx(insigCfg.institutionHeightCm);
+    const countryImg = await dataUrlToPngBytes(profile.cover.countryInsigniaDataUrl, countryPx);
+    const instImg = await dataUrlToPngBytes(profile.cover.institutionInsigniaDataUrl, instPx);
+    const docxHeaderAlign =
+      headerCfg.align === 'left'
+        ? AlignmentType.LEFT
+        : headerCfg.align === 'right'
+        ? AlignmentType.RIGHT
+        : AlignmentType.CENTER;
+    const formatHeaderText = (txt: string) => (headerCfg.uppercase ? txt.toUpperCase() : txt);
+    const noneBorderInsig = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+    const noBordersTable = {
+      top: noneBorderInsig,
+      bottom: noneBorderInsig,
+      left: noneBorderInsig,
+      right: noneBorderInsig,
+      insideHorizontal: noneBorderInsig,
+      insideVertical: noneBorderInsig,
+    };
+
+    if (headerCfg.topOffsetCm > 0) {
+      coverChildren.push(
+        new Paragraph({
+          spacing: { before: cmToTwips(headerCfg.topOffsetCm), after: 0 },
+          children: [],
+        })
+      );
+    }
+
+    const buildHeaderLineParagraphs = (alignment: (typeof AlignmentType)[keyof typeof AlignmentType]) =>
+      headerCfg.lines.map(
+        (line, idx) =>
+          new Paragraph({
+            alignment,
+            spacing: {
+              before: idx === 0 ? cmToTwips(profile.cover.upperGapCm || 0.2) : 0,
+              after: 60,
+              line: Math.round(headerCfg.lineSpacing * 240),
+            },
+            children: [
+              new TextRun({
+                text: formatHeaderText(line),
+                bold: idx === 0,
+                font: profile.typography.fontFamily,
+                size: ptToHalfPt(headerCfg.fontSizePt),
+              }),
+            ],
+          })
+      );
 
     if (countryImg || instImg) {
-      if (profile.cover.insigniaLayout === 'split-top' && countryImg && instImg) {
+      if (profile.cover.insigniaLayout === 'national-center-inst-left') {
+        if (countryImg) {
+          coverChildren.push(
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { after: cmToTwips(insigCfg.gapCm) },
+              children: [
+                new ImageRun({
+                  data: countryImg.bytes,
+                  transformation: { width: countryImg.width, height: countryImg.height },
+                  type: 'png',
+                }),
+              ],
+            })
+          );
+        }
         coverChildren.push(
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
-            borders: {
-              top: { style: BorderStyle.NONE },
-              bottom: { style: BorderStyle.NONE },
-              left: { style: BorderStyle.NONE },
-              right: { style: BorderStyle.NONE },
-              insideHorizontal: { style: BorderStyle.NONE },
-              insideVertical: { style: BorderStyle.NONE },
-            },
+            borders: noBordersTable,
+            rows: [
+              new TableRow({
+                children: [
+                  ...(instImg
+                    ? [
+                        new TableCell({
+                          width: { size: 22, type: WidthType.PERCENTAGE },
+                          verticalAlign: VerticalAlign.CENTER,
+                          children: [
+                            new Paragraph({
+                              alignment: AlignmentType.LEFT,
+                              children: [
+                                new ImageRun({
+                                  data: instImg.bytes,
+                                  transformation: { width: instImg.width, height: instImg.height },
+                                  type: 'png',
+                                }),
+                              ],
+                            }),
+                          ],
+                        }),
+                      ]
+                    : []),
+                  new TableCell({
+                    width: { size: instImg ? 78 : 100, type: WidthType.PERCENTAGE },
+                    verticalAlign: VerticalAlign.CENTER,
+                    children:
+                      headerCfg.lines.length > 0
+                        ? buildHeaderLineParagraphs(docxHeaderAlign)
+                        : [new Paragraph({ children: [] })],
+                  }),
+                ],
+              }),
+            ],
+          })
+        );
+      } else if (profile.cover.insigniaLayout === 'split-top' && countryImg && instImg) {
+        coverChildren.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: noBordersTable,
             rows: [
               new TableRow({
                 children: [
@@ -667,19 +802,13 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         coverChildren.push(
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
-            borders: {
-              top: { style: BorderStyle.NONE },
-              bottom: { style: BorderStyle.NONE },
-              left: { style: BorderStyle.NONE },
-              right: { style: BorderStyle.NONE },
-              insideHorizontal: { style: BorderStyle.NONE },
-              insideVertical: { style: BorderStyle.NONE },
-            },
+            borders: noBordersTable,
             rows: [
               new TableRow({
                 children: [
                   new TableCell({
                     width: { size: 22, type: WidthType.PERCENTAGE },
+                    verticalAlign: VerticalAlign.CENTER,
                     children: [
                       new Paragraph({
                         alignment: AlignmentType.LEFT,
@@ -695,29 +824,11 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
                   }),
                   new TableCell({
                     width: { size: 78, type: WidthType.PERCENTAGE },
-                    children: [
-                      new Paragraph({
-                        alignment: AlignmentType.LEFT,
-                        children: [
-                          new TextRun({
-                            text: (meta.institution || '').toUpperCase(),
-                            bold: true,
-                            font: profile.typography.fontFamily,
-                            size: ptToHalfPt(12),
-                          }),
-                        ],
-                      }),
-                      new Paragraph({
-                        alignment: AlignmentType.LEFT,
-                        children: [
-                          new TextRun({
-                            text: [meta.faculty, meta.department].filter(Boolean).join(' · '),
-                            font: profile.typography.fontFamily,
-                            size: ptToHalfPt(11),
-                          }),
-                        ],
-                      }),
-                    ],
+                    verticalAlign: VerticalAlign.CENTER,
+                    children:
+                      headerCfg.lines.length > 0
+                        ? buildHeaderLineParagraphs(docxHeaderAlign)
+                        : [new Paragraph({ children: [] })],
                   }),
                 ],
               }),
@@ -730,7 +841,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           coverChildren.push(
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 120 },
+              spacing: { after: cmToTwips(insigCfg.gapCm) },
               children: [
                 new ImageRun({
                   data: countryImg.bytes,
@@ -745,7 +856,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           coverChildren.push(
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 180 },
+              spacing: { after: cmToTwips(insigCfg.gapCm) },
               children: [
                 new ImageRun({
                   data: instImg.bytes,
@@ -759,36 +870,12 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       }
     }
 
-    if (profile.cover.insigniaLayout !== 'left-header' && meta.institution) {
-      coverChildren.push(
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { before: cmToTwips(profile.cover.upperGapCm || 0.4), after: 120 },
-          children: [
-            new TextRun({
-              text: meta.institution.toUpperCase(),
-              bold: true,
-              font: profile.typography.fontFamily,
-              size: ptToHalfPt(profile.typography.fontSizePt),
-            }),
-          ],
-        })
-      );
-      if (meta.faculty || meta.department || meta.course) {
-        coverChildren.push(
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { after: 240 },
-            children: [
-              new TextRun({
-                text: [meta.faculty, meta.department, meta.course].filter(Boolean).join('\n'),
-                font: profile.typography.fontFamily,
-                size: ptToHalfPt(profile.typography.fontSizePt),
-              }),
-            ],
-          })
-        );
-      }
+    if (
+      profile.cover.insigniaLayout !== 'left-header' &&
+      profile.cover.insigniaLayout !== 'national-center-inst-left' &&
+      headerCfg.lines.length > 0
+    ) {
+      coverChildren.push(...buildHeaderLineParagraphs(docxHeaderAlign));
     }
 
     // Title block
@@ -806,7 +893,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             text: title || 'Título do Trabalho Académico',
             bold: true,
             font: profile.typography.headingFontFamily,
-                color: '000000',
+            color: '000000',
             size: ptToHalfPt(coverTitlePt),
           }),
         ],
@@ -814,8 +901,23 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     );
 
     // Author, Advisor & Course Info
+    if (headerCfg.showAuthorOnCover) {
+      coverChildren.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 140, line: Math.round(profile.typography.lineSpacing * 240) },
+          children: [
+            new TextRun({
+              text: resolveCoverAuthorDisplay(author, 'Autor do Trabalho'),
+              font: profile.typography.fontFamily,
+              size: ptToHalfPt(headerCfg.authorFontSizePt),
+            }),
+          ],
+        })
+      );
+    }
+
     const infoLines = [
-      author || 'Autor do Trabalho',
       meta.courseCode && meta.course ? `${meta.courseCode}: ${meta.course}` : meta.course,
       meta.advisor ? `Orientação: ${meta.advisor}` : '',
       meta.coAdvisor ? `Coorientação: ${meta.coAdvisor}` : '',
@@ -865,19 +967,55 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       );
     }
 
-    coverChildren.push(
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: cmToTwips(2.2) },
-        children: [
-          new TextRun({
-            text: [meta.city, meta.country, meta.year].filter(Boolean).join(' · '),
-            font: profile.typography.fontFamily,
-            size: ptToHalfPt(profile.typography.fontSizePt),
-          }),
-        ],
-      })
-    );
+    const coverBottomParagraph = new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 0 },
+      children: [
+        new TextRun({
+          text: [meta.city, meta.country, meta.year].filter(Boolean).join(' · '),
+          font: profile.typography.fontFamily,
+          size: ptToHalfPt(profile.typography.fontSizePt),
+        }),
+      ],
+    });
+
+    const noneBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+    const coverLayoutTable = new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: {
+        top: noneBorder,
+        bottom: noneBorder,
+        left: noneBorder,
+        right: noneBorder,
+        insideHorizontal: noneBorder,
+        insideVertical: noneBorder,
+      },
+      rows: [
+        new TableRow({
+          height: {
+            value: Math.max(4000, pageContentHeightTwips - 900),
+            rule: HeightRule.ATLEAST,
+          },
+          children: [
+            new TableCell({
+              verticalAlign: VerticalAlign.TOP,
+              margins: { top: 0, bottom: 0, left: 0, right: 0 },
+              children: coverChildren,
+            }),
+          ],
+        }),
+        new TableRow({
+          height: { value: 700, rule: HeightRule.ATLEAST },
+          children: [
+            new TableCell({
+              verticalAlign: VerticalAlign.BOTTOM,
+              margins: { top: 0, bottom: 0, left: 0, right: 0 },
+              children: [coverBottomParagraph],
+            }),
+          ],
+        }),
+      ],
+    });
 
     const coverHF = makeRunningHeaderFooter(profile, meta, title, 'cover');
     sections.push({
@@ -894,7 +1032,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       },
       headers: coverHF.headers,
       footers: coverHF.footers,
-      children: coverChildren,
+      children: [coverLayoutTable],
     });
   }
 
@@ -911,11 +1049,12 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   const hasAcronymsList = Boolean(profile.cover.includeListOfAcronyms && sortedAcronyms.length > 0);
   const hasSymbolsList = Boolean(profile.cover.includeListOfSymbols && sortedSymbols.length > 0);
 
+  const hasTitlePage = resolveIncludeTitlePage(profile.cover);
   if (
     isAcademic &&
     (hasSpine ||
       hasErrata ||
-      profile.cover.includeCatalogCardSpace ||
+      hasTitlePage ||
       profile.cover.includeApprovalSheet ||
       hasDedication ||
       hasAcknowledgments ||
@@ -927,11 +1066,8 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       hasAcronymsList ||
       hasSymbolsList)
   ) {
-    const preGroups: (Paragraph | TableOfContents)[][] = [];
-    const contentWidthTwips = Math.max(
-      4000,
-      pageSizeTwips.width - pageMargins.left - pageMargins.right
-    );
+    const preGroups: (Paragraph | Table | TableOfContents)[][] = [];
+    const contentWidthTwips = pageContentWidthTwips;
 
     if (hasSpine) {
       const spineLine = [author || 'Autor(a)', title || 'Título do Trabalho', meta.year || '']
@@ -985,8 +1121,30 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       ]);
     }
 
-    if (profile.cover.includeCatalogCardSpace || profile.cover.includeApprovalSheet) {
-      const folhaDeRosto: Paragraph[] = [
+    if (hasTitlePage) {
+      const noteLayout = resolveTitlePageNoteLayout(profile);
+      const noteText = buildTitlePageNoteText(meta);
+      const noteSideMarginTwips =
+        noteLayout.align === 'center'
+          ? Math.max(0, Math.round((contentWidthTwips * (100 - noteLayout.widthPct)) / 200))
+          : 0;
+      const noteIndent =
+        noteLayout.align === 'right'
+          ? { left: cmToTwips(noteLayout.indentCm), right: 0 }
+          : noteLayout.align === 'center'
+          ? { left: noteSideMarginTwips, right: noteSideMarginTwips }
+          : {
+              left: cmToTwips(noteLayout.indentCm),
+              right: Math.max(0, Math.round((contentWidthTwips * (100 - noteLayout.widthPct)) / 100)),
+            };
+      const noteAlignment =
+        noteLayout.align === 'center'
+          ? AlignmentType.CENTER
+          : noteLayout.align === 'left'
+          ? AlignmentType.LEFT
+          : AlignmentType.JUSTIFIED;
+
+      const folhaTopChildren: Paragraph[] = [
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { after: 640 },
@@ -1012,20 +1170,23 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           ],
         }),
         new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
-          indent: { left: cmToTwips(7.5) },
-          spacing: { after: 360, line: Math.round(1.15 * 240) },
+          alignment: noteAlignment,
+          indent: noteIndent,
+          spacing: { after: 360, line: Math.round(noteLayout.lineSpacing * 240) },
           children: [
             new TextRun({
-              text: `${meta.course ? `${meta.course} — ` : ''}Trabalho académico apresentado à ${meta.institution || 'Instituição'}${meta.advisor ? `, sob orientação de ${meta.advisor}` : ''}.`,
+              text: noteText,
               font: profile.typography.fontFamily,
-              size: ptToHalfPt(Math.max(10, profile.typography.fontSizePt - 1)),
+              size: ptToHalfPt(noteLayout.fontSizePt),
             }),
           ],
         }),
+      ];
+
+      const folhaBottomChildren: Paragraph[] = [
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { before: cmToTwips(2.2), after: 360 },
+          spacing: { before: 0, after: profile.cover.includeCatalogCardSpace ? 240 : 0 },
           children: [
             new TextRun({
               text: [meta.city, meta.country, meta.year].filter(Boolean).join(' · '),
@@ -1036,7 +1197,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
         }),
       ];
       if (profile.cover.includeCatalogCardSpace) {
-        folhaDeRosto.push(
+        folhaBottomChildren.push(
           new Paragraph({
             alignment: AlignmentType.CENTER,
             border: {
@@ -1045,7 +1206,7 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
               left: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 8 },
               right: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 8 },
             },
-            spacing: { before: cmToTwips(1.0), after: 120 },
+            spacing: { before: 120, after: 0 },
             children: [
               new TextRun({
                 text: 'FICHA CATALOGRÁFICA (CIP)\n',
@@ -1062,7 +1223,49 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           })
         );
       }
-      preGroups.push(folhaDeRosto);
+
+      const noneBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+      preGroups.push([
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: {
+            top: noneBorder,
+            bottom: noneBorder,
+            left: noneBorder,
+            right: noneBorder,
+            insideHorizontal: noneBorder,
+            insideVertical: noneBorder,
+          },
+          rows: [
+            new TableRow({
+              height: {
+                value: Math.max(4000, pageContentHeightTwips - (profile.cover.includeCatalogCardSpace ? 2000 : 900)),
+                rule: HeightRule.ATLEAST,
+              },
+              children: [
+                new TableCell({
+                  verticalAlign: VerticalAlign.TOP,
+                  margins: { top: 0, bottom: 0, left: 0, right: 0 },
+                  children: folhaTopChildren,
+                }),
+              ],
+            }),
+            new TableRow({
+              height: {
+                value: profile.cover.includeCatalogCardSpace ? 1700 : 700,
+                rule: HeightRule.ATLEAST,
+              },
+              children: [
+                new TableCell({
+                  verticalAlign: VerticalAlign.BOTTOM,
+                  margins: { top: 0, bottom: 0, left: 0, right: 0 },
+                  children: folhaBottomChildren,
+                }),
+              ],
+            }),
+          ],
+        }),
+      ]);
     }
 
     if (hasErrata) {
@@ -1527,13 +1730,15 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
     }
 
     if (profile.cover.includeToc) {
+      const tocHeadingText = resolveTocLabel(profile);
+      hasInjectedTocPlaceholder = true;
       preGroups.push([
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { after: 200 },
           children: [
             new TextRun({
-              text: profile.headings.h1Uppercase ? 'SUMÁRIO' : 'Sumário',
+              text: tocHeadingText,
               bold: true,
               font: profile.typography.headingFontFamily,
               color: '000000',
@@ -1541,14 +1746,18 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
             }),
           ],
         }),
-        new TableOfContents('Sumário', {
-          hyperlink: true,
-          headingStyleRange: '1-3',
-        }),
+        preIndices.toc.length > 0
+          ? new Paragraph({
+              children: [new TextRun({ text: tocPlaceholderMarker })],
+            })
+          : new TableOfContents(tocHeadingText, {
+              hyperlink: true,
+              headingStyleRange: '1-3',
+            }),
       ]);
     }
 
-    const preChildren: (Paragraph | TableOfContents)[] = [];
+    const preChildren: (Paragraph | Table | TableOfContents)[] = [];
     preGroups.forEach((group, idx) => {
       if (idx > 0) {
         preChildren.push(new Paragraph({ children: [new PageBreak()] }));
@@ -1632,6 +1841,8 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
   };
   let figCounter = 0;
   let tblCounter = 0;
+  let tocBookmarkCounter = 0;
+  let accumulatedBodyChars = 0;
 
   const citedUnique = Array.from(new Set(citedKeysOrder));
   const refsToInclude =
@@ -1705,6 +1916,9 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
       }
       const el = childNodes[elIdx];
       const tag = el.tagName.toLowerCase();
+      if (!/^h[1-6]$/.test(tag) && tag !== 'blockquote') {
+        accumulatedBodyChars += (el.textContent || '').trim().length;
+      }
 
       if (omitDocTitle && elIdx === sectionPlan.documentTitleBlockIndex) {
         if (refSectionEndElIdx === elIdx) bodyRefInsertPos = bodyChildren.length;
@@ -1796,6 +2010,30 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
           bodyOddBreakIndices.add(bodyChildren.length);
         }
 
+        const isTocHeading = !isDocTitleH1 && lvl >= 1 && lvl <= 3;
+        const headingBookmarkName = isTocHeading ? `_Toc_S_${tocBookmarkCounter}` : undefined;
+        if (isTocHeading && headingBookmarkName) {
+          collectedTocEntries.push({
+            index: tocBookmarkCounter,
+            level: lvl,
+            title: profile.headings.h1Uppercase && lvl === 1 ? headingBodyText.toUpperCase() : headingBodyText,
+            numberLabel: numPrefix ? numPrefix.trim() : undefined,
+            approxCharsBefore: accumulatedBodyChars,
+            bookmarkName: headingBookmarkName,
+          });
+          tocBookmarkCounter++;
+        }
+
+        const headingRun = new TextRun({
+          text: txt,
+          bold: isDocTitleH1 ? true : profile.headings.h1Bold,
+          italics: !isDocTitleH1 && lvl === 3 && profile.standardFamily.startsWith('apa'),
+          font: profile.typography.headingFontFamily,
+          color: '000000',
+          size: ptToHalfPt(headingSizePt),
+          ...(hCharSpacing !== undefined ? { characterSpacing: hCharSpacing } : {}),
+        });
+
         bodyChildren.push(
           new Paragraph({
             // Do not assign a Word TOC heading style when rendering a kept document title H1
@@ -1820,19 +2058,12 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
               after: Math.max(0, Math.round(hAfterPt * 20)),
               line: Math.round((pAttrs.lineHeight ?? profile.typography.lineSpacing) * 240),
             },
-            children: [
-              new TextRun({
-                text: txt,
-                bold: isDocTitleH1 ? true : profile.headings.h1Bold,
-                italics: !isDocTitleH1 && lvl === 3 && profile.standardFamily.startsWith('apa'),
-                font: profile.typography.headingFontFamily,
-                color: '000000',
-                size: ptToHalfPt(headingSizePt),
-                ...(hCharSpacing !== undefined ? { characterSpacing: hCharSpacing } : {}),
-              }),
-            ],
+            children: headingBookmarkName
+              ? [new Bookmark({ id: headingBookmarkName, children: [headingRun] })]
+              : [headingRun],
           })
         );
+        accumulatedBodyChars += rawElText.length + 120;
         prevWasHeading = true;
         if (refSectionEndElIdx === elIdx) bodyRefInsertPos = bodyChildren.length;
         continue;
@@ -1998,22 +2229,27 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
 
       if (tag === 'blockquote') {
         prevWasHeading = false;
+        const quoteStyle = resolveLongQuoteStyle(profile.typography);
         const runs = collectInlineRunsFromHtmlNode(el, profile, citationStyle, libMap, numericOrderMap, {
-          sizePt: profile.typography.longQuoteSizePt,
+          sizePt: quoteStyle.sizePt,
           crossRefMap,
         });
         bodyChildren.push(
           new Paragraph({
-            alignment: AlignmentType.JUSTIFIED,
-            indent: { left: cmToTwips(profile.typography.longQuoteIndentCm) },
+            alignment: alignmentFromMode(quoteStyle.align) ?? AlignmentType.JUSTIFIED,
+            indent: {
+              left: cmToTwips(quoteStyle.indentCm),
+              ...(quoteStyle.rightIndentCm > 0 ? { right: cmToTwips(quoteStyle.rightIndentCm) } : {}),
+            },
             spacing: {
-              before: 120,
-              after: 120,
-              line: Math.round(profile.typography.longQuoteLineSpacing * 240),
+              before: Math.round(quoteStyle.spaceBeforePt * 20),
+              after: Math.round(quoteStyle.spaceAfterPt * 20),
+              line: Math.round(quoteStyle.lineSpacing * 240),
             },
             children: runs,
           })
         );
+        accumulatedBodyChars += (el.textContent || '').trim().length;
         continue;
       }
 
@@ -2633,19 +2869,47 @@ async function buildDocxViaAst(params: DocxExportParams): Promise<Uint8Array> {
 
   const ab = await Packer.toArrayBuffer(doc);
   const rawBytes = new Uint8Array(ab);
-  if (!doubleSided) {
+  const needsTocPatch = hasInjectedTocPlaceholder && collectedTocEntries.length > 0;
+  if (!doubleSided && !needsTocPatch) {
     return rawBytes;
   }
   const zip = await JSZip.loadAsync(rawBytes);
-  const settingsFile = zip.file('word/settings.xml');
-  if (settingsFile) {
-    let settingsXml = await settingsFile.async('string');
-    if (!/<w:mirrorMargins\b/i.test(settingsXml)) {
-      settingsXml = settingsXml.replace(
-        /<\/w:settings>/i,
-        '<w:mirrorMargins/></w:settings>'
-      );
-      zip.file('word/settings.xml', settingsXml);
+  if (needsTocPatch) {
+    const docXmlFile = zip.file('word/document.xml');
+    if (docXmlFile) {
+      const docXml = await docXmlFile.async('string');
+      const fallbackMap = estimateTocPageNumbers(collectedTocEntries, {
+        bodyStartPage,
+        primarySectionNewPage: profile.headings.primarySectionNewPage,
+      });
+      const cachedEntries: CachedTocEntry[] = collectedTocEntries.map((item) => ({
+        index: item.index,
+        level: item.level,
+        title: item.title,
+        numberLabel: item.numberLabel,
+        bookmarkName: item.bookmarkName,
+        pageLabel: params.tocPageMap?.[item.index] || fallbackMap[item.index] || String(bodyStartPage),
+      }));
+      const patchedXml = injectCachedTocIntoDocumentXml(docXml, cachedEntries, {
+        fontFamily: profile.typography.fontFamily,
+        fontSizePt: profile.typography.fontSizePt,
+        contentWidthTwips: pageContentWidthTwips,
+        placeholderMarker: tocPlaceholderMarker,
+      });
+      zip.file('word/document.xml', patchedXml);
+    }
+  }
+  if (doubleSided) {
+    const settingsFile = zip.file('word/settings.xml');
+    if (settingsFile) {
+      let settingsXml = await settingsFile.async('string');
+      if (!/<w:mirrorMargins\b/i.test(settingsXml)) {
+        settingsXml = settingsXml.replace(
+          /<\/w:settings>/i,
+          '<w:mirrorMargins/></w:settings>'
+        );
+        zip.file('word/settings.xml', settingsXml);
+      }
     }
   }
   return await zip.generateAsync({ type: 'uint8array' });

@@ -150,7 +150,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
 
   return (
     <div
-      className="space-y-2.5 text-xs mt-3 pt-3 border-t"
+      className="space-y-2.5 text-sm mt-3 pt-3 border-t"
       style={{ borderColor: 'var(--border-hairline)' }}
     >
       {/* 1-Click Compass Anchor for Current Phase */}
@@ -163,7 +163,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-[11px] flex items-center gap-1.5 text-[var(--text-ink)]">
+            <span className="font-semibold text-[14px] flex items-center gap-1.5 text-[var(--text-ink)]">
               <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
               <span>
                 {pick('Âncora em', 'Anchor in')} {activePhase.shortTitle} · {phaseAnchor.label}
@@ -174,7 +174,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
               onClick={() =>
                 onInsertTextOrHtml(`<p><strong>[${phaseAnchor.label}]</strong> ${phaseAnchor.text}</p>`)
               }
-              className="px-2 py-0.5 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)] shrink-0"
+              className="px-2 py-0.5 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-soft)] shrink-0"
               style={{
                 borderColor: 'var(--accent-ink)',
                 color: 'var(--accent-ink)',
@@ -185,7 +185,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
               <span>{pick('Inserir no cursor', 'Insert at cursor')}</span>
             </button>
           </div>
-          <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 leading-snug">
+          <p className="text-[14px] text-[var(--text-muted)] line-clamp-2 leading-snug">
             {phaseAnchor.text}
           </p>
         </div>
@@ -204,7 +204,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
             }}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[11px] text-[var(--accent-ink)] inline-flex items-center gap-1 min-w-0">
+              <span className="font-semibold text-[14px] text-[var(--accent-ink)] inline-flex items-center gap-1 min-w-0">
                 <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{uiLocale === 'en' ? tip.titleEn : tip.titlePt}</span>
                 {tip.glossaryTermId && <GlossaryPopover termId={tip.glossaryTermId} />}
@@ -213,13 +213,13 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                 <button
                   type="button"
                   onClick={onOpenPhaseGuide}
-                  className="text-[10px] font-medium text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                  className="text-[13px] font-medium text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {pick('Ver exemplos →', 'See examples →')}
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug">
               {uiLocale === 'en' ? tip.bodyEn : tip.bodyPt}
             </p>
           </div>
@@ -237,14 +237,14 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                 type="button"
                 onClick={() => setShowDriftWhy((v) => !v)}
                 aria-expanded={showDriftWhy}
-                className="px-1.5 py-0.5 rounded border border-amber-400 text-[10px] font-medium text-amber-900 hover:bg-amber-100 cursor-pointer shrink-0"
+                className="px-1.5 py-0.5 rounded border border-amber-400 text-[13px] font-medium text-amber-900 hover:bg-amber-100 cursor-pointer shrink-0"
               >
                 {pick('Porquê?', 'Why?')}
               </button>
             </div>
-            <p className="text-[11px]">{drift.activeDriftWarning}</p>
+            <p className="text-[14px]">{drift.activeDriftWarning}</p>
             {showDriftWhy && (
-              <div className="pt-1 border-t border-amber-300 text-[10px] text-amber-900 space-y-0.5">
+              <div className="pt-1 border-t border-amber-300 text-[13px] text-amber-900 space-y-0.5">
                 <div>
                   {pick(
                     'Cada parágrafo deve articular-se com a pergunta central e os objetivos definidos na Bússola.',
@@ -294,7 +294,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
         {openSection === 'unstuck' && (
           <div className="p-3 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface)' }}>
             <div>
-              <div className="text-[11px] text-[var(--text-muted)] mb-1">
+              <div className="text-[14px] text-[var(--text-muted)] mb-1">
                 {pick('O que está a bloquear? (opcional)', 'What is blocking you? (optional)')}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -309,7 +309,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                     type="button"
                     onClick={() => setBlocker(blocker === id ? null : id)}
                     aria-pressed={blocker === id}
-                    className="px-2 py-1 rounded-md border text-[11px] cursor-pointer"
+                    className="px-2 py-1 rounded-md border text-[14px] cursor-pointer"
                     style={{
                       borderColor:
                         blocker === id ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -332,13 +332,13 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                   <div className="font-semibold">
                     {i + 1}. {step.title}
                   </div>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{step.body}</p>
+                  <p className="text-[14px] text-[var(--text-muted)] mt-0.5">{step.body}</p>
                   <div className="flex items-center gap-2 mt-1.5">
                     {step.timerSeconds && (
                       <button
                         type="button"
                         onClick={() => setTimerLeft(timerRunning ? null : step.timerSeconds!)}
-                        className="px-2 py-1 rounded-md border text-[11px] cursor-pointer"
+                        className="px-2 py-1 rounded-md border text-[14px] cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         {timerRunning
@@ -352,13 +352,13 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                       <button
                         type="button"
                         onClick={() => onInsertTextOrHtml(step.insertHtml!)}
-                        className="px-2 py-1 rounded-md border text-[11px] cursor-pointer"
+                        className="px-2 py-1 rounded-md border text-[14px] cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         {pick('Inserir no texto', 'Insert into text')}
                       </button>
                     )}
-                    <span className="text-[10px] text-[var(--text-subtle)]">
+                    <span className="text-[13px] text-[var(--text-subtle)]">
                       <SourceTag src={step.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
                     </span>
                   </div>
@@ -403,7 +403,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => setManualPhase(p.id)}
-                    className="px-1.5 py-1 rounded border text-[10px] font-semibold truncate cursor-pointer"
+                    className="px-1.5 py-1 rounded border text-[13px] font-semibold truncate cursor-pointer"
                     style={{
                       backgroundColor: selected ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                       borderColor: selected ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -416,7 +416,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
               })}
             </div>
 
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+            <p className="text-[14px] text-[var(--text-muted)] leading-snug">
               {activePhase.goalSummary}
             </p>
 
@@ -433,14 +433,14 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                     }}
                   >
                     <div className="font-semibold text-[var(--accent-ink)]">{m.title}</div>
-                    <p className="text-[11px] text-[var(--text-muted)]">{m.subtitle}</p>
+                    <p className="text-[14px] text-[var(--text-muted)]">{m.subtitle}</p>
                     <div className="space-y-1">
                       {m.starters.map((st, idx) => (
                         <button
                           key={idx}
                           type="button"
                           onClick={() => onInsertTextOrHtml(`<p>${st}</p>`)}
-                          className="w-full text-left p-1.5 rounded border text-[11px] hover:border-[var(--accent-ink)] cursor-pointer"
+                          className="w-full text-left p-1.5 rounded border text-[14px] hover:border-[var(--accent-ink)] cursor-pointer"
                           style={{
                             backgroundColor: 'var(--bg-surface)',
                             borderColor: 'var(--border-hairline)',
@@ -456,7 +456,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
               </div>
             ) : (
               <div className="space-y-2">
-                <ul className="space-y-1 text-[11px] text-[var(--text-ink)]">
+                <ul className="space-y-1 text-[14px] text-[var(--text-ink)]">
                   {activePhase.essentialMoves.map((mv, idx) => (
                     <li
                       key={idx}
@@ -477,14 +477,14 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
                       key={idx}
                       type="button"
                       onClick={() => onInsertTextOrHtml(`<p>${st.text}</p>`)}
-                      className="w-full text-left p-1.5 rounded border text-[11px] hover:border-[var(--accent-ink)] cursor-pointer"
+                      className="w-full text-left p-1.5 rounded border text-[14px] hover:border-[var(--accent-ink)] cursor-pointer"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
                         borderColor: 'var(--border-hairline)',
                       }}
                       title={pick('Clique para inserir no editor', 'Click to insert in editor')}
                     >
-                      <span className="block font-semibold text-[10px] text-[var(--accent-ink)]">
+                      <span className="block font-semibold text-[13px] text-[var(--accent-ink)]">
                         + {st.label}
                       </span>
                       “{st.text}”
@@ -495,14 +495,14 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <span className="text-[10px] text-[var(--text-subtle)]">
+              <span className="text-[13px] text-[var(--text-subtle)]">
                 <SourceTag src={activePhase.sourceRef} prefix={pick('Fonte: ', 'Source: ')} />
               </span>
               {onOpenPhaseGuide && (
                 <button
                   type="button"
                   onClick={onOpenPhaseGuide}
-                  className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="text-[14px] font-semibold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <span>{pick('Abrir fluxo em Planejar → Fases', 'Open flow in Plan → Phases')}</span>
                   <ArrowRight className="w-3 h-3" />
@@ -543,7 +543,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
               <span className="block font-semibold text-[var(--text-ink)]">
                 {pick('Oficina Argumentar (Walton · Toulmin · Cautela)', 'Argument Studio (Walton · Toulmin · Hedging)')}
               </span>
-              <span className="block text-[10.5px] text-[var(--text-muted)] truncate">
+              <span className="block text-[13.5px] text-[var(--text-muted)] truncate">
                 {pick(
                   'Avalie a força lógica do parágrafo e responda às Questões Críticas',
                   'Evaluate paragraph logical strength and answer Critical Questions'

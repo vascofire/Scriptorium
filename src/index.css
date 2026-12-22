@@ -469,7 +469,11 @@ body,
   font-size: var(--acad-quote-pt, 10pt);
   font-style: normal;
   margin-left: var(--acad-quote-indent-cm, 4cm);
+  margin-right: var(--acad-quote-right-indent-cm, 0cm);
+  margin-top: var(--acad-quote-space-before-pt, 6pt);
+  margin-bottom: var(--acad-quote-space-after-pt, 6pt);
   line-height: var(--acad-quote-line-height, 1.15);
+  text-align: var(--acad-quote-align, justify);
 }
 
 .editor-page ul:not(.task-list) {
@@ -660,9 +664,9 @@ body,
 
 .pm-image-resize-btn {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  padding: 2px 6px;
+  padding: 3px 8px;
   border-radius: 4px;
   border: 1px solid var(--border-hairline, #e2e8f0);
   background-color: var(--bg-paper, #f8fafc);
@@ -677,7 +681,7 @@ body,
 
 .pm-image-size-badge {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size: 12px;
   padding: 0 4px;
   color: var(--text-subtle, #475569);
 }
@@ -978,7 +982,7 @@ sup[data-type="footnote"] {
   border-bottom: 1px dashed var(--border-strong);
   color: var(--text-subtle);
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 11px;
+  font-size: 12.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   user-select: none;
@@ -1074,12 +1078,13 @@ sup[data-type="footnote"] {
   text-indent: 0;
 }
 .prose-paged blockquote {
-  margin-top: 1em;
-  margin-bottom: 1em;
+  margin-top: var(--acad-quote-space-before-pt, 6pt);
+  margin-bottom: var(--acad-quote-space-after-pt, 6pt);
   margin-left: var(--acad-quote-indent-cm, 4cm);
-  margin-right: 0;
+  margin-right: var(--acad-quote-right-indent-cm, 0cm);
   font-size: var(--acad-quote-pt, 0.92em);
   line-height: var(--acad-quote-line-height, 1.15);
+  text-align: var(--acad-quote-align, justify);
 }
 .prose-paged table { width: 100%; border-collapse: collapse; margin: 1em 0; counter-increment: tblc; }
 .prose-paged th, .prose-paged td { border-top: 1px solid #1e293b; border-bottom: 1px solid #1e293b; padding: 6px 8px; }

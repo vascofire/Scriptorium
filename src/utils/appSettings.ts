@@ -28,7 +28,7 @@ export const SETTINGS_CATEGORIES: SettingsCategoryMeta[] = [
   {
     id: 'geral',
     label: 'Geral',
-    subtitle: 'Idioma, aparência, autor padrão e modo de trabalho',
+    subtitle: 'Idioma, aparência, identidade do documento e modo de trabalho',
     keywords: [
       'idioma',
       'português',
@@ -176,7 +176,7 @@ export const SETTINGS_CATEGORIES_EN: SettingsCategoryMeta[] = [
   {
     id: 'geral',
     label: 'General',
-    subtitle: 'Language, theme appearance, default author, and work mode',
+    subtitle: 'Language, theme appearance, document identity, and work mode',
     keywords: [
       'language',
       'english',

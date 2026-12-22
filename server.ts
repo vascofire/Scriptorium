@@ -27,6 +27,7 @@ type AiAction =
   | 'question-check'
   | 'objective-align'
   | 'abstract-check'
+  | 'translate-abstract'
   | 'defense-coach';
 
 const STAGE_AI_ACTIONS = new Set<AiAction>([
@@ -34,6 +35,7 @@ const STAGE_AI_ACTIONS = new Set<AiAction>([
   'question-check',
   'objective-align',
   'abstract-check',
+  'translate-abstract',
   'defense-coach',
 ]);
 
@@ -257,6 +259,8 @@ function buildAiPrompt(body: AiSuggestBody): { system: string; user: string } {
           'Check the general objective below for measurable Bloom verb choice, scope realism, and alignment with the research question. List up to 3 focused adjustments.',
         'abstract-check':
           'Audit the abstract below for the 5 core moves (context/gap, objective, method, main findings, conclusion), word economy, and clarity. Do not fabricate missing findings or citations.',
+        'translate-abstract':
+          'Translate the Portuguese academic abstract below into faithful, formal, publication-ready Academic English. Output ONLY the translated abstract text (no intro, no notes, no bullet points, no fabricated facts or citations).',
         'defense-coach':
           'Act as an oral defense coach using the outline/text below: highlight the 3 highest-value slides to emphasize, 2 likely tough questions, and 2 pacing/posture tips (no invented citations).',
       }
@@ -277,6 +281,8 @@ function buildAiPrompt(body: AiSuggestBody): { system: string; user: string } {
           'Avalia o objetivo geral abaixo quanto ao verbo mensurável (Taxonomia de Bloom), realismo do escopo e alinhamento com a pergunta de partida. Lista até 3 ajustes objetivos.',
         'abstract-check':
           'Audita o resumo abaixo quanto aos 5 movimentos essenciais (contexto/lacuna, objetivo, método, resultados, conclusão), concisão e clareza. Não inventes resultados nem citações ausentes.',
+        'translate-abstract':
+          'Traduz o resumo académico abaixo de português para inglês académico formal e pronto para publicação. Devolve APENAS o texto traduzido do Abstract (sem introduções, notas, títulos, tópicos nem factos inventados).',
         'defense-coach':
           'Atua como tutor de defesa oral com base no roteiro/texto abaixo: indica os 3 momentos com maior peso perante o júri, 2 perguntas exigentes prováveis e 2 dicas práticas de ritmo/postura (sem inventar citações).',
       };

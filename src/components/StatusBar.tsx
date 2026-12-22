@@ -68,7 +68,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
   return (
     <footer
-      className="zen-hide flex flex-wrap items-center justify-between gap-2.5 px-4 py-1.5 border-t text-[11px] shrink-0"
+      className="zen-hide flex flex-wrap items-center justify-between gap-2.5 px-4 py-1.5 border-t text-[14px] shrink-0"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-hairline)',

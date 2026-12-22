@@ -80,7 +80,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="brainstormTopicInput"
-              className="text-[11px] font-semibold text-[var(--text-subtle)] flex items-center gap-1"
+              className="text-[14px] font-semibold text-[var(--text-subtle)] flex items-center gap-1"
             >
               <Lightbulb className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
               <span>{pick('Tema ou assunto a explorar', 'Topic or subject to explore')}</span>
@@ -90,7 +90,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                 <button
                   type="button"
                   onClick={onImportFromCompass}
-                  className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-[13.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                   title={pick(
                     'Importar Problema, Hipótese e Objetivos da Bússola para o mural',
                     'Import Problem, Hypothesis & Objectives from Compass to board'
@@ -103,7 +103,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setBrainstormTopic(currentTitle)}
-                  className="text-[10.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-[13.5px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                 >
                   {pick('Usar título atual', 'Use current title')}
                 </button>
@@ -116,7 +116,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
             value={brainstormTopic}
             onChange={(e) => setBrainstormTopic(e.target.value)}
             placeholder={pick('Ex.: Os desafios da mobilidade urbana', 'E.g.: The challenges of urban mobility')}
-            className="w-full px-2.5 py-1.5 rounded border text-xs"
+            className="w-full px-2.5 py-1.5 rounded border text-sm"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-strong)',
@@ -134,7 +134,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[var(--text-ink)] flex items-center gap-1.5">
+            <span className="text-[14px] font-semibold text-[var(--text-ink)] flex items-center gap-1.5">
               <ListOrdered className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
               <span>{pick('Ordem ideal de apresentação', 'Ideal presentation order')}</span>
             </span>
@@ -142,7 +142,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
               aria-label={pick('Critério de ordenação das sugestões', 'Suggestion ordering criterion')}
               value={ideaOrderMode}
               onChange={(e) => setIdeaOrderMode(e.target.value as 'active' | 'auto')}
-              className="px-2 py-0.5 rounded border text-[10.5px] cursor-pointer"
+              className="px-2 py-0.5 rounded border text-[13.5px] cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-paper)',
                 borderColor: 'var(--border-hairline)',
@@ -153,7 +153,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
               <option value="auto">{pick('Inferir pelos cartões', 'Infer from cards')}</option>
             </select>
           </div>
-          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+          <p className="text-[14px] text-[var(--text-muted)] leading-snug">
             {idealCardOrder.rationale}
           </p>
         </section>
@@ -161,7 +161,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
         {/* Ordered Guided Provocation Angles */}
         <section className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+            <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
               {pick(
                 `Sugestões na ordem recomendada (1º ao ${brainstormPrompts.length}º)`,
                 `Suggestions in recommended order (1 to ${brainstormPrompts.length})`
@@ -186,26 +186,26 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                 }}
               >
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[var(--accent-ink)]">
+                  <span className="text-[14px] font-semibold text-[var(--accent-ink)]">
                     <span className="font-code mr-1.5 text-[var(--text-ink)]">
                       {uiLocale === 'en' ? `#${p.orderIndex}` : `${p.orderIndex}º`}
                     </span>
                     {p.label}
                   </span>
-                  <span className="text-[10px] font-code text-[var(--text-subtle)] shrink-0">
+                  <span className="text-[13px] font-code text-[var(--text-subtle)] shrink-0">
                     {BRAINSTORM_CATEGORY_META[p.category].badge}
                     {p.covered ? pick(' · ✓ No mural', ' · ✓ On board') : ''}
                   </span>
                 </div>
                 {p.fromDiagnostic && (
-                  <div className="text-[10px] font-semibold text-[var(--warn-ink)] mt-0.5">
+                  <div className="text-[13px] font-semibold text-[var(--warn-ink)] mt-0.5">
                     {pick('Recomendado pela Revisão do texto atual', 'Recommended by current text Review')}
                   </div>
                 )}
-                <p className="text-[11px] text-[var(--text-ink)] mt-0.5 leading-snug">
+                <p className="text-[14px] text-[var(--text-ink)] mt-0.5 leading-snug">
                   {p.question}
                 </p>
-                <p className="text-[10.5px] text-[var(--text-subtle)] mt-1 leading-snug">
+                <p className="text-[13.5px] text-[var(--text-subtle)] mt-1 leading-snug">
                   {pick('Porquê nesta posição:', 'Why in this position:')} {p.orderRationale}
                 </p>
               </button>
@@ -227,7 +227,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="ideaCategorySelect"
-              className="text-[11px] font-semibold text-[var(--text-ink)]"
+              className="text-[14px] font-semibold text-[var(--text-ink)]"
             >
               {pick('Novo cartão de ideia', 'New idea card')}
             </label>
@@ -235,7 +235,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
               id="ideaCategorySelect"
               value={ideaCategory}
               onChange={(e) => setIdeaCategory(e.target.value as BrainstormCategory)}
-              className="px-2 py-1 rounded border text-[11px] cursor-pointer"
+              className="px-2 py-1 rounded border text-[14px] cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-paper)',
                 borderColor: 'var(--border-hairline)',
@@ -255,7 +255,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
             value={ideaText}
             onChange={(e) => setIdeaText(e.target.value)}
             placeholder={pick('Registe uma tese, razão, causa, facto público ou contraponto…', 'Record a thesis, reason, cause, public fact, or counterpoint…')}
-            className="w-full px-2.5 py-1.5 rounded border text-xs resize-y"
+            className="w-full px-2.5 py-1.5 rounded border text-sm resize-y"
             style={{
               backgroundColor: 'var(--bg-paper)',
               borderColor: 'var(--border-hairline)',
@@ -265,7 +265,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
           <button
             type="submit"
             disabled={!ideaText.trim()}
-            className="w-full py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-full py-1.5 px-3 rounded text-sm font-semibold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
           >
             <Plus className="w-3.5 h-3.5" />
@@ -276,14 +276,14 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
         {/* Collected Idea Cards + Ideal Sequence Optimizer */}
         <section className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-[11px] font-semibold text-[var(--text-subtle)]">
+            <h4 className="text-[14px] font-semibold text-[var(--text-subtle)]">
               {pick('Mural de ideias', 'Idea board')} ({brainstormCards.length})
             </h4>
             {brainstormCards.length > 0 && (
               <button
                 type="button"
                 onClick={onClearBoard}
-                className="text-[10.5px] text-[var(--danger-ink)] hover:underline cursor-pointer"
+                className="text-[13.5px] text-[var(--danger-ink)] hover:underline cursor-pointer"
               >
                 {pick('Limpar mural', 'Clear board')}
               </button>
@@ -292,7 +292,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
 
           {brainstormCards.length === 0 ? (
             <p
-              className="text-[11px] text-[var(--text-subtle)] p-2.5 rounded border border-dashed"
+              className="text-[14px] text-[var(--text-subtle)] p-2.5 rounded border border-dashed"
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               {pick(
@@ -305,7 +305,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
               {/* Ideal Presentation Order Sequence Summary */}
               {idealCardOrder.sequenceSteps.length > 0 && (
                 <div
-                  className="p-2.5 rounded border space-y-1.5 text-[11px]"
+                  className="p-2.5 rounded border space-y-1.5 text-[14px]"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: idealCardOrder.changed
@@ -318,7 +318,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                       {pick('Sequência sugerida', 'Suggested sequence')} ({idealCardOrder.schemeTitle.split('(')[0].trim()})
                     </span>
                     {!idealCardOrder.changed && (
-                      <span className="font-code text-[10px] text-[var(--ok-ink)]">
+                      <span className="font-code text-[13px] text-[var(--ok-ink)]">
                         {pick('✓ Ordem ideal', '✓ Ideal order')}
                       </span>
                     )}
@@ -332,7 +332,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                     <button
                       type="button"
                       onClick={onApplyIdealOrder}
-                      className="mt-1 w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--accent-soft)]"
+                      className="mt-1 w-full py-1.5 px-2.5 rounded border text-[14px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--accent-soft)]"
                       style={{
                         borderColor: 'var(--accent-ink)',
                         color: 'var(--accent-ink)',
@@ -352,14 +352,14 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                   return (
                     <div
                       key={card.id}
-                      className="p-2.5 rounded border text-xs space-y-1"
+                      className="p-2.5 rounded border text-sm space-y-1"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
                         borderColor: 'var(--border-hairline)',
                       }}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="text-[10.5px] font-semibold text-[var(--accent-ink)]">
+                        <div className="text-[13.5px] font-semibold text-[var(--accent-ink)]">
                           <span className="font-code text-[var(--text-subtle)] mr-1.5">
                             #{idx + 1}
                           </span>
@@ -399,7 +399,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                           </button>
                         </div>
                       </div>
-                      <p className="text-[11.5px] text-[var(--text-ink)] leading-snug">
+                      <p className="text-[14.5px] text-[var(--text-ink)] leading-snug">
                         {card.text}
                       </p>
                     </div>
@@ -414,14 +414,14 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                   borderColor: 'var(--border-strong)',
                 }}
               >
-                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                <p className="text-[14px] text-[var(--text-muted)] leading-snug">
                   {brainstormSchemeReason}
                 </p>
                 <div className="space-y-1.5">
                   <button
                     type="button"
                     onClick={onBuildBrainstormDraft}
-                    className="w-full py-2 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+                    className="w-full py-2 px-3 rounded text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
                     style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
                     title={pick(
                       'Substitui o documento atual por um rascunho organizado na ordem ideal (pede confirmação se já houver texto)',
@@ -434,7 +434,7 @@ export const BrainstormPanel: React.FC<BrainstormPanelProps> = ({
                   <button
                     type="button"
                     onClick={onSendIdeasToSchemeBuilder}
-                    className="w-full py-1.5 px-3 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                    className="w-full py-1.5 px-3 rounded border text-[14px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
                     style={{
                       borderColor: 'var(--border-strong)',
                       color: 'var(--text-ink)',

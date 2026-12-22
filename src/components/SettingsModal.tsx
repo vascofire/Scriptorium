@@ -256,8 +256,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     filteredCategories.find((c) => c.id === activeCategory) || filteredCategories[0];
 
   const selectCls =
-    'w-full sm:w-72 px-3 py-1.5 rounded border text-xs cursor-pointer focus:outline-none';
-  const inputCls = 'w-full sm:w-72 px-3 py-1.5 rounded border text-xs focus:outline-none';
+    'w-full sm:w-72 px-3 py-1.5 rounded border text-sm cursor-pointer focus:outline-none';
+  const inputCls = 'w-full sm:w-72 px-3 py-1.5 rounded border text-sm focus:outline-none';
   const controlStyle: React.CSSProperties = {
     backgroundColor: 'var(--bg-elevated)',
     borderColor: 'var(--border-hairline)',
@@ -266,7 +266,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const SectionHeading: React.FC<{ title: string }> = ({ title }) => (
     <div
-      className="pb-1.5 mb-3 border-b text-xs font-semibold tracking-wide text-[var(--accent-ink)]"
+      className="pb-1.5 mb-3 border-b text-sm font-semibold tracking-wide text-[var(--accent-ink)]"
       style={{ borderColor: 'var(--border-hairline)' }}
     >
       {title}
@@ -292,11 +292,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         className="mt-0.5 accent-[var(--accent-ink)] cursor-pointer shrink-0"
       />
       <span className="min-w-0">
-        <span className="block text-xs font-medium text-[var(--text-ink)] group-hover:text-[var(--accent-ink)] transition-colors">
+        <span className="block text-sm font-medium text-[var(--text-ink)] group-hover:text-[var(--accent-ink)] transition-colors">
           {label}
         </span>
         {hint && (
-          <span className="block text-[11px] text-[var(--text-subtle)] mt-0.5 leading-snug">
+          <span className="block text-[14px] text-[var(--text-subtle)] mt-0.5 leading-snug">
             {hint}
           </span>
         )}
@@ -312,11 +312,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }> = ({ label, htmlFor, hint, children }) => (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1.5">
       <div className="min-w-0 pr-2">
-        <label htmlFor={htmlFor} className="block text-xs font-medium text-[var(--text-ink)]">
+        <label htmlFor={htmlFor} className="block text-sm font-medium text-[var(--text-ink)]">
           {label}
         </label>
         {hint && (
-          <span className="block text-[11px] text-[var(--text-subtle)] leading-snug">{hint}</span>
+          <span className="block text-[14px] text-[var(--text-subtle)] leading-snug">{hint}</span>
         )}
       </div>
       <div className="shrink-0">{children}</div>
@@ -387,7 +387,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={pick('Procurar opção…', 'Search setting…')}
-                className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
+                className="w-full pl-8 pr-2.5 py-1.5 rounded border text-sm"
                 style={controlStyle}
               />
             </div>
@@ -399,7 +399,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto"
             >
               {filteredCategories.length === 0 ? (
-                <div className="px-2.5 py-3 text-xs text-[var(--text-subtle)]">
+                <div className="px-2.5 py-3 text-sm text-[var(--text-subtle)]">
                   {pick(
                     `Nenhuma categoria corresponde a “${searchQuery}”.`,
                     `No category matches “${searchQuery}”.`
@@ -416,7 +416,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       aria-selected={selected}
                       data-settings-tab={cat.id}
                       onClick={() => setActiveCategory(cat.id)}
-                      className={`px-3 py-2 rounded text-left text-xs font-medium flex items-center gap-2.5 whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`px-3 py-2 rounded text-left text-sm font-medium flex items-center gap-2.5 whitespace-nowrap transition-colors cursor-pointer ${
                         selected
                           ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] font-semibold'
                           : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-ink)]'
@@ -445,7 +445,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <h3 className="text-sm font-semibold text-[var(--text-ink)]">
                     {activeCategoryMeta.label}
                   </h3>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  <p className="text-sm text-[var(--text-muted)] mt-0.5">
                     {activeCategoryMeta.subtitle}
                   </p>
                 </div>
@@ -551,7 +551,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     >
                       <div
                         id="opt-workmode"
-                        className="w-full sm:w-72 px-3 py-1.5 rounded border text-xs flex items-center gap-2 text-[var(--text-muted)]"
+                        className="w-full sm:w-72 px-3 py-1.5 rounded border text-sm flex items-center gap-2 text-[var(--text-muted)]"
                         style={controlStyle}
                       >
                         <Lock className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
@@ -569,9 +569,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </section>
 
                 <section>
-                  <SectionHeading title={pick('Identidade de Autoria (Personalizar cópia)', 'Author Identity (Defaults)')} />
+                  <SectionHeading
+                    title={pick(
+                      'Dados deste Documento (variam de ficheiro para ficheiro)',
+                      'Current Document Identity (per document)'
+                    )}
+                  />
+                  <p className="text-[13.5px] text-[var(--text-muted)] mb-2.5 leading-snug">
+                    {pick(
+                      'Estes campos pertencem apenas ao documento aberto. Em novos ficheiros são pedidos diretamente na janela Novo Documento.',
+                      'These fields belong to the active document only. New files prompt for them directly in New Document.'
+                    )}
+                  </p>
                   <div className="space-y-2">
-                    <FieldRow label={pick('Nome do(a) autor(a)', 'Default Author Name')} htmlFor="opt-author">
+                    <FieldRow label={pick('Autor(a) deste documento', 'Author of this document')} htmlFor="opt-author">
                       <input
                         id="opt-author"
                         type="text"
@@ -584,7 +595,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         style={controlStyle}
                       />
                     </FieldRow>
-                    <FieldRow label={pick('Instituição padrão', 'Default Institution')} htmlFor="opt-inst">
+                    <FieldRow label={pick('Instituição deste documento', 'Institution of this document')} htmlFor="opt-inst">
                       <input
                         id="opt-inst"
                         type="text"
@@ -644,7 +655,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }
                           className="flex-1 accent-[var(--accent-ink)] cursor-pointer"
                         />
-                        <span className="font-code text-xs font-medium w-12 text-right tabular-nums">
+                        <span className="font-code text-sm font-medium w-12 text-right tabular-nums">
                           {draft.zoom}%
                         </span>
                       </div>
@@ -653,7 +664,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </section>
 
                 <section>
-                  <SectionHeading title={pick('Tipografia e Dimensão da Folha de Edição', 'Editor Sheet Typography & Dimensions')} />
+                  <SectionHeading
+                    title={pick(
+                      'Tipografia de Ecrã da Folha de Edição (não altera o trabalho exportado)',
+                      'Editor On-Screen Typography (does not affect exported DOCX/PDF)'
+                    )}
+                  />
+                  <div
+                    className="mb-3 px-3 py-2 rounded border text-[13.5px] leading-snug"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  >
+                    {pick(
+                      'Estes valores afetam apenas o conforto visual durante a escrita. Para configurar a fonte, margens e espaçamentos do trabalho exportado (DOCX / PDF / Vista Paginada), abra Capa & Perfil.',
+                      'These settings only control reading comfort while typing. To configure fonts, margins, and spacing for exported files (DOCX / PDF / Paged Preview), open Cover & Profile.'
+                    )}
+                  </div>
                   <div className="space-y-2">
                     <FieldRow label={pick('Tipo de letra na edição', 'Editor Font Family')} htmlFor="opt-font">
                       <select
@@ -687,7 +716,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }
                           className="flex-1 accent-[var(--accent-ink)] cursor-pointer"
                         />
-                        <span className="font-code text-xs w-12 text-right tabular-nums">
+                        <span className="font-code text-sm w-12 text-right tabular-nums">
                           {draft.editorSettings.editorFontSizePx}px
                         </span>
                       </div>
@@ -707,7 +736,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }
                           className="flex-1 accent-[var(--accent-ink)] cursor-pointer"
                         />
-                        <span className="font-code text-xs w-12 text-right tabular-nums">
+                        <span className="font-code text-sm w-12 text-right tabular-nums">
                           {draft.editorSettings.editorLineHeight.toFixed(2)}
                         </span>
                       </div>
@@ -727,7 +756,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }
                           className="flex-1 accent-[var(--accent-ink)] cursor-pointer"
                         />
-                        <span className="font-code text-xs w-12 text-right tabular-nums">
+                        <span className="font-code text-sm w-12 text-right tabular-nums">
                           {draft.editorSettings.editorMaxWidthPx}
                         </span>
                       </div>
@@ -740,7 +769,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         borderColor: 'var(--border-hairline)',
                       }}
                     >
-                      <div className="text-[10.5px] text-[var(--text-subtle)] mb-1">
+                      <div className="text-[13.5px] text-[var(--text-subtle)] mb-1">
                         {pick('Amostra tipográfica da folha contínua', 'Continuous sheet typography preview')}
                       </div>
                       <p
@@ -793,7 +822,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         borderColor: 'var(--border-hairline)',
                       }}
                     >
-                      <span className="text-[11px] text-[var(--text-subtle)]">
+                      <span className="text-[14px] text-[var(--text-subtle)]">
                         {pick('Pré-visualização comparativa', 'Comparative preview')} (<code className="font-mono">2 + 1/3</code>):
                       </span>
                       <div
@@ -924,9 +953,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     />
 
                     <FieldRow
-                      label={pick('Esquema retórico orientador ao vivo', 'Live Rhetorical Scheme')}
+                      label={pick('Esquema retórico deste documento', 'Rhetorical Scheme (this document)')}
                       htmlFor="opt-style"
-                      hint={pick('Define o modelo argumentativo que guia o painel Ao Vivo.', 'Sets the argumentative framework guiding the Live Coach panel.')}
+                      hint={pick(
+                        'Escolhido na criação do ficheiro e livremente variável no painel Ao Vivo → Ajuste retórico & estilo.',
+                        'Selected at document creation and freely switchable anytime in Live Coach → Rhetorical Scheme.'
+                      )}
                     >
                       <select
                         id="opt-style"
@@ -1035,12 +1067,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <SectionHeading title={pick('Pasta Central de Documentos', 'Central Documents Folder')} />
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
                     <div>
-                      <div className="text-xs font-medium text-[var(--text-ink)]">
+                      <div className="text-sm font-medium text-[var(--text-ink)]">
                         {hasCentralFolder
                           ? pick('Pasta local conectada via File System Access', 'Local folder connected via File System Access')
                           : pick('Armazenamento local do navegador (IndexedDB)', 'Local browser storage (IndexedDB)')}
                       </div>
-                      <div className="text-[11px] text-[var(--text-subtle)] mt-0.5">
+                      <div className="text-[14px] text-[var(--text-subtle)] mt-0.5">
                         {fsSupported
                           ? pick(
                               'Pode vincular uma pasta do seu computador para guardar diretamente os ficheiros .md.',
@@ -1056,7 +1088,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         type="button"
                         onClick={onOpenFolder}
-                        className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
+                        className="px-3 py-1.5 rounded border text-sm font-medium flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
                         style={controlStyle}
                       >
                         <FolderOpen className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
@@ -1072,7 +1104,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeCategory === 'academico' && (
               <div className="space-y-6">
                 <section>
-                  <SectionHeading title={pick('Norma Institucional, Citações e Metodologia', 'Institutional Standard, Citations & Methodology')} />
+                  <SectionHeading
+                    title={pick(
+                      'Perfil Institucional deste Documento, Citações e Metodologia',
+                      'Active Document Institutional Profile, Citations & Methodology'
+                    )}
+                  />
                   <div className="space-y-2">
                     <FieldRow
                       label={pick('Perfil institucional e formatação de página', 'Institutional Profile & Page Layout')}
@@ -1197,7 +1234,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <section>
                   <SectionHeading title={pick('Personalização Avançada de Capa e Margens', 'Advanced Cover & Margin Customization')} />
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
-                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    <p className="text-sm text-[var(--text-muted)] leading-relaxed">
                       {pick(
                         'Para configurar margens em cm, insígnias da capa, paginação romana/árabe ou criar perfis personalizados do zero, abra o gestor completo de Capa & Perfil.',
                         'To configure margins in cm, cover insignia, Roman/Arabic front-matter numbering, or create custom profiles, open the Cover & Profile manager.'
@@ -1210,7 +1247,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           onApply(draft, true);
                           onOpenProfileModal();
                         }}
-                        className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
+                        className="px-3 py-1.5 rounded border text-sm font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
                         style={controlStyle}
                       >
                         {pick('Abrir Capa & Perfil…', 'Open Cover & Profile…')}
@@ -1222,7 +1259,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             onApply(draft, true);
                             onOpenCitationRulesModal();
                           }}
-                          className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
+                          className="px-3 py-1.5 rounded border text-sm font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
                           style={controlStyle}
                         >
                           {pick('Regras de Citação…', 'Citation Rules…')}
@@ -1242,10 +1279,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1">
                       <div>
-                        <div className="text-xs font-medium text-[var(--text-ink)]">
+                        <div className="text-sm font-medium text-[var(--text-ink)]">
                           {pick('Repor largura dos painéis laterais', 'Reset side panel widths')}
                         </div>
-                        <div className="text-[11px] text-[var(--text-subtle)]">
+                        <div className="text-[14px] text-[var(--text-subtle)]">
                           {pick(
                             'Restaura os painéis Estrutura (276px) e Assistente (360px) após redimensionamentos manuais.',
                             'Restores the Outline (276px) and Assistant (360px) panels after manual resizing.'
@@ -1263,7 +1300,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             )
                           );
                         }}
-                        className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
+                        className="px-3 py-1.5 rounded border text-sm font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
                         style={controlStyle}
                       >
                         {pick('Repor painéis', 'Reset panels')}
@@ -1272,10 +1309,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1">
                       <div>
-                        <div className="text-xs font-medium text-[var(--text-ink)]">
+                        <div className="text-sm font-medium text-[var(--text-ink)]">
                           {pick('Limpar rascunho de recuperação automática', 'Clear auto-recovery draft')}
                         </div>
-                        <div className="text-[11px] text-[var(--text-subtle)]">
+                        <div className="text-[14px] text-[var(--text-subtle)]">
                           {pick(
                             'Remove a cópia temporária de recuperação guardada no armazenamento local.',
                             'Removes the temporary recovery snapshot saved in local storage.'
@@ -1293,7 +1330,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             )
                           );
                         }}
-                        className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
+                        className="px-3 py-1.5 rounded border text-sm font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
                         style={controlStyle}
                       >
                         {pick('Limpar rascunho', 'Clear draft')}
@@ -1306,10 +1343,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <SectionHeading title={pick('Reposição Global de Configurações', 'Global Settings Reset')} />
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
                     <div>
-                      <div className="text-xs font-medium text-[var(--text-ink)]">
+                      <div className="text-sm font-medium text-[var(--text-ink)]">
                         {pick('Restaurar todas as opções de fábrica do Scriptorium', 'Restore all Scriptorium factory defaults')}
                       </div>
-                      <div className="text-[11px] text-[var(--text-subtle)]">
+                      <div className="text-[14px] text-[var(--text-subtle)]">
                         {pick(
                           'Repõe tema, zoom, tipografia, revisão e preferências de gravação sem apagar os seus documentos.',
                           'Resets theme, zoom, typography, proofing, and save preferences without deleting your documents.'
@@ -1321,7 +1358,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmResetAll(true)}
-                        className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
+                        className="px-3 py-1.5 rounded border text-sm font-medium cursor-pointer hover:bg-[var(--bg-elevated)] whitespace-nowrap shrink-0"
                         style={{
                           borderColor: 'var(--danger-ink)',
                           color: 'var(--danger-ink)',
@@ -1334,7 +1371,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setConfirmResetAll(false)}
-                          className="px-2.5 py-1.5 rounded border text-xs cursor-pointer"
+                          className="px-2.5 py-1.5 rounded border text-sm cursor-pointer"
                           style={controlStyle}
                         >
                           {pick('Cancelar', 'Cancel')}
@@ -1351,7 +1388,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               )
                             );
                           }}
-                          className="px-3 py-1.5 rounded text-xs font-semibold cursor-pointer"
+                          className="px-3 py-1.5 rounded text-sm font-semibold cursor-pointer"
                           style={{
                             backgroundColor: 'var(--danger-ink)',
                             color: '#FFFFFF',
@@ -1377,7 +1414,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {inlineMsg && (
               <div
                 role="status"
-                className="px-3 py-2 rounded border text-xs flex items-center gap-2"
+                className="px-3 py-2 rounded border text-sm flex items-center gap-2"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   borderColor: 'var(--border-strong)',
@@ -1404,7 +1441,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={handleResetCurrentSection}
-                className="px-2.5 py-1.5 rounded border text-xs flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                className="px-2.5 py-1.5 rounded border text-sm flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
                 style={controlStyle}
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1422,7 +1459,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 setInlineMsg(pick('Configurações aplicadas.', 'Settings applied.'));
               }}
               disabled={!dirtyLocal}
-              className="px-3.5 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-45"
+              className="px-3.5 py-1.5 rounded border text-sm font-medium cursor-pointer hover:bg-[var(--bg-elevated)] disabled:opacity-45"
               style={controlStyle}
             >
               {pick('Aplicar', 'Apply')}
@@ -1430,7 +1467,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
+              className="px-3.5 py-1.5 rounded border text-sm font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
               style={controlStyle}
             >
               {pick('Cancelar', 'Cancel')}
@@ -1438,7 +1475,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={() => onApply(draft, true)}
-              className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer transition-opacity hover:opacity-90"
+              className="px-4 py-1.5 rounded text-sm font-semibold cursor-pointer transition-opacity hover:opacity-90"
               style={{
                 backgroundColor: 'var(--accent-ink)',
                 color: '#FFFFFF',

@@ -89,12 +89,12 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
       <div className="space-y-3">
         {/* Circle / Oval Positioning & Element Spacing */}
         <div className="p-2.5 rounded border space-y-2.5" style={inputStyle}>
-          <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+          <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
             {pick('Posicionamento & Espaçamento Interno', 'Positioning & Internal Spacing')}
           </div>
 
           <div>
-            <div className="flex justify-between text-[11px] mb-1">
+            <div className="flex justify-between text-[14px] mb-1">
               <label htmlFor="sets-offset-x">
                 {pick('Posição horizontal (Esq. ↔ Dir.)', 'Horizontal position (Left ↔ Right)')}
               </label>
@@ -115,7 +115,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
           </div>
 
           <div>
-            <div className="flex justify-between text-[11px] mb-1">
+            <div className="flex justify-between text-[14px] mb-1">
               <label htmlFor="sets-circle-spread">
                 {diagramMode === 'function'
                   ? pick('Distância entre conjuntos (A ↔ B)', 'Distance between sets (A ↔ B)')
@@ -138,7 +138,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
           </div>
 
           <div>
-            <div className="flex justify-between text-[11px] mb-1">
+            <div className="flex justify-between text-[14px] mb-1">
               <label htmlFor="sets-elem-spacing">
                 {pick('Espaçamento entre elementos / números', 'Spacing between elements / numbers')}
               </label>
@@ -160,7 +160,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
         </div>
 
         <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-          <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+          <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
             {pick('Estilo Visual (Manual de Matemática)', 'Visual Style (Math Textbook)')}
           </div>
 
@@ -261,7 +261,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
         </div>
 
         <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-          <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+          <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
             {pick('Nomes e Cores dos Conjuntos', 'Set Names & Colors')}
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -339,7 +339,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                   onChange={(e) =>
                     onChange((s) => ({ ...s, setsLabelA: e.target.value }))
                   }
-                  className="w-full p-1 rounded border text-xs font-serif italic font-semibold"
+                  className="w-full p-1 rounded border text-sm font-serif italic font-semibold"
                   style={surfaceInputStyle}
                 />
               </div>
@@ -364,7 +364,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                   onChange={(e) =>
                     onChange((s) => ({ ...s, setsLabelB: e.target.value }))
                   }
-                  className="w-full p-1 rounded border text-xs font-serif italic font-semibold"
+                  className="w-full p-1 rounded border text-sm font-serif italic font-semibold"
                   style={surfaceInputStyle}
                 />
               </div>
@@ -388,7 +388,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     onChange={(e) =>
                       onChange((s) => ({ ...s, setsLabelC: e.target.value }))
                     }
-                    className="w-full p-1 rounded border text-xs font-serif italic font-semibold"
+                    className="w-full p-1 rounded border text-sm font-serif italic font-semibold"
                     style={surfaceInputStyle}
                   />
                 </div>
@@ -426,7 +426,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                 type="button"
                 data-sets-diagram-mode={mId}
                 onClick={() => onChange((s) => ({ ...s, setsDiagramMode: mId }))}
-                className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors"
+                className="px-2.5 py-1 rounded text-[14px] font-medium cursor-pointer whitespace-nowrap transition-colors"
                 style={{
                   backgroundColor: diagramMode === mId ? 'var(--accent-ink)' : 'transparent',
                   color: diagramMode === mId ? '#FFFFFF' : 'var(--text-ink)',
@@ -443,7 +443,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
         <>
           {/* Quick Function Classification Presets */}
           <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
-            <div className="font-semibold text-[11px] text-[var(--accent-ink)]">
+            <div className="font-semibold text-[14px] text-[var(--accent-ink)]">
               {pick('Exemplos Rápidos (Relações & Funções)', 'Quick Examples (Relations & Functions)')}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -511,7 +511,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                       setsFunctionPairs: [...preset.pairs],
                     }))
                   }
-                  className="py-1 px-2 rounded border text-[11px] font-medium cursor-pointer hover:border-[var(--accent-ink)]"
+                  className="py-1 px-2 rounded border text-[14px] font-medium cursor-pointer hover:border-[var(--accent-ink)]"
                   style={surfaceInputStyle}
                 >
                   {pick(preset.labelPt, preset.labelEn)}
@@ -533,7 +533,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                   value={spec.setsElementsA ?? ''}
                   onChange={(e) => onChange((s) => ({ ...s, setsElementsA: e.target.value }))}
                   placeholder="1, 2, 3"
-                  className="w-full p-1.5 rounded border font-mono text-xs"
+                  className="w-full p-1.5 rounded border font-mono text-sm"
                   style={surfaceInputStyle}
                 />
               </div>
@@ -547,14 +547,14 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                   value={spec.setsElementsB ?? ''}
                   onChange={(e) => onChange((s) => ({ ...s, setsElementsB: e.target.value }))}
                   placeholder="2, 4, 6"
-                  className="w-full p-1.5 rounded border font-mono text-xs"
+                  className="w-full p-1.5 rounded border font-mono text-sm"
                   style={surfaceInputStyle}
                 />
               </div>
             </div>
 
             <div
-              className="px-2.5 py-1.5 rounded border text-[11px] font-medium"
+              className="px-2.5 py-1.5 rounded border text-[14px] font-medium"
               style={{
                 backgroundColor: fnAnalysis.isFunction ? 'var(--accent-soft)' : 'rgba(220, 38, 38, 0.08)',
                 borderColor: fnAnalysis.isFunction ? 'var(--accent-ink)' : 'var(--danger-ink)',
@@ -584,7 +584,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     ],
                   }));
                 }}
-                className="flex items-center gap-1 text-[11px] text-[var(--accent-ink)] cursor-pointer hover:underline"
+                className="flex items-center gap-1 text-[14px] text-[var(--accent-ink)] cursor-pointer hover:underline"
               >
                 <Plus className="w-3 h-3" /> {pick('Nova Seta', 'New Arrow')}
               </button>
@@ -601,7 +601,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                       next[idx] = { ...pair, from: e.target.value };
                       onChange((s) => ({ ...s, setsFunctionPairs: next }));
                     }}
-                    className="flex-1 p-1 rounded border font-mono text-xs"
+                    className="flex-1 p-1 rounded border font-mono text-sm"
                     style={surfaceInputStyle}
                   >
                     {domElements.map((d) => (
@@ -619,7 +619,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                       next[idx] = { ...pair, to: e.target.value };
                       onChange((s) => ({ ...s, setsFunctionPairs: next }));
                     }}
-                    className="flex-1 p-1 rounded border font-mono text-xs"
+                    className="flex-1 p-1 rounded border font-mono text-sm"
                     style={surfaceInputStyle}
                   >
                     {codElements.map((c) => (
@@ -667,7 +667,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     type="button"
                     data-sets-count={n}
                     onClick={() => onChange((s) => ({ ...s, setsCount: n }))}
-                    className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap transition-colors"
+                    className="px-2.5 py-1 rounded text-[14px] font-medium cursor-pointer whitespace-nowrap transition-colors"
                     style={{
                       backgroundColor: count === n ? 'var(--accent-ink)' : 'transparent',
                       color: count === n ? '#FFFFFF' : 'var(--text-ink)',
@@ -705,7 +705,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
 
             {op === 'custom' && (
               <div className="pt-1">
-                <div className="text-[11px] text-[var(--text-subtle)] mb-1">
+                <div className="text-[14px] text-[var(--text-subtle)] mb-1">
                   {pick('Selecione as regiões a sombreado:', 'Select regions to shade:')}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -714,7 +714,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                     return (
                       <label
                         key={reg.key}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border text-[14px] cursor-pointer"
                         style={{
                           backgroundColor: checked ? 'var(--accent-soft)' : 'var(--bg-surface)',
                           borderColor: checked ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -744,7 +744,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
           <div className="p-2.5 rounded border space-y-2" style={inputStyle}>
             <div className="flex items-center justify-between">
               <span className="font-semibold">{pick('Elementos dos Conjuntos', 'Set Elements')}</span>
-              <span className="text-[10.5px] text-[var(--text-subtle)]">
+              <span className="text-[13.5px] text-[var(--text-subtle)]">
                 {pick('Separar por vírgulas', 'Comma-separated')}
               </span>
             </div>
@@ -759,7 +759,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                 value={spec.setsElementsA ?? ''}
                 onChange={(e) => onChange((s) => ({ ...s, setsElementsA: e.target.value }))}
                 placeholder={pick('Ex.: 1, 2, 3, 4', 'e.g., 1, 2, 3, 4')}
-                className="w-full p-1.5 rounded border font-mono text-xs"
+                className="w-full p-1.5 rounded border font-mono text-sm"
                 style={surfaceInputStyle}
               />
             </div>
@@ -774,7 +774,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                 value={spec.setsElementsB ?? ''}
                 onChange={(e) => onChange((s) => ({ ...s, setsElementsB: e.target.value }))}
                 placeholder={pick('Ex.: 3, 4, 5, 6', 'e.g., 3, 4, 5, 6')}
-                className="w-full p-1.5 rounded border font-mono text-xs"
+                className="w-full p-1.5 rounded border font-mono text-sm"
                 style={surfaceInputStyle}
               />
             </div>
@@ -790,7 +790,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                   value={spec.setsElementsC ?? ''}
                   onChange={(e) => onChange((s) => ({ ...s, setsElementsC: e.target.value }))}
                   placeholder={pick('Ex.: 4, 6, 7, 8', 'e.g., 4, 6, 7, 8')}
-                  className="w-full p-1.5 rounded border font-mono text-xs"
+                  className="w-full p-1.5 rounded border font-mono text-sm"
                   style={surfaceInputStyle}
                 />
               </div>
@@ -809,7 +809,7 @@ export const SetsControlsPanel: React.FC<SetsControlsPanelProps> = ({
                 value={spec.setsElementsU ?? ''}
                 onChange={(e) => onChange((s) => ({ ...s, setsElementsU: e.target.value }))}
                 placeholder={pick('Ex.: 9, 10', 'e.g., 9, 10')}
-                className="w-full p-1.5 rounded border font-mono text-xs"
+                className="w-full p-1.5 rounded border font-mono text-sm"
                 style={surfaceInputStyle}
               />
             </div>

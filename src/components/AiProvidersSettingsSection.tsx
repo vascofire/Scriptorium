@@ -379,7 +379,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
   };
 
   return (
-    <div className="space-y-5 text-xs">
+    <div className="space-y-5 text-sm">
       {/* Architecture & Security Notice */}
       <div
         className="rounded-lg border p-3 flex items-start gap-2.5 leading-snug"
@@ -389,7 +389,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
         }}
       >
         <Info className="w-4 h-4 text-[var(--accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
-        <div className="space-y-1 text-[11px] text-[var(--text-muted)]">
+        <div className="space-y-1 text-[14px] text-[var(--text-muted)]">
           <p className="font-semibold text-[var(--text-ink)]">
             {pick(
               'Arquitetura OpenAI-compatible segura (Web/Servidor & Desktop)',
@@ -411,13 +411,13 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
           className="pb-1.5 border-b flex items-center justify-between gap-2"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
-          <span className="text-xs font-semibold tracking-wide text-[var(--accent-ink)]">
+          <span className="text-sm font-semibold tracking-wide text-[var(--accent-ink)]">
             {pick('Provedor Ativo (Presets & Personalizados)', 'Active Provider (Presets & Custom)')}
           </span>
           <button
             type="button"
             onClick={handleOpenNewCustom}
-            className="px-2.5 py-1 rounded border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+            className="px-2.5 py-1 rounded border text-[14px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--accent-ink)',
@@ -449,15 +449,15 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
                     onClick={() => handleSelectProvider(provider.id)}
                     className="text-left min-w-0 flex-1 cursor-pointer"
                   >
-                    <div className="font-semibold text-xs text-[var(--text-ink)] truncate">
+                    <div className="font-semibold text-sm text-[var(--text-ink)] truncate">
                       {provider.name}
                     </div>
-                    <div className="font-code text-[10px] text-[var(--text-subtle)] truncate mt-0.5">
+                    <div className="font-code text-[13px] text-[var(--text-subtle)] truncate mt-0.5">
                       {provider.baseUrl}
                     </div>
                   </button>
                   <span
-                    className="inline-flex items-center gap-1 text-[10px] font-medium whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 text-[13px] font-medium whitespace-nowrap shrink-0"
                     style={{
                       color: status.ready ? 'var(--ok-ink)' : 'var(--text-subtle)',
                     }}
@@ -471,7 +471,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--text-muted)]">
+                <div className="flex items-center justify-between gap-2 text-[13px] text-[var(--text-muted)]">
                   <span className="truncate font-code">
                     {provider.isLocal
                       ? pick('Sem chave (ALLOW_LOCAL_AI_PROXY=true)', 'No key (ALLOW_LOCAL_AI_PROXY=true)')
@@ -515,7 +515,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
             borderColor: 'var(--accent-ink)',
           }}
         >
-          <div className="font-semibold text-xs text-[var(--text-ink)]">
+          <div className="font-semibold text-sm text-[var(--text-ink)]">
             {customDraft.editingId
               ? pick('Editar provedor personalizado', 'Edit custom provider')
               : pick('Adicionar novo provedor (OpenAI-compatible)', 'Add new provider (OpenAI-compatible)')}
@@ -523,7 +523,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label htmlFor="custom-ai-name" className="block text-[11px] font-medium mb-1">
+              <label htmlFor="custom-ai-name" className="block text-[14px] font-medium mb-1">
                 {pick('Nome do provedor', 'Provider name')}
               </label>
               <input
@@ -532,13 +532,13 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
                 value={customDraft.name}
                 onChange={(e) => setCustomDraft((d) => ({ ...d, name: e.target.value }))}
                 placeholder={pick('Ex.: Mistral AI ou Together', 'E.g.: Mistral AI or Together')}
-                className="w-full px-2.5 py-1.5 rounded border text-xs"
+                className="w-full px-2.5 py-1.5 rounded border text-sm"
                 style={controlStyle}
               />
             </div>
 
             <div>
-              <label htmlFor="custom-ai-url" className="block text-[11px] font-medium mb-1">
+              <label htmlFor="custom-ai-url" className="block text-[14px] font-medium mb-1">
                 {pick('URL base (formato OpenAI)', 'Base URL (OpenAI format)')}
               </label>
               <input
@@ -547,13 +547,13 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
                 value={customDraft.baseUrl}
                 onChange={(e) => setCustomDraft((d) => ({ ...d, baseUrl: e.target.value }))}
                 placeholder="https://api.mistral.ai/v1"
-                className="w-full px-2.5 py-1.5 rounded border text-xs font-code"
+                className="w-full px-2.5 py-1.5 rounded border text-sm font-code"
                 style={controlStyle}
               />
             </div>
 
             <div>
-              <label htmlFor="custom-ai-env" className="block text-[11px] font-medium mb-1">
+              <label htmlFor="custom-ai-env" className="block text-[14px] font-medium mb-1">
                 {pick('Variável .env da chave (servidor)', 'Server .env key variable name')}
               </label>
               <input
@@ -564,13 +564,13 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
                   setCustomDraft((d) => ({ ...d, apiKeyEnvVar: e.target.value.toUpperCase() }))
                 }
                 placeholder="MISTRAL_API_KEY"
-                className="w-full px-2.5 py-1.5 rounded border text-xs font-code"
+                className="w-full px-2.5 py-1.5 rounded border text-sm font-code"
                 style={controlStyle}
               />
             </div>
 
             <div>
-              <label htmlFor="custom-ai-default-model" className="block text-[11px] font-medium mb-1">
+              <label htmlFor="custom-ai-default-model" className="block text-[14px] font-medium mb-1">
                 {pick('Modelo padrão (opcional)', 'Default model (optional)')}
               </label>
               <input
@@ -579,13 +579,13 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
                 value={customDraft.defaultModel}
                 onChange={(e) => setCustomDraft((d) => ({ ...d, defaultModel: e.target.value }))}
                 placeholder="mistral-small-latest"
-                className="w-full px-2.5 py-1.5 rounded border text-xs font-code"
+                className="w-full px-2.5 py-1.5 rounded border text-sm font-code"
                 style={controlStyle}
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-[11px]">
+          <div className="flex flex-wrap items-center gap-4 text-[14px]">
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -614,7 +614,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
 
           {customError && (
             <div
-              className="px-2.5 py-1.5 rounded border text-[11px]"
+              className="px-2.5 py-1.5 rounded border text-[14px]"
               style={{
                 borderColor: 'var(--warn-ink)',
                 color: 'var(--warn-ink)',
@@ -632,7 +632,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
                 setShowCustomForm(false);
                 setCustomError(null);
               }}
-              className="px-2.5 py-1 rounded border text-xs cursor-pointer"
+              className="px-2.5 py-1 rounded border text-sm cursor-pointer"
               style={controlStyle}
             >
               {pick('Cancelar', 'Cancel')}
@@ -640,7 +640,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
             <button
               type="button"
               onClick={handleSaveCustom}
-              className="px-3 py-1 rounded text-xs font-semibold cursor-pointer"
+              className="px-3 py-1 rounded text-sm font-semibold cursor-pointer"
               style={{
                 backgroundColor: 'var(--accent-ink)',
                 color: '#FFFFFF',
@@ -658,7 +658,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
           className="pb-1.5 border-b flex items-center justify-between gap-2"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
-          <span className="text-xs font-semibold tracking-wide text-[var(--accent-ink)] flex items-center gap-1.5">
+          <span className="text-sm font-semibold tracking-wide text-[var(--accent-ink)] flex items-center gap-1.5">
             <Server className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>
               {pick('Modelo de', 'Model for')} {activeProvider.name}
@@ -668,7 +668,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
             type="button"
             disabled={loadingModels}
             onClick={handleLoadModels}
-            className="px-2.5 py-1 rounded border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+            className="px-2.5 py-1 rounded border text-[14px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-strong)',
@@ -689,7 +689,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label htmlFor="ai-model-select" className="block text-[11px] font-medium mb-1">
+            <label htmlFor="ai-model-select" className="block text-[14px] font-medium mb-1">
               {pick('Escolher da lista carregada', 'Pick from loaded list')}
             </label>
             <select
@@ -698,7 +698,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
               onChange={(e) => {
                 if (e.target.value) handleModelChange(e.target.value);
               }}
-              className="w-full px-2.5 py-1.5 rounded border text-xs font-code cursor-pointer"
+              className="w-full px-2.5 py-1.5 rounded border text-sm font-code cursor-pointer"
               style={controlStyle}
             >
               {availableModels.length === 0 && (
@@ -713,7 +713,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
           </div>
 
           <div>
-            <label htmlFor="ai-model-manual" className="block text-[11px] font-medium mb-1">
+            <label htmlFor="ai-model-manual" className="block text-[14px] font-medium mb-1">
               {pick('Ou escrever ID do modelo manualmente', 'Or enter model ID manually')}
             </label>
             <input
@@ -722,7 +722,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
               value={activeModel}
               onChange={(e) => handleModelChange(e.target.value)}
               placeholder={activeProvider.defaultModel || 'gpt-4o-mini'}
-              className="w-full px-2.5 py-1.5 rounded border text-xs font-code"
+              className="w-full px-2.5 py-1.5 rounded border text-sm font-code"
               style={controlStyle}
             />
           </div>
@@ -731,7 +731,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
         {modelsFeedback && (
           <div
             role="status"
-            className="px-2.5 py-1.5 rounded border text-[11px]"
+            className="px-2.5 py-1.5 rounded border text-[14px]"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor:
@@ -752,7 +752,7 @@ export const AiProvidersSettingsSection: React.FC<AiProvidersSettingsSectionProp
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10.5px] text-[var(--text-subtle)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13.5px] text-[var(--text-subtle)]">
           <span>
             {pick(
               'As escolhas de provedor e modelo são aplicadas imediatamente aos tutores IA opcionais.',

@@ -87,7 +87,7 @@ export const WeakStrongExamplesCard: React.FC<WeakStrongExamplesCardProps> = ({
           setOpen((v) => !v);
           setConfirmOverwrite(false);
         }}
-        className="w-full px-2 py-1.5 flex items-center justify-between gap-2 text-[10.5px] font-medium text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer transition-colors"
+        className="w-full px-2 py-1.5 flex items-center justify-between gap-2 text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer transition-colors"
       >
         <span className="flex items-center gap-1.5 min-w-0 truncate">
           <Sparkles className="w-3 h-3 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
@@ -119,7 +119,7 @@ export const WeakStrongExamplesCard: React.FC<WeakStrongExamplesCardProps> = ({
                   type="button"
                   onClick={() => handleAreaClick(area.id)}
                   aria-pressed={active}
-                  className="px-1.5 py-0.5 rounded border text-[10px] font-medium whitespace-nowrap cursor-pointer transition-colors"
+                  className="px-1.5 py-0.5 rounded border text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors"
                   style={{
                     backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                     borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -140,11 +140,11 @@ export const WeakStrongExamplesCard: React.FC<WeakStrongExamplesCardProps> = ({
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="flex items-center gap-1 text-[10px] font-semibold text-[var(--danger-ink)]">
+            <div className="flex items-center gap-1 text-[13px] font-semibold text-[var(--danger-ink)]">
               <XCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>{pick('Fraco (evitar)', 'Weak (avoid)')}</span>
             </div>
-            <p className="text-[10.5px] text-[var(--text-muted)] leading-snug italic">
+            <p className="text-[13.5px] text-[var(--text-muted)] leading-snug italic">
               “{ex.weak}”
             </p>
           </div>
@@ -157,14 +157,14 @@ export const WeakStrongExamplesCard: React.FC<WeakStrongExamplesCardProps> = ({
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="flex items-center gap-1 text-[10px] font-semibold text-[var(--ok-ink)]">
+            <div className="flex items-center gap-1 text-[13px] font-semibold text-[var(--ok-ink)]">
               <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>{pick('Forte (exemplo ilustrativo)', 'Strong (illustrative example)')}</span>
             </div>
-            <p className="text-[10.5px] text-[var(--text-ink)] leading-snug">
+            <p className="text-[13.5px] text-[var(--text-ink)] leading-snug">
               “{ex.strong}”
             </p>
-            <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+            <p className="text-[13px] text-[var(--text-muted)] leading-snug">
               <strong className="font-semibold text-[var(--text-ink)]">
                 {pick('Porquê funciona: ', 'Why it works: ')}
               </strong>
@@ -174,7 +174,7 @@ export const WeakStrongExamplesCard: React.FC<WeakStrongExamplesCardProps> = ({
 
           {/* Editable Scaffold Action */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <span className="text-[9.5px] text-[var(--text-subtle)] leading-tight">
+            <span className="text-[12.5px] text-[var(--text-subtle)] leading-tight">
               {pick(
                 'Insere apenas um molde com campos […], nunca texto pronto.',
                 'Inserts only an editable […] scaffold, never copy-paste text.'
@@ -185,7 +185,7 @@ export const WeakStrongExamplesCard: React.FC<WeakStrongExamplesCardProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmOverwrite(false)}
-                  className="px-2 py-0.5 rounded border text-[10px] font-medium text-[var(--text-muted)] cursor-pointer whitespace-nowrap"
+                  className="px-2 py-0.5 rounded border text-[13px] font-medium text-[var(--text-muted)] cursor-pointer whitespace-nowrap"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 >
                   {pick('Cancelar', 'Cancel')}
@@ -194,7 +194,7 @@ export const WeakStrongExamplesCard: React.FC<WeakStrongExamplesCardProps> = ({
               <button
                 type="button"
                 onClick={handleApply}
-                className="px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer whitespace-nowrap hover:opacity-95"
+                className="px-2 py-0.5 rounded border text-[13px] font-semibold cursor-pointer whitespace-nowrap hover:opacity-95"
                 style={{
                   backgroundColor: confirmOverwrite ? 'var(--accent-ink)' : 'var(--bg-elevated)',
                   borderColor: 'var(--accent-ink)',

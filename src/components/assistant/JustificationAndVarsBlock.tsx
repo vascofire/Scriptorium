@@ -61,7 +61,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
     <div className="space-y-2 pt-1.5">
       {/* Live VI / VD Variables extraction readout */}
       <div
-        className="rounded border px-2 py-1.5 space-y-1 text-[10.5px]"
+        className="rounded border px-2 py-1.5 space-y-1 text-[13.5px]"
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderColor:
@@ -93,7 +93,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
         {varsReport.hasRelationPattern &&
         varsReport.independentCandidate &&
         varsReport.dependentCandidate ? (
-          <div className="grid grid-cols-2 gap-1.5 pt-0.5 text-[10px]">
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5 text-[13px]">
             <div
               className="rounded border px-1.5 py-1"
               style={{
@@ -124,7 +124,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
             </div>
           </div>
         ) : (
-          <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+          <p className="text-[13px] text-[var(--text-muted)] leading-snug">
             {varsReport.message}
           </p>
         )}
@@ -142,7 +142,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
           type="button"
           aria-expanded={openJustification}
           onClick={() => setOpenJustification((v) => !v)}
-          className="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left text-[11px] font-semibold text-[var(--text-ink)] cursor-pointer hover:bg-[var(--bg-surface)] transition-colors"
+          className="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left text-[14px] font-semibold text-[var(--text-ink)] cursor-pointer hover:bg-[var(--bg-surface)] transition-colors"
         >
           <span>{pick('Construtor de Justificativa (4 peças)', 'Justification Builder (4 parts)')}</span>
           {openJustification ? (
@@ -154,14 +154,14 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
 
         {openJustification && (
           <div
-            className="p-2.5 border-t space-y-2 text-[11px]"
+            className="p-2.5 border-t space-y-2 text-[14px]"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-hairline)',
             }}
           >
             <div>
-              <label htmlFor="justWhyInput" className="block font-medium text-[var(--text-ink)] mb-0.5 text-[10.5px]">
+              <label htmlFor="justWhyInput" className="block font-medium text-[var(--text-ink)] mb-0.5 text-[13.5px]">
                 {pick('1. Por quê? (dificuldade / problema)', '1. Why? (difficulty / problem)')}
               </label>
               <input
@@ -170,7 +170,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
                 value={whyProblem}
                 onChange={(e) => setWhyProblem(e.target.value)}
                 placeholder={pick('ex.: reter alunos no 1.º ano do curso', 'e.g., retaining first-year students')}
-                className="w-full p-1.5 rounded border text-[11px]"
+                className="w-full p-1.5 rounded border text-[14px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -179,7 +179,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
             </div>
 
             <div>
-              <label htmlFor="justWhatInput" className="block font-medium text-[var(--text-ink)] mb-0.5 text-[10.5px]">
+              <label htmlFor="justWhatInput" className="block font-medium text-[var(--text-ink)] mb-0.5 text-[13.5px]">
                 {pick('2. O quê? (proposta / análise)', '2. What? (proposal / analysis)')}
               </label>
               <input
@@ -188,7 +188,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
                 value={whatProposal}
                 onChange={(e) => setWhatProposal(e.target.value)}
                 placeholder={pick('ex.: analisar os fatores de evasão escolar', 'e.g., analyzing student dropout factors')}
-                className="w-full p-1.5 rounded border text-[11px]"
+                className="w-full p-1.5 rounded border text-[14px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -197,7 +197,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
             </div>
 
             <div>
-              <label htmlFor="justWhoInput" className="block font-medium text-[var(--text-ink)] mb-0.5 text-[10.5px]">
+              <label htmlFor="justWhoInput" className="block font-medium text-[var(--text-ink)] mb-0.5 text-[13.5px]">
                 {pick('3. Para quem? (público-alvo)', '3. For whom? (beneficiaries)')}
               </label>
               <input
@@ -206,7 +206,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
                 value={whoBenefits}
                 onChange={(e) => setWhoBenefits(e.target.value)}
                 placeholder={pick('ex.: coordenadores pedagógicos e docentes', 'e.g., program coordinators and faculty')}
-                className="w-full p-1.5 rounded border text-[11px]"
+                className="w-full p-1.5 rounded border text-[14px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -215,7 +215,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
             </div>
 
             <div>
-              <label htmlFor="justBaseInput" className="block font-medium text-[var(--text-muted)] mb-0.5 text-[10.5px]">
+              <label htmlFor="justBaseInput" className="block font-medium text-[var(--text-muted)] mb-0.5 text-[13.5px]">
                 {pick('4. Base teórica (opcional)', '4. Theoretical base (optional)')}
               </label>
               <input
@@ -224,7 +224,7 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
                 value={theoreticalBase}
                 onChange={(e) => setTheoreticalBase(e.target.value)}
                 placeholder={pick('ex.: Tinto (1993) sobre integração académica', 'e.g., Tinto (1993) on student retention')}
-                className="w-full p-1.5 rounded border text-[11px]"
+                className="w-full p-1.5 rounded border text-[14px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-hairline)',
@@ -240,14 +240,14 @@ export const JustificationAndVarsBlock: React.FC<JustificationAndVarsBlockProps>
                   borderColor: 'var(--border-hairline)',
                 }}
               >
-                <p className="text-[10.5px] text-[var(--text-ink)] leading-relaxed">
+                <p className="text-[13.5px] text-[var(--text-ink)] leading-relaxed">
                   {justification.text}
                 </p>
                 {onInsertHtml && (
                   <button
                     type="button"
                     onClick={handleInsert}
-                    className="px-2.5 py-1 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                     style={{
                       backgroundColor: inserted ? 'var(--ok-ink)' : 'var(--bg-surface)',
                       borderColor: inserted ? 'var(--ok-ink)' : 'var(--accent-ink)',

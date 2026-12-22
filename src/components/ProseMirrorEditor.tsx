@@ -251,6 +251,7 @@ export interface ProseMirrorController {
   copyFormatting: () => FormatPainterSnapshot | null;
   applyFormatting: (snapshot: FormatPainterSnapshot) => boolean;
   insertHtml: (html: string) => void;
+  appendHtml: (html: string) => void;
   insertPlainText: (text: string) => void;
   getSelectedText: () => string;
   deleteSelection: () => boolean;
@@ -2303,6 +2304,16 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         }
         view.focus();
       },
+      appendHtml: (html: string) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const fragDoc = parseHtmlToPmDoc(html);
+        const { state, dispatch } = view;
+        const endPos = state.doc.content.size;
+        const tr = state.tr.insert(endPos, fragDoc.content).scrollIntoView();
+        dispatch(tr);
+        view.focus();
+      },
       insertPlainText: (text: string) => {
         const view = viewRef.current;
         if (!view || !text) return;
@@ -2345,25 +2356,10 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           replaceRange.to <= view.state.doc.content.size &&
           replaceRange.from <= replaceRange.to
         ) {
-          const nextChar = view.state.doc.textBetween(
-            replaceRange.to,
-            Math.min(view.state.doc.content.size, replaceRange.to + 1)
-          );
           const tr = view.state.tr.replaceWith(replaceRange.from, replaceRange.to, node);
-          if (!/^[\s.,;:!?)\]}»”"']/.test(nextChar)) {
-            tr.insertText(' ');
-          }
           view.dispatch(tr);
         } else {
-          const selTo = view.state.selection.to;
-          const nextChar = view.state.doc.textBetween(
-            selTo,
-            Math.min(view.state.doc.content.size, selTo + 1)
-          );
           const tr = view.state.tr.replaceSelectionWith(node);
-          if (!/^[\s.,;:!?)\]}»”"']/.test(nextChar)) {
-            tr.insertText(' ');
-          }
           view.dispatch(tr);
         }
         setMentionState(null);
@@ -2812,9 +2808,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         locator: normalizedLoc,
         displayText,
       });
-      const tr = view.state.tr
-        .replaceWith(mentionState.from, mentionState.to, node)
-        .insertText(' ');
+      const tr = view.state.tr.replaceWith(mentionState.from, mentionState.to, node);
       view.dispatch(tr);
       setMentionState(null);
       setMentionLocator('');
@@ -2867,7 +2861,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           <div
             role="listbox"
             aria-label={pick('Sugestões de citação rápida', 'Quick citation suggestions')}
-            className="fixed z-50 w-84 max-w-[calc(100vw-2rem)] rounded-lg border shadow-xl overflow-hidden text-xs"
+            className="fixed z-50 w-84 max-w-[calc(100vw-2rem)] rounded-lg border shadow-xl overflow-hidden text-sm"
             style={{
               top: mentionState.top,
               left: mentionState.left,
@@ -2877,7 +2871,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             }}
           >
             <div
-              className="px-2.5 py-1.5 border-b font-semibold text-[11px] uppercase tracking-wide flex items-center justify-between gap-2"
+              className="px-2.5 py-1.5 border-b font-semibold text-[14px] uppercase tracking-wide flex items-center justify-between gap-2"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--border-hairline)',
@@ -2888,7 +2882,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 {pick('Inserir citação', 'Insert citation')}{' '}
                 {mentionState.query ? `(@${mentionState.query})` : '(@)'}
               </span>
-              <span className="text-[10px] font-normal normal-case opacity-80 shrink-0">
+              <span className="text-[13px] font-normal normal-case opacity-80 shrink-0">
                 ↑↓ · Enter · Esc
               </span>
             </div>
@@ -2902,7 +2896,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
             >
               {mentionState.inDirectQuote && (
                 <div
-                  className="text-[10.5px] font-medium px-1.5 py-0.5 rounded border"
+                  className="text-[13.5px] font-medium px-1.5 py-0.5 rounded border"
                   style={{
                     backgroundColor: 'color-mix(in srgb, var(--accent-ink) 8%, transparent)',
                     borderColor: 'color-mix(in srgb, var(--accent-ink) 28%, transparent)',
@@ -2918,7 +2912,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
               <div className="flex items-center gap-1.5">
                 <label
                   htmlFor="mention-locator-input"
-                  className="text-[10.5px] font-medium text-[var(--text-subtle)] shrink-0"
+                  className="text-[13.5px] font-medium text-[var(--text-subtle)] shrink-0"
                 >
                   {pick('Pág(s).:', 'Page(s):')}
                 </label>
@@ -2948,7 +2942,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                     }
                   }}
                   placeholder={pick('ex.: 42, 42–45, cap. 3', 'e.g. 42, 42–45, ch. 3')}
-                  className="flex-1 min-w-0 px-2 py-1 rounded border text-[11px] outline-none focus:border-[var(--accent-ink)]"
+                  className="flex-1 min-w-0 px-2 py-1 rounded border text-[14px] outline-none focus:border-[var(--accent-ink)]"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-hairline)',
@@ -3001,7 +2995,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                         <div className="font-medium text-[var(--accent-ink)] truncate">
                           {parentheticalPreview} · @{c.citeKey}
                         </div>
-                        <div className="truncate text-[11px] text-[var(--text-muted)]">
+                        <div className="truncate text-[14px] text-[var(--text-muted)]">
                           {authorLabel} ({c.issuedYear || 's.d.'}) — {c.title}
                         </div>
                       </button>
@@ -3015,7 +3009,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                           e.preventDefault();
                           pickMentionCitation(c, 'narrative');
                         }}
-                        className="px-1.5 py-0.5 rounded border text-[10px] font-medium shrink-0 cursor-pointer hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
+                        className="px-1.5 py-0.5 rounded border text-[13px] font-medium shrink-0 cursor-pointer hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
                         style={{
                           borderColor: 'var(--border-hairline)',
                           backgroundColor: 'var(--bg-surface)',
@@ -3029,7 +3023,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                 })}
               </div>
             ) : (
-              <div className="px-3 py-2.5 text-[11.5px] text-[var(--text-muted)]">
+              <div className="px-3 py-2.5 text-[14.5px] text-[var(--text-muted)]">
                 {citations.length === 0
                   ? pick(
                       'Nenhuma referência na biblioteca deste projeto.',
@@ -3049,7 +3043,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
                   e.preventDefault();
                   openCitationManagerFromMention();
                 }}
-                className="w-full text-left px-3 py-2 border-t text-[11.5px] font-medium text-[var(--accent-ink)] hover:bg-[var(--bg-elevated)] cursor-pointer transition-colors"
+                className="w-full text-left px-3 py-2 border-t text-[14.5px] font-medium text-[var(--accent-ink)] hover:bg-[var(--bg-elevated)] cursor-pointer transition-colors"
                 style={{
                   borderColor: 'var(--border-hairline)',
                   backgroundColor: 'var(--bg-surface)',

@@ -85,10 +85,10 @@ const MiniGuideChecklistBlock: React.FC<{
   return (
     <div className="space-y-1.5 pt-1">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10.5px] font-semibold text-[var(--text-ink)]">
+        <span className="text-[13.5px] font-semibold text-[var(--text-ink)]">
           {pick('Checklist prático', 'Practical checklist')}
         </span>
-        <span className="font-code text-[10px] text-[var(--text-subtle)]">
+        <span className="font-code text-[13px] text-[var(--text-subtle)]">
           {doneCount}/{items.length}
         </span>
       </div>
@@ -111,7 +111,7 @@ const MiniGuideChecklistBlock: React.FC<{
                 className="mt-0.5 accent-[var(--accent-ink)] cursor-pointer shrink-0"
               />
               <span
-                className={`text-[10.5px] leading-snug ${
+                className={`text-[13.5px] leading-snug ${
                   checked ? 'line-through text-[var(--text-subtle)]' : 'text-[var(--text-ink)]'
                 }`}
               >
@@ -210,7 +210,7 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
 
   return (
     <section
-      className="rounded-lg border overflow-hidden text-xs"
+      className="rounded-lg border overflow-hidden text-sm"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderColor: 'var(--border-hairline)',
@@ -224,12 +224,12 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-[11px] text-[var(--text-ink)] truncate">
+          <span className="font-semibold text-[14px] text-[var(--text-ink)] truncate">
             {pick('Guia: Título, Resumo & Palavras-chave', 'Guide: Title, Abstract & Keywords')}
           </span>
         </span>
         <span className="flex items-center gap-2 shrink-0">
-          <span className="font-code text-[10px] text-[var(--text-subtle)]">{audit.score}/100</span>
+          <span className="font-code text-[13px] text-[var(--text-subtle)]">{audit.score}/100</span>
           {open ? (
             <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
           ) : (
@@ -247,7 +247,7 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
             <button
               type="button"
               onClick={handleDetectFromDoc}
-              className="px-2 py-1 rounded border text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:border-[var(--accent-ink)]"
+              className="px-2 py-1 rounded border text-[13.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:border-[var(--accent-ink)]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -261,7 +261,7 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
               <button
                 type="button"
                 onClick={handleInsertScaffold}
-                className="px-2 py-1 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                className="px-2 py-1 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                 style={{
                   backgroundColor: insertedScaffold ? 'var(--ok-ink)' : 'var(--bg-surface)',
                   borderColor: insertedScaffold ? 'var(--ok-ink)' : 'var(--accent-ink)',
@@ -285,7 +285,7 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
 
           {autoDetectedNotice && (
             <div
-              className="px-2 py-1 rounded border text-[10.5px] text-[var(--accent-ink)]"
+              className="px-2 py-1 rounded border text-[13.5px] text-[var(--accent-ink)]"
               style={{
                 backgroundColor: 'var(--accent-soft)',
                 borderColor: 'var(--border-hairline)',
@@ -300,12 +300,12 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="miniGuideAbstractInput"
-                className="text-[10.5px] font-medium text-[var(--text-ink)]"
+                className="text-[13.5px] font-medium text-[var(--text-ink)]"
               >
                 {pick('Texto do Resumo / Abstract', 'Abstract text')}
               </label>
               <span
-                className="font-code text-[10px]"
+                className="font-code text-[13px]"
                 style={{
                   color:
                     audit.abstractWordCount > audit.maxAbstractWords
@@ -326,7 +326,7 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
                 'Cole aqui o seu Resumo para auditar os 5 elementos e o limite de palavras…',
                 'Paste your Abstract here to audit the 5 core moves and word limit…'
               )}
-              className="w-full rounded border px-2 py-1.5 text-[11px] leading-snug resize-y focus:outline-none focus:border-[var(--accent-ink)]"
+              className="w-full rounded border px-2 py-1.5 text-[14px] leading-snug resize-y focus:outline-none focus:border-[var(--accent-ink)]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -340,11 +340,11 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="miniGuideKeywordsInput"
-                className="text-[10.5px] font-medium text-[var(--text-ink)]"
+                className="text-[13.5px] font-medium text-[var(--text-ink)]"
               >
                 {pick('Palavras-chave (separadas por ;)', 'Keywords (separated by ;)')}
               </label>
-              <span className="font-code text-[10px] text-[var(--text-subtle)]">
+              <span className="font-code text-[13px] text-[var(--text-subtle)]">
                 {audit.keywordsCount} / 3–5
               </span>
             </div>
@@ -357,7 +357,7 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
                 'Ex.: saúde pública; triagem; diabetes tipo 2',
                 'E.g.: public health; screening; type 2 diabetes'
               )}
-              className="w-full rounded border px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--accent-ink)]"
+              className="w-full rounded border px-2 py-1 text-[14px] focus:outline-none focus:border-[var(--accent-ink)]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',
@@ -374,14 +374,14 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="text-[10.5px] font-semibold text-[var(--text-ink)]">
+            <div className="text-[13.5px] font-semibold text-[var(--text-ink)]">
               {pick('5 elementos detetados no Resumo', '5 core elements detected in Abstract')}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
               {audit.moves.map((move) => (
                 <div
                   key={move.id}
-                  className="flex items-center gap-1.5 text-[10.5px]"
+                  className="flex items-center gap-1.5 text-[13.5px]"
                   style={{
                     color: move.present ? 'var(--ok-ink)' : 'var(--text-muted)',
                   }}
@@ -403,7 +403,7 @@ export const TitleAbstractGuideCard: React.FC<TitleAbstractGuideCardProps> = ({
               {audit.hints.map((hint, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-1.5 text-[10.5px] leading-snug"
+                  className="flex items-start gap-1.5 text-[13.5px] leading-snug"
                   style={{
                     color:
                       hint.tone === 'ok'
@@ -512,7 +512,7 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
 
   return (
     <section
-      className="rounded-lg border overflow-hidden text-xs"
+      className="rounded-lg border overflow-hidden text-sm"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderColor: 'var(--border-hairline)',
@@ -526,7 +526,7 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <FileSearch className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-[11px] text-[var(--text-ink)] truncate">
+          <span className="font-semibold text-[14px] text-[var(--text-ink)] truncate">
             {pick('Guia: Busca de Fontes & Anti-Plágio', 'Guide: Source Search & Anti-Plagiarism')}
           </span>
         </span>
@@ -545,14 +545,14 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
           {/* Boolean Query Generator */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-semibold text-[var(--text-ink)]">
+              <span className="text-[13.5px] font-semibold text-[var(--text-ink)]">
                 {pick('Gerador de strings booleanas (AND / OR)', 'Boolean query builder (AND / OR)')}
               </span>
               {derivedInitial && (
                 <button
                   type="button"
                   onClick={() => setBaseTerms(derivedInitial)}
-                  className="text-[10px] font-medium text-[var(--accent-ink)] hover:underline whitespace-nowrap cursor-pointer"
+                  className="text-[13px] font-medium text-[var(--accent-ink)] hover:underline whitespace-nowrap cursor-pointer"
                 >
                   {pick('Puxar do Tema', 'Pull from Topic')}
                 </button>
@@ -569,7 +569,7 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
                   'Termos principais (separar por ;): ex. diabetes tipo 2; adesão',
                   'Core terms (use ;): e.g. type 2 diabetes; adherence'
                 )}
-                className="w-full rounded border px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--accent-ink)]"
+                className="w-full rounded border px-2 py-1 text-[14px] focus:outline-none focus:border-[var(--accent-ink)]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -583,7 +583,7 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
                   onChange={(e) => setSynonymTerms(e.target.value)}
                   aria-label={pick('Sinónimos opcionais do 1.º termo', 'Optional synonyms for first term')}
                   placeholder={pick('Sinónimos (OR): ex. DM2; glicemia', 'Synonyms (OR): e.g. T2DM')}
-                  className="w-full rounded border px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--accent-ink)]"
+                  className="w-full rounded border px-2 py-1 text-[14px] focus:outline-none focus:border-[var(--accent-ink)]"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
@@ -597,7 +597,7 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
                     onChange={(e) => setExtraContext(e.target.value)}
                     aria-label={pick('Contexto ou país opcional', 'Optional context or country')}
                     placeholder={pick('Contexto (ex.: Angola)', 'Context (e.g. Angola)')}
-                    className="min-w-0 flex-1 rounded border px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--accent-ink)]"
+                    className="min-w-0 flex-1 rounded border px-2 py-1 text-[14px] focus:outline-none focus:border-[var(--accent-ink)]"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-hairline)',
@@ -610,7 +610,7 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
                     onChange={(e) => setYearFrom(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
                     aria-label={pick('Ano inicial', 'Start year')}
                     placeholder="2020"
-                    className="w-16 shrink-0 rounded border px-1.5 py-1 text-[11px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
+                    className="w-16 shrink-0 rounded border px-1.5 py-1 text-[14px] font-code text-center focus:outline-none focus:border-[var(--accent-ink)]"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-hairline)',
@@ -638,13 +638,13 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-semibold text-[var(--accent-ink)]">
+                      <span className="text-[13px] font-semibold text-[var(--accent-ink)]">
                         {q.label}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleCopy(q.key, q.value)}
-                        className="px-1.5 py-0.5 rounded border text-[10px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:border-[var(--accent-ink)]"
+                        className="px-1.5 py-0.5 rounded border text-[13px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:border-[var(--accent-ink)]"
                         style={{
                           backgroundColor: copiedKey === q.key ? 'var(--ok-ink)' : 'var(--bg-elevated)',
                           borderColor: copiedKey === q.key ? 'var(--ok-ink)' : 'var(--border-hairline)',
@@ -664,14 +664,14 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
                         )}
                       </button>
                     </div>
-                    <code className="block text-[10px] font-code text-[var(--text-ink)] break-words leading-snug">
+                    <code className="block text-[13px] font-code text-[var(--text-ink)] break-words leading-snug">
                       {q.value}
                     </code>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-[10.5px] text-[var(--text-subtle)]">
+              <p className="text-[13.5px] text-[var(--text-subtle)]">
                 {pick(
                   'Escreva pelo menos 1 termo acima para gerar as strings de pesquisa.',
                   'Enter at least 1 term above to generate search strings.'
@@ -688,7 +688,7 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
                   type="button"
                   aria-expanded={showAntiPlagiarism}
                   onClick={() => setShowAntiPlagiarism((v) => !v)}
-                  className="text-[10.5px] font-semibold text-[var(--text-ink)] cursor-pointer text-left hover:text-[var(--accent-ink)] transition-colors truncate"
+                  className="text-[13.5px] font-semibold text-[var(--text-ink)] cursor-pointer text-left hover:text-[var(--accent-ink)] transition-colors truncate"
                 >
                   {pick('Paráfrase vs. Citação (sem plágio)', 'Paraphrase vs. Quote (no plagiarism)')}
                 </button>
@@ -721,13 +721,13 @@ export const SourcesAntiPlagiarismCard: React.FC<SourcesAntiPlagiarismCardProps>
                       borderColor: 'var(--border-hairline)',
                     }}
                   >
-                    <div className="font-semibold text-[10.5px] text-[var(--text-ink)]">
+                    <div className="font-semibold text-[13.5px] text-[var(--text-ink)]">
                       {uiLocale === 'en' ? item.titleEn : item.titlePt}
                     </div>
-                    <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                    <p className="text-[13px] text-[var(--text-muted)] leading-snug">
                       {uiLocale === 'en' ? item.ruleEn : item.rulePt}
                     </p>
-                    <div className="space-y-0.5 text-[10px] leading-snug pt-0.5">
+                    <div className="space-y-0.5 text-[13px] leading-snug pt-0.5">
                       <div className="flex items-start gap-1 text-[var(--danger-ink)]">
                         <XCircle className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
                         <span>{uiLocale === 'en' ? item.badEn : item.badPt}</span>
@@ -788,7 +788,7 @@ export const DataEthicsGuideCard: React.FC<DataEthicsGuideCardProps> = ({
 
   return (
     <section
-      className="rounded-lg border overflow-hidden text-xs"
+      className="rounded-lg border overflow-hidden text-sm"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderColor: 'var(--border-hairline)',
@@ -802,7 +802,7 @@ export const DataEthicsGuideCard: React.FC<DataEthicsGuideCardProps> = ({
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-[11px] text-[var(--text-ink)] truncate">
+          <span className="font-semibold text-[14px] text-[var(--text-ink)] truncate">
             {pick('Guia: Recolha de Dados & Ética', 'Guide: Data Collection & Ethics')}
           </span>
         </span>
@@ -818,7 +818,7 @@ export const DataEthicsGuideCard: React.FC<DataEthicsGuideCardProps> = ({
           className="px-3 pb-3 pt-2.5 border-t space-y-2.5"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
-          <div className="flex flex-wrap items-center gap-1 text-[10px] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-1 text-[13px] text-[var(--text-muted)]">
             <span>{pick('Conceitos úteis:', 'Helpful terms:')}</span>
             <span className="inline-flex items-center gap-0.5 text-[var(--text-ink)] font-medium">
               {pick('Amostra', 'Sample')}
@@ -844,7 +844,7 @@ export const DataEthicsGuideCard: React.FC<DataEthicsGuideCardProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedId(item.id)}
-                  className="px-2 py-0.5 rounded border text-[10px] font-medium whitespace-nowrap cursor-pointer transition-colors"
+                  className="px-2 py-0.5 rounded border text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors"
                   style={{
                     backgroundColor: active ? 'var(--accent-ink)' : 'var(--bg-surface)',
                     borderColor: active ? 'var(--accent-ink)' : 'var(--border-hairline)',
@@ -864,13 +864,13 @@ export const DataEthicsGuideCard: React.FC<DataEthicsGuideCardProps> = ({
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <p className="text-[10.5px] text-[var(--text-ink)] leading-snug">
+            <p className="text-[13.5px] text-[var(--text-ink)] leading-snug">
               <strong className="font-semibold">
                 {pick('Quando usar: ', 'When to use: ')}
               </strong>
               {uiLocale === 'en' ? activeMethod.whenToUseEn : activeMethod.whenToUsePt}
             </p>
-            <ul className="space-y-1 text-[10.5px] text-[var(--text-muted)] leading-snug">
+            <ul className="space-y-1 text-[13.5px] text-[var(--text-muted)] leading-snug">
               {(uiLocale === 'en' ? activeMethod.stepsEn : activeMethod.stepsPt).map((step, idx) => (
                 <li key={idx}>• {step}</li>
               ))}
@@ -879,7 +879,7 @@ export const DataEthicsGuideCard: React.FC<DataEthicsGuideCardProps> = ({
 
           {onInsertHtml && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[10px] text-[var(--text-subtle)] leading-tight">
+              <span className="text-[13px] text-[var(--text-subtle)] leading-tight">
                 {pick(
                   'Insere parágrafo neutro com campos […] para a Metodologia.',
                   'Inserts neutral […] ethics paragraph for your Methodology.'
@@ -888,7 +888,7 @@ export const DataEthicsGuideCard: React.FC<DataEthicsGuideCardProps> = ({
               <button
                 type="button"
                 onClick={handleInsertConsent}
-                className="px-2.5 py-1 rounded border text-[10.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                className="px-2.5 py-1 rounded border text-[13.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                 style={{
                   backgroundColor: inserted ? 'var(--ok-ink)' : 'var(--bg-surface)',
                   borderColor: inserted ? 'var(--ok-ink)' : 'var(--accent-ink)',

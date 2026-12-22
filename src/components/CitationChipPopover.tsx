@@ -99,7 +99,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
       role="dialog"
       aria-modal="false"
       aria-label={pick('Editar citação no texto', 'Edit inline citation')}
-      className="fixed z-50 w-80 max-w-[calc(100vw-2rem)] rounded-lg border shadow-xl overflow-hidden text-xs"
+      className="fixed z-50 w-80 max-w-[calc(100vw-2rem)] rounded-lg border shadow-xl overflow-hidden text-sm"
       style={{
         top: target.top,
         left: target.left,
@@ -117,7 +117,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
       >
         <div className="flex items-center gap-1.5 min-w-0">
           <BookMarked className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
-          <span className="font-semibold text-[11px] uppercase tracking-wide truncate text-[var(--text-subtle)]">
+          <span className="font-semibold text-[14px] uppercase tracking-wide truncate text-[var(--text-subtle)]">
             {pick('Editar citação', 'Edit citation')} · @{target.citeKey}
           </span>
         </div>
@@ -133,7 +133,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
 
       <form onSubmit={handleSubmit} className="p-3 space-y-2.5">
         {refItem ? (
-          <div className="text-[11px] leading-snug text-[var(--text-muted)] line-clamp-2">
+          <div className="text-[14px] leading-snug text-[var(--text-muted)] line-clamp-2">
             <span className="font-medium text-[var(--text-ink)]">
               {refItem.authors[0]?.family || refItem.authors[0]?.literal || pick('Autor', 'Author')} (
               {refItem.issuedYear || 's.d.'})
@@ -142,7 +142,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
           </div>
         ) : (
           <div
-            className="px-2 py-1.5 rounded border text-[11px]"
+            className="px-2 py-1.5 rounded border text-[14px]"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--danger-ink) 8%, transparent)',
               borderColor: 'color-mix(in srgb, var(--danger-ink) 35%, transparent)',
@@ -157,7 +157,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
         )}
 
         <div>
-          <div className="text-[10.5px] font-medium text-[var(--text-subtle)] mb-1">
+          <div className="text-[13.5px] font-medium text-[var(--text-subtle)] mb-1">
             {pick('Formato no texto', 'Inline format')}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
@@ -172,7 +172,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
                 type="button"
                 onClick={() => setMode(m)}
                 aria-pressed={mode === m}
-                className="px-2 py-1 rounded border text-[11px] font-medium cursor-pointer transition-colors"
+                className="px-2 py-1 rounded border text-[14px] font-medium cursor-pointer transition-colors"
                 style={{
                   borderColor: mode === m ? 'var(--accent-ink)' : 'var(--border-hairline)',
                   backgroundColor: mode === m ? 'var(--accent-soft)' : 'var(--bg-surface)',
@@ -188,7 +188,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
         <div>
           <label
             htmlFor="citation-chip-locator-input"
-            className="block text-[10.5px] font-medium text-[var(--text-subtle)] mb-1"
+            className="block text-[13.5px] font-medium text-[var(--text-subtle)] mb-1"
           >
             {pick('Localizador (página, capítulo, secção)', 'Locator (page, chapter, section)')}
           </label>
@@ -199,7 +199,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
             value={locator}
             onChange={(e) => setLocator(e.target.value)}
             placeholder={pick('ex.: 42, 42–45, cap. 3', 'e.g. 42, 42–45, ch. 3')}
-            className="w-full px-2.5 py-1.5 rounded border text-xs outline-none focus:border-[var(--accent-ink)]"
+            className="w-full px-2.5 py-1.5 rounded border text-sm outline-none focus:border-[var(--accent-ink)]"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-hairline)',
@@ -209,7 +209,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
         </div>
 
         <div
-          className="px-2.5 py-1.5 rounded border flex items-center justify-between gap-2 text-[11px]"
+          className="px-2.5 py-1.5 rounded border flex items-center justify-between gap-2 text-[14px]"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
@@ -228,7 +228,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
                   onClose();
                   onEditReference(refItem);
                 }}
-                className="px-2 py-1 rounded border inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:border-[var(--accent-ink)]"
+                className="px-2 py-1 rounded border inline-flex items-center gap-1 text-[14px] font-medium cursor-pointer hover:border-[var(--accent-ink)]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -243,7 +243,7 @@ export const CitationChipPopover: React.FC<CitationChipPopoverProps> = ({
               type="button"
               onClick={() => onRemove(target.pos)}
               aria-label={pick('Remover citação do texto', 'Remove citation from text')}
-              className="px-2 py-1 rounded border inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:border-[var(--danger-ink)]"
+              className="px-2 py-1 rounded border inline-flex items-center gap-1 text-[14px] font-medium cursor-pointer hover:border-[var(--danger-ink)]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-hairline)',

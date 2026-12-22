@@ -39,7 +39,7 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
         <div>
           <label
             htmlFor="schemeSelector"
-            className="block text-[11px] font-semibold text-[var(--text-subtle)] mb-1"
+            className="block text-[14px] font-semibold text-[var(--text-subtle)] mb-1"
           >
             {pick('Escolha o esquema estrutural (14 modelos):', 'Choose structural outline (14 models):')}
           </label>
@@ -47,7 +47,7 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
             id="schemeSelector"
             value={selectedSchemeId}
             onChange={(e) => onSelectScheme(e.target.value as SchemeId)}
-            className="w-full px-2.5 py-1.5 rounded border text-xs cursor-pointer"
+            className="w-full px-2.5 py-1.5 rounded border text-sm cursor-pointer"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-strong)',
@@ -63,20 +63,20 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
         </div>
 
         <div
-          className="p-3 rounded border space-y-2 text-xs"
+          className="p-3 rounded border space-y-2 text-sm"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <div className="text-[11px] font-medium text-[var(--accent-ink)]">
+          <div className="text-[14px] font-medium text-[var(--accent-ink)]">
             {selectedScheme.chapter}
           </div>
-          <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
+          <p className="text-[14.5px] text-[var(--text-muted)] leading-relaxed">
             {selectedScheme.whenToUse}
           </p>
           <ul
-            className="space-y-1 pt-1 border-t text-[11px] text-[var(--text-ink)]"
+            className="space-y-1 pt-1 border-t text-[14px] text-[var(--text-ink)]"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {selectedScheme.structure.map((step, idx) => (
@@ -96,7 +96,7 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
               <button
                 type="button"
                 onClick={onImportFromCompass}
-                className="w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                className="w-full py-1.5 px-2.5 rounded border text-[14px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
                 style={{
                   borderColor: 'var(--border-strong)',
                   color: 'var(--accent-ink)',
@@ -110,7 +110,7 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
               <button
                 type="button"
                 onClick={onImportFromBoard}
-                className="w-full py-1.5 px-2.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
+                className="w-full py-1.5 px-2.5 rounded border text-[14px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bg-elevated)]"
                 style={{
                   borderColor: 'var(--border-strong)',
                   color: 'var(--accent-ink)',
@@ -133,7 +133,7 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
             <div key={field.key}>
               <label
                 htmlFor={`scheme-${field.key}`}
-                className="block text-[11px] font-medium text-[var(--text-ink)] mb-1"
+                className="block text-[14px] font-medium text-[var(--text-ink)] mb-1"
               >
                 {field.label}
               </label>
@@ -143,7 +143,7 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
                 value={schemeValues[field.key] || ''}
                 onChange={(e) => onChangeFieldValue(field.key, e.target.value)}
                 placeholder={field.placeholder}
-                className="w-full px-2.5 py-1.5 rounded border text-xs resize-y"
+                className="w-full px-2.5 py-1.5 rounded border text-sm resize-y"
                 style={{
                   backgroundColor: 'var(--bg-paper)',
                   borderColor: 'var(--border-hairline)',
@@ -155,7 +155,7 @@ export const SchemesWorkshopPanel: React.FC<SchemesWorkshopPanelProps> = ({
 
           <button
             type="submit"
-            className="w-full py-2 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+            className="w-full py-2 px-3 rounded text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
             style={{
               backgroundColor: 'var(--accent-ink)',
               color: '#FFFFFF',

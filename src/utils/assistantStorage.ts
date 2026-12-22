@@ -550,3 +550,33 @@ export function saveScopedSessionContinuity(
     recentActions: state.recentActions.slice(0, 6),
   });
 }
+
+const PREFIX_INSTRUMENTS = 'scriptorium_v5_instruments_';
+
+export interface ScopedInstrumentsState<T = unknown> {
+  activeId: string | null;
+  items: T[];
+}
+
+export function loadScopedInstruments<T = unknown>(
+  scopeKey: string
+): ScopedInstrumentsState<T> {
+  const safe = sanitizeScopeKey(scopeKey);
+  const parsed = readJson<Partial<ScopedInstrumentsState<T>>>(`${PREFIX_INSTRUMENTS}${safe}`);
+  if (!parsed || typeof parsed !== 'object') {
+    return { activeId: null, items: [] };
+  }
+  return {
+    activeId: typeof parsed.activeId === 'string' ? parsed.activeId : null,
+    items: Array.isArray(parsed.items) ? parsed.items : [],
+  };
+}
+
+export function saveScopedInstruments<T = unknown>(
+  scopeKey: string,
+  state: ScopedInstrumentsState<T>
+): void {
+  const safe = sanitizeScopeKey(scopeKey);
+  writeJson(`${PREFIX_INSTRUMENTS}${safe}`, state);
+}
+

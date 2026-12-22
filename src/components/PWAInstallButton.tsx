@@ -28,7 +28,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ uiLocale = '
           }
         }}
         title={t(uiLocale, 'pwa.installTitle')}
-        className="flex items-center gap-1 px-2 py-1 rounded border text-[11px] font-medium cursor-pointer whitespace-nowrap hover:bg-[var(--bg-elevated)] transition-colors"
+        className="flex items-center gap-1 px-2 py-1 rounded border text-[14px] font-medium cursor-pointer whitespace-nowrap hover:bg-[var(--bg-elevated)] transition-colors"
         style={{
           borderColor: 'var(--border-hairline)',
           color: 'var(--accent-ink)',
@@ -41,7 +41,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ uiLocale = '
 
       {showIOSHint && (
         <div
-          className="fixed sm:absolute right-2 sm:right-0 top-10 z-50 w-64 p-3 rounded-lg border shadow-xl text-[11.5px] space-y-1.5"
+          className="fixed sm:absolute right-2 sm:right-0 top-10 z-50 w-64 p-3 rounded-lg border shadow-xl text-[14.5px] space-y-1.5"
           style={{
             backgroundColor: 'var(--bg-paper)',
             borderColor: 'var(--border-strong)',

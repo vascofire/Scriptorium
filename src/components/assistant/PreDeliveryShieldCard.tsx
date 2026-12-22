@@ -78,12 +78,12 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
             style={{ color: isEffectivelyClean ? 'var(--ok-ink)' : 'var(--warn-ink)' }}
             aria-hidden="true"
           />
-          <span className="text-[11.5px] font-semibold text-[var(--text-ink)] truncate">
+          <span className="text-[14.5px] font-semibold text-[var(--text-ink)] truncate">
             {pick('Blindagem pré-entrega', 'Pre-delivery shield')}
           </span>
         </div>
         <span
-          className="font-code text-[10px] font-semibold shrink-0 tabular-nums"
+          className="font-code text-[13px] font-semibold shrink-0 tabular-nums"
           style={{
             color: isEffectivelyClean ? 'var(--ok-ink)' : 'var(--warn-ink)',
           }}
@@ -98,20 +98,20 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
 
       {open && (
         <div
-          className="px-3 pb-3 pt-2 border-t space-y-2.5 text-xs"
+          className="px-3 pb-3 pt-2 border-t space-y-2.5 text-sm"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+          <p className="text-[14px] text-[var(--text-muted)] leading-snug">
             {pick(
               'Verificação única antes de exportar: recados internos vazados, citações narrativas ambíguas, gráficos e obras retratadas.',
               'Single check before export: leaked draft notes, ambiguous mid-paragraph citations, charts, and retracted works.'
             )}
           </p>
 
-          <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+          <div className="grid grid-cols-2 gap-1.5 text-[13.5px]">
             <div
               className="px-2 py-1.5 rounded border flex items-center justify-between"
               style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
@@ -170,7 +170,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
           </div>
 
           {activeIssues.length === 0 ? (
-            <div className="flex items-center gap-1.5 text-[11px] text-[var(--ok-ink)] font-medium pt-0.5">
+            <div className="flex items-center gap-1.5 text-[14px] text-[var(--ok-ink)] font-medium pt-0.5">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>
                 {silencedHereCount > 0
@@ -189,7 +189,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
               {visibleIssues.map((issue) => (
                 <div
                   key={issue.id}
-                  className="p-2 rounded border text-[11px] space-y-1"
+                  className="p-2 rounded border text-[14px] space-y-1"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-hairline)',
@@ -207,7 +207,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                       <div className="font-semibold text-[var(--text-ink)] leading-snug">
                         {issue.title}
                       </div>
-                      <p className="text-[10.5px] text-[var(--text-muted)] leading-snug mt-0.5">
+                      <p className="text-[13.5px] text-[var(--text-muted)] leading-snug mt-0.5">
                         {issue.detail}
                       </p>
                     </div>
@@ -217,7 +217,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                       <button
                         type="button"
                         onClick={() => onJumpToParagraph(issue.paragraphIndex!)}
-                        className="px-2 py-0.5 rounded border text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                        className="px-2 py-0.5 rounded border text-[13.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
                         {pick(`Ir ao parágrafo ${issue.paragraphIndex + 1}`, `Go to paragraph ${issue.paragraphIndex + 1}`)}
@@ -229,7 +229,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                           type="button"
                           onClick={() => onDismissAlert(`shield:${issue.id}`, 'resolvido', issue.title)}
                           aria-label={`${pick('Marcar como resolvido', 'Mark as resolved')}: ${issue.title}`}
-                          className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-subtle)] hover:text-[var(--ok-ink)] cursor-pointer"
+                          className="px-1.5 py-0.5 rounded border text-[13px] text-[var(--text-subtle)] hover:text-[var(--ok-ink)] cursor-pointer"
                           style={{ borderColor: 'var(--border-hairline)' }}
                         >
                           {pick('Resolvido', 'Resolved')}
@@ -238,7 +238,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                           type="button"
                           onClick={() => onDismissAlert(`shield:${issue.id}`, 'intencional', issue.title)}
                           aria-label={`${pick('Marcar como intencional', 'Mark as intentional')}: ${issue.title}`}
-                          className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
+                          className="px-1.5 py-0.5 rounded border text-[13px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
                           style={{ borderColor: 'var(--border-hairline)' }}
                         >
                           <EyeOff className="w-2.5 h-2.5" aria-hidden="true" />
@@ -253,7 +253,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAllIssues(true)}
-                  className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                  className="text-[13.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
                 >
                   {pick(`Ver mais ${hiddenCount} item(ns)`, `Show ${hiddenCount} more item(s)`)}
                 </button>
@@ -262,7 +262,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAllIssues(false)}
-                  className="text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+                  className="text-[13.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
                 >
                   {pick('Mostrar menos', 'Show less')}
                 </button>
@@ -276,10 +276,10 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               <div className="flex items-center justify-between gap-2">
-                <h5 className="text-[11px] font-semibold text-[var(--text-ink)]">
+                <h5 className="text-[14px] font-semibold text-[var(--text-ink)]">
                   {pick('Revistas predatórias (8 sinais seguros)', 'Predatory journals (8 safety checks)')}
                 </h5>
-                <span className="font-code text-[10px] text-[var(--text-subtle)]">
+                <span className="font-code text-[13px] text-[var(--text-subtle)]">
                   {report.predatoryCheckedCount}/{report.predatoryTotalCount}
                 </span>
               </div>
@@ -289,7 +289,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                   return (
                     <label
                       key={sign.id}
-                      className="flex items-start gap-2 text-[10.5px] cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+                      className="flex items-start gap-2 text-[13.5px] cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-ink)]"
                       title={uiLocale === 'en' ? sign.hintEn : sign.hintPt}
                     >
                       <input

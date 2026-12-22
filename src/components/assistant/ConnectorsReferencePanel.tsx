@@ -45,7 +45,7 @@ export const ConnectorsReferencePanel: React.FC<ConnectorsReferencePanelProps> =
               'Filtrar 64 conectivos por palavra ou uso…',
               'Filter 64 connectors by word or use…'
             )}
-            className="w-full pl-8 pr-2.5 py-1.5 rounded border text-xs"
+            className="w-full pl-8 pr-2.5 py-1.5 rounded border text-sm"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-hairline)',
@@ -57,26 +57,26 @@ export const ConnectorsReferencePanel: React.FC<ConnectorsReferencePanelProps> =
         {activeInfo && (
           <div
             id="connectorInfoPanel"
-            className="p-2.5 rounded border text-[11.5px] space-y-1.5"
+            className="p-2.5 rounded border text-[14.5px] space-y-1.5"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--accent-ink)',
             }}
           >
             <div className="flex items-center justify-between gap-2">
-              <strong className="text-[var(--accent-ink)] text-xs">{activeInfo.term}</strong>
+              <strong className="text-[var(--accent-ink)] text-sm">{activeInfo.term}</strong>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onInsertConnector(activeInfo.term)}
-                  className="text-[10.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                  className="text-[13.5px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
                 >
                   {pick('Inserir', 'Insert')}
                 </button>
                 <button
                   type="button"
                   onClick={() => onSelectInfo(null)}
-                  className="text-[10.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+                  className="text-[13.5px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
                 >
                   {pick('Fechar', 'Close')}
                 </button>
@@ -124,9 +124,9 @@ export const ConnectorsReferencePanel: React.FC<ConnectorsReferencePanelProps> =
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <summary className="px-2.5 py-2 text-xs font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between">
+            <summary className="px-2.5 py-2 text-sm font-semibold text-[var(--text-ink)] cursor-pointer select-none flex items-center justify-between">
               <span>{group.name}</span>
-              <span className="font-code text-[10px] text-[var(--text-subtle)]">
+              <span className="font-code text-[13px] text-[var(--text-subtle)]">
                 {group.items.length}
               </span>
             </summary>
@@ -142,7 +142,7 @@ export const ConnectorsReferencePanel: React.FC<ConnectorsReferencePanelProps> =
                   <button
                     type="button"
                     onClick={() => onInsertConnector(item.term)}
-                    className="text-left text-xs text-[var(--text-ink)] hover:text-[var(--accent-ink)] flex-1 min-w-0 truncate cursor-pointer"
+                    className="text-left text-sm text-[var(--text-ink)] hover:text-[var(--accent-ink)] flex-1 min-w-0 truncate cursor-pointer"
                     title={pick(
                       `Inserir "${item.term}" no cursor`,
                       `Insert "${item.term}" at cursor`

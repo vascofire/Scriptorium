@@ -123,7 +123,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
     onSave(form);
   };
 
-  const inputCls = 'w-full px-3 py-1.5 rounded border text-xs';
+  const inputCls = 'w-full px-3 py-1.5 rounded border text-sm';
   const inputStyle = {
     backgroundColor: 'var(--bg-elevated)',
     borderColor: 'var(--border-hairline)',
@@ -140,7 +140,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
+            className="px-3.5 py-1.5 rounded border text-sm cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {pick('Cancelar', 'Cancel')}
@@ -148,7 +148,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
           <button
             type="submit"
             form="metadata-modal-form"
-            className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer"
+            className="px-4 py-1.5 rounded text-sm font-semibold cursor-pointer"
             style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
           >
             {pick('Aplicar metadados', 'Apply metadata')}
@@ -156,10 +156,10 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
         </>
       }
     >
-      <form id="metadata-modal-form" onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form id="metadata-modal-form" onSubmit={handleSubmit} className="space-y-4 text-sm">
         {errorMsg && (
           <div
-            className="p-2.5 rounded border text-xs font-medium"
+            className="p-2.5 rounded border text-sm font-medium"
             style={{
               borderColor: 'var(--warn-ink)',
               color: 'var(--warn-ink)',
@@ -187,7 +187,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
               className={inputCls}
               style={inputStyle}
             />
-            <p className="font-code text-[11px] text-[var(--text-subtle)] mt-1">
+            <p className="font-code text-[14px] text-[var(--text-subtle)] mt-1">
               {pick('Ficheiro gerado:', 'Generated filename:')} {buildFilename(form)}
             </p>
           </div>
@@ -347,7 +347,7 @@ export const MetadataModal: React.FC<MetadataModalProps> = ({
                   type="button"
                   onClick={() => toggleTag(tag)}
                   aria-pressed={checked}
-                  className={`px-2.5 py-1 rounded border text-left text-[11.5px] cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 rounded border text-left text-[14.5px] cursor-pointer transition-colors ${
                     checked
                       ? 'bg-[var(--accent-soft)] border-[var(--accent-ink)] text-[var(--accent-ink)] font-semibold'
                       : 'border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -434,9 +434,9 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
 
   return (
     <ModalBackdrop title={pick('Inserir item na estrutura', 'Insert outline item')} onClose={onClose} maxWidthClass="max-w-md">
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form onSubmit={handleSubmit} className="space-y-4 text-sm">
         <div
-          className="p-2.5 rounded border text-[11.5px] text-[var(--text-muted)] leading-relaxed"
+          className="p-2.5 rounded border text-[14.5px] text-[var(--text-muted)] leading-relaxed"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-hairline)',
@@ -507,7 +507,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
                 : pick('Escreva o texto do título…', 'Write the heading text…')
             }
             autoFocus
-            className="w-full px-3 py-2 rounded border text-xs"
+            className="w-full px-3 py-2 rounded border text-sm"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-hairline)',
@@ -520,7 +520,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
+            className="px-3.5 py-1.5 rounded border text-sm cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {pick('Cancelar', 'Cancel')}
@@ -528,7 +528,7 @@ export const InsertItemModal: React.FC<InsertItemModalProps> = ({
           <button
             type="submit"
             disabled={allowedKinds.length === 0}
-            className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-1.5 rounded text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
           >
             {pick('Inserir no fim da hierarquia', 'Insert at end of section')}
@@ -583,7 +583,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
 
   return (
     <ModalBackdrop title={titles[mode]} onClose={onClose} maxWidthClass="max-w-md">
-      <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+      <form onSubmit={handleSubmit} className="space-y-3 text-sm">
         {mode === 'table' && (
           <>
             <div className="grid grid-cols-2 gap-3">
@@ -739,7 +739,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <label
                     htmlFor="image-file-input"
-                    className="px-3 py-1.5 rounded border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded border text-sm font-semibold cursor-pointer inline-flex items-center gap-1.5"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -768,7 +768,7 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
                       reader.readAsDataURL(file);
                     }}
                   />
-                  <span className="text-[11px]" style={{ color: 'var(--text-subtle)' }}>
+                  <span className="text-[14px]" style={{ color: 'var(--text-subtle)' }}>
                     {pick('PNG, JPG, WEBP, SVG ou GIF', 'PNG, JPG, WEBP, SVG or GIF')}
                   </span>
                 </div>
@@ -781,13 +781,13 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
                       style={{ borderColor: 'var(--border-hairline)' }}
                     />
                     <div className="flex-1 min-w-0">
-                      <div className="text-[11px] font-semibold truncate">
+                      <div className="text-[14px] font-semibold truncate">
                         {pick('Imagem carregada localmente', 'Image loaded locally')}
                       </div>
                       <button
                         type="button"
                         onClick={() => setF1('')}
-                        className="text-[11px] underline cursor-pointer mt-0.5"
+                        className="text-[14px] underline cursor-pointer mt-0.5"
                         style={{ color: 'var(--text-subtle)' }}
                       >
                         {pick('Limpar ficheiro', 'Clear file')}
@@ -900,14 +900,14 @@ export const SimplePromptModal: React.FC<SimplePromptModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded border text-xs cursor-pointer"
+            className="px-3.5 py-1.5 rounded border text-sm cursor-pointer"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {pick('Cancelar', 'Cancel')}
           </button>
           <button
             type="submit"
-            className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer"
+            className="px-4 py-1.5 rounded text-sm font-semibold cursor-pointer"
             style={{ backgroundColor: 'var(--accent-ink)', color: '#FFFFFF' }}
           >
             {pick('Confirmar', 'Confirm')}
@@ -936,7 +936,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
       title={pick('Histórico de Versões (até 20 entradas)', 'Version History (up to 20 entries)')}
       onClose={onClose}
     >
-      <div className="space-y-2 text-xs">
+      <div className="space-y-2 text-sm">
         {versions.length === 0 ? (
           <div className="py-6 text-center text-[var(--text-subtle)]">
             <History className="w-6 h-6 mx-auto mb-2 opacity-60" />
@@ -959,14 +959,14 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
             >
               <div className="min-w-0">
                 <div className="font-semibold truncate">{v.title || v.filename}</div>
-                <div className="font-code text-[11px] text-[var(--text-subtle)]">
+                <div className="font-code text-[14px] text-[var(--text-subtle)]">
                   {formatUiDate(v.timestamp, uiLocale)} · {v.filename}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => onRestore(v)}
-                className="px-3 py-1.5 rounded border text-xs font-medium flex items-center gap-1.5 cursor-pointer shrink-0 hover:bg-[var(--bg-surface)]"
+                className="px-3 py-1.5 rounded border text-sm font-medium flex items-center gap-1.5 cursor-pointer shrink-0 hover:bg-[var(--bg-surface)]"
                 style={{ borderColor: 'var(--border-strong)' }}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -1015,7 +1015,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded border text-xs cursor-pointer hover:bg-[var(--bg-elevated)]"
+            className="px-3.5 py-1.5 rounded border text-sm cursor-pointer hover:bg-[var(--bg-elevated)]"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             {pick('Cancelar', 'Cancel')}
@@ -1025,7 +1025,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               <button
                 type="button"
                 onClick={onConfirmSingle}
-                className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
+                className="px-3 py-1.5 rounded border text-sm font-medium cursor-pointer hover:bg-[var(--bg-elevated)]"
                 style={{
                   borderColor: 'var(--border-strong)',
                   color: 'var(--text-ink)',
@@ -1036,7 +1036,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               <button
                 type="button"
                 onClick={onConfirmSection}
-                className="px-3.5 py-1.5 rounded text-xs font-semibold cursor-pointer hover:opacity-90"
+                className="px-3.5 py-1.5 rounded text-sm font-semibold cursor-pointer hover:opacity-90"
                 style={{
                   backgroundColor: 'var(--danger-ink)',
                   color: '#FFFFFF',
@@ -1049,7 +1049,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             <button
               type="button"
               onClick={onConfirmSingle}
-              className="px-4 py-1.5 rounded text-xs font-semibold cursor-pointer hover:opacity-90"
+              className="px-4 py-1.5 rounded text-sm font-semibold cursor-pointer hover:opacity-90"
               style={{
                 backgroundColor:
                   confirmVariant === 'accent' ? 'var(--accent-ink)' : 'var(--danger-ink)',
@@ -1062,7 +1062,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         </div>
       }
     >
-      <div className="space-y-2.5 text-xs">
+      <div className="space-y-2.5 text-sm">
         <p className="text-[var(--text-ink)] leading-relaxed">{message}</p>
         {excerpt && (
           <div

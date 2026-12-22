@@ -27,7 +27,7 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({ uiLocale = '
 
   return (
     <span
-      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10.5px] font-medium whitespace-nowrap"
+      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[13.5px] font-medium whitespace-nowrap"
       style={{
         borderColor: 'var(--warn-ink)',
         color: 'var(--warn-ink)',

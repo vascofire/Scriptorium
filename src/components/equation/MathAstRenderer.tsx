@@ -969,7 +969,7 @@ export const MathAstRenderer: React.FC<MathAstRendererProps> = ({
         className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-dashed border-slate-300 bg-slate-50/70 text-slate-400 cursor-text select-none"
       >
         {isRootActive && focused && <Caret visible />}
-        <span className="font-sans text-xs">
+        <span className="font-sans text-sm">
           {pick('Escreva aqui (ex.:', 'Type here (e.g.:')} <code className="font-mono">x^2 + 1/2</code> {pick('ou', 'or')}{' '}
           <code className="font-mono">\alpha</code>{pick(') ou escolha uma estrutura acima…', ') or choose a structure above…')}
         </span>

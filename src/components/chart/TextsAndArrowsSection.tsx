@@ -60,7 +60,7 @@ export const TextsAndArrowsSection: React.FC<TextsAndArrowsSectionProps> = ({
             type="button"
             data-testid="subtab-texts"
             onClick={() => setMode('texts')}
-            className="px-2.5 py-1 rounded text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            className="px-2.5 py-1 rounded text-[14.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             style={{
               backgroundColor: mode === 'texts' ? 'var(--accent-ink)' : 'transparent',
               color: mode === 'texts' ? '#FFFFFF' : 'var(--text-ink)',
@@ -73,7 +73,7 @@ export const TextsAndArrowsSection: React.FC<TextsAndArrowsSectionProps> = ({
             type="button"
             data-testid="subtab-arrows"
             onClick={() => setMode('arrows')}
-            className="px-2.5 py-1 rounded text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            className="px-2.5 py-1 rounded text-[14.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             style={{
               backgroundColor: mode === 'arrows' ? 'var(--accent-ink)' : 'transparent',
               color: mode === 'arrows' ? '#FFFFFF' : 'var(--text-ink)',
