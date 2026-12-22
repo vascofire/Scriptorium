@@ -34,6 +34,7 @@ import {
   NewDocumentModal,
   type NewDocumentCreationRequest,
 } from './components/NewDocumentModal';
+import { EvolveProjectModal } from './components/EvolveProjectModal';
 import { loadEditorSettings, saveEditorSettings, resolveFontFamilyCss } from './utils/appSettings';
 import { UiLocaleProvider } from './contexts/UiLocaleContext';
 import { DEFAULT_WORK_MODES } from './data/academicCatalog';
@@ -143,6 +144,17 @@ import {
   saveProjectWorkspaces,
   saveReadingNotes,
 } from './utils/projectStorage';
+import {
+  clearPreEvolutionBackup,
+  loadPreEvolutionBackup,
+  savePreEvolutionBackup,
+  type EvolutionPlan,
+} from './utils/projectEvolution';
+import {
+  loadScopedSessionContinuity,
+  saveScopedSessionContinuity,
+} from './utils/assistantStorage';
+import { appendSessionAction } from './utils/sessionContinuity';
 import {
   type AutosaveDraft,
   clearDraftStorage,
@@ -466,6 +478,8 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [newDocModalOpen, setNewDocModalOpen] = useState(false);
   const [newDocPresetKey, setNewDocPresetKey] = useState<string | null>(null);
+  const [evolveModalOpen, setEvolveModalOpen] = useState(false);
+  const [evolutionRevision, setEvolutionRevision] = useState(0);
   const [assistantExpanded, setAssistantExpanded] = useState(false);
   const [formatPainterMode, setFormatPainterMode] = useState<FormatPainterMode>('off');
   const [formatPainterSummary, setFormatPainterSummary] = useState<string | null>(null);
@@ -2398,6 +2412,7 @@ export default function App() {
           srOpen ||
           zenMode ||
           newDocModalOpen ||
+          evolveModalOpen ||
           metaModalOpen ||
           insertItemOpen ||
           Boolean(deleteConfirmNode) ||
@@ -2547,16 +2562,16 @@ export default function App() {
     return { targetKind: 'body', selectedLevel: null, selectedLabel: node.text };
   }, [selectedNodeIndex, outlinePresentation, pickUi]);
 
-  const paragraphCoach = useMemo(
-    () =>
-      analyzeParagraphContext({
-        ...paragraphCtx,
-        metaTitle: meta.title,
-        styleId: activeStyleId,
-        docIssues: analysis.issues,
-      }),
-    [activeStyleId, analysis.issues, meta.title, paragraphCtx]
-  );
+  const paragraphCoach = useMemo(() => {
+    const modeDef = DEFAULT_WORK_MODES.find((m) => m.id === projectConfig.mode);
+    return analyzeParagraphContext({
+      ...paragraphCtx,
+      metaTitle: meta.title,
+      styleId: activeStyleId,
+      docIssues: analysis.issues,
+      isAcademicMode: Boolean(modeDef?.isAcademic),
+    });
+  }, [activeStyleId, analysis.issues, meta.title, paragraphCtx, projectConfig.mode]);
 
   const estimatedPages = useMemo(() => {
     const breakMatches = docHtml.match(/data-type="page-break"/g);
@@ -2685,6 +2700,7 @@ export default function App() {
         formatPainterMode={formatPainterMode}
         formatPainterSummary={formatPainterSummary}
         onFormatPainterClick={handleFormatPainterClick}
+        onOpenEvolveModal={() => setEvolveModalOpen(true)}
       />
 
       {/* Non-intrusive Autosave Draft Recovery Banner */}
@@ -2990,6 +3006,42 @@ export default function App() {
                   );
                 }}
                 onInsertPrismaDiagram={handleInsertPrismaDiagram}
+                hasEvolutionBackup={Boolean(
+                  evolutionRevision >= 0 &&
+                    loadPreEvolutionBackup(activeWorkspaceId || 'standalone')
+                )}
+                onOpenEvolveModal={() => setEvolveModalOpen(true)}
+                onRestoreOriginalProposal={() => {
+                  const scopeKey = activeWorkspaceId || 'standalone';
+                  const backup = loadPreEvolutionBackup(scopeKey);
+                  if (!backup) return;
+                  const prevSession = loadScopedSessionContinuity(scopeKey);
+                  saveScopedSessionContinuity(scopeKey, {
+                    ...prevSession,
+                    recentActions: appendSessionAction(prevSession.recentActions, {
+                      kind: 'mentor-step',
+                      label: pickUi(
+                        'Restaurado Projeto de Pesquisa original',
+                        'Restored original Research Proposal'
+                      ),
+                      timestamp: Date.now(),
+                    }),
+                  });
+                  setProjectConfig(backup.projectConfig);
+                  setMeta(backup.meta);
+                  loadIntoEditor(backup.docHtml, backup.meta, false);
+                  clearPreEvolutionBackup(scopeKey);
+                  setEvolutionRevision((v) => v + 1);
+                  setDirty(true);
+                  setSaveStatus('draft');
+                  scheduleAutosave(backup.meta, backup.docHtml);
+                  showToast(
+                    pickUi(
+                      'Projeto de Pesquisa original restaurado com segurança',
+                      'Original Research Proposal safely restored'
+                    )
+                  );
+                }}
               />
             </div>
           </>
@@ -3087,6 +3139,42 @@ export default function App() {
               );
             }}
             onInsertPrismaDiagram={handleInsertPrismaDiagram}
+            hasEvolutionBackup={Boolean(
+              evolutionRevision >= 0 &&
+                loadPreEvolutionBackup(activeWorkspaceId || 'standalone')
+            )}
+            onOpenEvolveModal={() => setEvolveModalOpen(true)}
+            onRestoreOriginalProposal={() => {
+              const scopeKey = activeWorkspaceId || 'standalone';
+              const backup = loadPreEvolutionBackup(scopeKey);
+              if (!backup) return;
+              const prevSession = loadScopedSessionContinuity(scopeKey);
+              saveScopedSessionContinuity(scopeKey, {
+                ...prevSession,
+                recentActions: appendSessionAction(prevSession.recentActions, {
+                  kind: 'mentor-step',
+                  label: pickUi(
+                    'Restaurado Projeto de Pesquisa original',
+                    'Restored original Research Proposal'
+                  ),
+                  timestamp: Date.now(),
+                }),
+              });
+              setProjectConfig(backup.projectConfig);
+              setMeta(backup.meta);
+              loadIntoEditor(backup.docHtml, backup.meta, false);
+              clearPreEvolutionBackup(scopeKey);
+              setEvolutionRevision((v) => v + 1);
+              setDirty(true);
+              setSaveStatus('draft');
+              scheduleAutosave(backup.meta, backup.docHtml);
+              showToast(
+                pickUi(
+                  'Projeto de Pesquisa original restaurado com segurança',
+                  'Original Research Proposal safely restored'
+                )
+              );
+            }}
           />
         )}
       </div>
@@ -3139,6 +3227,65 @@ export default function App() {
         onSaveCurrentBeforeNew={() => performSave(meta)}
         onClose={() => setNewDocModalOpen(false)}
         onCreate={handleCreateNewDocument}
+      />
+
+      <EvolveProjectModal
+        open={evolveModalOpen}
+        currentTitle={meta.title}
+        sourceHtml={docHtml}
+        citationsCount={citations.length}
+        readingNotesCount={readingNotes.length}
+        onClose={() => setEvolveModalOpen(false)}
+        onConfirm={(plan: EvolutionPlan) => {
+          const scopeKey = activeWorkspaceId || 'standalone';
+          savePreEvolutionBackup(scopeKey, {
+            savedAt: Date.now(),
+            sourceMode: projectConfig.mode,
+            targetMode: plan.targetMode,
+            meta,
+            projectConfig,
+            docHtml,
+            scopeKey,
+          });
+          const nextMeta: DocumentMeta = {
+            ...meta,
+            title: plan.targetTitle || meta.title,
+            mode: plan.targetMode,
+          };
+          const nextConfig: ProjectConfig = {
+            ...projectConfig,
+            mode: plan.targetMode,
+          };
+          const prevSession = loadScopedSessionContinuity(scopeKey);
+          saveScopedSessionContinuity(scopeKey, {
+            ...prevSession,
+            recentActions: appendSessionAction(prevSession.recentActions, {
+              kind: 'mentor-step',
+              label: pickUi(
+                `Evoluído: Projeto → ${plan.targetModeLabel}`,
+                `Evolved: Proposal → ${plan.targetModeLabel}`
+              ),
+              timestamp: Date.now(),
+            }),
+          });
+          setProjectConfig(nextConfig);
+          setMeta(nextMeta);
+          loadIntoEditor(plan.evolvedHtml, nextMeta, false);
+          setEvolutionRevision((v) => v + 1);
+          setEvolveModalOpen(false);
+          setDirty(true);
+          setSaveStatus('draft');
+          scheduleAutosave(nextMeta, plan.evolvedHtml);
+          setRightOpen(true);
+          setAssistantTab('live');
+          setLiveSubTab('coach');
+          showToast(
+            pickUi(
+              `Projeto evoluído para ${plan.targetModeLabel} — ${plan.migratedSectionsCount} secção(ões) migrada(s), ${plan.newSectionsCount} nova(s).`,
+              `Proposal evolved to ${plan.targetModeLabel} — ${plan.migratedSectionsCount} section(s) migrated, ${plan.newSectionsCount} new.`
+            )
+          );
+        }}
       />
 
       {metaModalOpen && (

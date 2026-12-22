@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  EyeOff,
   Info,
   ShieldCheck,
 } from 'lucide-react';
@@ -18,6 +19,8 @@ interface PreDeliveryShieldCardProps {
   report: PreDeliveryAuditReport;
   showPredatoryCheck: boolean;
   predatoryChecks: Record<string, boolean>;
+  dismissedIds?: Record<string, boolean>;
+  onDismissAlert?: (id: string, reason?: 'resolvido' | 'intencional', title?: string) => void;
   onTogglePredatoryCheck: (id: string) => void;
   onJumpToParagraph: (paragraphIndex: number) => void;
 }
@@ -26,6 +29,8 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
   report,
   showPredatoryCheck,
   predatoryChecks,
+  dismissedIds = {},
+  onDismissAlert,
   onTogglePredatoryCheck,
   onJumpToParagraph,
 }) => {
@@ -35,22 +40,24 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
   );
   const [showAllIssues, setShowAllIssues] = useState(false);
 
-  const blockingCount =
-    report.leakedNoteCount +
-    report.midParagraphCiteCount +
-    report.citationErrorCount +
-    report.citationWarnCount +
-    report.issues.filter((i) => i.kind === 'chart' && i.severity === 'warning').length;
+  const activeIssues = report.issues.filter(
+    (issue) => !dismissedIds[`shield:${issue.id}`] && !dismissedIds[issue.id]
+  );
+  const silencedHereCount = report.issues.length - activeIssues.length;
+  const isEffectivelyClean = activeIssues.length === 0;
+  const blockingCount = activeIssues.filter(
+    (i) => i.severity === 'error' || i.severity === 'warning'
+  ).length;
 
-  const visibleIssues = showAllIssues ? report.issues : report.issues.slice(0, 4);
-  const hiddenCount = Math.max(0, report.issues.length - visibleIssues.length);
+  const visibleIssues = showAllIssues ? activeIssues : activeIssues.slice(0, 4);
+  const hiddenCount = Math.max(0, activeIssues.length - visibleIssues.length);
 
   return (
     <section
       className="rounded-md border overflow-hidden"
       style={{
         backgroundColor: 'var(--bg-elevated)',
-        borderColor: report.isClean ? 'var(--border-hairline)' : 'var(--warn-ink)',
+        borderColor: isEffectivelyClean ? 'var(--border-hairline)' : 'var(--warn-ink)',
       }}
       aria-label={pick('Blindagem pré-entrega', 'Pre-delivery shield')}
     >
@@ -68,7 +75,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
           )}
           <ShieldCheck
             className="w-3.5 h-3.5 shrink-0"
-            style={{ color: report.isClean ? 'var(--ok-ink)' : 'var(--warn-ink)' }}
+            style={{ color: isEffectivelyClean ? 'var(--ok-ink)' : 'var(--warn-ink)' }}
             aria-hidden="true"
           />
           <span className="text-[11.5px] font-semibold text-[var(--text-ink)] truncate">
@@ -76,14 +83,15 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
           </span>
         </div>
         <span
-          className="font-code text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0"
+          className="font-code text-[10px] font-semibold shrink-0 tabular-nums"
           style={{
-            backgroundColor: report.isClean ? 'var(--bg-canvas)' : 'var(--accent-soft)',
-            color: report.isClean ? 'var(--ok-ink)' : 'var(--warn-ink)',
+            color: isEffectivelyClean ? 'var(--ok-ink)' : 'var(--warn-ink)',
           }}
         >
-          {report.isClean
-            ? pick('Pronto', 'Ready')
+          {isEffectivelyClean
+            ? silencedHereCount > 0
+              ? pick(`Pronto (${silencedHereCount} silenc.)`, `Ready (${silencedHereCount} muted)`)
+              : pick('Pronto', 'Ready')
             : `${blockingCount} ${pick('alerta(s)', 'alert(s)')}`}
         </span>
       </button>
@@ -161,14 +169,19 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
             </div>
           </div>
 
-          {report.issues.length === 0 ? (
+          {activeIssues.length === 0 ? (
             <div className="flex items-center gap-1.5 text-[11px] text-[var(--ok-ink)] font-medium pt-0.5">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>
-                {pick(
-                  'Nenhum risco de pré-entrega detetado no texto atual.',
-                  'No pre-delivery issues detected in the current document.'
-                )}
+                {silencedHereCount > 0
+                  ? pick(
+                      `Todos os itens restantes foram silenciados (${silencedHereCount}).`,
+                      `All remaining items are silenced (${silencedHereCount}).`
+                    )
+                  : pick(
+                      'Nenhum risco de pré-entrega detetado no texto atual.',
+                      'No pre-delivery issues detected in the current document.'
+                    )}
               </span>
             </div>
           ) : (
@@ -199,16 +212,41 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                       </p>
                     </div>
                   </div>
-                  {typeof issue.paragraphIndex === 'number' && (
-                    <button
-                      type="button"
-                      onClick={() => onJumpToParagraph(issue.paragraphIndex!)}
-                      className="px-2 py-0.5 rounded border text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
-                      style={{ borderColor: 'var(--border-hairline)' }}
-                    >
-                      {pick(`Ir ao parágrafo ${issue.paragraphIndex + 1}`, `Go to paragraph ${issue.paragraphIndex + 1}`)}
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {typeof issue.paragraphIndex === 'number' && (
+                      <button
+                        type="button"
+                        onClick={() => onJumpToParagraph(issue.paragraphIndex!)}
+                        className="px-2 py-0.5 rounded border text-[10.5px] text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                        style={{ borderColor: 'var(--border-hairline)' }}
+                      >
+                        {pick(`Ir ao parágrafo ${issue.paragraphIndex + 1}`, `Go to paragraph ${issue.paragraphIndex + 1}`)}
+                      </button>
+                    )}
+                    {onDismissAlert && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onDismissAlert(`shield:${issue.id}`, 'resolvido', issue.title)}
+                          aria-label={`${pick('Marcar como resolvido', 'Mark as resolved')}: ${issue.title}`}
+                          className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-subtle)] hover:text-[var(--ok-ink)] cursor-pointer"
+                          style={{ borderColor: 'var(--border-hairline)' }}
+                        >
+                          {pick('Resolvido', 'Resolved')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDismissAlert(`shield:${issue.id}`, 'intencional', issue.title)}
+                          aria-label={`${pick('Marcar como intencional', 'Mark as intentional')}: ${issue.title}`}
+                          className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
+                          style={{ borderColor: 'var(--border-hairline)' }}
+                        >
+                          <EyeOff className="w-2.5 h-2.5" aria-hidden="true" />
+                          <span>{pick('Intencional', 'Intentional')}</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               ))}
               {hiddenCount > 0 && (
@@ -220,7 +258,7 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                   {pick(`Ver mais ${hiddenCount} item(ns)`, `Show ${hiddenCount} more item(s)`)}
                 </button>
               )}
-              {showAllIssues && report.issues.length > 4 && (
+              {showAllIssues && activeIssues.length > 4 && (
                 <button
                   type="button"
                   onClick={() => setShowAllIssues(false)}

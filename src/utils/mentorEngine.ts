@@ -26,6 +26,7 @@ import {
   summarizeJuryRubrics,
   type CompassDriftReport,
 } from './academicEngine';
+import { getAcademicModeThresholds, isManuscriptSkeleton } from './modeThresholds';
 import { mapBrainstormCardsToSchemeFields } from './writingAssistant';
 
 export type MentorAssistantTab = 'planejar' | 'live' | 'citacoes' | 'revisao';
@@ -569,23 +570,61 @@ export function evaluateMentorNextStep(input: EvaluateMentorNextStepInput): Ment
   const hasStructure = headings.length >= 2 || wordCount >= 150;
 
   const hasInTextCitations = /data-cite-key|\[@|\([A-Z][a-z]+,\s*\d{4}/.test(docHtml);
+  const modeTh = getAcademicModeThresholds(projectConfig.mode);
+  const isLongSkeleton =
+    modeTh.isLongAcademic && isManuscriptSkeleton(wordCount, projectConfig.mode);
 
   let readinessScore = 0;
-  if (hasTopic) readinessScore += 5;
-  if (hasProblem) readinessScore += 10;
-  if (hasQuestion) readinessScore += 10;
-  if (!needsHypothesisStep || hasHypothesis) readinessScore += 10;
-  if (hasObjectives) readinessScore += 15;
-  if (hasStructure) readinessScore += 15;
-  if (wordCount >= 250) readinessScore += 15;
-  if (citations.length > 0 && hasInTextCitations) {
-    readinessScore += 10;
+  if (modeTh.isLongAcademic) {
+    // Planning up to 40%, actual manuscript length, sources & alignment up to 60%
+    if (hasTopic) readinessScore += 4;
+    if (hasProblem) readinessScore += 6;
+    if (hasQuestion) readinessScore += 6;
+    if (!needsHypothesisStep || hasHypothesis) readinessScore += 6;
+    if (hasObjectives) readinessScore += 9;
+    if (hasStructure) readinessScore += 9;
+
+    const lengthRatio = Math.min(1, wordCount / modeTh.minTotalWords);
+    readinessScore += Math.round(lengthRatio * 35);
+
+    const refRatio =
+      modeTh.recommendedRefsMin > 0
+        ? Math.min(1, citations.length / modeTh.recommendedRefsMin)
+        : citations.length > 0
+          ? 1
+          : 0;
+    if (hasInTextCitations) {
+      readinessScore += Math.round(refRatio * 12);
+    }
+
+    if (drift.totalObjectivesCount > 0 && drift.alignedObjectivesCount > 0) {
+      readinessScore += Math.round(
+        (drift.alignedObjectivesCount / drift.totalObjectivesCount) * 8
+      );
+    }
+    if (errorCount === 0 && !isLongSkeleton) readinessScore += 5;
+  } else {
+    if (hasTopic) readinessScore += 5;
+    if (hasProblem) readinessScore += 10;
+    if (hasQuestion) readinessScore += 10;
+    if (!needsHypothesisStep || hasHypothesis) readinessScore += 10;
+    if (hasObjectives) readinessScore += 15;
+    if (hasStructure) readinessScore += 15;
+    if (wordCount >= Math.max(250, Math.round(modeTh.minTotalWords * 0.4))) {
+      readinessScore += 15;
+    } else if (wordCount >= 120) {
+      readinessScore += 7;
+    }
+    if (citations.length > 0 && hasInTextCitations) {
+      readinessScore += 10;
+    }
+    if (drift.totalObjectivesCount > 0 && drift.alignedObjectivesCount === drift.totalObjectivesCount) {
+      readinessScore += 10;
+    }
+    if (errorCount === 0) readinessScore += 5;
   }
-  if (drift.totalObjectivesCount > 0 && drift.alignedObjectivesCount === drift.totalObjectivesCount) {
-    readinessScore += 10;
-  }
-  if (errorCount === 0) readinessScore += 5;
-  const readinessPct = Math.max(5, Math.min(100, readinessScore));
+  const rawReadinessPct = Math.max(5, Math.min(100, readinessScore));
+  const readinessPct = isLongSkeleton ? Math.min(rawReadinessPct, 38) : rawReadinessPct;
 
   const isBeginner = input.experienceLevel === 'iniciante';
   const totalAcademicStages = isBeginner ? 6 : 5;
@@ -1392,24 +1431,43 @@ export function evaluateReviewReadinessSummary(input: {
   checklistReported: number;
   checklistTotal: number;
   rubricReadinessPct: number;
+  wordCount?: number;
+  minTotalWords?: number;
+  isSkeleton?: boolean;
   locale?: UiLocale;
 }): ReviewReadinessLight[] {
   const en = input.locale === 'en';
+  const skeletonNote =
+    input.isSkeleton && typeof input.wordCount === 'number' && input.minTotalWords
+      ? en
+        ? `Early skeleton (${input.wordCount}/${input.minTotalWords}w)`
+        : `Esqueleto inicial (${input.wordCount}/${input.minTotalWords} p.)`
+      : input.isSkeleton
+        ? en
+          ? 'Early skeleton'
+          : 'Esqueleto inicial'
+        : null;
 
   const writingTone: ReadinessTone =
-    input.errorCount > 0 ? 'critical' : input.warnCount > 0 ? 'warn' : 'ok';
+    input.errorCount > 0
+      ? 'critical'
+      : input.warnCount > 0 || input.isSkeleton
+        ? 'warn'
+        : 'ok';
   const writingDetail =
     input.errorCount > 0
       ? en
         ? `${input.errorCount} critical · ${input.warnCount} warnings`
         : `${input.errorCount} crítico(s) · ${input.warnCount} aviso(s)`
-      : input.warnCount > 0
-      ? en
-        ? `${input.warnCount} warning(s) · ${input.cohesionPct}% cohesion`
-        : `${input.warnCount} aviso(s) · ${input.cohesionPct}% coesão`
-      : en
-      ? `Clean · ${input.cohesionPct}% cohesion`
-      : `Sem erros · ${input.cohesionPct}% coesão`;
+      : skeletonNote
+        ? `${skeletonNote} · ${input.cohesionPct}% ${en ? 'cohesion' : 'coesão'}`
+        : input.warnCount > 0
+          ? en
+            ? `${input.warnCount} warning(s) · ${input.cohesionPct}% cohesion`
+            : `${input.warnCount} aviso(s) · ${input.cohesionPct}% coesão`
+          : en
+            ? `Clean · ${input.cohesionPct}% cohesion`
+            : `Sem erros · ${input.cohesionPct}% coesão`;
 
   const normsTone: ReadinessTone =
     input.exceededLimitCount > 0

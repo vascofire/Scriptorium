@@ -685,12 +685,17 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         return '';
       };
 
-      // Compute paragraph stats
+      // Compute paragraph stats and exact active heading at or before the cursor block
       const paras: { pos: number; text: string; precedingHeading: string }[] = [];
       let lastH = '';
+      let cursorHeading = '';
+      const blockPos = $from.depth >= 1 ? $from.before(1) : 0;
       state.doc.forEach((node, offset) => {
         if (node.type.name === 'heading') {
           lastH = node.textContent.trim();
+          if (offset <= blockPos) {
+            cursorHeading = lastH;
+          }
         } else if (node.type.name === 'paragraph' || node.type.name === 'blockquote') {
           const txt = node.textBetween(0, node.content.size, ' ', inlineLeafText).trim();
           if (txt) {
@@ -699,11 +704,10 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         }
       });
 
-      const blockPos = $from.depth >= 1 ? $from.before(1) : 0;
-      const pIdx = Math.max(
-        0,
-        paras.findIndex((p) => p.pos === blockPos)
-      );
+      const foundParaIdx = paras.findIndex((p) => p.pos === blockPos);
+      const pIdx = Math.max(0, foundParaIdx);
+      const activePrecedingHeading =
+        foundParaIdx >= 0 ? paras[foundParaIdx].precedingHeading : cursorHeading || lastH;
 
       const paragraphText = parent.textBetween(0, parent.content.size, ' ', inlineLeafText);
       const textBeforeCursor = parent.textBetween(0, $from.parentOffset, ' ', inlineLeafText);
@@ -835,7 +839,7 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           blockTag: activeBlockTag,
           paragraphIndex: pIdx,
           totalParagraphs: Math.max(1, paras.length),
-          precedingHeading: paras[pIdx]?.precedingHeading || lastH,
+          precedingHeading: activePrecedingHeading,
           paragraphText,
           textBeforeCursor,
         },
@@ -2341,11 +2345,26 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           replaceRange.to <= view.state.doc.content.size &&
           replaceRange.from <= replaceRange.to
         ) {
-          view.dispatch(
-            view.state.tr.replaceWith(replaceRange.from, replaceRange.to, node).insertText(' ')
+          const nextChar = view.state.doc.textBetween(
+            replaceRange.to,
+            Math.min(view.state.doc.content.size, replaceRange.to + 1)
           );
+          const tr = view.state.tr.replaceWith(replaceRange.from, replaceRange.to, node);
+          if (!/^[\s.,;:!?)\]}»”"']/.test(nextChar)) {
+            tr.insertText(' ');
+          }
+          view.dispatch(tr);
         } else {
-          view.dispatch(view.state.tr.replaceSelectionWith(node).insertText(' '));
+          const selTo = view.state.selection.to;
+          const nextChar = view.state.doc.textBetween(
+            selTo,
+            Math.min(view.state.doc.content.size, selTo + 1)
+          );
+          const tr = view.state.tr.replaceSelectionWith(node);
+          if (!/^[\s.,;:!?)\]}»”"']/.test(nextChar)) {
+            tr.insertText(' ');
+          }
+          view.dispatch(tr);
         }
         setMentionState(null);
         setMentionLocator('');

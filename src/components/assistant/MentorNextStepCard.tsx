@@ -1,21 +1,40 @@
 import React, { useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, Compass, AlertTriangle } from 'lucide-react';
 import type { MentorNextStep } from '../../utils/mentorEngine';
+import type { CrossInsight } from '../../utils/crossReasoning';
+import type { WritingRhythmSignal } from '../../utils/sessionContinuity';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface MentorNextStepCardProps {
   step: MentorNextStep;
   isAlreadyAtTarget?: boolean;
   onExecuteAction: (step: MentorNextStep) => void;
+  topInsight?: CrossInsight | null;
+  onExecuteInsight?: (insight: CrossInsight) => void;
+  rhythm?: WritingRhythmSignal | null;
+  onExecuteRhythmShortcut?: (signal: WritingRhythmSignal) => void;
 }
 
 export const MentorNextStepCard: React.FC<MentorNextStepCardProps> = ({
   step,
   isAlreadyAtTarget = false,
   onExecuteAction,
+  topInsight = null,
+  onExecuteInsight,
+  rhythm = null,
+  onExecuteRhythmShortcut,
 }) => {
   const { pick } = useUiLocale();
   const [collapsed, setCollapsed] = useState(false);
+  const inFlow = rhythm?.mode === 'flow';
+  const showRhythmShortcut = Boolean(
+    rhythm &&
+      (rhythm.mode === 'empty-section' ||
+        rhythm.mode === 'revising-loop' ||
+        rhythm.mode === 'idle-stuck') &&
+      rhythm.ctaLabel &&
+      rhythm.target
+  );
 
   return (
     <section
@@ -42,6 +61,20 @@ export const MentorNextStepCard: React.FC<MentorNextStepCardProps> = ({
           <span className="font-code tabular-nums font-semibold text-[var(--text-ink)] shrink-0">
             {step.readinessPct}%
           </span>
+          {inFlow && (
+            <>
+              <span className="text-[var(--text-subtle)] shrink-0" aria-hidden="true">
+                ·
+              </span>
+              <span
+                data-testid="rhythm-flow-indicator"
+                className="font-semibold text-[var(--ok-ink)] whitespace-nowrap shrink-0"
+                title={rhythm?.shortHint}
+              >
+                {rhythm?.label}
+              </span>
+            </>
+          )}
         </div>
 
         <button
@@ -89,10 +122,52 @@ export const MentorNextStepCard: React.FC<MentorNextStepCardProps> = ({
             </p>
           </div>
 
-          {step.secondaryHint && (
+          {!inFlow && step.secondaryHint && (
             <div className="flex items-start gap-1.5 text-[10.5px] text-[var(--warn-ink)] leading-snug">
               <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{step.secondaryHint}</span>
+            </div>
+          )}
+
+          {!inFlow && !step.secondaryHint && topInsight && topInsight.priority === 'alta' && (
+            <div className="flex items-start justify-between gap-2 text-[10.5px] leading-snug pt-0.5">
+              <div className="flex items-start gap-1.5 min-w-0 text-[var(--warn-ink)]">
+                <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="truncate" title={topInsight.detail}>
+                  {topInsight.title}
+                </span>
+              </div>
+              {onExecuteInsight && (
+                <button
+                  type="button"
+                  onClick={() => onExecuteInsight(topInsight)}
+                  className="font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {pick('Ver', 'View')} →
+                </button>
+              )}
+            </div>
+          )}
+
+          {showRhythmShortcut && rhythm && (
+            <div
+              data-testid={`rhythm-nudge-${rhythm.mode}`}
+              className="flex items-start justify-between gap-2 text-[10.5px] leading-snug pt-1 border-t"
+              style={{ borderColor: 'var(--border-hairline)' }}
+            >
+              <span className="text-[var(--text-muted)] min-w-0">
+                <span className="font-semibold text-[var(--text-ink)]">{rhythm.label}: </span>
+                {rhythm.shortHint}
+              </span>
+              {onExecuteRhythmShortcut && (
+                <button
+                  type="button"
+                  onClick={() => onExecuteRhythmShortcut(rhythm)}
+                  className="font-semibold text-[var(--accent-ink)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {rhythm.ctaLabel} →
+                </button>
+              )}
             </div>
           )}
 

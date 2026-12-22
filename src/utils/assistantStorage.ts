@@ -340,3 +340,213 @@ export function saveScopedPredatoryChecks(
   const safe = sanitizeScopeKey(scopeKey);
   writeJson(`${PREFIX_PREDATORY_CHECKS}${safe}`, checks);
 }
+
+// ── Onda 4: Unified Project Memory (dismissal reasons + section maturity) ────
+
+const PREFIX_PROJECT_MEMORY = 'scriptorium_v5_project_memory_';
+
+export type DismissedAlertReason = 'resolvido' | 'intencional';
+
+export type SectionMaturityLevel =
+  | 'vazia'
+  | 'rascunho'
+  | 'com-fontes'
+  | 'em-revisao'
+  | 'pronta';
+
+export interface DismissedAlertRecord {
+  id: string;
+  reason: DismissedAlertReason;
+  title: string;
+  dismissedAt: number;
+}
+
+export interface ScopedProjectMemoryState {
+  dismissedMeta: Record<string, DismissedAlertRecord>;
+  sectionMaturityOverrides: Record<string, SectionMaturityLevel>;
+  updatedAt: number;
+}
+
+const VALID_MATURITY_LEVELS = new Set<SectionMaturityLevel>([
+  'vazia',
+  'rascunho',
+  'com-fontes',
+  'em-revisao',
+  'pronta',
+]);
+
+export function loadScopedProjectMemory(scopeKey: string): ScopedProjectMemoryState {
+  const safe = sanitizeScopeKey(scopeKey);
+  const parsed = readJson<Partial<ScopedProjectMemoryState>>(`${PREFIX_PROJECT_MEMORY}${safe}`);
+  const dismissedMeta: Record<string, DismissedAlertRecord> = {};
+  if (parsed?.dismissedMeta && typeof parsed.dismissedMeta === 'object') {
+    for (const [id, rec] of Object.entries(parsed.dismissedMeta)) {
+      if (!rec || typeof rec !== 'object') continue;
+      const reason: DismissedAlertReason =
+        rec.reason === 'resolvido' ? 'resolvido' : 'intencional';
+      dismissedMeta[id] = {
+        id: typeof rec.id === 'string' && rec.id ? rec.id : id,
+        reason,
+        title: typeof rec.title === 'string' ? rec.title : id,
+        dismissedAt: typeof rec.dismissedAt === 'number' ? rec.dismissedAt : 0,
+      };
+    }
+  }
+
+  const sectionMaturityOverrides: Record<string, SectionMaturityLevel> = {};
+  if (parsed?.sectionMaturityOverrides && typeof parsed.sectionMaturityOverrides === 'object') {
+    for (const [key, lvl] of Object.entries(parsed.sectionMaturityOverrides)) {
+      if (typeof lvl === 'string' && VALID_MATURITY_LEVELS.has(lvl as SectionMaturityLevel)) {
+        sectionMaturityOverrides[key] = lvl as SectionMaturityLevel;
+      }
+    }
+  }
+
+  return {
+    dismissedMeta,
+    sectionMaturityOverrides,
+    updatedAt: typeof parsed?.updatedAt === 'number' ? parsed.updatedAt : 0,
+  };
+}
+
+export function saveScopedProjectMemory(
+  scopeKey: string,
+  state: ScopedProjectMemoryState
+): void {
+  const safe = sanitizeScopeKey(scopeKey);
+  writeJson(`${PREFIX_PROJECT_MEMORY}${safe}`, state);
+}
+
+// ── Onda 6: Session Continuity (last checkpoint + recent decisions) ──────────
+
+const PREFIX_SESSION_CONTINUITY = 'scriptorium_v5_session_';
+
+export type SessionActionKind =
+  | 'insight-accepted'
+  | 'mentor-step'
+  | 'section-maturity'
+  | 'alert-dismissed'
+  | 'alert-restored';
+
+export interface SessionActionEntry {
+  id: string;
+  kind: SessionActionKind;
+  label: string;
+  sectionHeading?: string;
+  timestamp: number;
+}
+
+export interface SessionCheckpoint {
+  wordCount: number;
+  sectionsReadyCount: number;
+  sectionsTotalCount: number;
+  citedCount: number;
+  activeAlertsCount: number;
+  lastSectionHeading: string;
+  lastOutlineIndex: number | null;
+  lastTab: string;
+  lastUpdatedAt: number;
+}
+
+export interface ScopedSessionContinuityState {
+  lastCheckpoint: SessionCheckpoint | null;
+  recentActions: SessionActionEntry[];
+  resumeDismissedAt: number;
+  totalSessions: number;
+}
+
+const VALID_SESSION_ACTION_KINDS = new Set<SessionActionKind>([
+  'insight-accepted',
+  'mentor-step',
+  'section-maturity',
+  'alert-dismissed',
+  'alert-restored',
+]);
+
+export function loadScopedSessionContinuity(scopeKey: string): ScopedSessionContinuityState {
+  const safe = sanitizeScopeKey(scopeKey);
+  const parsed = readJson<Partial<ScopedSessionContinuityState>>(
+    `${PREFIX_SESSION_CONTINUITY}${safe}`
+  );
+  if (!parsed || typeof parsed !== 'object') {
+    return {
+      lastCheckpoint: null,
+      recentActions: [],
+      resumeDismissedAt: 0,
+      totalSessions: 0,
+    };
+  }
+
+  let lastCheckpoint: SessionCheckpoint | null = null;
+  if (parsed.lastCheckpoint && typeof parsed.lastCheckpoint === 'object') {
+    const cp = parsed.lastCheckpoint;
+    lastCheckpoint = {
+      wordCount: typeof cp.wordCount === 'number' && Number.isFinite(cp.wordCount) ? cp.wordCount : 0,
+      sectionsReadyCount:
+        typeof cp.sectionsReadyCount === 'number' && Number.isFinite(cp.sectionsReadyCount)
+          ? cp.sectionsReadyCount
+          : 0,
+      sectionsTotalCount:
+        typeof cp.sectionsTotalCount === 'number' && Number.isFinite(cp.sectionsTotalCount)
+          ? cp.sectionsTotalCount
+          : 0,
+      citedCount:
+        typeof cp.citedCount === 'number' && Number.isFinite(cp.citedCount) ? cp.citedCount : 0,
+      activeAlertsCount:
+        typeof cp.activeAlertsCount === 'number' && Number.isFinite(cp.activeAlertsCount)
+          ? cp.activeAlertsCount
+          : 0,
+      lastSectionHeading:
+        typeof cp.lastSectionHeading === 'string' ? cp.lastSectionHeading : '',
+      lastOutlineIndex:
+        typeof cp.lastOutlineIndex === 'number' && Number.isFinite(cp.lastOutlineIndex)
+          ? cp.lastOutlineIndex
+          : null,
+      lastTab: typeof cp.lastTab === 'string' ? cp.lastTab : 'live',
+      lastUpdatedAt:
+        typeof cp.lastUpdatedAt === 'number' && Number.isFinite(cp.lastUpdatedAt)
+          ? cp.lastUpdatedAt
+          : 0,
+    };
+  }
+
+  const recentActions: SessionActionEntry[] = [];
+  if (Array.isArray(parsed.recentActions)) {
+    for (const entry of parsed.recentActions) {
+      if (!entry || typeof entry !== 'object') continue;
+      if (
+        typeof entry.id === 'string' &&
+        typeof entry.label === 'string' &&
+        typeof entry.kind === 'string' &&
+        VALID_SESSION_ACTION_KINDS.has(entry.kind as SessionActionKind)
+      ) {
+        recentActions.push({
+          id: entry.id,
+          kind: entry.kind as SessionActionKind,
+          label: entry.label,
+          sectionHeading:
+            typeof entry.sectionHeading === 'string' ? entry.sectionHeading : undefined,
+          timestamp: typeof entry.timestamp === 'number' ? entry.timestamp : 0,
+        });
+      }
+    }
+  }
+
+  return {
+    lastCheckpoint,
+    recentActions: recentActions.slice(0, 6),
+    resumeDismissedAt: typeof parsed.resumeDismissedAt === 'number' ? parsed.resumeDismissedAt : 0,
+    totalSessions: typeof parsed.totalSessions === 'number' ? parsed.totalSessions : 0,
+  };
+}
+
+export function saveScopedSessionContinuity(
+  scopeKey: string,
+  state: ScopedSessionContinuityState
+): void {
+  const safe = sanitizeScopeKey(scopeKey);
+  writeJson(`${PREFIX_SESSION_CONTINUITY}${safe}`, {
+    ...state,
+    recentActions: state.recentActions.slice(0, 6),
+  });
+}

@@ -69,6 +69,7 @@ import {
   evaluateReviewReadinessSummary,
   type MentorJurySubTab,
 } from '../../utils/mentorEngine';
+import { getAcademicModeThresholds, isManuscriptSkeleton } from '../../utils/modeThresholds';
 import { svgToDataUrl } from '../../utils/svgUtil';
 import { SourceTag } from '../SourceTag';
 import { AiSuggestCard } from './AiSuggestCard';
@@ -373,6 +374,10 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
       '',
       config.mode
     );
+    const bodyWordCount = plainBody ? plainBody.split(/\s+/).filter(Boolean).length : 0;
+    const modeTh = getAcademicModeThresholds(config.mode);
+    const skeleton =
+      modeTh.isLongAcademic && isManuscriptSkeleton(bodyWordCount, config.mode);
     return evaluateReviewReadinessSummary({
       errorCount,
       warnCount,
@@ -386,6 +391,9 @@ export const ReviewJuryPanel: React.FC<ReviewJuryPanelProps> = ({
       checklistReported: checklistEval.reportedCount,
       checklistTotal: checklistEval.totalCount,
       rubricReadinessPct: rubricSummary.readinessPct,
+      wordCount: bodyWordCount,
+      minTotalWords: modeTh.minTotalWords,
+      isSkeleton: skeleton,
       locale: uiLocale,
     });
   }, [

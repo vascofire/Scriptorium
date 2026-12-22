@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -21,6 +21,7 @@ interface TsacParagraphCardProps {
   phaseId: AcademicPhaseId;
   phaseLabel: string;
   writingPhase?: WritingPhase;
+  openSignal?: number;
   onInsertHtml: (html: string) => void;
 }
 
@@ -29,10 +30,15 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
   phaseId,
   phaseLabel,
   writingPhase = 'review',
+  openSignal = 0,
   onInsertHtml,
 }) => {
   const { pick } = useUiLocale();
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (openSignal > 0) setOpen(true);
+  }, [openSignal]);
 
   const tsac = useMemo(
     () => analyzeParagraphTsac(activeParagraphText),

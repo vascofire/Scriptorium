@@ -13,6 +13,7 @@ import {
   Code2,
   Eraser,
   FilePlus,
+  GitBranch,
   Highlighter,
   Image as ImageIcon,
   IndentDecrease,
@@ -113,6 +114,7 @@ interface FormatToolbarProps {
   formatPainterMode?: FormatPainterMode;
   formatPainterSummary?: string | null;
   onFormatPainterClick?: (isDoubleClick: boolean) => void;
+  onOpenEvolveModal?: () => void;
 }
 
 export const FormatToolbar: React.FC<FormatToolbarProps> = ({
@@ -155,6 +157,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   formatPainterMode = 'off',
   formatPainterSummary = null,
   onFormatPainterClick,
+  onOpenEvolveModal,
 }) => {
   const { pick, uiLocale } = useUiLocale();
   const isAcademicMode = !!DEFAULT_WORK_MODES.find((m) => m.id === workMode)?.isAcademic;
@@ -959,6 +962,27 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
             })()}
           </span>
         </span>
+
+        {workMode === 'projeto-pesquisa' && onOpenEvolveModal && (
+          <button
+            type="button"
+            id="evolveProposalBtn"
+            onClick={onOpenEvolveModal}
+            title={pick(
+              'Evoluir este Projeto de Pesquisa para Monografia, Dissertação ou Tese',
+              'Evolve this Research Proposal into a Thesis or Dissertation'
+            )}
+            className="px-2 py-1 text-[11px] rounded border inline-flex items-center gap-1 font-semibold cursor-pointer hover:bg-[var(--accent-soft)] whitespace-nowrap"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--accent-ink)',
+              color: 'var(--accent-ink)',
+            }}
+          >
+            <GitBranch className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>{pick('Evoluir', 'Evolve')} →</span>
+          </button>
+        )}
 
         <label htmlFor="orthographySelect" className="sr-only">
           {pick('Acordo Ortográfico', 'Portuguese Orthography Standard')}

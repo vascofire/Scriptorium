@@ -42,8 +42,9 @@ interface ReviewDiagnosticsBlockProps {
   voiceOverride?: VoiceOverride;
   onChangeVoiceOverride?: (voice: VoiceOverride) => void;
   calibratedAlerts?: CalibratedStyleAlert[];
+  dismissedIds?: Record<string, boolean>;
   dismissedCount?: number;
-  onDismissAlert?: (id: string) => void;
+  onDismissAlert?: (id: string, reason?: 'resolvido' | 'intencional', title?: string) => void;
   onRestoreDismissed?: () => void;
 }
 
@@ -64,6 +65,7 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
   voiceOverride = 'auto',
   onChangeVoiceOverride,
   calibratedAlerts = [],
+  dismissedIds = {},
   dismissedCount = 0,
   onDismissAlert,
   onRestoreDismissed,
@@ -72,9 +74,15 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
   const [severityFilter, setSeverityFilter] = useState<'all' | 'error' | 'warning'>('all');
   const [showAllCalibrated, setShowAllCalibrated] = useState(false);
 
-  const visibleBaseIssues = academicProfile
-    ? report.issues.filter((i) => !isIssueSuppressedByVoice(i.title, academicProfile.voicePolicy))
-    : report.issues;
+  const visibleBaseIssues = report.issues.filter((i) => {
+    if (academicProfile && isIssueSuppressedByVoice(i.title, academicProfile.voicePolicy)) {
+      return false;
+    }
+    if (dismissedIds[`diagnostic:${i.id}`] || dismissedIds[i.id]) {
+      return false;
+    }
+    return true;
+  });
   const visibleErrorCount = visibleBaseIssues.filter((i) => i.severity === 'error').length;
   const visibleWarnCount = visibleBaseIssues.filter((i) => i.severity === 'warning').length;
   const filteredIssues =
@@ -321,16 +329,27 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                           </button>
                         )}
                         {onDismissAlert && (
-                          <button
-                            type="button"
-                            onClick={() => onDismissAlert(alert.id)}
-                            aria-label={`${pick('Ignorar aviso', 'Dismiss alert')}: ${alert.title}`}
-                            className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
-                            style={{ borderColor: 'var(--border-hairline)' }}
-                          >
-                            <EyeOff className="w-2.5 h-2.5" aria-hidden="true" />
-                            <span>{pick('Ignorar', 'Dismiss')}</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onDismissAlert(`calibrated:${alert.id}`, 'resolvido', alert.title)}
+                              aria-label={`${pick('Marcar como resolvido', 'Mark as resolved')}: ${alert.title}`}
+                              className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-subtle)] hover:text-[var(--ok-ink)] cursor-pointer"
+                              style={{ borderColor: 'var(--border-hairline)' }}
+                            >
+                              {pick('Resolvido', 'Resolved')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDismissAlert(`calibrated:${alert.id}`, 'intencional', alert.title)}
+                              aria-label={`${pick('Marcar como intencional', 'Mark as intentional')}: ${alert.title}`}
+                              className="px-1.5 py-0.5 rounded border text-[10px] text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
+                              style={{ borderColor: 'var(--border-hairline)' }}
+                            >
+                              <EyeOff className="w-2.5 h-2.5" aria-hidden="true" />
+                              <span>{pick('Intencional', 'Intentional')}</span>
+                            </button>
+                          </>
                         )}
                       </div>
                     </article>
@@ -530,6 +549,30 @@ export const ReviewDiagnosticsBlock: React.FC<ReviewDiagnosticsBlockProps> = ({
                     >
                       {pick('Porquê?', 'Why?')}
                     </button>
+
+                    {onDismissAlert && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onDismissAlert(`diagnostic:${issue.id}`, 'resolvido', issue.title)}
+                          aria-label={`${pick('Marcar como resolvido', 'Mark as resolved')}: ${issue.title}`}
+                          className="px-1.5 py-0.5 rounded border text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--ok-ink)] cursor-pointer"
+                          style={{ borderColor: 'var(--border-hairline)' }}
+                        >
+                          {pick('Resolvido', 'Resolved')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDismissAlert(`diagnostic:${issue.id}`, 'intencional', issue.title)}
+                          aria-label={`${pick('Marcar como intencional', 'Mark as intentional')}: ${issue.title}`}
+                          className="px-1.5 py-0.5 rounded border text-[10.5px] font-medium text-[var(--text-subtle)] hover:text-[var(--text-ink)] inline-flex items-center gap-1 cursor-pointer"
+                          style={{ borderColor: 'var(--border-hairline)' }}
+                        >
+                          <EyeOff className="w-2.5 h-2.5" aria-hidden="true" />
+                          <span>{pick('Intencional', 'Intentional')}</span>
+                        </button>
+                      </>
+                    )}
 
                     {isGrammar && (
                       <button

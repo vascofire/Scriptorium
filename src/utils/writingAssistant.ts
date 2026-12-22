@@ -1236,6 +1236,7 @@ export interface ParagraphContextInput {
   metaTitle: string;
   styleId: WritingStyleId;
   docIssues: DiagnosticIssue[];
+  isAcademicMode?: boolean;
 }
 
 export function analyzeParagraphContext(ctx: ParagraphContextInput): ParagraphCoachReport {
@@ -1274,6 +1275,43 @@ export function analyzeParagraphContext(ctx: ParagraphContextInput): ParagraphCo
     (issue) =>
       typeof issue.paragraphIndex === 'number' && issue.paragraphIndex === ctx.paragraphIndex
   );
+  // Local paragraph integrity checks (broken citation attribution, direct quote without year/page, stray punct space)
+  if (/\b(?:segundo|conforme|de\s+acordo\s+com|consoante|para|apud|according\s+to)\s*[,;:]/i.test(text)) {
+    warnings.push({
+      id: `coach-broken-cite-${ctx.paragraphIndex}`,
+      category: 'estrutura',
+      severity: 'error',
+      ruleRef: 'Citações',
+      title: 'Atribuição sem autor detetada',
+      detail: 'Falta indicar o autor/obra logo após "Segundo", "Conforme" ou expressão equivalente.',
+      paragraphIndex: ctx.paragraphIndex,
+    });
+  } else if (
+    /"[^"]{15,}"/.test(text) &&
+    !/\(\s*[A-ZÀ-Ý][^\)]{1,45}\d{4}/.test(text) &&
+    !/[A-ZÀ-Ý][a-zà-ý]+(?:\s+et\s+al\.)?\s*\(\d{4}/.test(text)
+  ) {
+    warnings.push({
+      id: `coach-quote-no-source-${ctx.paragraphIndex}`,
+      category: 'estrutura',
+      severity: 'warning',
+      ruleRef: 'Citações Diretas',
+      title: 'Citação direta sem autor/ano/página',
+      detail: 'Toda citação entre aspas deve indicar Autor, Ano e Página (ex.: Gehl, 2013, p. 21).',
+      paragraphIndex: ctx.paragraphIndex,
+    });
+  }
+  if (/[^\s]\s+([.,;:!?])(?=\s|$|["'»”)])/.test(text)) {
+    warnings.push({
+      id: `coach-stray-space-${ctx.paragraphIndex}`,
+      category: 'cap-xiv',
+      severity: 'warning',
+      ruleRef: 'Revisão',
+      title: 'Espaço antes de sinal de pontuação',
+      detail: 'Remova o espaço antes do ponto ou vírgula (verifique se falta alguma referência).',
+      paragraphIndex: ctx.paragraphIndex,
+    });
+  }
 
   // Build step-by-step coach checklist & contextual connector paths
   const steps: ParagraphStep[] = [];
@@ -1559,6 +1597,86 @@ export function analyzeParagraphContext(ctx: ParagraphContextInput): ParagraphCo
           exampleSnippet: 'O tema divide opiniões, uma vez que contrapõe eficiência económica e coesão social.',
         }
       );
+    } else if (ctx.isAcademicMode) {
+      const hasProblemOrGap =
+        /\b(problema|quest[aã]o|lacuna|entrave|desafio|desigualdad|pergunta|em que medida|como\s+[a-z])/i.test(
+          text
+        );
+      const hasObjectiveCue =
+        /\b(objetiv|prop[oõ]e-se|busca-se|pretende-se|visa\b|analisar|investigar|compreender|avaliar|verificar|examinar|identificar|comparar)/i.test(
+          text
+        );
+      const hasStructureCue =
+        /\b(est[ae]\s+(?:monografia|trabalho|disserta[cç][aã]o|tese|estudo|artigo)|cap[ií]tulo|sec[cç][aã]o|organiza-se|divide-se|metodologia|enquadramento)/i.test(
+          text
+        );
+      steps.push(
+        {
+          id: 'i-acad-tema',
+          label: 'Contextualizar o tema e delimitar o problema/lacuna',
+          done: hasTemaVerb && hasProblemOrGap && words.length >= 25,
+          hint: 'Apresente o fenómeno e aponte claramente o problema de investigação (não apenas uma frase genérica).',
+          insertSample: 'No contexto atual, observa-se um entrave relevante em ',
+        },
+        {
+          id: 'i-acad-obj',
+          label: 'Enunciar a Pergunta de Partida e/ou o Objetivo Geral',
+          done: hasObjectiveCue,
+          hint: 'Use verbos no infinitivo (analisar, comparar, avaliar) ou formule explicitamente a pergunta de investigação.',
+          insertSample: ' Diante disso, o presente trabalho tem como objetivo geral analisar ',
+        },
+        {
+          id: 'i-acad-just',
+          label: 'Justificar relevância e apresentar a estrutura do trabalho',
+          done: hasIntroCausal && hasStructureCue,
+          hint: 'Explique por que o estudo importa e indique brevemente o que será abordado nos capítulos seguintes.',
+          insertSample: ' A pesquisa justifica-se pela sua relevância social e organiza-se em ',
+        }
+      );
+      if (!hasProblemOrGap) {
+        nextMoveSummary = 'Delimite o problema ou lacuna concreta antes de avançar.';
+      } else if (!hasObjectiveCue) {
+        nextMoveSummary = 'Enuncie o Objetivo Geral ou a Pergunta de Partida desta investigação.';
+      } else if (!hasStructureCue) {
+        nextMoveSummary = 'Acrescente um parágrafo com a justificação, metodologia e roteiro dos capítulos.';
+      } else {
+        nextMoveSummary = 'Introdução académica encaminhada — confira se está alinhada com a Bússola e apoiada por fontes.';
+      }
+      if (atParagraphStart) {
+        suggestions.push(
+          {
+            id: 's-acad-open1',
+            connector: 'No contexto atual,',
+            pathLabel: 'Situar fenómeno e lacuna',
+            why: 'Abre a introdução científica ancorada num problema observável.',
+            exampleSnippet: 'No contexto atual, observa-se um entrave persistente na integração entre transporte público e habitação periférica.',
+          },
+          {
+            id: 's-acad-open2',
+            connector: 'Esta investigação tem como objetivo',
+            pathLabel: 'Explicitar objetivo geral',
+            why: 'Liga diretamente o texto à Pergunta de Partida definida na Bússola.',
+            exampleSnippet: 'Esta investigação tem como objetivo analisar em que medida corredores dedicados reduzem o tempo médio de deslocação.',
+          }
+        );
+      } else {
+        suggestions.push(
+          {
+            id: 's-acad-mid1',
+            connector: 'Diante desse problema, questiona-se:',
+            pathLabel: 'Formular Pergunta de Partida',
+            why: 'Explicitamente delimita o foco investigativo da monografia/dissertação.',
+            exampleSnippet: 'Diante desse problema, questiona-se: de que forma o planeamento integrado reduz assimetrias urbanas?',
+          },
+          {
+            id: 's-acad-mid2',
+            connector: 'O trabalho organiza-se em',
+            pathLabel: 'Roteiro dos capítulos',
+            why: 'Orienta o leitor e a banca sobre a arquitetura da monografia.',
+            exampleSnippet: 'O trabalho organiza-se em quatro capítulos: enquadramento teórico, metodologia, análise de resultados e conclusão.',
+          }
+        );
+      }
     } else {
       steps.push(
         {

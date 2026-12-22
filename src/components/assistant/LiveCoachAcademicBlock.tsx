@@ -43,6 +43,7 @@ interface LiveCoachAcademicBlockProps {
   onOpenPhaseGuide?: () => void;
   onOpenArgueTab?: () => void;
   hideDriftAlert?: boolean;
+  requestedCoachAction?: { section: 'tsac' | 'unstuck' | 'phase'; signal: number } | null;
 }
 
 export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
@@ -59,6 +60,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   onOpenPhaseGuide,
   onOpenArgueTab,
   hideDriftAlert = false,
+  requestedCoachAction = null,
 }) => {
   const { uiLocale, pick } = useUiLocale();
   const detectedPhase = useMemo(
@@ -67,6 +69,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   );
 
   const [openSection, setOpenSection] = useState<'unstuck' | 'phase' | null>(null);
+  const [tsacOpenSignal, setTsacOpenSignal] = useState(0);
   const [manualPhase, setManualPhase] = useState<AcademicPhaseId | null>(null);
   const [blocker, setBlocker] = useState<UnstuckBlocker | null>(null);
   const [timerLeft, setTimerLeft] = useState<number | null>(null);
@@ -76,6 +79,17 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
   useEffect(() => {
     setManualPhase(null);
   }, [detectedPhase]);
+
+  useEffect(() => {
+    if (!requestedCoachAction) return;
+    if (requestedCoachAction.section === 'tsac') {
+      setTsacOpenSignal(requestedCoachAction.signal);
+    } else if (requestedCoachAction.section === 'unstuck') {
+      setOpenSection('unstuck');
+    } else if (requestedCoachAction.section === 'phase') {
+      setOpenSection('phase');
+    }
+  }, [requestedCoachAction]);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -252,6 +266,7 @@ export const LiveCoachAcademicBlock: React.FC<LiveCoachAcademicBlockProps> = ({
         phaseId={activePhaseId}
         phaseLabel={activePhase.shortTitle}
         writingPhase={writingPhase}
+        openSignal={tsacOpenSignal}
         onInsertHtml={onInsertTextOrHtml}
       />
 

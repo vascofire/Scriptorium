@@ -1,5 +1,6 @@
 import type { CslReference, UiLocale, WorkModeId } from '../types/editor';
 import { validateCitations } from './citations';
+import { getAcademicModeThresholds } from './modeThresholds';
 
 export type VoicePolicy = 'impersonal' | 'first-person-ok';
 export type VoiceOverride = 'auto' | VoicePolicy;
@@ -26,7 +27,15 @@ export interface PredatorySignItem {
 
 export interface PreDeliveryIssue {
   id: string;
-  kind: 'leaked-note' | 'mid-paragraph-narrative' | 'chart' | 'citation';
+  kind:
+    | 'leaked-note'
+    | 'mid-paragraph-narrative'
+    | 'chart'
+    | 'citation'
+    | 'broken-citation'
+    | 'punctuation-spacing'
+    | 'skeleton-depth'
+    | 'empty-references';
   severity: 'error' | 'warning' | 'info';
   title: string;
   detail: string;
@@ -387,6 +396,151 @@ export function runPreDeliveryAudit(params: {
       }
     }
   });
+
+  // 2b. Broken attribution (e.g. "Segundo ,", "Conforme ,", "de acordo com ,")
+  // Parse <p> blocks while removing inline tags WITHOUT inserting synthetic spaces
+  // so `<span>(Silva, 2024)</span>.` stays `(Silva, 2024).` and never triggers a false positive.
+  const BROKEN_ATTRIBUTION_RE =
+    /\b(?:segundo|conforme|de\s+acordo\s+com|consoante|para|apud|according\s+to)\s*[,;:]/i;
+  const STRAY_PUNCT_SPACE_RE = /[^\s<]\s+([.,;:!?])(?=\s|$|["'»”)]|<)/;
+  const rawParagraphBlocks = [...docHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map((m) =>
+    m[1]
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+  );
+  const punctParagraphs = rawParagraphBlocks.length > 0 ? rawParagraphBlocks : paragraphs;
+  punctParagraphs.forEach((cleanP, idx) => {
+    const brokenMatch = cleanP.match(BROKEN_ATTRIBUTION_RE);
+    if (brokenMatch) {
+      issues.push({
+        id: `pre-broken-cite-${idx}`,
+        kind: 'broken-citation',
+        severity: 'error',
+        paragraphIndex: idx,
+        excerpt: brokenMatch[0],
+        title:
+          locale === 'en'
+            ? `Incomplete author attribution: "${brokenMatch[0]}"`
+            : `Atribuição sem autor: "${brokenMatch[0]}"`,
+        detail:
+          locale === 'en'
+            ? 'An author/source citation is missing after the introductory expression. Reinsert the reference chip or complete Author (Year).'
+            : 'Falta o autor/obra após a expressão introdutória. Volte a inserir a citação ou indique Autor (Ano).',
+      });
+    }
+    const spaceMatch = cleanP.match(STRAY_PUNCT_SPACE_RE);
+    if (spaceMatch) {
+      issues.push({
+        id: `pre-punct-space-${idx}`,
+        kind: 'punctuation-spacing',
+        severity: 'warning',
+        paragraphIndex: idx,
+        excerpt: spaceMatch[0].trim(),
+        title:
+          locale === 'en'
+            ? `Stray space before punctuation ("${spaceMatch[0].trim()}")`
+            : `Espaço indevido antes de pontuação ("${spaceMatch[0].trim()}")`,
+        detail:
+          locale === 'en'
+            ? 'Remove the extra space before the punctuation mark (this often happens if a citation chip was lost during copy-paste or typed before a dot).'
+            : 'Remova o espaço antes do sinal de pontuação (comum quando falta uma citação perdida ao copiar/colar ou após inserir referência antes do ponto).',
+      });
+    }
+  });
+
+  // 2c. Multi-section academic depth & empty Referências check
+  // Only evaluate when the HTML looks like a structured manuscript (>= 2 headings),
+  // keeping single-paragraph unit snippets unaffected.
+  const headingMatches = [...docHtml.matchAll(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi)];
+  if (headingMatches.length >= 2) {
+    const refHeadingIdx = headingMatches.findIndex((m) => {
+      const t = m[2]
+        .replace(/<[^>]+>/g, ' ')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      return /\b(referencias|bibliografia|references|works cited)\b/.test(t);
+    });
+    if (refHeadingIdx >= 0) {
+      const refStart = (headingMatches[refHeadingIdx].index ?? 0) + headingMatches[refHeadingIdx][0].length;
+      const refEnd =
+        refHeadingIdx + 1 < headingMatches.length
+          ? headingMatches[refHeadingIdx + 1].index ?? docHtml.length
+          : docHtml.length;
+      const refWords = docHtml
+        .slice(refStart, refEnd)
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean).length;
+      if (refWords < 5) {
+        issues.push({
+          id: 'pre-empty-references',
+          kind: 'empty-references',
+          severity: 'warning',
+          title:
+            locale === 'en'
+              ? 'References section is empty in the manuscript'
+              : 'Secção de Referências vazia no manuscrito',
+          detail:
+            locale === 'en'
+              ? 'Generate or insert the formatted bibliography under the References heading before delivering.'
+              : 'Gere ou insira a lista formatada de referências sob o título Referências antes de entregar o trabalho.',
+        });
+      }
+    }
+
+    const th = getAcademicModeThresholds(modeId);
+    const bodyHtmlWithoutRefs =
+      refHeadingIdx >= 0
+        ? docHtml.slice(0, headingMatches[refHeadingIdx].index ?? docHtml.length)
+        : docHtml;
+    const bodyWords = bodyHtmlWithoutRefs
+      .replace(/<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+
+    if (th.isLongAcademic && bodyWords < th.skeletonMaxWords) {
+      issues.push({
+        id: 'pre-skeleton-depth',
+        kind: 'skeleton-depth',
+        severity: 'warning',
+        title:
+          locale === 'en'
+            ? `Early skeleton (${bodyWords} / ${th.minTotalWords.toLocaleString('en-US')} min words)`
+            : `Esqueleto inicial (${bodyWords} / ${th.minTotalWords.toLocaleString('pt-PT')} palavras mínimas)`,
+        detail:
+          locale === 'en'
+            ? `This document is still far below the usual minimum depth for this work type (recommended starting reference: ~${th.minTotalWords.toLocaleString('en-US')} words).`
+            : `O texto ainda está muito abaixo da extensão mínima habitual para este tipo de trabalho (referência orientadora: ~${th.minTotalWords.toLocaleString('pt-PT')} palavras).`,
+      });
+    }
+    if (th.isLongAcademic && library.length < th.recommendedRefsMin) {
+      issues.push({
+        id: 'pre-low-references',
+        kind: 'skeleton-depth',
+        severity: 'warning',
+        title:
+          locale === 'en'
+            ? `Few sources registered (${library.length} / ${th.recommendedRefsMin} recommended)`
+            : `Poucas fontes registadas (${library.length} / ${th.recommendedRefsMin} recomendadas)`,
+        detail:
+          locale === 'en'
+            ? 'Long academic works need a broader theoretical foundation with peer-reviewed and foundational sources.'
+            : 'Trabalhos académicos longos exigem fundamentação bibliográfica mais ampla com obras de base e artigos revistos por pares.',
+      });
+    }
+  }
 
   // 3. Embedded chart audit (Barras vs. Linhas + captions)
   const chartIssues = auditEmbeddedCharts(docHtml, locale);

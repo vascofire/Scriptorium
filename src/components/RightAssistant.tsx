@@ -85,8 +85,12 @@ import {
   loadAssistantExperienceLevel,
   loadScopedBrainstorm,
   loadScopedDismissedAlerts,
+  loadScopedMiniGuideChecks,
+  loadScopedPhaseMoves,
   loadScopedPredatoryChecks,
+  loadScopedProjectMemory,
   loadScopedSchemeValues,
+  loadScopedSessionContinuity,
   loadScopedTwentyQ,
   loadScopedVoiceOverride,
   loadScopedWritingPhase,
@@ -94,10 +98,18 @@ import {
   saveScopedBrainstorm,
   saveScopedDismissedAlerts,
   saveScopedPredatoryChecks,
+  saveScopedProjectMemory,
   saveScopedSchemeValues,
+  saveScopedSessionContinuity,
   saveScopedTwentyQ,
   saveScopedVoiceOverride,
   saveScopedWritingPhase,
+  type DismissedAlertReason,
+  type ScopedProjectMemoryState,
+  type ScopedSessionContinuityState,
+  type SectionMaturityLevel,
+  type SessionActionKind,
+  type SessionCheckpoint,
 } from '../utils/assistantStorage';
 import {
   resolveAcademicProfileDefaults,
@@ -106,7 +118,23 @@ import {
   type VoiceOverride,
   type WritingPhase,
 } from '../utils/onda1Audit';
+import {
+  buildProjectMemorySnapshot,
+  getSectionMaturityLabel,
+  normalizeSectionMemoryKey,
+} from '../utils/projectMemory';
+import { evaluateCrossReasoning, type CrossInsight } from '../utils/crossReasoning';
+import {
+  appendSessionAction,
+  buildSessionResumeSummary,
+  classifyWritingRhythm,
+  type RhythmCoachShortcut,
+  type SessionResumeSummary,
+  type WritingRhythmSignal,
+} from '../utils/sessionContinuity';
 import { PreDeliveryShieldCard } from './assistant/PreDeliveryShieldCard';
+import { ProjectMemoryCard } from './assistant/ProjectMemoryCard';
+import { SessionResumeBanner } from './assistant/SessionResumeBanner';
 import { resolveDefaultExperienceLevel } from '../utils/mentorValidators';
 import { TopicSetupCard } from './assistant/TopicSetupCard';
 
@@ -215,6 +243,9 @@ interface RightAssistantProps {
   onSetChecklistSectionLink: (itemId: string, headingText: string) => void;
   onBulkSetChecklistLinks: (nextMap: import('../types/editor').ChecklistSectionLinkMap) => void;
   onInsertPrismaDiagram: (caption: string, svgDataUrl: string) => void;
+  hasEvolutionBackup?: boolean;
+  onOpenEvolveModal?: () => void;
+  onRestoreOriginalProposal?: () => void;
 }
 
 function categoriesForParagraphRole(role: ParagraphRole): BrainstormCategory[] {
@@ -284,6 +315,9 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   onSetChecklistSectionLink,
   onBulkSetChecklistLinks,
   onInsertPrismaDiagram,
+  hasEvolutionBackup = false,
+  onOpenEvolveModal,
+  onRestoreOriginalProposal,
 }) => {
   const { uiLocale, pick, t } = useUiLocale();
   const activeModeDef = useMemo(() => {
@@ -319,9 +353,55 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   const [dismissedAlerts, setDismissedAlerts] = useState<Record<string, boolean>>(() =>
     loadScopedDismissedAlerts(scopeKey)
   );
+  const [projectMemoryState, setProjectMemoryState] = useState<ScopedProjectMemoryState>(() =>
+    loadScopedProjectMemory(scopeKey)
+  );
+  const [sessionState, setSessionState] = useState<ScopedSessionContinuityState>(() =>
+    loadScopedSessionContinuity(scopeKey)
+  );
+  const [resumeDismissedInView, setResumeDismissedInView] = useState(false);
+  const [requestedCoachAction, setRequestedCoachAction] = useState<{
+    section: RhythmCoachShortcut;
+    signal: number;
+  } | null>(null);
+  const previousCheckpointRef = useRef<SessionCheckpoint | null>(
+    sessionState.lastCheckpoint
+  );
   const [predatoryChecks, setPredatoryChecks] = useState<Record<string, boolean>>(() =>
     loadScopedPredatoryChecks(scopeKey)
   );
+
+  // Adaptive writing rhythm state (100% local & lightweight)
+  const [rhythmTick, setRhythmTick] = useState(() => Date.now());
+  const [lastDocChangeAt, setLastDocChangeAt] = useState(0);
+  const [wordsAddedRecently, setWordsAddedRecently] = useState(0);
+  const [paragraphEditCount, setParagraphEditCount] = useState(0);
+  const editHistoryRef = useRef<{ ts: number; delta: number; headingKey: string }[]>([]);
+  const prevDocHtmlRef = useRef(docHtml);
+  const prevWordCountRef = useRef(currentWordCount);
+  const prevHeadingKeyRef = useRef(
+    precedingHeading ? normalizeSectionMemoryKey(precedingHeading) : ''
+  );
+
+  const recordSessionAction = (
+    kind: SessionActionKind,
+    label: string,
+    sectionHeading?: string
+  ) => {
+    setSessionState((prev) => {
+      const next: ScopedSessionContinuityState = {
+        ...prev,
+        recentActions: appendSessionAction(prev.recentActions, {
+          kind,
+          label,
+          sectionHeading,
+          timestamp: Date.now(),
+        }),
+      };
+      saveScopedSessionContinuity(scopeKey, next);
+      return next;
+    });
+  };
 
   const handleChangeExperienceLevel = (next: AssistantExperienceLevel) => {
     setExperienceLevel(next);
@@ -338,17 +418,113 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     saveScopedVoiceOverride(scopeKey, next);
   };
 
-  const handleDismissAlert = (id: string) => {
+  const handleDismissAlert = (
+    id: string,
+    reason: DismissedAlertReason = 'intencional',
+    title?: string
+  ) => {
     setDismissedAlerts((prev) => {
       const next = { ...prev, [id]: true };
       saveScopedDismissedAlerts(scopeKey, next);
       return next;
     });
+    const now = Date.now();
+    const resolvedTitle =
+      title?.trim() || id.replace(/^(diagnostic|calibrated|shield|insight):/, '');
+    setProjectMemoryState((prev) => {
+      const next: ScopedProjectMemoryState = {
+        ...prev,
+        dismissedMeta: {
+          ...prev.dismissedMeta,
+          [id]: {
+            id,
+            reason,
+            title: resolvedTitle,
+            dismissedAt: now,
+          },
+        },
+        updatedAt: now,
+      };
+      saveScopedProjectMemory(scopeKey, next);
+      return next;
+    });
+    recordSessionAction('alert-dismissed', resolvedTitle, precedingHeading || undefined);
   };
 
-  const handleRestoreDismissed = () => {
+  const handleRestoreAlert = (id: string) => {
+    const rawId = id.replace(/^(diagnostic|calibrated|shield|insight):/, '');
+    const keysToRemove = new Set([
+      id,
+      rawId,
+      `diagnostic:${rawId}`,
+      `calibrated:${rawId}`,
+      `shield:${rawId}`,
+      `insight:${rawId}`,
+    ]);
+    setDismissedAlerts((prev) => {
+      const next: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (!keysToRemove.has(k) && v) next[k] = true;
+      }
+      saveScopedDismissedAlerts(scopeKey, next);
+      return next;
+    });
+    setProjectMemoryState((prev) => {
+      const nextMeta = { ...prev.dismissedMeta };
+      for (const k of keysToRemove) {
+        delete nextMeta[k];
+      }
+      const next: ScopedProjectMemoryState = {
+        ...prev,
+        dismissedMeta: nextMeta,
+        updatedAt: Date.now(),
+      };
+      saveScopedProjectMemory(scopeKey, next);
+      return next;
+    });
+    recordSessionAction('alert-restored', rawId, precedingHeading || undefined);
+  };
+
+  const handleRestoreAllAlerts = () => {
     setDismissedAlerts({});
     saveScopedDismissedAlerts(scopeKey, {});
+    setProjectMemoryState((prev) => {
+      const next: ScopedProjectMemoryState = {
+        ...prev,
+        dismissedMeta: {},
+        updatedAt: Date.now(),
+      };
+      saveScopedProjectMemory(scopeKey, next);
+      return next;
+    });
+  };
+
+  const handleSetSectionMaturity = (
+    sectionKey: string,
+    level: SectionMaturityLevel | null
+  ) => {
+    setProjectMemoryState((prev) => {
+      const nextOverrides = { ...prev.sectionMaturityOverrides };
+      if (level === null) {
+        delete nextOverrides[sectionKey];
+      } else {
+        nextOverrides[sectionKey] = level;
+      }
+      const next: ScopedProjectMemoryState = {
+        ...prev,
+        sectionMaturityOverrides: nextOverrides,
+        updatedAt: Date.now(),
+      };
+      saveScopedProjectMemory(scopeKey, next);
+      return next;
+    });
+    recordSessionAction(
+      'section-maturity',
+      level
+        ? `${sectionKey} → ${getSectionMaturityLabel(level, uiLocale)}`
+        : `${sectionKey} → Auto`,
+      sectionKey
+    );
   };
 
   const handleTogglePredatoryCheck = (id: string) => {
@@ -528,9 +704,29 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
       setWritingPhase(loadScopedWritingPhase(scopeKey));
       setVoiceOverride(loadScopedVoiceOverride(scopeKey));
       setDismissedAlerts(loadScopedDismissedAlerts(scopeKey));
+      setProjectMemoryState(loadScopedProjectMemory(scopeKey));
+      const nextSession = loadScopedSessionContinuity(scopeKey);
+      setSessionState(nextSession);
+      previousCheckpointRef.current = nextSession.lastCheckpoint;
+      setResumeDismissedInView(false);
+      setLastDocChangeAt(0);
+      setWordsAddedRecently(0);
+      setParagraphEditCount(0);
+      editHistoryRef.current = [];
+      prevDocHtmlRef.current = docHtml;
+      prevWordCountRef.current = currentWordCount;
       setPredatoryChecks(loadScopedPredatoryChecks(scopeKey));
     }
   }, [scopeKey, activeStyleId]);
+
+  const prevModeRef = useRef(projectConfig.mode);
+  useEffect(() => {
+    if (prevModeRef.current !== projectConfig.mode) {
+      prevModeRef.current = projectConfig.mode;
+      const nextSession = loadScopedSessionContinuity(scopeKey);
+      setSessionState(nextSession);
+    }
+  }, [projectConfig.mode, scopeKey]);
 
   useEffect(() => {
     if (hydratedBrainstormScopeRef.current !== scopeKey) {
@@ -643,6 +839,18 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     [docHtml, citations, projectConfig.mode, predatoryChecks, uiLocale]
   );
 
+  const calibratedDismissedLookup = useMemo(() => {
+    const map: Record<string, boolean> = {};
+    for (const [key, val] of Object.entries(dismissedAlerts)) {
+      if (!val) continue;
+      map[key] = true;
+      if (key.startsWith('calibrated:')) {
+        map[key.slice('calibrated:'.length)] = true;
+      }
+    }
+    return map;
+  }, [dismissedAlerts]);
+
   const calibratedAlerts = useMemo(
     () =>
       runCalibratedStyleChecks({
@@ -652,7 +860,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
         headings,
         modeId: projectConfig.mode,
         voiceOverride,
-        dismissedIds: dismissedAlerts,
+        dismissedIds: calibratedDismissedLookup,
         locale: uiLocale,
       }),
     [
@@ -662,18 +870,231 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
       headings,
       projectConfig.mode,
       voiceOverride,
+      calibratedDismissedLookup,
+      uiLocale,
+    ]
+  );
+
+  const projectMemorySnapshot = useMemo(
+    () =>
+      buildProjectMemorySnapshot({
+        scopeKey,
+        projectConfig,
+        docHtml,
+        outline,
+        citations,
+        readingNotes,
+        brainstormCards,
+        twentyQAnsweredCount: Object.keys(twentyQAnswers).length,
+        phaseMoves: loadScopedPhaseMoves(scopeKey),
+        miniGuideChecks: loadScopedMiniGuideChecks(scopeKey),
+        report,
+        calibratedAlerts,
+        preDeliveryReport,
+        dismissedFlags: dismissedAlerts,
+        memoryState: projectMemoryState,
+        locale: uiLocale,
+      }),
+    [
+      scopeKey,
+      projectConfig,
+      docHtml,
+      outline,
+      citations,
+      readingNotes,
+      brainstormCards,
+      twentyQAnswers,
+      activeTab,
+      planningSubTab,
+      reviewSubTab,
+      report,
+      calibratedAlerts,
+      preDeliveryReport,
+      dismissedAlerts,
+      projectMemoryState,
+      uiLocale,
+    ]
+  );
+
+  const crossReasoningReport = useMemo(
+    () =>
+      evaluateCrossReasoning({
+        snapshot: projectMemorySnapshot,
+        projectConfig,
+        isAcademicMode,
+        docHtml,
+        precedingHeading,
+        citations,
+        readingNotes,
+        brainstormCards,
+        dismissedFlags: dismissedAlerts,
+        locale: uiLocale,
+      }),
+    [
+      projectMemorySnapshot,
+      projectConfig,
+      isAcademicMode,
+      docHtml,
+      precedingHeading,
+      citations,
+      readingNotes,
+      brainstormCards,
       dismissedAlerts,
       uiLocale,
     ]
   );
 
-  const dismissedCount = useMemo(
-    () => Object.values(dismissedAlerts).filter(Boolean).length,
-    [dismissedAlerts]
+  const dismissedCount = projectMemorySnapshot.dismissedCount;
+
+  // Track local editing bursts & repeated paragraph revisions for adaptive rhythm
+  useEffect(() => {
+    const headingKey = precedingHeading ? normalizeSectionMemoryKey(precedingHeading) : '';
+    if (prevDocHtmlRef.current === docHtml) {
+      if (prevHeadingKeyRef.current !== headingKey) {
+        prevHeadingKeyRef.current = headingKey;
+        setParagraphEditCount(0);
+      }
+      return;
+    }
+
+    const now = Date.now();
+    const wordDelta = currentWordCount - prevWordCountRef.current;
+    prevDocHtmlRef.current = docHtml;
+    prevWordCountRef.current = currentWordCount;
+    prevHeadingKeyRef.current = headingKey;
+
+    const cutoff = now - 90_000;
+    const pruned = editHistoryRef.current.filter((item) => item.ts >= cutoff);
+    pruned.push({ ts: now, delta: wordDelta, headingKey });
+    editHistoryRef.current = pruned;
+
+    const netAdded = pruned.reduce((sum, item) => sum + Math.max(0, item.delta), 0);
+    const sectionEdits = pruned.filter((item) => item.headingKey === headingKey).length;
+
+    setLastDocChangeAt(now);
+    setWordsAddedRecently(netAdded);
+    setParagraphEditCount(sectionEdits);
+    setRhythmTick(now);
+  }, [docHtml, currentWordCount, precedingHeading]);
+
+  // Lightweight 10s tick only while the user recently edited (for idle/flow decay)
+  useEffect(() => {
+    if (!lastDocChangeAt) return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setRhythmTick(now);
+      if (now - lastDocChangeAt > 90_000) {
+        const cutoff = now - 90_000;
+        const pruned = editHistoryRef.current.filter((item) => item.ts >= cutoff);
+        editHistoryRef.current = pruned;
+        setWordsAddedRecently(
+          pruned.reduce((sum, item) => sum + Math.max(0, item.delta), 0)
+        );
+      }
+    }, 10_000);
+    return () => window.clearInterval(id);
+  }, [lastDocChangeAt]);
+
+  // Save session checkpoint debounced so reloads and returns remember the exact state
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const currentKey = precedingHeading ? normalizeSectionMemoryKey(precedingHeading) : '';
+      const activeSection = currentKey
+        ? projectMemorySnapshot.sections.find(
+            (s) => s.key === currentKey || normalizeSectionMemoryKey(s.heading) === currentKey
+          ) || null
+        : null;
+
+      const nextCheckpoint: SessionCheckpoint = {
+        wordCount: currentWordCount,
+        sectionsReadyCount: projectMemorySnapshot.sectionsReadyCount,
+        sectionsTotalCount: projectMemorySnapshot.sectionsTotalCount,
+        citedCount: projectMemorySnapshot.sources.citedReferencesCount,
+        activeAlertsCount: projectMemorySnapshot.activeAlerts.length,
+        lastSectionHeading: precedingHeading || activeSection?.heading || '',
+        lastOutlineIndex: activeSection?.outlineIndex ?? null,
+        lastTab: activeTab,
+        lastUpdatedAt: Date.now(),
+      };
+
+      setSessionState((prev) => {
+        const next: ScopedSessionContinuityState = {
+          ...prev,
+          lastCheckpoint: nextCheckpoint,
+          totalSessions: Math.max(1, prev.totalSessions || 1),
+        };
+        saveScopedSessionContinuity(scopeKey, next);
+        return next;
+      });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [
+    scopeKey,
+    currentWordCount,
+    precedingHeading,
+    activeTab,
+    projectMemorySnapshot.sections,
+    projectMemorySnapshot.sectionsReadyCount,
+    projectMemorySnapshot.sectionsTotalCount,
+    projectMemorySnapshot.sources.citedReferencesCount,
+    projectMemorySnapshot.activeAlerts.length,
+  ]);
+
+  const activeSectionEntry = useMemo(() => {
+    if (!precedingHeading) return null;
+    const key = normalizeSectionMemoryKey(precedingHeading);
+    return (
+      projectMemorySnapshot.sections.find(
+        (s) => s.key === key || normalizeSectionMemoryKey(s.heading) === key
+      ) || null
+    );
+  }, [precedingHeading, projectMemorySnapshot.sections]);
+
+  const isCurrentReferencesSection = useMemo(() => {
+    const folded = (precedingHeading || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    return /\b(referencias|bibliografia|references|works cited)\b/.test(folded);
+  }, [precedingHeading]);
+
+  const writingRhythm = useMemo(
+    () =>
+      classifyWritingRhythm({
+        now: rhythmTick,
+        lastDocChangeAt,
+        wordsAddedRecently,
+        paragraphEditCount,
+        activeParagraphWordCount: activeParagraphText
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean).length,
+        precedingHeading,
+        currentSectionWordCount: activeSectionEntry ? activeSectionEntry.wordCount : null,
+        isAcademicMode,
+        isReferencesSection: isCurrentReferencesSection,
+        locale: uiLocale,
+      }),
+    [
+      rhythmTick,
+      lastDocChangeAt,
+      wordsAddedRecently,
+      paragraphEditCount,
+      activeParagraphText,
+      precedingHeading,
+      activeSectionEntry,
+      isAcademicMode,
+      isCurrentReferencesSection,
+      uiLocale,
+    ]
   );
 
-  const errorCount = report.issues.filter((i) => i.severity === 'error').length;
-  const warnCount = report.issues.filter((i) => i.severity === 'warning').length;
+  const errorCount = projectMemorySnapshot.activeAlerts.filter(
+    (a) => a.source === 'diagnostic' && a.severity === 'error'
+  ).length;
+  const warnCount = projectMemorySnapshot.activeAlerts.filter(
+    (a) => a.source === 'diagnostic' && a.severity === 'warning'
+  ).length;
   const totalAlertCount = writingPhase === 'draft' ? 0 : errorCount + warnCount;
   const doneSteps = paragraphCoach.steps.filter((s) => s.done).length;
 
@@ -874,7 +1295,31 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     ]
   );
 
+  const sessionResumeSummary = useMemo(
+    () =>
+      buildSessionResumeSummary({
+        previousCheckpoint: previousCheckpointRef.current,
+        recentActions: sessionState.recentActions,
+        snapshot: projectMemorySnapshot,
+        currentWordCount,
+        topInsight: crossReasoningReport.topInsights[0] || null,
+        mentorNextStep,
+        locale: uiLocale,
+        now: rhythmTick,
+      }),
+    [
+      sessionState.recentActions,
+      projectMemorySnapshot,
+      currentWordCount,
+      crossReasoningReport.topInsights,
+      mentorNextStep,
+      uiLocale,
+      rhythmTick,
+    ]
+  );
+
   const handleExecuteMentorStep = (step: MentorNextStep) => {
+    recordSessionAction('mentor-step', step.title, precedingHeading || undefined);
     onTabChange(step.target.tab);
     if (step.target.planningSub) onPlanningSubTabChange(step.target.planningSub);
     if (step.target.liveSub) onLiveSubTabChange(step.target.liveSub);
@@ -886,6 +1331,67 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     if (step.target.focusField) {
       setCompassFocusTarget({ field: step.target.focusField, signal: Date.now() });
     }
+  };
+
+  const handleExecuteInsight = (insight: CrossInsight) => {
+    recordSessionAction('insight-accepted', insight.title, insight.sectionHeading);
+    if (typeof insight.target.outlineIndex === 'number') {
+      onJumpToOutlineIndex(insight.target.outlineIndex);
+    }
+    onTabChange(insight.target.tab);
+    if (insight.target.planningSub) onPlanningSubTabChange(insight.target.planningSub);
+    if (insight.target.liveSub) onLiveSubTabChange(insight.target.liveSub);
+    if (insight.target.reviewSub) onReviewSubTabChange(insight.target.reviewSub);
+    if (insight.target.jurySub) {
+      setRequestedJurySub({ sub: insight.target.jurySub, signal: Date.now() });
+    }
+    if (insight.target.citationsSub) onCitationsSubTabChange?.(insight.target.citationsSub);
+    if (insight.target.focusField) {
+      setCompassFocusTarget({ field: insight.target.focusField, signal: Date.now() });
+    }
+  };
+
+  const handleExecuteRhythmShortcut = (signal: WritingRhythmSignal) => {
+    if (!signal.target) return;
+    onTabChange(signal.target.tab);
+    if (signal.target.liveSub) onLiveSubTabChange(signal.target.liveSub);
+    if (signal.target.citationsSub) onCitationsSubTabChange?.(signal.target.citationsSub);
+    if (signal.target.coachSection) {
+      setRequestedCoachAction({ section: signal.target.coachSection, signal: Date.now() });
+    }
+  };
+
+  const handleResumeSession = (summary: SessionResumeSummary) => {
+    setResumeDismissedInView(true);
+    const topInsight = crossReasoningReport.topInsights[0] || null;
+    if (summary.targetKind === 'insight' && topInsight) {
+      handleExecuteInsight(topInsight);
+      return;
+    }
+    if (summary.targetKind === 'section' && typeof summary.lastOutlineIndex === 'number') {
+      onJumpToOutlineIndex(summary.lastOutlineIndex);
+      recordSessionAction(
+        'mentor-step',
+        summary.lastSectionHeading
+          ? `${pick('Retomada em', 'Resumed')} ${summary.lastSectionHeading}`
+          : summary.ctaLabel,
+        summary.lastSectionHeading
+      );
+      return;
+    }
+    handleExecuteMentorStep(mentorNextStep);
+  };
+
+  const handleDismissResumeBanner = () => {
+    setResumeDismissedInView(true);
+    setSessionState((prev) => {
+      const next: ScopedSessionContinuityState = {
+        ...prev,
+        resumeDismissedAt: Date.now(),
+      };
+      saveScopedSessionContinuity(scopeKey, next);
+      return next;
+    });
   };
 
   return (
@@ -1158,6 +1664,37 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
           !mentorNextStep.target.focusField
         }
         onExecuteAction={handleExecuteMentorStep}
+        topInsight={crossReasoningReport.topInsights[0] || null}
+        onExecuteInsight={handleExecuteInsight}
+        rhythm={writingRhythm}
+        onExecuteRhythmShortcut={handleExecuteRhythmShortcut}
+      />
+
+      {/* Session Resume Banner (Onda 6) */}
+      {!resumeDismissedInView && sessionResumeSummary.hasMeaningfulHistory && (
+        <SessionResumeBanner
+          summary={sessionResumeSummary}
+          onResume={handleResumeSession}
+          onDismiss={handleDismissResumeBanner}
+        />
+      )}
+
+      {/* Unified Live Project Memory Snapshot & Cross-Reasoning Priorities (Ondas 4–6) */}
+      <ProjectMemoryCard
+        snapshot={projectMemorySnapshot}
+        crossReasoning={crossReasoningReport}
+        recentActions={sessionState.recentActions}
+        isAcademicMode={isAcademicMode}
+        onJumpToOutlineIndex={onJumpToOutlineIndex}
+        onSetSectionMaturity={handleSetSectionMaturity}
+        onRestoreAlert={handleRestoreAlert}
+        onRestoreAllAlerts={handleRestoreAllAlerts}
+        onExecuteInsight={handleExecuteInsight}
+        onDismissInsight={handleDismissAlert}
+        canEvolveProposal={projectConfig.mode === 'projeto-pesquisa'}
+        hasEvolutionBackup={hasEvolutionBackup}
+        onOpenEvolveModal={onOpenEvolveModal}
+        onRestoreOriginalProposal={onRestoreOriginalProposal}
       />
 
       {/* TAB 1: PLANEJAR (Ideias + Motor 20Q + Oficina de Esquemas) */}
@@ -2165,6 +2702,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 onPlanningSubTabChange('fases');
               }}
               onOpenArgueTab={() => onLiveSubTabChange('argumentar')}
+              requestedCoachAction={requestedCoachAction}
             />
           )}
             </div>
@@ -2337,8 +2875,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 report={preDeliveryReport}
                 showPredatoryCheck={academicProfile.showPredatoryCheck}
                 predatoryChecks={predatoryChecks}
+                dismissedIds={dismissedAlerts}
                 onTogglePredatoryCheck={handleTogglePredatoryCheck}
                 onJumpToParagraph={onJumpToParagraph}
+                onDismissAlert={handleDismissAlert}
               />
               {isAcademicMode && (
                 <ReviewJuryPanel
@@ -2393,9 +2933,10 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
                 voiceOverride={voiceOverride}
                 onChangeVoiceOverride={handleChangeVoiceOverride}
                 calibratedAlerts={calibratedAlerts}
+                dismissedIds={dismissedAlerts}
                 dismissedCount={dismissedCount}
                 onDismissAlert={handleDismissAlert}
-                onRestoreDismissed={handleRestoreDismissed}
+                onRestoreDismissed={handleRestoreAllAlerts}
               />
             </div>
           )}

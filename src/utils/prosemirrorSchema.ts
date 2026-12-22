@@ -331,6 +331,14 @@ const rawNodes = {
         },
       },
     ],
+    leafText(node: PmNode) {
+      return (
+        node.attrs.displayText ||
+        (node.attrs.locator
+          ? `(@${node.attrs.citeKey}, ${node.attrs.locator})`
+          : `(@${node.attrs.citeKey})`)
+      );
+    },
     toDOM(node: PmNode) {
       const label =
         node.attrs.displayText ||

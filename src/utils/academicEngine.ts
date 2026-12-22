@@ -208,7 +208,10 @@ export function evaluateCompassDrift(
   const corePenalty = missingCoreElements.length * 14;
   const objScore =
     totalCount > 0 ? Math.round((alignedCount / totalCount) * 70) + 30 : 100;
-  const overallScore = Math.max(0, Math.min(100, objScore - corePenalty));
+  const isCompletelyEmpty = missingCoreElements.length === 3 && totalCount === 0;
+  const overallScore = isCompletelyEmpty
+    ? 0
+    : Math.max(0, Math.min(100, objScore - corePenalty));
 
   return {
     overallScore,
