@@ -279,8 +279,8 @@ export const PreDeliveryShieldCard: React.FC<PreDeliveryShieldCardProps> = ({
                 <h5 className="text-[14px] font-semibold text-[var(--text-ink)]">
                   {pick('Revistas predatórias (8 sinais seguros)', 'Predatory journals (8 safety checks)')}
                 </h5>
-                <span className="font-code text-[13px] text-[var(--text-subtle)]">
-                  {report.predatoryCheckedCount}/{report.predatoryTotalCount}
+                <span className="font-code text-[13px] text-[var(--text-subtle)] tabular-nums">
+                  {PREDATORY_JOURNAL_SIGNS.filter((s) => Boolean(predatoryChecks[s.id])).length}/{PREDATORY_JOURNAL_SIGNS.length}
                 </span>
               </div>
               <div className="space-y-1">

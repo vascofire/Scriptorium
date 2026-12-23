@@ -70,6 +70,7 @@ interface CitationsNotesPanelProps {
   citationRulesRevision?: number;
   readingNotes: ReadingNoteCard[];
   initialSubTab?: CitationsSubTab;
+  onChangeSubTab?: (sub: CitationsSubTab) => void;
   onChangeStyle: (style: CitationStyleId) => void;
   onOpenCitationModal: () => void;
   onOpenCitationRulesModal?: () => void;
@@ -102,6 +103,7 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
   citationRulesRevision = 0,
   readingNotes,
   initialSubTab,
+  onChangeSubTab,
   onChangeStyle,
   onOpenCitationModal,
   onOpenCitationRulesModal,
@@ -473,7 +475,10 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
       <div className="flex gap-1 border-b pb-1.5" style={{ borderColor: 'var(--border-hairline)' }}>
         <button
           type="button"
-          onClick={() => setSub('bib')}
+          onClick={() => {
+            setSub('bib');
+            onChangeSubTab?.('bib');
+          }}
           aria-pressed={sub === 'bib'}
           className="px-2.5 py-1 rounded font-medium cursor-pointer"
           style={{
@@ -485,7 +490,10 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => setSub('fichamento')}
+          onClick={() => {
+            setSub('fichamento');
+            onChangeSubTab?.('fichamento');
+          }}
           aria-pressed={sub === 'fichamento'}
           className="px-2.5 py-1 rounded font-medium cursor-pointer inline-flex items-center gap-1"
           style={{

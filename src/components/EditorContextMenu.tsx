@@ -1,8 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bold,
+  BookOpen,
   Captions,
   CheckSquare,
+  ChevronRight,
   Clipboard,
   Code,
   Code2,
@@ -19,6 +21,8 @@ import {
   Table,
   Underline,
 } from 'lucide-react';
+import { CONNECTOR_GROUPS } from '../data/editorialData';
+import { getConnectorIntentionGroups } from '../utils/journeyEngine';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 
 export interface ContextMenuState {
@@ -47,6 +51,8 @@ interface EditorContextMenuProps {
   onOpenInsertCode: () => void;
   onInsertTaskList: () => void;
   onOpenInsertLink: () => void;
+  onInsertConnector?: (term: string) => void;
+  onOpenConnectorsModal?: () => void;
   onAnalyzeParagraph: () => void;
 }
 
@@ -67,10 +73,24 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
   onOpenInsertCode,
   onInsertTaskList,
   onOpenInsertLink,
+  onInsertConnector,
+  onOpenConnectorsModal,
   onAnalyzeParagraph,
 }) => {
-  const { pick } = useUiLocale();
+  const { uiLocale, pick } = useUiLocale();
   const ref = useRef<HTMLDivElement>(null);
+  const [connectorsOpen, setConnectorsOpen] = useState(false);
+  const [activeIntentionId, setActiveIntentionId] = useState<string | null>(null);
+
+  const intentionGroups = useMemo(
+    () => getConnectorIntentionGroups(CONNECTOR_GROUPS, uiLocale),
+    [uiLocale]
+  );
+
+  const activeIntention = useMemo(
+    () => intentionGroups.find((ig) => ig.id === activeIntentionId) || null,
+    [intentionGroups, activeIntentionId]
+  );
 
   useEffect(() => {
     const onDocDown = (e: MouseEvent) => {
@@ -79,7 +99,15 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       }
     };
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (activeIntentionId) {
+          setActiveIntentionId(null);
+        } else if (connectorsOpen) {
+          setConnectorsOpen(false);
+        } else {
+          onClose();
+        }
+      }
     };
     document.addEventListener('mousedown', onDocDown);
     document.addEventListener('keydown', onEsc);
@@ -87,18 +115,44 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       document.removeEventListener('mousedown', onDocDown);
       document.removeEventListener('keydown', onEsc);
     };
-  }, [onClose]);
+  }, [onClose, connectorsOpen, activeIntentionId]);
 
-  const menuWidth = 252;
-  const estHeight = menu.synonyms.length > 0 ? 445 : 375;
-  const left =
-    typeof window !== 'undefined'
-      ? Math.max(8, Math.min(menu.x, window.innerWidth - menuWidth - 8))
-      : menu.x;
-  const top =
-    typeof window !== 'undefined'
-      ? Math.max(8, Math.min(menu.y, window.innerHeight - estHeight - 8))
-      : menu.y;
+  const menuWidth = 272;
+  const estHeight = menu.synonyms.length > 0 ? 495 : 430;
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const left = Math.max(8, Math.min(menu.x, vw - menuWidth - 8));
+  const top = Math.max(8, Math.min(menu.y, vh - estHeight - 8));
+
+  // Level 1 (intentions) & Level 2 (connectors) submenus: keep side-by-side without overlapping main menu
+  const subWidth = 264;
+  const l2Width = 258;
+  const subMaxH = Math.min(460, Math.max(240, vh - 24));
+  const estSubHeight = Math.min(subMaxH, intentionGroups.length * 33 + 88);
+  const spaceRightForBoth = vw - 8 - (left + menuWidth + 4);
+  const spaceLeftForBoth = left - 4 - 8;
+  const neededForBoth = subWidth + 4 + l2Width;
+  const flyLeft =
+    spaceRightForBoth < neededForBoth && spaceLeftForBoth >= neededForBoth
+      ? true
+      : left + menuWidth + 4 + subWidth > vw - 8;
+  const subLeft = flyLeft
+    ? Math.max(8, left - subWidth - 4)
+    : Math.min(vw - subWidth - 8, left + menuWidth + 4);
+  const subTop = Math.max(12, Math.min(top + 200, vh - estSubHeight - 12));
+
+  // Level 2 (connectors) submenu fixed adjacent to Level 1 & clamped inside viewport
+  const l2MaxH = Math.min(420, Math.max(220, vh - 24));
+  const estL2Height = activeIntention
+    ? Math.min(l2MaxH, activeIntention.group.items.length * 50 + 62)
+    : 280;
+  const l2FlyLeft = flyLeft
+    ? subLeft - 4 - l2Width >= 8
+    : subLeft + subWidth + 4 + l2Width > vw - 8;
+  const l2Left = l2FlyLeft
+    ? Math.max(8, subLeft - l2Width - 4)
+    : Math.min(vw - l2Width - 8, subLeft + subWidth + 4);
+  const l2Top = Math.max(12, Math.min(subTop, vh - estL2Height - 12));
 
   const itemBtn =
     'w-full px-3 py-1.5 text-left text-sm flex items-center justify-between gap-2 hover:bg-[var(--bg-surface)] text-[var(--text-ink)] cursor-pointer transition-colors';
@@ -272,6 +326,131 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
 
       <div className="my-1 border-t" style={{ borderColor: 'var(--border-hairline)' }} />
 
+      {/* Two-level intention-first Connectors submenu */}
+      {(onInsertConnector || onOpenConnectorsModal) && (
+        <div className="relative">
+          <button
+            type="button"
+            role="menuitem"
+            aria-haspopup="menu"
+            aria-expanded={connectorsOpen}
+            onClick={() => {
+              setConnectorsOpen((v) => !v);
+              setActiveIntentionId(null);
+            }}
+            className={itemBtn}
+            style={{
+              backgroundColor: connectorsOpen ? 'var(--accent-soft)' : undefined,
+              color: connectorsOpen ? 'var(--accent-ink)' : undefined,
+            }}
+          >
+            <span className="flex items-center gap-2 font-medium">
+              <BookOpen className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+              <span>{pick('Inserir conectivo', 'Insert connector')}</span>
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
+          </button>
+
+          {connectorsOpen && (
+            <div
+              role="menu"
+              aria-label={pick('Intenção do conectivo', 'Connector intention')}
+              className="fixed overflow-y-auto rounded-md border py-1.5 shadow-xl z-[55]"
+              style={{
+                left: `${subLeft}px`,
+                top: `${subTop}px`,
+                width: `${subWidth}px`,
+                maxHeight: `${subMaxH}px`,
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <div className="px-3 py-1 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                {pick('Qual é a tua intenção?', 'What is your intention?')}
+              </div>
+
+              {intentionGroups.map((ig) => {
+                const isActive = activeIntentionId === ig.id;
+                return (
+                  <button
+                    key={ig.id}
+                    type="button"
+                    role="menuitem"
+                    aria-haspopup="menu"
+                    aria-expanded={isActive}
+                    onClick={() => setActiveIntentionId(isActive ? null : ig.id)}
+                    className="w-full px-3 py-1.5 text-left text-[13.5px] flex items-center justify-between gap-2 cursor-pointer transition-colors hover:bg-[var(--bg-surface)]"
+                    style={{
+                      backgroundColor: isActive ? 'var(--accent-soft)' : undefined,
+                      color: isActive ? 'var(--accent-ink)' : 'var(--text-ink)',
+                      fontWeight: isActive ? 600 : 400,
+                    }}
+                  >
+                    <span className="truncate">{ig.intentionLabel}</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-[var(--text-subtle)] shrink-0" />
+                  </button>
+                );
+              })}
+
+              {onOpenConnectorsModal && (
+                <>
+                  <div className="my-1 border-t" style={{ borderColor: 'var(--border-hairline)' }} />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => runAndClose(onOpenConnectorsModal)}
+                    className="w-full px-3 py-1.5 text-left text-[13.5px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--bg-surface)] flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <span>{pick('Ver todos com exemplos…', 'Browse all with examples…')}</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Level 2: Connectors for chosen intention */}
+          {connectorsOpen && activeIntention && onInsertConnector && (
+            <div
+              role="menu"
+              aria-label={activeIntention.intentionLabel}
+              className="fixed overflow-y-auto rounded-md border py-1.5 shadow-2xl z-[60]"
+              style={{
+                left: `${l2Left}px`,
+                top: `${l2Top}px`,
+                width: `${l2Width}px`,
+                maxHeight: `${l2MaxH}px`,
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <div className="px-3 py-1 border-b mb-1" style={{ borderColor: 'var(--border-hairline)' }}>
+                <div className="text-[12.5px] font-semibold text-[var(--accent-ink)] leading-snug">
+                  {activeIntention.intentionLabel}
+                </div>
+                <div className="text-[11.5px] text-[var(--text-subtle)] leading-snug">
+                  {activeIntention.shortHint}
+                </div>
+              </div>
+              {activeIntention.group.items.map((conn) => (
+                <button
+                  key={conn.term}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => runAndClose(() => onInsertConnector(conn.term))}
+                  title={conn.meaning}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-surface)] cursor-pointer transition-colors"
+                >
+                  <div className="text-[14px] font-medium text-[var(--text-ink)]">{conn.term}</div>
+                  <div className="text-[12px] text-[var(--text-subtle)] truncate">
+                    {conn.meaning}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Insertions */}
       <button
         type="button"
@@ -354,9 +533,9 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         onClick={() => runAndClose(onAnalyzeParagraph)}
         className={`${itemBtn} font-medium`}
       >
-        <span className="flex items-center gap-2 text-[var(--accent-ink)]">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>{pick('Analisar parágrafo ao vivo', 'Analyze paragraph live')}</span>
+        <span className="flex items-center gap-2 text-[var(--accent-ink)] min-w-0">
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{pick('Guiar secção no Assistente', 'Guide section in Assistant')}</span>
         </span>
       </button>
     </div>

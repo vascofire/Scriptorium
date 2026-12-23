@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, ChevronUp, EyeOff, GitBranch, Layers, RotateCcw } from 'lucide-react';
 import {
   getDismissReasonLabel,
@@ -95,10 +95,31 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
   const extraInsightsCount = Math.max(0, allInsights.length - 3);
   const highPriorityCount = crossReasoning?.highPriorityCount || 0;
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
+  const handleJumpOutlineAndClose = (idx: number) => {
+    onJumpToOutlineIndex(idx);
+    setOpen(false);
+  };
+
+  const handleExecuteAndClose = onExecuteInsight
+    ? (insight: CrossInsight) => {
+        onExecuteInsight(insight);
+        setOpen(false);
+      }
+    : undefined;
+
   return (
     <section
       aria-label={pick('Retrato unificado do trabalho', 'Unified project snapshot')}
-      className="border-b shrink-0"
+      className="relative border-b shrink-0 z-30"
       style={{
         backgroundColor: 'var(--bg-canvas)',
         borderColor: 'var(--border-hairline)',
@@ -149,13 +170,20 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
       </button>
 
       {open && (
-        <div
-          className="px-3 pb-3 pt-2 border-t space-y-3 text-[14px] max-h-[50vh] overflow-y-auto"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-hairline)',
-          }}
-        >
+        <>
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-20"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            data-testid="project-memory-drawer"
+            className="absolute left-0 right-0 top-full z-30 px-3 pb-3 pt-2 border-b shadow-xl space-y-3 text-[14px] max-h-[52vh] overflow-y-auto"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-strong)',
+            }}
+          >
           {/* Cross-Reasoning Priorities (Onda 5) */}
           {crossReasoning && (
             <div
@@ -229,10 +257,10 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                       </p>
 
                       <div className="pt-0.5 flex items-center justify-between gap-1.5 flex-wrap">
-                        {onExecuteInsight && (
+                        {handleExecuteAndClose && (
                           <button
                             type="button"
-                            onClick={() => onExecuteInsight(insight)}
+                            onClick={() => handleExecuteAndClose(insight)}
                             className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer whitespace-nowrap"
                           >
                             <span>{insight.ctaLabel}</span>
@@ -367,7 +395,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
                       {sec.outlineIndex !== null ? (
                         <button
                           type="button"
-                          onClick={() => onJumpToOutlineIndex(sec.outlineIndex!)}
+                          onClick={() => handleJumpOutlineAndClose(sec.outlineIndex!)}
                           className="block w-full text-left font-medium text-[var(--text-ink)] hover:text-[var(--accent-ink)] truncate cursor-pointer"
                           title={sec.heading}
                         >
@@ -552,7 +580,8 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
               </button>
             </div>
           )}
-        </div>
+          </div>
+        </>
       )}
     </section>
   );

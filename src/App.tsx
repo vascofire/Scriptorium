@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CitationModal } from './components/CitationModal';
+import { ConnectorsModal } from './components/ConnectorsModal';
 import { CrossRefModal } from './components/CrossRefModal';
 import { type ContextMenuState, EditorContextMenu } from './components/EditorContextMenu';
 import { EditorWorkspace } from './components/EditorWorkspace';
@@ -463,6 +464,7 @@ export default function App() {
     replaceRange?: { from: number; to: number };
   } | null>(null);
   const [crossRefModalOpen, setCrossRefModalOpen] = useState(false);
+  const [connectorsModalOpen, setConnectorsModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [equationModalState, setEquationModalState] = useState<{
     open: boolean;
@@ -2402,9 +2404,7 @@ export default function App() {
         setPlanningSubTab('esquemas');
         break;
       case 'assistant-connectors':
-        if (!assistantExpanded) setRightOpen(true);
-        setAssistantTab('live');
-        setLiveSubTab('conectivos');
+        setConnectorsModalOpen(true);
         break;
       case 'assistant-tips':
         if (!assistantExpanded) setRightOpen(true);
@@ -2437,6 +2437,7 @@ export default function App() {
           citationRulesModalOpen ||
           citationModalOpen ||
           crossRefModalOpen ||
+          connectorsModalOpen ||
           exportModalOpen ||
           equationModalState.open ||
           chartModalState.open;
@@ -2455,6 +2456,7 @@ export default function App() {
         setCitationRulesModalOpen(false);
         setCitationModalOpen(false);
         setCrossRefModalOpen(false);
+        setConnectorsModalOpen(false);
         setExportModalOpen(false);
         setEquationModalState({ open: false, spec: null, editPos: null });
         setChartModalState({ open: false, spec: null, editPos: null });
@@ -2975,6 +2977,8 @@ export default function App() {
                   scheduleAutosave(updated, docHtml);
                 }}
                 onOpenCitationRulesModal={() => setCitationRulesModalOpen(true)}
+                onOpenInstrumentStudio={() => setInstrumentModalOpen(true)}
+                onOpenConnectorsModal={() => setConnectorsModalOpen(true)}
                 onJumpToParagraph={handleJumpToParagraph}
                 onJumpToOutlineIndex={handleJumpToOutlineIndex}
                 onApplyQuickFix={handleApplyQuickFix}
@@ -3108,6 +3112,8 @@ export default function App() {
               scheduleAutosave(updated, docHtml);
             }}
             onOpenCitationRulesModal={() => setCitationRulesModalOpen(true)}
+            onOpenInstrumentStudio={() => setInstrumentModalOpen(true)}
+            onOpenConnectorsModal={() => setConnectorsModalOpen(true)}
             onJumpToParagraph={handleJumpToParagraph}
             onJumpToOutlineIndex={handleJumpToOutlineIndex}
             onApplyQuickFix={handleApplyQuickFix}
@@ -3239,6 +3245,12 @@ export default function App() {
         onSaveCurrentBeforeNew={() => performSave(meta)}
         onClose={() => setNewDocModalOpen(false)}
         onCreate={handleCreateNewDocument}
+      />
+
+      <ConnectorsModal
+        open={connectorsModalOpen}
+        onClose={() => setConnectorsModalOpen(false)}
+        onInsertConnector={(term) => insertHtmlAtCursor(`${term} `)}
       />
 
       <InstrumentStudioModal
@@ -3443,6 +3455,8 @@ export default function App() {
           onOpenInsertCode={() => setPromptModal({ mode: 'code' })}
           onInsertTaskList={insertTaskList}
           onOpenInsertLink={() => setPromptModal({ mode: 'link' })}
+          onInsertConnector={(term) => insertHtmlAtCursor(`${term} `)}
+          onOpenConnectorsModal={() => setConnectorsModalOpen(true)}
           onAnalyzeParagraph={() => {
             setRightOpen(true);
             setAssistantTab('live');
