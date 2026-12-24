@@ -8,7 +8,7 @@ import {
   Layers,
   Plus,
 } from 'lucide-react';
-import type { AcademicPhaseId } from '../../types/editor';
+import type { AcademicPhaseId, AssistantExperienceLevel } from '../../types/editor';
 import type { WritingPhase } from '../../utils/onda1Audit';
 import {
   analyzeParagraphTsac,
@@ -20,6 +20,7 @@ interface TsacParagraphCardProps {
   activeParagraphText: string;
   phaseId: AcademicPhaseId;
   phaseLabel: string;
+  experienceLevel?: AssistantExperienceLevel;
   writingPhase?: WritingPhase;
   openSignal?: number;
   onInsertHtml: (html: string) => void;
@@ -29,11 +30,13 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
   activeParagraphText,
   phaseId,
   phaseLabel,
+  experienceLevel = 'iniciante',
   writingPhase = 'review',
   openSignal = 0,
   onInsertHtml,
 }) => {
   const { pick } = useUiLocale();
+  const isGuided = experienceLevel === 'iniciante';
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -67,7 +70,9 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
         <span className="flex items-center gap-1.5 min-w-0 truncate">
           <Layers className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
           <span className="truncate">
-            {pick('Oficina de Parágrafo (TSAC)', 'Paragraph Studio (TSAC)')}
+            {isGuided
+              ? pick('Guia do Parágrafo', 'Paragraph Guide')
+              : pick('Oficina de Parágrafo (TSAC)', 'Paragraph Studio (TSAC)')}
           </span>
         </span>
         <span className="flex items-center gap-1.5 shrink-0">
@@ -87,7 +92,9 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
                     : 'var(--text-muted)',
               }}
             >
-              {tsac.presentCount}/4
+              {isGuided
+                ? `${Math.min(3, [tsac.blocks[0]?.present, Boolean(tsac.blocks[1]?.present || tsac.blocks[2]?.present), tsac.blocks[3]?.present].filter(Boolean).length)}/3`
+                : `${tsac.presentCount}/4`}
             </span>
           )}
           {open ? (
@@ -115,36 +122,83 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
             </p>
           ) : (
             <>
-              {/* TSAC 4-block checklist */}
-              <div className="grid grid-cols-2 gap-1.5">
-                {tsac.blocks.map((block) => (
-                  <div
-                    key={block.id}
-                    className="rounded border px-2 py-1.5 flex items-start gap-1.5"
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: block.present ? 'var(--ok-ink)' : 'var(--border-hairline)',
-                    }}
-                  >
-                    <span
-                      className="text-[13px] font-bold shrink-0 mt-0.5"
+              {isGuided ? (
+                <div className="space-y-1.5">
+                  {[
+                    {
+                      id: 'idea',
+                      question: pick('1. Qual é a ideia central deste parágrafo?', '1. What is the main idea of this paragraph?'),
+                      hint: pick('Diz numa frase clara o ponto principal logo no início.', 'State your key point in one clear opening sentence.'),
+                      done: Boolean(tsac.blocks[0]?.present),
+                    },
+                    {
+                      id: 'proof',
+                      question: pick('2. Que prova, dado ou autor apoia isto?', '2. What evidence, data, or author supports it?'),
+                      hint: pick('Junta um exemplo, resultado ou referência e explica o que significa.', 'Add an example, result, or citation and explain why it matters.'),
+                      done: Boolean(tsac.blocks[1]?.present || tsac.blocks[2]?.present),
+                    },
+                    {
+                      id: 'close',
+                      question: pick('3. Como fechas ligando ao teu tema?', '3. How do you tie it back to your topic?'),
+                      hint: pick('Fecha retomando o problema ou preparando o próximo parágrafo.', 'Close by linking back to your question or the next paragraph.'),
+                      done: Boolean(tsac.blocks[3]?.present),
+                    },
+                  ].map((q) => (
+                    <div
+                      key={q.id}
+                      className="rounded border px-2.5 py-2 flex items-start gap-2"
                       style={{
-                        color: block.present ? 'var(--ok-ink)' : 'var(--text-subtle)',
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: q.done ? 'var(--ok-ink)' : 'var(--border-hairline)',
                       }}
                     >
-                      {block.id}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[var(--text-ink)] truncate">
-                        {block.label}
-                      </div>
-                      <div className="text-[13px] text-[var(--text-muted)] leading-snug">
-                        {block.present ? pick('Presente', 'Present') : pick('Em falta', 'Missing')}
+                      <CheckCircle2
+                        className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                        style={{ color: q.done ? 'var(--ok-ink)' : 'var(--text-subtle)' }}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-[var(--text-ink)] leading-snug">
+                          {q.question}
+                        </div>
+                        <div className="text-[12px] text-[var(--text-muted)] leading-snug mt-0.5">
+                          {q.done ? pick('Já aparece no parágrafo.', 'Already visible in paragraph.') : q.hint}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {tsac.blocks.map((block) => (
+                    <div
+                      key={block.id}
+                      className="rounded border px-2 py-1.5 flex items-start gap-1.5"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: block.present ? 'var(--ok-ink)' : 'var(--border-hairline)',
+                      }}
+                    >
+                      <span
+                        className="text-[13px] font-bold shrink-0 mt-0.5"
+                        style={{
+                          color: block.present ? 'var(--ok-ink)' : 'var(--text-subtle)',
+                        }}
+                      >
+                        {block.id}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[13.5px] font-semibold text-[var(--text-ink)] truncate">
+                          {block.label}
+                        </div>
+                        <div className="text-[13px] text-[var(--text-muted)] leading-snug">
+                          {block.present ? pick('Presente', 'Present') : pick('Em falta', 'Missing')}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Mosaic plagiarism warning */}
               {tsac.mosaicWarning && (
@@ -204,10 +258,15 @@ export const TsacParagraphCard: React.FC<TsacParagraphCardProps> = ({
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    {pick(
-                      'Parágrafo estruturado nos 4 blocos TSAC.',
-                      'Paragraph covers all 4 TSAC blocks.'
-                    )}
+                    {isGuided
+                      ? pick(
+                          'Bom equilíbrio: ideia central, apoio e fecho presentes.',
+                          'Solid balance: main idea, support, and closing are present.'
+                        )
+                      : pick(
+                          'Parágrafo estruturado nos 4 blocos TSAC.',
+                          'Paragraph covers all 4 TSAC blocks.'
+                        )}
                   </span>
                 </div>
               )}

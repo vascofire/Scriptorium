@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Compass, Lightbulb } from 'lucide-react';
 import type {
+  AssistantExperienceLevel,
   BrainstormCard,
   BrainstormCategory,
   ProjectConfig,
@@ -35,6 +36,7 @@ import { TwentyQPanel } from '../TwentyQPanel';
 interface DiscoveryToolsDrawersProps {
   scopeKey: string;
   config: ProjectConfig;
+  experienceLevel?: AssistantExperienceLevel;
   currentTitle: string;
   activeStyleId: WritingStyleId;
   report: WritingAnalysisReport;
@@ -50,6 +52,7 @@ interface DiscoveryToolsDrawersProps {
 export const DiscoveryToolsDrawers: React.FC<DiscoveryToolsDrawersProps> = ({
   scopeKey,
   config,
+  experienceLevel = 'iniciante',
   currentTitle,
   activeStyleId,
   report,
@@ -62,6 +65,7 @@ export const DiscoveryToolsDrawers: React.FC<DiscoveryToolsDrawersProps> = ({
   brainstormJumpRequest,
 }) => {
   const { uiLocale, pick } = useUiLocale();
+  const isGuided = experienceLevel === 'iniciante';
 
   const [showBrainstorm, setShowBrainstorm] = useState(false);
   const [showTwentyQ, setShowTwentyQ] = useState(false);
@@ -289,7 +293,9 @@ export const DiscoveryToolsDrawers: React.FC<DiscoveryToolsDrawersProps> = ({
           <span className="inline-flex items-center gap-1.5">
             <Lightbulb className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
             <span>
-              {pick('Mural de Ideias (Brainstorm guiado)', 'Idea Board (Guided brainstorm)')}
+              {isGuided
+                ? pick('Mural de ideias', 'Idea board')
+                : pick('Mural de Ideias (Brainstorm guiado)', 'Idea Board (Guided brainstorm)')}
               {brainstormCards.length > 0 ? ` (${brainstormCards.length})` : ''}
             </span>
           </span>
@@ -345,7 +351,9 @@ export const DiscoveryToolsDrawers: React.FC<DiscoveryToolsDrawersProps> = ({
           <span className="inline-flex items-center gap-1.5">
             <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
             <span>
-              {pick('Descobrir estrutura ideal (Diagnóstico 20Q)', 'Find best structure (20Q diagnosis)')}
+              {isGuided
+                ? pick('Ajuda para escolher a estrutura', 'Help choosing a structure')
+                : pick('Descobrir estrutura ideal (Diagnóstico 20Q)', 'Find best structure (20Q diagnosis)')}
               {twentyQResult.answeredCount > 0 ? ` (${twentyQResult.answeredCount})` : ''}
             </span>
           </span>
@@ -358,6 +366,7 @@ export const DiscoveryToolsDrawers: React.FC<DiscoveryToolsDrawersProps> = ({
           >
             <TwentyQPanel
               useWideGrid={false}
+              experienceLevel={experienceLevel}
               answeredCount={twentyQResult.answeredCount}
               hasHistory={twentyQHistory.length > 0}
               nextQuestion={nextQuestion}

@@ -410,6 +410,76 @@ export function resolveAffectedStationsForChange(
   }
 }
 
+export const WEAK_OBJECTIVE_VERBS = [
+  'entender',
+  'saber',
+  'conhecer',
+  'ver',
+  'falar',
+  'estudar sobre',
+  'abordar sobre',
+  'understand',
+  'know',
+  'learn about',
+  'talk about',
+  'see',
+] as const;
+
+export function findWeakObjectiveVerb(text: string): string | null {
+  const normalized = fold(text).replace(/^[-•\d.)\s]+/, '');
+  if (!normalized) return null;
+  for (const verb of WEAK_OBJECTIVE_VERBS) {
+    if (normalized === verb || normalized.startsWith(`${verb} `) || normalized.startsWith(`${verb},`)) {
+      return verb;
+    }
+  }
+  return null;
+}
+
+export function shouldShowFieldInstrument(methodology: string): boolean {
+  return (
+    methodology === 'survey' ||
+    methodology === 'mista' ||
+    methodology === 'estudo-de-caso' ||
+    methodology === 'qualitativa'
+  );
+}
+
+function escapeHtmlBasic(text: string): string {
+  return (text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function buildSchemeOutlineHintsHtml(params: {
+  title: string;
+  schemeTitle: string;
+  structure: string[];
+  locale: UiLocale;
+}): { title: string; html: string } {
+  const en = params.locale === 'en';
+  const safeTitle = params.title.trim() || params.schemeTitle.trim() || (en ? 'Draft Outline' : 'Esqueleto do Trabalho');
+  const labelPrefix = en ? 'What goes here:' : 'O que entra aqui:';
+
+  const sections = (params.structure || [])
+    .filter((line) => !/^\s*(t[ií]tulo|title)\s*:/i.test(line))
+    .map((line, idx) => {
+      const colonIdx = line.indexOf(':');
+      const heading =
+        colonIdx > 0
+          ? line.slice(0, colonIdx).trim()
+          : `${en ? 'Section' : 'Secção'} ${idx + 1}`;
+      const hint = colonIdx > 0 ? line.slice(colonIdx + 1).trim() : line.trim();
+      return `<h2>${escapeHtmlBasic(heading)}</h2>\n<p><em>${labelPrefix} ${escapeHtmlBasic(hint)}</em></p>`;
+    });
+
+  return {
+    title: safeTitle,
+    html: `<h1>${escapeHtmlBasic(safeTitle)}</h1>\n${sections.join('\n')}`,
+  };
+}
+
 export function buildStudyGuideFromDoc(
   locale: UiLocale,
   compass: ProjectCompass,

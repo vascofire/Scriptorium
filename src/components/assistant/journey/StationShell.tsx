@@ -51,8 +51,12 @@ export const StationShell: React.FC<StationShellProps> = ({
   const isGuided = experienceLevel === 'iniciante';
 
   const [showWhy, setShowWhy] = useState(false);
-  const [showExample, setShowExample] = useState(false);
+  const [showExample, setShowExample] = useState(isGuided);
   const [showTechnique, setShowTechnique] = useState(false);
+
+  React.useEffect(() => {
+    setShowExample(experienceLevel === 'iniciante');
+  }, [experienceLevel, stationId]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -152,7 +156,7 @@ export const StationShell: React.FC<StationShellProps> = ({
                 }}
               >
                 <Sparkles className="w-3 h-3" aria-hidden="true" />
-                <span>{pick('Técnica por trás', 'Method behind')}</span>
+                <span>{pick('Ver a técnica por trás disto', 'See the method behind this')}</span>
               </button>
             )}
           </div>

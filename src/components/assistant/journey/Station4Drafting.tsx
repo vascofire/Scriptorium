@@ -6,7 +6,6 @@ import {
   HelpCircle,
   Plus,
   Scale,
-  Sparkles,
 } from 'lucide-react';
 import type {
   AcademicPhaseId,
@@ -23,8 +22,6 @@ import type {
 } from '../../../utils/journeyEngine';
 import { TsacParagraphCard } from '../TsacParagraphCard';
 import { ArgumentationPanel } from '../ArgumentationPanel';
-import { WritingSessionCard } from '../WritingSessionCard';
-import { AiSuggestCard } from '../AiSuggestCard';
 import { TitleAbstractGuideCard } from '../MiniGuidesHub';
 import { useUiLocale } from '../../../contexts/UiLocaleContext';
 import { AbstractSpecialistCard } from './AbstractSpecialistCard';
@@ -85,7 +82,6 @@ export const Station4Drafting: React.FC<Station4DraftingProps> = ({
 
   const [showBlocked, setShowBlocked] = useState(false);
   const [showArgSpecialist, setShowArgSpecialist] = useState(false);
-  const [showExtras, setShowExtras] = useState(false);
 
   const starters = en ? recipe.startersEn : recipe.startersPt;
   const moves = en ? recipe.movesEn : recipe.movesPt;
@@ -284,6 +280,7 @@ export const Station4Drafting: React.FC<Station4DraftingProps> = ({
           activeParagraphText={activeParagraphText}
           phaseId={phaseId}
           phaseLabel={activeSectionLabel}
+          experienceLevel={experienceLevel}
           onInsertHtml={onInsertHtml}
         />
       )}
@@ -326,42 +323,6 @@ export const Station4Drafting: React.FC<Station4DraftingProps> = ({
             )}
           </div>
         )}
-
-      {/* Optional extras tucked away cleanly */}
-      <div
-        className="rounded-lg border overflow-hidden"
-        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-hairline)' }}
-      >
-        <button
-          type="button"
-          onClick={() => setShowExtras((v) => !v)}
-          className="w-full px-3 py-2 flex items-center justify-between text-left text-[13px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-surface)] cursor-pointer"
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
-            {pick('Apoios opcionais (Temporizador & IA)', 'Optional aids (Timer & AI)')}
-          </span>
-          {showExtras ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        </button>
-        {showExtras && (
-          <div className="p-2.5 border-t space-y-2" style={{ borderColor: 'var(--border-hairline)' }}>
-            <WritingSessionCard currentWordCount={currentWordCount} />
-            <AiSuggestCard
-              title={currentTitle}
-              modeLabel={config.mode}
-              objective={config.compass.generalObjective}
-              excerptText={activeParagraphText}
-              fullText={activeParagraphText}
-              defaultOpen={false}
-              headingLabel={pick('Consultor IA (Opcional)', 'Optional AI Coach')}
-              offlineHint={pick(
-                'Quando estiveres offline, usa os especialistas de secção e o botão “Estou bloqueado”.',
-                'When offline, rely on the section specialist and “I am stuck” starters.'
-              )}
-            />
-          </div>
-        )}
-      </div>
     </StationShell>
   );
 };

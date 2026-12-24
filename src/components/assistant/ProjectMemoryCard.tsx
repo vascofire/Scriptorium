@@ -39,6 +39,9 @@ interface ProjectMemoryCardProps {
   hasEvolutionBackup?: boolean;
   onOpenEvolveModal?: () => void;
   onRestoreOriginalProposal?: () => void;
+  controlledOpen?: boolean;
+  onControlledOpenChange?: (next: boolean) => void;
+  hideTriggerBar?: boolean;
 }
 
 function insightPriorityColor(priority: CrossInsightPriority): string {
@@ -84,9 +87,21 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
   hasEvolutionBackup = false,
   onOpenEvolveModal,
   onRestoreOriginalProposal,
+  controlledOpen,
+  onControlledOpenChange,
+  hideTriggerBar = false,
 }) => {
   const { uiLocale, pick } = useUiLocale();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setOpen = (updater: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof updater === 'function' ? updater(open) : updater;
+    if (controlledOpen !== undefined) {
+      onControlledOpenChange?.(next);
+    } else {
+      setInternalOpen(next);
+    }
+  };
   const [showAllInsights, setShowAllInsights] = useState(false);
 
   const activeAlertsTotal = snapshot.activeAlerts.length;
@@ -116,15 +131,18 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
       }
     : undefined;
 
+  if (hideTriggerBar && !open) return null;
+
   return (
     <section
       aria-label={pick('Retrato unificado do trabalho', 'Unified project snapshot')}
-      className="relative border-b shrink-0 z-30"
+      className={hideTriggerBar ? 'relative shrink-0 z-30' : 'relative border-b shrink-0 z-30'}
       style={{
         backgroundColor: 'var(--bg-canvas)',
         borderColor: 'var(--border-hairline)',
       }}
     >
+      {!hideTriggerBar && (
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -168,6 +186,7 @@ export const ProjectMemoryCard: React.FC<ProjectMemoryCardProps> = ({
           <ChevronDown className="w-3.5 h-3.5 text-[var(--text-subtle)] shrink-0" aria-hidden="true" />
         )}
       </button>
+      )}
 
       {open && (
         <>

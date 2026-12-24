@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import type { AssistantExperienceLevel, ProjectConfig } from '../../../types/editor';
 import { getHypothesisGuidance } from '../../../utils/mentorEngine';
-import type { JourneyStationId } from '../../../utils/journeyEngine';
+import { findWeakObjectiveVerb, type JourneyStationId } from '../../../utils/journeyEngine';
+import { VERB_LADDER_LEVELS } from '../../../data/journeyCatalog';
 import { useUiLocale } from '../../../contexts/UiLocaleContext';
 import { StationShell } from './StationShell';
 
@@ -16,28 +17,6 @@ interface Station2DirectionProps {
   onDismissReview?: () => void;
 }
 
-const WEAK_VERBS = ['entender', 'saber', 'conhecer', 'ver', 'falar', 'estudar sobre', 'abordar sobre'];
-const SUGGESTED_VERBS_PT = [
-  'Analisar',
-  'Avaliar',
-  'Comparar',
-  'Identificar',
-  'Caracterizar',
-  'Descrever',
-  'Investigar',
-  'Propor',
-];
-const SUGGESTED_VERBS_EN = [
-  'Analyze',
-  'Evaluate',
-  'Compare',
-  'Identify',
-  'Characterize',
-  'Describe',
-  'Investigate',
-  'Propose',
-];
-
 export const Station2Direction: React.FC<Station2DirectionProps> = ({
   config,
   experienceLevel,
@@ -49,13 +28,19 @@ export const Station2Direction: React.FC<Station2DirectionProps> = ({
 }) => {
   const { uiLocale, pick } = useUiLocale();
   const en = uiLocale === 'en';
+  const isGuided = experienceLevel === 'iniciante';
   const compass = config.compass;
   const hypGuidance = getHypothesisGuidance(config.methodology, uiLocale);
   const [newObj, setNewObj] = useState('');
+  const [showVerbLadder, setShowVerbLadder] = useState(isGuided);
 
-  const lowerGen = compass.generalObjective.toLowerCase();
-  const hasWeakVerb = WEAK_VERBS.some((v) => lowerGen.startsWith(v));
-  const verbsList = en ? SUGGESTED_VERBS_EN : SUGGESTED_VERBS_PT;
+  const weakGeneralVerb = findWeakObjectiveVerb(compass.generalObjective);
+  const hasWeakVerb = Boolean(weakGeneralVerb);
+  const specificCount = compass.specificObjectives.filter((o) => o.text.trim().length > 0).length;
+  const generalWords = compass.generalObjective.trim()
+    ? compass.generalObjective.trim().split(/\s+/).length
+    : 0;
+  const generalLengthOk = generalWords >= 6 && generalWords <= 40;
 
   const addSpecific = () => {
     const trimmed = newObj.trim();
@@ -182,37 +167,91 @@ export const Station2Direction: React.FC<Station2DirectionProps> = ({
             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             <span>
               {pick(
-                'Tenta trocar verbos vagos (“entender”, “saber”) por um verbo observável da lista abaixo.',
-                'Swap vague verbs (“understand”, “know”) for a measurable verb below.'
+                `Tenta trocar o verbo vago (“${weakGeneralVerb}”) por um verbo observável da escada abaixo.`,
+                `Swap the vague verb (“${weakGeneralVerb}”) for a measurable verb from the ladder below.`
               )}
             </span>
           </p>
         )}
 
-        <div className="flex flex-wrap gap-1 pt-0.5">
-          {verbsList.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => {
-                const rest = compass.generalObjective.trim();
-                const next = rest ? `${v} ${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : `${v} `;
-                onChangeConfig((prev) => ({
-                  ...prev,
-                  compass: { ...prev.compass, generalObjective: next },
-                }));
-                onUpstreamChange('objectives');
-              }}
-              className="px-2 py-0.5 rounded border text-[12px] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] cursor-pointer"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              {v}
-            </button>
-          ))}
+        {/* Silent objective criteria */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+          <span
+            className="inline-flex items-center gap-1"
+            style={{ color: compass.generalObjective.trim() && !hasWeakVerb ? 'var(--ok-ink)' : 'var(--text-subtle)' }}
+          >
+            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+            {pick('Verbo de ação claro', 'Clear action verb')}
+          </span>
+          <span
+            className="inline-flex items-center gap-1"
+            style={{ color: generalLengthOk ? 'var(--ok-ink)' : 'var(--text-subtle)' }}
+          >
+            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+            {pick('Tamanho realista (6–40 pal.)', 'Realistic length (6–40 w)')}
+          </span>
+          <span
+            className="inline-flex items-center gap-1"
+            style={{ color: specificCount >= 2 && specificCount <= 4 ? 'var(--ok-ink)' : 'var(--text-subtle)' }}
+          >
+            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+            {pick('2 a 4 específicos', '2–4 specific steps')}
+          </span>
+        </div>
+
+        {/* Commented Verb Ladder */}
+        <div
+          className="rounded border overflow-hidden"
+          style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+        >
+          <button
+            type="button"
+            onClick={() => setShowVerbLadder((v) => !v)}
+            aria-expanded={showVerbLadder}
+            className="w-full px-2.5 py-1.5 flex items-center justify-between text-[12.5px] font-medium text-[var(--text-ink)] cursor-pointer hover:bg-[var(--bg-elevated)]"
+          >
+            <span>{pick('Escada de verbos (clica para usar no Objetivo Geral)', 'Verb ladder (click to apply to main goal)')}</span>
+            {showVerbLadder ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+          {showVerbLadder && (
+            <div className="p-2.5 border-t space-y-2" style={{ borderColor: 'var(--border-hairline)' }}>
+              {VERB_LADDER_LEVELS.map((lvl) => (
+                <div key={lvl.id} className="space-y-1">
+                  <div className="text-[12px] font-semibold text-[var(--text-ink)]">
+                    {en ? lvl.levelLabelEn : lvl.levelLabelPt}
+                  </div>
+                  <p className="text-[11.5px] text-[var(--text-muted)] leading-snug">
+                    {en ? lvl.hintEn : lvl.hintPt}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {(en ? lvl.verbsEn : lvl.verbsPt).map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => {
+                          const rest = compass.generalObjective.trim();
+                          const next = rest ? `${v} ${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : `${v} `;
+                          onChangeConfig((prev) => ({
+                            ...prev,
+                            compass: { ...prev.compass, generalObjective: next },
+                          }));
+                          onUpstreamChange('objectives');
+                        }}
+                        className="px-2 py-0.5 rounded border text-[12px] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--text-ink)',
+                        }}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -231,32 +270,51 @@ export const Station2Direction: React.FC<Station2DirectionProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          {compass.specificObjectives.map((obj, idx) => (
-            <div key={obj.id || idx} className="flex items-start gap-1.5">
-              <span className="text-[12.5px] font-code font-semibold text-[var(--text-subtle)] pt-2 w-5 shrink-0">
-                {idx + 1}.
-              </span>
-              <input
-                type="text"
-                value={obj.text}
-                onChange={(e) => updateSpecific(idx, e.target.value)}
-                className="flex-1 min-w-0 px-2 py-1.5 rounded border text-[13.5px]"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-ink)',
-                }}
-              />
-              <button
-                type="button"
-                aria-label={pick('Remover objetivo específico', 'Remove specific objective')}
-                onClick={() => removeSpecific(idx)}
-                className="p-1.5 rounded hover:bg-[var(--bg-surface)] text-[var(--text-subtle)] hover:text-[var(--danger-ink)] cursor-pointer shrink-0"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ))}
+          {compass.specificObjectives.map((obj, idx) => {
+            const weakSpec = findWeakObjectiveVerb(obj.text);
+            return (
+              <div key={obj.id || idx} className="space-y-0.5">
+                <div className="flex items-start gap-1.5">
+                  <span className="text-[12.5px] font-code font-semibold text-[var(--text-subtle)] pt-2 w-5 shrink-0">
+                    {idx + 1}.
+                  </span>
+                  <input
+                    type="text"
+                    value={obj.text}
+                    onChange={(e) => updateSpecific(idx, e.target.value)}
+                    className="flex-1 min-w-0 px-2 py-1.5 rounded border text-[13.5px]"
+                    style={{
+                      backgroundColor: 'var(--bg-canvas)',
+                      borderColor: weakSpec ? 'var(--warn-ink)' : 'var(--border-hairline)',
+                      color: 'var(--text-ink)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={pick('Remover objetivo específico', 'Remove specific objective')}
+                    onClick={() => removeSpecific(idx)}
+                    className="p-1.5 rounded hover:bg-[var(--bg-surface)] text-[var(--text-subtle)] hover:text-[var(--danger-ink)] cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {weakSpec && (
+                  <p
+                    className="pl-6 text-[11.5px] flex items-center gap-1"
+                    style={{ color: 'var(--warn-ink)' }}
+                  >
+                    <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>
+                      {pick(
+                        `Verbo vago (“${weakSpec}”): experimenta Identificar, Comparar ou Caracterizar.`,
+                        `Vague verb (“${weakSpec}”): try Identify, Compare, or Characterize.`
+                      )}
+                    </span>
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -296,6 +354,29 @@ export const Station2Direction: React.FC<Station2DirectionProps> = ({
               'More than 5 objectives can be hard to finish — consider merging closely related ones.'
             )}
           </p>
+        )}
+
+        {isGuided && (
+          <div
+            className="p-2.5 rounded border text-[12px] space-y-1 text-[var(--text-muted)]"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+          >
+            <div className="font-semibold text-[var(--text-ink)]">
+              {pick('Exemplo completo de ligação:', 'Full alignment example:')}
+            </div>
+            <div>
+              <strong>{pick('Pergunta: ', 'Question: ')}</strong>
+              {pick('Como o horário escolar influencia o sono de jovens?', 'How do school start times affect teen sleep?')}
+            </div>
+            <div>
+              <strong>{pick('Geral: ', 'Main: ')}</strong>
+              {pick('Avaliar a relação entre horário de entrada e horas de sono em alunos do secundário.', 'Evaluate the link between start times and sleep duration among high-schoolers.')}
+            </div>
+            <div>
+              <strong>{pick('Específicos: ', 'Specific: ')}</strong>
+              {pick('(1) Mapear horários; (2) Identificar duração média do sono; (3) Comparar desempenho matinal.', '(1) Map schedules; (2) Identify average sleep duration; (3) Compare morning performance.')}
+            </div>
+          </div>
         )}
       </section>
 

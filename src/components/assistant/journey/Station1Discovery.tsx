@@ -198,6 +198,7 @@ export const Station1Discovery: React.FC<Station1DiscoveryProps> = ({
       <DiscoveryToolsDrawers
         scopeKey={scopeKey}
         config={config}
+        experienceLevel={experienceLevel}
         currentTitle={currentTitle}
         activeStyleId={activeStyleId}
         report={report}
@@ -333,7 +334,9 @@ export const Station1Discovery: React.FC<Station1DiscoveryProps> = ({
             className="w-full px-3 py-2 flex items-center justify-between text-left text-[13.5px] font-medium text-[var(--text-ink)] hover:bg-[var(--bg-surface)] cursor-pointer"
           >
             <span>
-              {pick('Ajuda estruturada para pergunta de saúde / revisão (PICO/PCC)', 'Structured framing helper for health/review (PICO/PCC)')}
+              {experienceLevel === 'iniciante'
+                ? pick('Ajuda para estruturar pergunta de saúde ou revisão', 'Structured framing helper for health or review')
+                : pick('Ajuda estruturada para pergunta de saúde / revisão (PICO/PCC)', 'Structured framing helper for health/review (PICO/PCC)')}
             </span>
             {showPicoHelper ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>

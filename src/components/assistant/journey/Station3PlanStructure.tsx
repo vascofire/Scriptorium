@@ -22,7 +22,11 @@ import { ChapterScaffoldCard } from '../ChapterScaffoldCard';
 import { DataToolsBlock } from '../DataToolsBlock';
 import { DataEthicsGuideCard } from '../MiniGuidesHub';
 import { SchemesWorkshopPanel } from '../SchemesWorkshopPanel';
-import type { JourneyStationId } from '../../../utils/journeyEngine';
+import {
+  buildSchemeOutlineHintsHtml,
+  shouldShowFieldInstrument,
+  type JourneyStationId,
+} from '../../../utils/journeyEngine';
 import { useUiLocale } from '../../../contexts/UiLocaleContext';
 import { StationShell } from './StationShell';
 
@@ -124,6 +128,16 @@ export const Station3PlanStructure: React.FC<Station3PlanStructureProps> = ({
     saveScopedSchemeValues(scopeKey, { schemeId: selectedSchemeId, values: next });
   };
 
+  const handleGenerateOutlineWithHints = () => {
+    const built = buildSchemeOutlineHintsHtml({
+      title: config.compass.topicSetup?.delimitedTopic || '',
+      schemeTitle: activeScheme.title,
+      structure: activeScheme.structure || [],
+      locale: uiLocale,
+    });
+    onApplySchemeHtml(built.title, built.html);
+  };
+
   const handleGenerateSkeleton = () => {
     const draft = buildSchemeDraftHtml(selectedSchemeId, {
       title: config.compass.topicSetup?.delimitedTopic || '',
@@ -138,11 +152,7 @@ export const Station3PlanStructure: React.FC<Station3PlanStructureProps> = ({
     handleGenerateSkeleton();
   };
 
-  const usesFieldInstrument =
-    config.methodology === 'survey' ||
-    config.methodology === 'mista' ||
-    config.methodology === 'estudo-de-caso' ||
-    config.methodology === 'qualitativa';
+  const usesFieldInstrument = shouldShowFieldInstrument(config.methodology);
 
   return (
     <StationShell
@@ -239,37 +249,39 @@ export const Station3PlanStructure: React.FC<Station3PlanStructureProps> = ({
         </div>
       </section>
 
-      {/* Direct bridge to independent Questionnaire & Interview Sub-assistant */}
-      <section
-        className="rounded-lg border p-3 space-y-2"
-        style={{
-          backgroundColor: usesFieldInstrument ? 'var(--accent-soft)' : 'var(--bg-elevated)',
-          borderColor: usesFieldInstrument ? 'var(--accent-ink)' : 'var(--border-hairline)',
-        }}
-      >
-        <div className="flex items-start gap-2">
-          <ClipboardList className="w-4 h-4 text-[var(--accent-ink)] shrink-0 mt-0.5" />
-          <div className="min-w-0">
-            <h3 className="text-[14px] font-semibold text-[var(--text-ink)]">
-              {pick('Questionário ou Guião de Entrevista', 'Questionnaire or Interview Guide')}
-            </h3>
-            <p className="text-[12.5px] text-[var(--text-muted)] leading-snug mt-0.5">
-              {pick(
-                'Abre o sub-assistente independente para criar, auditar e inserir o teu instrumento como apêndice.',
-                'Open the standalone sub-assistant to build, audit, and append your instrument.'
-              )}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenInstrumentStudio}
-          className="px-2.5 py-1.5 rounded text-[13px] font-semibold text-white cursor-pointer hover:opacity-95"
-          style={{ backgroundColor: 'var(--accent-ink)' }}
+      {/* Direct bridge to independent Questionnaire & Interview Sub-assistant — only shown when method uses field instruments */}
+      {usesFieldInstrument && (
+        <section
+          className="rounded-lg border p-3 space-y-2"
+          style={{
+            backgroundColor: 'var(--accent-soft)',
+            borderColor: 'var(--accent-ink)',
+          }}
         >
-          {pick('Abrir Sub-assistente…', 'Open Sub-assistant…')}
-        </button>
-      </section>
+          <div className="flex items-start gap-2">
+            <ClipboardList className="w-4 h-4 text-[var(--accent-ink)] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <h3 className="text-[14px] font-semibold text-[var(--text-ink)]">
+                {pick('Questionário ou Guião de Entrevista', 'Questionnaire or Interview Guide')}
+              </h3>
+              <p className="text-[12.5px] text-[var(--text-muted)] leading-snug mt-0.5">
+                {pick(
+                  'Abre o sub-assistente independente para criar, auditar e inserir o teu instrumento como apêndice.',
+                  'Open the standalone sub-assistant to build, audit, and append your instrument.'
+                )}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenInstrumentStudio}
+            className="px-2.5 py-1.5 rounded text-[13px] font-semibold text-white cursor-pointer hover:opacity-95"
+            style={{ backgroundColor: 'var(--accent-ink)' }}
+          >
+            {pick('Abrir Sub-assistente…', 'Open Sub-assistant…')}
+          </button>
+        </section>
+      )}
 
       {/* Specialist 2: Esqueleto de organização */}
       <section
@@ -302,17 +314,28 @@ export const Station3PlanStructure: React.FC<Station3PlanStructureProps> = ({
         <p className="text-[12.5px] text-[var(--text-muted)] leading-snug">
           {activeScheme.whenToUse || (uiLocale === 'en' ? 'Structured skeleton ready for editing.' : 'Esqueleto estruturado pronto para editar.')}
         </p>
-        <button
-          type="button"
-          onClick={handleGenerateSkeleton}
-          className="px-2.5 py-1.5 rounded border text-[13px] font-semibold cursor-pointer hover:bg-[var(--bg-surface)]"
-          style={{
-            borderColor: 'var(--accent-ink)',
-            color: 'var(--accent-ink)',
-          }}
-        >
-          {pick('Gerar esqueleto no editor', 'Generate skeleton in editor')}
-        </button>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            data-testid="generate-outline-hints-btn"
+            onClick={handleGenerateOutlineWithHints}
+            className="px-2.5 py-1.5 rounded text-[13px] font-semibold text-white cursor-pointer hover:opacity-95"
+            style={{ backgroundColor: 'var(--accent-ink)' }}
+          >
+            {pick('Gerar esqueleto com notas de 1 linha', 'Generate outline with 1-line hints')}
+          </button>
+          <button
+            type="button"
+            onClick={handleGenerateSkeleton}
+            className="px-2.5 py-1.5 rounded border text-[13px] font-semibold cursor-pointer hover:bg-[var(--bg-surface)]"
+            style={{
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-ink)',
+            }}
+          >
+            {pick('Gerar rascunho-modelo', 'Generate sample draft')}
+          </button>
+        </div>
       </section>
 
       {/* Collapsible detailed rhetorical schemes workshop (14 models) */}

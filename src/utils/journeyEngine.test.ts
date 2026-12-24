@@ -1,13 +1,17 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildSchemeOutlineHintsHtml,
   detectActiveSectionKind,
   evaluateAbstractAudit,
   evaluateJourneyState,
   extractAbstractSectionText,
+  findWeakObjectiveVerb,
   getConnectorIntentionGroups,
   resolveAffectedStationsForChange,
+  shouldShowFieldInstrument,
 } from './journeyEngine';
+import { STATION_PEDAGOGY, VERB_LADDER_LEVELS } from '../data/journeyCatalog';
 import { CONNECTOR_GROUPS } from '../data/editorialData';
 import type { ProjectConfig, WritingAnalysisReport } from '../types/editor';
 import { buildProjectMemorySnapshot } from './projectMemory';
@@ -202,5 +206,57 @@ describe('evaluateJourneyState non-linear orchestration', () => {
     assert.equal(state.stations.find((s) => s.id === 'estacao-2')?.status, 'review');
     assert.equal(state.recommendedStationId, 'estacao-2');
     assert.equal(state.reviewNeededCount, 3);
+  });
+});
+
+describe('pedagogical refinements and helpers', () => {
+  it('detects weak verbs in both PT and EN objectives and ignores strong measurable verbs', () => {
+    assert.equal(findWeakObjectiveVerb('Entender o uso de apps na escola'), 'entender');
+    assert.equal(findWeakObjectiveVerb('1. Saber mais sobre atrasos'), 'saber');
+    assert.equal(findWeakObjectiveVerb('Conhecer a satisfação dos utentes'), 'conhecer');
+    assert.equal(findWeakObjectiveVerb('Understand student habits'), 'understand');
+    assert.equal(findWeakObjectiveVerb('Avaliar o impacto de políticas locais'), null);
+    assert.equal(findWeakObjectiveVerb('Comparar duas turmas'), null);
+  });
+
+  it('shows field instrument card only for empirical field methodologies', () => {
+    assert.equal(shouldShowFieldInstrument('survey'), true);
+    assert.equal(shouldShowFieldInstrument('qualitativa'), true);
+    assert.equal(shouldShowFieldInstrument('mista'), true);
+    assert.equal(shouldShowFieldInstrument('estudo-de-caso'), true);
+    assert.equal(shouldShowFieldInstrument('revisao-sistematica'), false);
+    assert.equal(shouldShowFieldInstrument('revisao-escopo'), false);
+    assert.equal(shouldShowFieldInstrument('revisao-narrativa'), false);
+    assert.equal(shouldShowFieldInstrument('teorica-ensaio'), false);
+  });
+
+  it('generates chapter outline with 1-line hints instead of full prose', () => {
+    const out = buildSchemeOutlineHintsHtml({
+      title: 'Mobilidade urbana',
+      schemeTitle: 'Três Argumentos',
+      structure: [
+        'Título: curto',
+        'Introdução: contextualizar o problema e a pergunta',
+        'Conclusão: retomar a resposta final',
+      ],
+      locale: 'pt',
+    });
+    assert.equal(out.title, 'Mobilidade urbana');
+    assert.ok(out.html.includes('<h1>Mobilidade urbana</h1>'));
+    assert.ok(out.html.includes('<h2>Introdução</h2>'));
+    assert.ok(out.html.includes('O que entra aqui: contextualizar o problema e a pergunta'));
+    assert.ok(!out.html.includes('<h2>Título</h2>'));
+  });
+
+  it('provides weak/strong examples and templates across all 7 stations + leituras and 3 verb ladder levels', () => {
+    const ids = ['estacao-0', 'estacao-1', 'estacao-2', 'estacao-3', 'estacao-4', 'estacao-5', 'estacao-6', 'leituras'];
+    for (const id of ids) {
+      const item = STATION_PEDAGOGY[id];
+      assert.ok(item, `Missing pedagogy for ${id}`);
+      assert.ok(item.weakExamplePt && item.weakExampleEn, `Missing weak example for ${id}`);
+      assert.ok(item.strongExamplePt && item.strongExampleEn, `Missing strong example for ${id}`);
+      assert.ok(item.templatePt && item.templateEn, `Missing template for ${id}`);
+    }
+    assert.equal(VERB_LADDER_LEVELS.length, 3);
   });
 });

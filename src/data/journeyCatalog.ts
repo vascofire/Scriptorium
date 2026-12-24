@@ -21,6 +21,12 @@ export const STATION_PEDAGOGY: Record<string, StationPedagogyItem> = {
     purposeEn: 'Confirm what document you are submitting and where you are starting from.',
     whyMattersPt: 'Um artigo de revisão, um projeto e uma monografia pedem capítulos e rigores diferentes. Escolher certo logo no início poupa retrabalho.',
     whyMattersEn: 'A review paper, proposal, and thesis need different chapters. Setting this early avoids rewriting later.',
+    weakExamplePt: 'Começar a escrever sem saber se a entrega pede recolha de dados ou só revisão bibliográfica.',
+    strongExamplePt: 'Definir primeiro “Artigo de revisão (só estudos publicados)” e “Tenho uma ideia vaga” — o mapa adapta-se ao teu caso.',
+    weakExampleEn: 'Starting to draft without knowing whether your submission expects fieldwork or a literature review.',
+    strongExampleEn: 'Choosing “Literature review” and “I have a rough idea” first so the journey adapts to your real goal.',
+    templatePt: 'Vou entregar [tipo de trabalho] sobre [área de interesse] e hoje estou em [sem tema / ideia vaga / tema aprovado].',
+    templateEn: 'I am submitting a [document type] on [area of interest] and today I am at [no topic / rough idea / approved topic].',
   },
   'estacao-1': {
     purposePt: 'Transformar um assunto amplo numa ideia concreta, com problema claro e pergunta de partida.',
@@ -57,6 +63,12 @@ export const STATION_PEDAGOGY: Record<string, StationPedagogyItem> = {
     whyMattersEn: 'Writing is far easier once every chapter already has its dedicated slot in the editor.',
     techniqueBehindPt: 'Desenho metodológico, estruturação retórica (esquemas clássicos/IMRaD) e instrumentos de recolha.',
     techniqueBehindEn: 'Research design, rhetorical structure (classical/IMRaD), and data collection instruments.',
+    weakExamplePt: '“Vou pesquisar na internet e depois vejo que capítulos faço.” (Sem método nem mapa.)',
+    strongExamplePt: '“Vou aplicar um questionário breve a 60 estudantes, analisar frequências e seguir o esqueleto Introdução → Revisão → Método → Resultados → Conclusão.”',
+    weakExampleEn: '“I will search online and figure out the chapters later.” (No plan or structure.)',
+    strongExampleEn: '“I will survey 60 students, summarize trends, and follow Introduction → Review → Method → Results → Conclusion.”',
+    templatePt: 'Para responder à pergunta, vou [ler estudos / aplicar questionário / entrevistar / analisar dados existentes] junto de [fonte/grupo] e organizar o texto em [estrutura].',
+    templateEn: 'To answer the question, I will [review studies / run a survey / interview / analyze existing data] with [source/group] organized as [outline].',
   },
   'estacao-4': {
     purposePt: 'Escrever um parágrafo de cada vez com especialistas que aparecem só na secção em que o cursor está.',
@@ -65,18 +77,40 @@ export const STATION_PEDAGOGY: Record<string, StationPedagogyItem> = {
     whyMattersEn: 'Removes blank-page paralysis and keeps every section focused on what readers expect.',
     techniqueBehindPt: 'Modelo CARS (Introdução), estrutura TSAC de parágrafo, argumentação Walton/Toulmin e síntese de Resumo.',
     techniqueBehindEn: 'CARS moves (Introduction), TSAC paragraph structure, Walton/Toulmin argumentation, and structured abstract moves.',
+    weakExamplePt: 'Misturar opinião pessoal, dados soltos e conclusões finais no mesmo parágrafo.',
+    strongExamplePt: 'Um parágrafo focado: ideia central clara → prova ou autor que sustenta → frase de fecho ligada ao tema.',
+    weakExampleEn: 'Mixing personal opinion, raw stats, and final conclusions inside one paragraph.',
+    strongExampleEn: 'One focused paragraph: clear main idea → supporting evidence or author → closing link to your topic.',
+    templatePt: '[Ideia central do parágrafo]. Segundo [Autor, ano / dados observados], [evidência]. Assim, [ligação ao problema estudado].',
+    templateEn: '[Main paragraph idea]. According to [Author, year / data], [evidence]. Therefore, [link to research question].',
   },
   'estacao-5': {
     purposePt: 'Rever o trabalho inteiro em 4 voltas curtas e independentes, sem te perderes num muro de alertas.',
     purposeEn: 'Review the whole work in 4 short, independent passes instead of facing a wall of alerts.',
     whyMattersPt: 'Os erros mais graves raramente são vírgulas: são objetivos esquecidos, citações sem referência ou frases impossíveis de ler.',
     whyMattersEn: 'The costliest mistakes are rarely typos: they are forgotten objectives, missing references, or unreadable sentences.',
+    techniqueBehindPt: 'Auditoria cruzada Pergunta ↔ Objetivo ↔ Resultado, verificação normativa e leitura de rigor/concisão.',
+    techniqueBehindEn: 'Cross-section alignment checks, referencing audits, and clarity/rigour editing.',
+    weakExamplePt: 'Tentar corrigir vírgulas, normas, coerência e fontes tudo de uma só vez no último dia.',
+    strongExamplePt: 'Fazer 4 voltas separadas: (1) coerência geral, (2) citações/fontes, (3) clareza e tom, (4) apresentação e normas.',
+    weakExampleEn: 'Trying to fix commas, citations, coherence, and formatting all at once on the final night.',
+    strongExampleEn: 'Running 4 separate passes: (1) coherence, (2) sources, (3) clarity & tone, (4) formatting & standards.',
+    templatePt: 'Na volta [1–4], confirmo se [critério principal] está completo antes de passar à volta seguinte.',
+    templateEn: 'In pass [1–4], I confirm [key check] is clean before moving to the next pass.',
   },
   'estacao-6': {
     purposePt: 'Dominar o próprio trabalho, preparar a apresentação e antecipar perguntas da banca sem ansiedade.',
     purposeEn: 'Master your own work, prepare slides, and anticipate jury questions calmly.',
     whyMattersPt: 'Uma defesa sólida vem de conheceres bem as tuas escolhas e limitações — não de decorar um texto inteiro palavra por palavra.',
     whyMattersEn: 'A strong defense comes from owning your choices and limits — not from memorizing prose word for word.',
+    techniqueBehindPt: 'Síntese oral executiva, gestão de tempo por slide e antecipação estruturada de perguntas críticas.',
+    techniqueBehindEn: 'Executive oral synthesis, per-slide pacing, and structured anticipation of jury questions.',
+    weakExamplePt: 'Ler slides cheios de texto e ficar na defensiva quando o júri aponta uma limitação.',
+    strongExamplePt: 'Slides com tópicos curtos, fala em 1 minuto fluente e resposta calma: “Essa limitação está prevista no recorte e abre caminho para…”',
+    weakExampleEn: 'Reading dense slides aloud and getting defensive when reviewers mention a limitation.',
+    strongExampleEn: 'Crisp bullet slides, a confident 1-minute summary, and calm replies: “That boundary was intentional and suggests a next step…”',
+    templatePt: 'Em 1 minuto: estudei [problema] para responder a [pergunta] usando [método]; descobri [achado] e reconheço como limite [limitação].',
+    templateEn: 'In 1 minute: I studied [problem] to answer [question] using [method]; I found [key result] and note [limitation].',
   },
   leituras: {
     purposePt: 'Guardar autores, resumir com as tuas próprias palavras e inserir citações corretamente enquanto escreves.',
@@ -87,6 +121,8 @@ export const STATION_PEDAGOGY: Record<string, StationPedagogyItem> = {
     strongExamplePt: 'Boa paráfrase: explicar a ideia principal com estrutura própria, terminologia simples e indicar (Autor, ano).',
     weakExampleEn: 'Weak paraphrase: swapping two synonyms while keeping the original sentence structure without citation.',
     strongExampleEn: 'Strong paraphrase: restating the core idea in your own structure and citing (Author, year).',
+    templatePt: 'De acordo com [Autor, ano], [ideia reescrita com as tuas palavras], o que ajuda a compreender [relação com o teu tema].',
+    templateEn: 'According to [Author, year], [idea restated in your own words], which helps clarify [link to your topic].',
   },
 };
 
@@ -402,5 +438,45 @@ export const STUDY_METHOD_TIPS = [
     titleEn: '4. Rehearse aloud on a timer',
     bodyPt: 'Faz pelo menos 2 passagens completas usando o temporizador dos slides abaixo — fala para pessoas, não para o ecrã.',
     bodyEn: 'Run at least 2 full timed rehearsals using the slide timer below — speak to people, not the screen.',
+  },
+];
+
+export interface VerbLadderLevel {
+  id: 'descrever' | 'analisar' | 'avaliar';
+  levelLabelPt: string;
+  levelLabelEn: string;
+  hintPt: string;
+  hintEn: string;
+  verbsPt: string[];
+  verbsEn: string[];
+}
+
+export const VERB_LADDER_LEVELS: VerbLadderLevel[] = [
+  {
+    id: 'descrever',
+    levelLabelPt: 'Degrau 1 — Descrever / Mapear',
+    levelLabelEn: 'Step 1 — Describe / Map',
+    hintPt: 'Bom para objetivos específicos iniciais: mostrar o que existe.',
+    hintEn: 'Best for early specific objectives: show what exists.',
+    verbsPt: ['Identificar', 'Caracterizar', 'Descrever', 'Mapear'],
+    verbsEn: ['Identify', 'Characterize', 'Describe', 'Map'],
+  },
+  {
+    id: 'analisar',
+    levelLabelPt: 'Degrau 2 — Comparar / Explicar',
+    levelLabelEn: 'Step 2 — Compare / Explain',
+    hintPt: 'Bom para ligar causas, fatores ou grupos diferentes.',
+    hintEn: 'Best for connecting causes, factors, or different groups.',
+    verbsPt: ['Analisar', 'Comparar', 'Relacionar', 'Investigar'],
+    verbsEn: ['Analyze', 'Compare', 'Relate', 'Investigate'],
+  },
+  {
+    id: 'avaliar',
+    levelLabelPt: 'Degrau 3 — Avaliar / Propor',
+    levelLabelEn: 'Step 3 — Evaluate / Propose',
+    hintPt: 'Bom para Objetivo Geral e recomendações finais.',
+    hintEn: 'Best for main objectives and final recommendations.',
+    verbsPt: ['Avaliar', 'Verificar', 'Testar', 'Propor'],
+    verbsEn: ['Evaluate', 'Verify', 'Test', 'Propose'],
   },
 ];

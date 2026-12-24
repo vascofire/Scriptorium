@@ -1,10 +1,17 @@
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
-import type { TwentyQAnswer, TwentyQCandidate, TwentyQQuestion, TwentyQTargetId } from '../../types/editor';
+import type {
+  AssistantExperienceLevel,
+  TwentyQAnswer,
+  TwentyQCandidate,
+  TwentyQQuestion,
+  TwentyQTargetId,
+} from '../../types/editor';
 import { useUiLocale } from '../../contexts/UiLocaleContext';
 
 interface TwentyQPanelProps {
   useWideGrid: boolean;
+  experienceLevel?: AssistantExperienceLevel;
   answeredCount: number;
   hasHistory: boolean;
   nextQuestion: TwentyQQuestion | null;
@@ -18,6 +25,7 @@ interface TwentyQPanelProps {
 
 export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
   useWideGrid,
+  experienceLevel = 'iniciante',
   answeredCount,
   hasHistory,
   nextQuestion,
@@ -29,6 +37,7 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
   onOpenInWorkshop,
 }) => {
   const { pick } = useUiLocale();
+  const isGuided = experienceLevel === 'iniciante';
 
   return (
     <div className={useWideGrid ? 'grid grid-cols-2 gap-5 items-start' : 'space-y-3'}>
@@ -41,7 +50,10 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
       >
         <div className="flex items-center justify-between gap-2">
           <span className="font-code text-[13.5px] font-semibold text-[var(--accent-ink)]">
-            {pick('MOTOR 20Q · PERGUNTA', '20Q ENGINE · QUESTION')} {answeredCount + (nextQuestion ? 1 : 0)}
+            {isGuided
+              ? pick('PERGUNTA', 'QUESTION')
+              : pick('MOTOR 20Q · PERGUNTA', '20Q ENGINE · QUESTION')}{' '}
+            {answeredCount + (nextQuestion ? 1 : 0)}
           </span>
           <div className="flex items-center gap-1.5">
             {hasHistory && (
@@ -58,8 +70,8 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
                 type="button"
                 onClick={onReset}
                 className="p-1 rounded text-[var(--text-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
-                title={pick('Reiniciar questionário 20Q', 'Restart 20Q questionnaire')}
-                aria-label={pick('Reiniciar questionário 20Q', 'Restart 20Q questionnaire')}
+                title={isGuided ? pick('Reiniciar perguntas', 'Restart questions') : pick('Reiniciar questionário 20Q', 'Restart 20Q questionnaire')}
+                aria-label={isGuided ? pick('Reiniciar perguntas', 'Restart questions') : pick('Reiniciar questionário 20Q', 'Restart 20Q questionnaire')}
               >
                 <RotateCcw className="w-3 h-3" />
               </button>
@@ -102,7 +114,9 @@ export const TwentyQPanel: React.FC<TwentyQPanelProps> = ({
         ) : (
           <div className="text-sm space-y-1.5">
             <p className="font-semibold text-[var(--ok-ink)]">
-              {pick('Diagnóstico 20Q concluído!', '20Q Diagnosis complete!')}
+              {isGuided
+                ? pick('Recomendação pronta!', 'Recommendation ready!')
+                : pick('Diagnóstico 20Q concluído!', '20Q Diagnosis complete!')}
             </p>
             <p className="text-[14px] text-[var(--text-muted)]">
               {pick(

@@ -414,7 +414,9 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
             className="px-2.5 py-1 rounded text-[14px] font-semibold text-white cursor-pointer"
             style={{ backgroundColor: 'var(--accent-ink)' }}
           >
-            {pick('+ Biblioteca / DOI / BibTeX', '+ Library / DOI / BibTeX')}
+            {experienceLevel === 'iniciante'
+              ? pick('+ Guardar fonte', '+ Save source')
+              : pick('+ Biblioteca / DOI / BibTeX', '+ Library / DOI / BibTeX')}
           </button>
         </div>
 
@@ -503,7 +505,10 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
         >
           <GitFork className="w-3 h-3" aria-hidden="true" />
           <span>
-            {pick('Fichamento & Zettelkasten', 'Notes & Zettelkasten')} ({readingNotes.length})
+            {experienceLevel === 'iniciante'
+              ? pick('Notas de leitura', 'Reading notes')
+              : pick('Fichamento & Zettelkasten', 'Notes & Zettelkasten')}{' '}
+            ({readingNotes.length})
           </span>
         </button>
       </div>
@@ -807,7 +812,11 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 <StickyNote className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <span>
                   {editingNoteId
-                    ? pick('Editar Ficha Zettelkasten', 'Edit Zettelkasten Note')
+                    ? experienceLevel === 'iniciante'
+                      ? pick('Editar nota de leitura', 'Edit reading note')
+                      : pick('Editar Ficha Zettelkasten', 'Edit Zettelkasten Note')
+                    : experienceLevel === 'iniciante'
+                    ? pick('Nova nota de leitura', 'New reading note')
                     : pick('Nova Ficha / Zettelkasten', 'New Reading Note / Zettel')}
                 </span>
               </div>
@@ -873,9 +882,13 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
                 type="text"
                 value={noteZettelCode}
                 onChange={(e) => setNoteZettelCode(e.target.value)}
-                aria-label={pick('Código Zettel', 'Zettel code')}
+                aria-label={experienceLevel === 'iniciante' ? pick('Código curto da nota', 'Short note code') : pick('Código Zettel', 'Zettel code')}
                 placeholder={generateNextZettelCode(readingNotes, noteInitialLinkId || undefined)}
-                title={pick('Código sequencial Zettelkasten (ex.: Z1, Z1a)', 'Sequential Zettelkasten ID (e.g. Z1, Z1a)')}
+                title={
+                  experienceLevel === 'iniciante'
+                    ? pick('Código curto opcional para ligar notas (ex.: Z1, Z1a)', 'Optional short ID to link notes (e.g. Z1, Z1a)')
+                    : pick('Código sequencial Zettelkasten (ex.: Z1, Z1a)', 'Sequential Zettelkasten ID (e.g. Z1, Z1a)')
+                }
                 className="min-w-0 w-full p-1.5 rounded border text-sm font-code"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
               />
@@ -951,7 +964,9 @@ export const CitationsNotesPanel: React.FC<CitationsNotesPanelProps> = ({
               <div className="flex items-center justify-between text-[14px] text-[var(--text-muted)]">
                 <span className="font-semibold text-[var(--text-ink)] flex items-center gap-1">
                   <GitFork className="w-3.5 h-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
-                  {pick('Rede Zettelkasten', 'Zettelkasten Network')}
+                  {experienceLevel === 'iniciante'
+                    ? pick('Ligações entre notas', 'Note connections')
+                    : pick('Rede Zettelkasten', 'Zettelkasten Network')}
                 </span>
                 <span className="font-code text-[13.5px]">
                   {readingNotes.length} {readingNotes.length === 1 ? pick('ficha', 'note') : pick('fichas', 'notes')} · {totalZettelLinks}{' '}
