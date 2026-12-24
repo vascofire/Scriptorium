@@ -19,10 +19,18 @@ import {
   Scissors,
   Sparkles,
   Table,
+  Tag,
   Underline,
+  XCircle,
 } from 'lucide-react';
 import { CONNECTOR_GROUPS } from '../data/editorialData';
 import { getConnectorIntentionGroups } from '../utils/journeyEngine';
+import {
+  ITEM_SEMANTIC_ROLE_GROUPS,
+  SECTION_SEMANTIC_ROLE_GROUPS,
+  getSemanticRoleLabel,
+  type SemanticBlockRole,
+} from '../utils/rigorousEvaluation';
 import { useUiLocale } from '../contexts/UiLocaleContext';
 
 export interface ContextMenuState {
@@ -53,6 +61,8 @@ interface EditorContextMenuProps {
   onOpenInsertLink: () => void;
   onInsertConnector?: (term: string) => void;
   onOpenConnectorsModal?: () => void;
+  activeBlockRole?: SemanticBlockRole | null;
+  onSetBlockSemanticRole?: (role: SemanticBlockRole | null) => void;
   onAnalyzeParagraph: () => void;
 }
 
@@ -75,12 +85,18 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
   onOpenInsertLink,
   onInsertConnector,
   onOpenConnectorsModal,
+  activeBlockRole = null,
+  onSetBlockSemanticRole,
   onAnalyzeParagraph,
 }) => {
   const { uiLocale, pick } = useUiLocale();
   const ref = useRef<HTMLDivElement>(null);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
+  const [taggingOpen, setTaggingOpen] = useState(false);
   const [activeIntentionId, setActiveIntentionId] = useState<string | null>(null);
+
+  const isHeadingBlock = /^H[1-6]$/i.test(menu.activeTag || '');
+  const tagGroups = isHeadingBlock ? SECTION_SEMANTIC_ROLE_GROUPS : ITEM_SEMANTIC_ROLE_GROUPS;
 
   const intentionGroups = useMemo(
     () => getConnectorIntentionGroups(CONNECTOR_GROUPS, uiLocale),
@@ -104,6 +120,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
           setActiveIntentionId(null);
         } else if (connectorsOpen) {
           setConnectorsOpen(false);
+        } else if (taggingOpen) {
+          setTaggingOpen(false);
         } else {
           onClose();
         }
@@ -115,14 +133,14 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       document.removeEventListener('mousedown', onDocDown);
       document.removeEventListener('keydown', onEsc);
     };
-  }, [onClose, connectorsOpen, activeIntentionId]);
+  }, [onClose, connectorsOpen, taggingOpen, activeIntentionId]);
 
   const menuWidth = 272;
-  const estHeight = menu.synonyms.length > 0 ? 495 : 430;
+  const estHeight = menu.synonyms.length > 0 ? 640 : 580;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
   const left = Math.max(8, Math.min(menu.x, vw - menuWidth - 8));
-  const top = Math.max(8, Math.min(menu.y, vh - estHeight - 8));
+  const top = Math.max(8, Math.min(menu.y, vh - estHeight - 48));
 
   // Level 1 (intentions) & Level 2 (connectors) submenus: keep side-by-side without overlapping main menu
   const subWidth = 264;
@@ -335,6 +353,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             aria-haspopup="menu"
             aria-expanded={connectorsOpen}
             onClick={() => {
+              setTaggingOpen(false);
               setConnectorsOpen((v) => !v);
               setActiveIntentionId(null);
             }}
@@ -525,6 +544,102 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       </button>
 
       <div className="my-1 border-t" style={{ borderColor: 'var(--border-hairline)' }} />
+
+      {/* Semantic Tagging Submenu */}
+      {onSetBlockSemanticRole && (
+        <div className="relative">
+          <button
+            type="button"
+            role="menuitem"
+            aria-haspopup="menu"
+            aria-expanded={taggingOpen}
+            onClick={() => {
+              setConnectorsOpen(false);
+              setActiveIntentionId(null);
+              setTaggingOpen((v) => !v);
+            }}
+            className={itemBtn}
+            style={{
+              backgroundColor: taggingOpen ? 'var(--accent-soft)' : undefined,
+              color: taggingOpen ? 'var(--accent-ink)' : undefined,
+            }}
+          >
+            <span className="flex items-center gap-2 font-medium min-w-0">
+              <Tag className="w-3.5 h-3.5 shrink-0 text-[var(--accent-ink)]" />
+              <span className="truncate">
+                {isHeadingBlock
+                  ? pick('Etiquetar secção…', 'Tag section…')
+                  : pick('Etiquetar parte…', 'Tag block…')}
+              </span>
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-[var(--text-subtle)] shrink-0" />
+          </button>
+
+          {taggingOpen && (
+            <div
+              role="menu"
+              data-testid="context-semantic-tag-menu"
+              aria-label={
+                isHeadingBlock
+                  ? pick('Papel da secção', 'Section role')
+                  : pick('Papel deste bloco', 'Block role')
+              }
+              className="fixed overflow-y-auto rounded-md border py-1.5 shadow-xl z-[55]"
+              style={{
+                left: `${subLeft}px`,
+                top: `${Math.max(12, Math.min(top + 180, vh - Math.min(410, Math.max(220, vh - 64)) - 52))}px`,
+                width: `${subWidth}px`,
+                maxHeight: `${Math.min(410, Math.max(220, vh - 64))}px`,
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              {activeBlockRole && (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => runAndClose(() => onSetBlockSemanticRole(null))}
+                    className="w-full px-3 py-1.5 text-left text-[13px] flex items-center gap-2 cursor-pointer hover:bg-[var(--bg-surface)] text-[var(--warn-ink)] font-medium"
+                  >
+                    <XCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{pick('Remover etiqueta atual', 'Remove current tag')}</span>
+                  </button>
+                  <div className="my-1 border-t" style={{ borderColor: 'var(--border-hairline)' }} />
+                </>
+              )}
+
+              {tagGroups.map((grp) => (
+                <div key={grp.id} className="mb-1 last:mb-0">
+                  <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                    {uiLocale === 'en' ? grp.labelEn : grp.labelPt}
+                  </div>
+                  {grp.roles.map((role) => {
+                    const selected = activeBlockRole === role;
+                    return (
+                      <button
+                        key={role}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => runAndClose(() => onSetBlockSemanticRole(role))}
+                        className="w-full px-3 py-1 text-left text-[13px] flex items-center justify-between gap-2 cursor-pointer hover:bg-[var(--bg-surface)]"
+                        style={{
+                          backgroundColor: selected ? 'var(--accent-soft)' : undefined,
+                          color: selected ? 'var(--accent-ink)' : 'var(--text-ink)',
+                          fontWeight: selected ? 600 : 400,
+                        }}
+                      >
+                        <span className="truncate">{getSemanticRoleLabel(role, uiLocale)}</span>
+                        {selected && <span className="text-[11px]">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Assistant Trigger */}
       <button

@@ -106,6 +106,24 @@ describe('detectActiveSectionKind & Abstract Specialist', () => {
     assert.equal(audit.hasKeywords, true);
     assert.equal(audit.moves.filter((m) => m.detected).length, 4);
   });
+
+  it('honors explicit data-semantic-role on creative headings for section detection and abstract extraction', () => {
+    assert.equal(detectActiveSectionKind('Síntese Inicial', [], 'resumo'), 'resumo');
+    assert.equal(detectActiveSectionKind('A cidade em foco', [], 'resultados-discussao'), 'resultados');
+    assert.equal(detectActiveSectionKind('Fecho', [], 'consideracoes-finais'), 'conclusao');
+    assert.equal(findWeakObjectiveVerb('Compreender o impacto das redes sociais'), 'compreender');
+
+    const html = `
+      <h1 data-semantic-role="resumo">Síntese Executiva do Trabalho</h1>
+      <p>Este estudo analisa a mobilidade urbana com método qualitativo e conclui melhorias. Palavras-chave: mobilidade, cidade.</p>
+      <h1>Introdução</h1>
+      <p>Outro conteúdo.</p>
+    `;
+    const extracted = extractAbstractSectionText(html);
+    assert.equal(extracted.hasSection, true);
+    assert.ok(extracted.text.includes('mobilidade urbana'));
+    assert.ok(!extracted.text.includes('Outro conteúdo'));
+  });
 });
 
 describe('getConnectorIntentionGroups', () => {

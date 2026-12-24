@@ -39,6 +39,17 @@ import {
   evaluateJourneyState,
   type JourneyStationId,
 } from '../../../utils/journeyEngine';
+import {
+  evaluateDocumentRigorously,
+  type SectionSemanticRole,
+  type SemanticBlockRole,
+} from '../../../utils/rigorousEvaluation';
+import {
+  getDefaultCalibrationConfig,
+  loadScopedEvaluationCalibration,
+  saveScopedEvaluationCalibration,
+  type EvaluationCalibrationConfig,
+} from '../../../utils/evaluationCalibration';
 
 export interface UseJourneyCoreStateParams {
   scopeKey: string;
@@ -53,6 +64,8 @@ export interface UseJourneyCoreStateParams {
   headings: string[];
   paragraphs: string[];
   precedingHeading: string;
+  precedingHeadingRole?: SectionSemanticRole | null;
+  activeBlockRole?: SemanticBlockRole | null;
   activeParagraphText: string;
   outline: OutlineNode[];
   projectConfig: ProjectConfig;
@@ -76,6 +89,8 @@ export function useJourneyCoreState({
   headings,
   paragraphs,
   precedingHeading,
+  precedingHeadingRole = null,
+  activeBlockRole = null,
   activeParagraphText,
   outline,
   projectConfig,
@@ -95,6 +110,31 @@ export function useJourneyCoreState({
   const [memoryState, setMemoryState] = useState<ScopedProjectMemoryState>(() =>
     loadScopedProjectMemory(scopeKey)
   );
+  const [evaluationCalibration, setEvaluationCalibration] = useState<EvaluationCalibrationConfig>(
+    () => loadScopedEvaluationCalibration(scopeKey)
+  );
+
+  useEffect(() => {
+    setEvaluationCalibration(loadScopedEvaluationCalibration(scopeKey));
+  }, [scopeKey]);
+
+  const handleUpdateEvaluationCalibration = (
+    updater:
+      | EvaluationCalibrationConfig
+      | ((prev: EvaluationCalibrationConfig) => EvaluationCalibrationConfig)
+  ) => {
+    setEvaluationCalibration((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveScopedEvaluationCalibration(scopeKey, next);
+      return next;
+    });
+  };
+
+  const handleResetEvaluationCalibration = () => {
+    const fresh = getDefaultCalibrationConfig('padrao');
+    saveScopedEvaluationCalibration(scopeKey, fresh);
+    setEvaluationCalibration(fresh);
+  };
   const [brainstormCards, setBrainstormCards] = useState<BrainstormCard[]>(() =>
     loadScopedBrainstorm(scopeKey).cards
   );
@@ -416,6 +456,32 @@ export function useJourneyCoreState({
     [checkedChecklistIds]
   );
 
+  const rigorousEvaluation = useMemo(
+    () =>
+      evaluateDocumentRigorously({
+        locale: uiLocale,
+        docHtml,
+        projectConfig,
+        citations,
+        report,
+        precedingHeading,
+        precedingHeadingRole,
+        activeBlockRole,
+        calibration: evaluationCalibration,
+      }),
+    [
+      uiLocale,
+      docHtml,
+      projectConfig,
+      citations,
+      report,
+      precedingHeading,
+      precedingHeadingRole,
+      activeBlockRole,
+      evaluationCalibration,
+    ]
+  );
+
   const journeySnapshot = useMemo(
     () =>
       evaluateJourneyState({
@@ -425,6 +491,7 @@ export function useJourneyCoreState({
         headings,
         paragraphs,
         precedingHeading,
+        precedingHeadingRole,
         activeParagraphText,
         projectConfig,
         citations,
@@ -438,6 +505,7 @@ export function useJourneyCoreState({
         wordCount: currentWordCount,
         hasTopicStartChoice,
         reviewNoticeStations: reviewNotices,
+        rigorousEval: rigorousEvaluation,
       }),
     [
       uiLocale,
@@ -446,6 +514,7 @@ export function useJourneyCoreState({
       headings,
       paragraphs,
       precedingHeading,
+      precedingHeadingRole,
       activeParagraphText,
       projectConfig,
       citations,
@@ -459,6 +528,7 @@ export function useJourneyCoreState({
       currentWordCount,
       hasTopicStartChoice,
       reviewNotices,
+      rigorousEvaluation,
     ]
   );
 
@@ -476,6 +546,10 @@ export function useJourneyCoreState({
     mentorNextStep,
     resumeSummary,
     journeySnapshot,
+    rigorousEvaluation,
+    evaluationCalibration,
+    handleUpdateEvaluationCalibration,
+    handleResetEvaluationCalibration,
     recordSessionAction,
     handleTogglePredatoryCheck,
     handleDismissAlert,

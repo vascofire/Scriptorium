@@ -42,6 +42,12 @@ import {
 } from './CitationChipPopover';
 import { detectNextCaseTarget, transformTextForCaseTarget } from '../utils/editorZoom';
 import {
+  isSectionSemanticRole,
+  parseSemanticBlockRole,
+  type SectionSemanticRole,
+  type SemanticBlockRole,
+} from '../utils/rigorousEvaluation';
+import {
   changeHeadingLevelDOM,
   computeFocusActiveBlockIndices,
   computeIndentPx,
@@ -105,6 +111,8 @@ export interface SelectionContextPayload {
     precedingHeading: string;
     paragraphText: string;
     textBeforeCursor: string;
+    semanticRole: SemanticBlockRole | null;
+    precedingHeadingRole: SectionSemanticRole | null;
   };
 }
 
@@ -248,6 +256,8 @@ export interface ProseMirrorController {
   focus: () => void;
   execCommand: (cmd: string, val?: string) => void;
   applyParagraphProps: (props: Partial<ParagraphPrecisionProps> | 'reset') => void;
+  setActiveBlockSemanticRole: (role: SemanticBlockRole | null) => void;
+  scrollToTaggedRole: (role: SemanticBlockRole, occurrenceIndex?: number) => void;
   copyFormatting: () => FormatPainterSnapshot | null;
   applyFormatting: (snapshot: FormatPainterSnapshot) => boolean;
   insertHtml: (html: string) => void;
@@ -687,20 +697,35 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       };
 
       // Compute paragraph stats and exact active heading at or before the cursor block
-      const paras: { pos: number; text: string; precedingHeading: string }[] = [];
+      const paras: {
+        pos: number;
+        text: string;
+        precedingHeading: string;
+        precedingHeadingRole: SectionSemanticRole | null;
+      }[] = [];
       let lastH = '';
+      let lastHRole: SectionSemanticRole | null = null;
       let cursorHeading = '';
+      let cursorHeadingRole: SectionSemanticRole | null = null;
       const blockPos = $from.depth >= 1 ? $from.before(1) : 0;
       state.doc.forEach((node, offset) => {
         if (node.type.name === 'heading') {
           lastH = node.textContent.trim();
+          const parsedRole = parseSemanticBlockRole(node.attrs?.semanticRole);
+          lastHRole = isSectionSemanticRole(parsedRole) ? parsedRole : null;
           if (offset <= blockPos) {
             cursorHeading = lastH;
+            cursorHeadingRole = lastHRole;
           }
         } else if (node.type.name === 'paragraph' || node.type.name === 'blockquote') {
           const txt = node.textBetween(0, node.content.size, ' ', inlineLeafText).trim();
           if (txt) {
-            paras.push({ pos: offset, text: txt, precedingHeading: lastH });
+            paras.push({
+              pos: offset,
+              text: txt,
+              precedingHeading: lastH,
+              precedingHeadingRole: lastHRole,
+            });
           }
         }
       });
@@ -709,6 +734,21 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
       const pIdx = Math.max(0, foundParaIdx);
       const activePrecedingHeading =
         foundParaIdx >= 0 ? paras[foundParaIdx].precedingHeading : cursorHeading || lastH;
+      const activePrecedingHeadingRole =
+        foundParaIdx >= 0 ? paras[foundParaIdx].precedingHeadingRole : cursorHeadingRole;
+      let activeBlockRole = parseSemanticBlockRole(parent.attrs?.semanticRole);
+      if (!activeBlockRole && $from.depth >= 1) {
+        for (let d = $from.depth - 1; d >= 1; d -= 1) {
+          const anc = $from.node(d);
+          if (anc.type.name === 'list_item' || anc.type.name === 'blockquote') {
+            const ancRole = parseSemanticBlockRole(anc.attrs?.semanticRole);
+            if (ancRole) {
+              activeBlockRole = ancRole;
+              break;
+            }
+          }
+        }
+      }
 
       const paragraphText = parent.textBetween(0, parent.content.size, ' ', inlineLeafText);
       const textBeforeCursor = parent.textBetween(0, $from.parentOffset, ' ', inlineLeafText);
@@ -843,6 +883,8 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
           precedingHeading: activePrecedingHeading,
           paragraphText,
           textBeforeCursor,
+          semanticRole: activeBlockRole,
+          precedingHeadingRole: activePrecedingHeadingRole,
         },
       });
 
@@ -2146,6 +2188,76 @@ export const ProseMirrorEditor = React.forwardRef<ProseMirrorController, ProseMi
         const view = viewRef.current;
         if (!view) return;
         applyParagraphPrecisionProps(view.state, view.dispatch, props);
+      },
+      setActiveBlockSemanticRole: (role: SemanticBlockRole | null) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const { state, dispatch } = view;
+        const { $from } = state.selection;
+        if ($from.depth < 1) return;
+        let targetDepth = $from.depth;
+        while (targetDepth >= 1) {
+          const n = $from.node(targetDepth);
+          if (
+            n.type.name === 'heading' ||
+            n.type.name === 'paragraph' ||
+            n.type.name === 'blockquote' ||
+            n.type.name === 'list_item'
+          ) {
+            if (role !== null) {
+              const isHeading = n.type.name === 'heading';
+              const matchesNode = isHeading
+                ? isSectionSemanticRole(role)
+                : !isSectionSemanticRole(role);
+              if (!matchesNode) return;
+            }
+            // If clearing or updating a paragraph inside a tagged list_item/blockquote, clear outer tag too
+            let tr = state.tr;
+            if (n.type.name === 'paragraph' && targetDepth > 1) {
+              const outer = $from.node(targetDepth - 1);
+              if (
+                (outer.type.name === 'list_item' || outer.type.name === 'blockquote') &&
+                outer.attrs?.semanticRole
+              ) {
+                const outerPos = $from.before(targetDepth - 1);
+                tr = tr.setNodeMarkup(outerPos, undefined, {
+                  ...outer.attrs,
+                  semanticRole: null,
+                });
+              }
+            }
+            const pos = $from.before(targetDepth);
+            tr = tr.setNodeMarkup(pos, undefined, {
+              ...n.attrs,
+              semanticRole: role,
+            });
+            dispatch(tr);
+            view.focus();
+            return;
+          }
+          targetDepth -= 1;
+        }
+      },
+      scrollToTaggedRole: (role: SemanticBlockRole, occurrenceIndex = 0) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const matches = Array.from(
+          view.dom.querySelectorAll(`[data-semantic-role="${role}"]`)
+        ) as HTMLElement[];
+        const target = matches[occurrenceIndex] || matches[0];
+        if (!target) return;
+        try {
+          const domPos = view.posAtDOM(target, 0);
+          const resolvedPos = Math.min(view.state.doc.content.size, Math.max(0, domPos));
+          const sel = TextSelection.near(view.state.doc.resolve(resolvedPos));
+          view.dispatch(view.state.tr.setSelection(sel));
+        } catch {
+          // fallback to visual scroll even if position lookup fails
+        }
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.add('outline-flash');
+        window.setTimeout(() => target.classList.remove('outline-flash'), 900);
+        view.focus();
       },
       copyFormatting: (): FormatPainterSnapshot | null => {
         const view = viewRef.current;

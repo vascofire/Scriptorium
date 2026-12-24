@@ -252,26 +252,57 @@ export function classifySectionMaturity(params: {
 interface SlicedHeadingSection {
   heading: string;
   level: number;
+  explicitRole: string | null;
   bodyHtml: string;
   startParagraphIndex: number;
   endParagraphIndex: number;
+}
+
+function mapExplicitRoleToPhaseId(role: string | null): AcademicPhaseId | null {
+  if (!role) return null;
+  switch (role) {
+    case 'introducao':
+    case 'sec-problema':
+    case 'sec-objetivos':
+    case 'sec-hipotese':
+    case 'sec-justificativa':
+      return 'introducao';
+    case 'referencial':
+      return 'referencial';
+    case 'metodologia':
+    case 'cronograma':
+    case 'orcamento':
+      return 'metodologia';
+    case 'resultados':
+    case 'resultados-discussao':
+      return 'resultados';
+    case 'discussao':
+      return 'discussao';
+    case 'conclusao':
+    case 'consideracoes-finais':
+      return 'conclusao';
+    default:
+      return null;
+  }
 }
 
 function sliceDocumentSections(docHtml: string): SlicedHeadingSection[] {
   const html = docHtml || '';
   if (!html.trim()) return [];
 
-  const headingRegex = /<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi;
-  const matches: { index: number; endIndex: number; level: number; text: string }[] = [];
+  const headingRegex = /<h([1-6])([^>]*)>([\s\S]*?)<\/h\1>/gi;
+  const matches: { index: number; endIndex: number; level: number; text: string; explicitRole: string | null }[] = [];
   let match: RegExpExecArray | null;
   while ((match = headingRegex.exec(html)) !== null) {
-    const text = stripTags(match[2]);
+    const text = stripTags(match[3]);
     if (!text) continue;
+    const roleMatch = /data-semantic-role\s*=\s*["']([^"']+)["']/i.exec(match[2] || '');
     matches.push({
       index: match.index,
       endIndex: match.index + match[0].length,
       level: Number(match[1]) || 1,
       text,
+      explicitRole: roleMatch ? roleMatch[1].trim().toLowerCase() : null,
     });
   }
 
@@ -292,6 +323,7 @@ function sliceDocumentSections(docHtml: string): SlicedHeadingSection[] {
     sections.push({
       heading: matches[i].text,
       level: matches[i].level,
+      explicitRole: matches[i].explicitRole,
       bodyHtml,
       startParagraphIndex,
       endParagraphIndex: pCount === 0 ? -1 : endParagraphIndex,
@@ -457,12 +489,14 @@ export function buildProjectMemorySnapshot(
           ).length
         : 0;
 
-    const phaseId = detectActiveAcademicPhase(sec.heading, allHeadingTexts);
+    const explicitPhase = mapExplicitRoleToPhaseId(sec.explicitRole);
+    const phaseId = explicitPhase || detectActiveAcademicPhase(sec.heading, allHeadingTexts);
     const autoMaturity = classifySectionMaturity({
       wordCount,
       citationCount,
       alertCount,
-      isReferencesSection: isReferencesHeading(sec.heading),
+      isReferencesSection:
+        sec.explicitRole === 'referencias' || isReferencesHeading(sec.heading),
       totalReferences: citations.length,
       modeId: input.projectConfig.mode,
       phaseId,

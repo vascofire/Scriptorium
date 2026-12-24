@@ -2,6 +2,10 @@ import { DOMParser as PmDOMParser, DOMSerializer, Schema, type Node as PmNode } 
 import { addListNodes } from '@tiptap/pm/schema-list';
 import { tableNodes } from '@tiptap/pm/tables';
 import { resolveAcademicFontCss } from '../data/academicCatalog';
+import {
+  getSemanticRoleLabel,
+  parseSemanticBlockRole,
+} from './rigorousEvaluation';
 
 const rawTableNodes = tableNodes({
   tableGroup: 'block',
@@ -81,6 +85,7 @@ function parseBlockStyleAttrs(dom: HTMLElement | string) {
     leftIndentCm: parseNumAttr(dom, 'data-left-indent', dom.style.paddingLeft || '', 'cm'),
     rightIndentCm: parseNumAttr(dom, 'data-right-indent', dom.style.paddingRight || '', 'cm'),
     letterSpacingEm: parseNumAttr(dom, 'data-letter-spacing', dom.style.letterSpacing || '', 'em'),
+    semanticRole: parseSemanticBlockRole(dom.getAttribute('data-semantic-role')),
   };
 }
 
@@ -119,6 +124,15 @@ function buildBlockDomAttrs(attrs: Record<string, any>): Record<string, string> 
   if (styles.length > 0) {
     out.style = `${styles.join('; ')};`;
   }
+  if (typeof attrs.semanticRole === 'string' && attrs.semanticRole.trim()) {
+    const parsedRole = parseSemanticBlockRole(attrs.semanticRole);
+    if (parsedRole) {
+      out['data-semantic-role'] = parsedRole;
+      out['data-semantic-label'] = getSemanticRoleLabel(parsedRole, 'pt');
+    } else {
+      out['data-semantic-role'] = attrs.semanticRole.trim();
+    }
+  }
   return out;
 }
 
@@ -131,6 +145,7 @@ const blockPrecisionAttrDefaults = {
   leftIndentCm: { default: null },
   rightIndentCm: { default: null },
   letterSpacingEm: { default: null },
+  semanticRole: { default: null },
 };
 
 const rawNodes = {
@@ -160,18 +175,29 @@ const rawNodes = {
     defining: true,
     attrs: {
       longQuote: { default: false },
+      semanticRole: { default: null },
     },
     parseDOM: [
       {
         tag: 'blockquote',
         getAttrs(dom: HTMLElement | string) {
           if (typeof dom === 'string') return {};
-          return { longQuote: dom.classList.contains('long-quote') };
+          return {
+            longQuote: dom.classList.contains('long-quote'),
+            semanticRole: parseSemanticBlockRole(dom.getAttribute('data-semantic-role')),
+          };
         },
       },
     ],
     toDOM(node: PmNode) {
-      return ['blockquote', node.attrs.longQuote ? { class: 'long-quote' } : {}, 0] as const;
+      const attrs: Record<string, string> = {};
+      if (node.attrs.longQuote) attrs.class = 'long-quote';
+      const parsedRole = parseSemanticBlockRole(node.attrs.semanticRole);
+      if (parsedRole) {
+        attrs['data-semantic-role'] = parsedRole;
+        attrs['data-semantic-label'] = getSemanticRoleLabel(parsedRole, 'pt');
+      }
+      return ['blockquote', attrs, 0] as const;
     },
   },
   horizontal_rule: {
@@ -835,9 +861,44 @@ const marks = {
 };
 
 const baseSchema = new Schema({ nodes: rawNodes as any, marks: marks as any });
-const nodesWithLists = addListNodes(baseSchema.spec.nodes, 'paragraph block*', 'block').append(
+let nodesWithLists = addListNodes(baseSchema.spec.nodes, 'paragraph block*', 'block').append(
   baseTableNodes as any
 );
+const baseListItem = nodesWithLists.get('list_item');
+if (baseListItem) {
+  nodesWithLists = nodesWithLists.update('list_item', {
+    ...baseListItem,
+    attrs: {
+      ...(baseListItem.attrs || {}),
+      semanticRole: { default: null },
+    },
+    parseDOM: [
+      {
+        tag: 'li',
+        getAttrs(dom: HTMLElement | string) {
+          if (typeof dom === 'string') return {};
+          return {
+            semanticRole: parseSemanticBlockRole(dom.getAttribute('data-semantic-role')),
+          };
+        },
+      },
+    ],
+    toDOM(node: PmNode) {
+      const parsedRole = parseSemanticBlockRole(node.attrs?.semanticRole);
+      if (parsedRole) {
+        return [
+          'li',
+          {
+            'data-semantic-role': parsedRole,
+            'data-semantic-label': getSemanticRoleLabel(parsedRole, 'pt'),
+          },
+          0,
+        ] as const;
+      }
+      return ['li', 0] as const;
+    },
+  });
+}
 
 export const scriptoriumSchema = new Schema({
   nodes: nodesWithLists,

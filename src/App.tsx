@@ -415,13 +415,24 @@ export default function App() {
   const [liveSubTab, setLiveSubTab] = useState<LiveSubTab>('coach');
   const [reviewSubTab, setReviewSubTab] = useState<ReviewSubTab>('revisao');
   const [citationsSubTab, setCitationsSubTab] = useState<CitationsSubTab>('bib');
-  const [paragraphCtx, setParagraphCtx] = useState({
+  const [paragraphCtx, setParagraphCtx] = useState<{
+    blockTag: string;
+    paragraphIndex: number;
+    totalParagraphs: number;
+    precedingHeading: string;
+    paragraphText: string;
+    textBeforeCursor: string;
+    semanticRole: import('./utils/rigorousEvaluation').SemanticBlockRole | null;
+    precedingHeadingRole: import('./utils/rigorousEvaluation').SectionSemanticRole | null;
+  }>({
     blockTag: 'P',
     paragraphIndex: 0,
     totalParagraphs: 1,
     precedingHeading: '',
     paragraphText: '',
     textBeforeCursor: '',
+    semanticRole: null,
+    precedingHeadingRole: null,
   });
 
   const [editorSettings, setEditorSettings] = useState<EditorSettings>(() => loadEditorSettings());
@@ -1958,15 +1969,27 @@ export default function App() {
     if (isolatedSectionInfo) setIsolatedTarget(null);
     const rootEl = pmRef.current?.getRootElement();
     if (!rootEl) return;
-    const paras = Array.from(rootEl.querySelectorAll('p, blockquote')).filter(
-      (el) => (el.textContent || '').trim().length > 0
-    );
-    const target = paras[paragraphIndex] as HTMLElement | undefined;
+    const blocks = Array.from(rootEl.querySelectorAll('p, blockquote, li')).filter((el) => {
+      if (el.tagName === 'P' && el.closest('li')) return false;
+      return (el.textContent || '').trim().length > 0;
+    });
+    const target = blocks[paragraphIndex] as HTMLElement | undefined;
     if (!target) return;
     window.requestAnimationFrame(() => {
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
       target.classList.add('outline-flash');
       window.setTimeout(() => target.classList.remove('outline-flash'), 900);
+    });
+  };
+
+  const handleJumpToTaggedRole = (
+    role: import('./utils/rigorousEvaluation').SemanticBlockRole,
+    occurrenceIndex = 0
+  ) => {
+    if (view !== 'editor') setView('editor');
+    if (isolatedSectionInfo) setIsolatedTarget(null);
+    window.requestAnimationFrame(() => {
+      pmRef.current?.scrollToTaggedRole(role, occurrenceIndex);
     });
   };
 
@@ -2953,6 +2976,11 @@ export default function App() {
                 headings={headings}
                 paragraphs={paragraphs}
                 precedingHeading={paragraphCtx.precedingHeading}
+                precedingHeadingRole={paragraphCtx.precedingHeadingRole}
+                activeBlockTag={paragraphCtx.blockTag}
+                activeBlockRole={paragraphCtx.semanticRole}
+                onSetBlockSemanticRole={(role) => pmRef.current?.setActiveBlockSemanticRole(role)}
+                onJumpToTaggedRole={handleJumpToTaggedRole}
                 activeParagraphText={paragraphCtx.paragraphText}
                 outline={outline}
                 projectConfig={projectConfig}
@@ -3088,6 +3116,11 @@ export default function App() {
             headings={headings}
             paragraphs={paragraphs}
             precedingHeading={paragraphCtx.precedingHeading}
+            precedingHeadingRole={paragraphCtx.precedingHeadingRole}
+            activeBlockTag={paragraphCtx.blockTag}
+            activeBlockRole={paragraphCtx.semanticRole}
+            onSetBlockSemanticRole={(role) => pmRef.current?.setActiveBlockSemanticRole(role)}
+            onJumpToTaggedRole={handleJumpToTaggedRole}
             activeParagraphText={paragraphCtx.paragraphText}
             outline={outline}
             projectConfig={projectConfig}
@@ -3457,6 +3490,8 @@ export default function App() {
           onOpenInsertLink={() => setPromptModal({ mode: 'link' })}
           onInsertConnector={(term) => insertHtmlAtCursor(`${term} `)}
           onOpenConnectorsModal={() => setConnectorsModalOpen(true)}
+          activeBlockRole={paragraphCtx.semanticRole}
+          onSetBlockSemanticRole={(role) => pmRef.current?.setActiveBlockSemanticRole(role)}
           onAnalyzeParagraph={() => {
             setRightOpen(true);
             setAssistantTab('live');

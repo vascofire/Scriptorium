@@ -1355,3 +1355,53 @@ body.zen .zen-hide {
   user-select: none;
 }
 
+@media screen {
+  .ProseMirror [data-semantic-role] {
+    border-left: 2px solid color-mix(in srgb, var(--accent-ink, #1d4ed8) 42%, transparent);
+    padding-left: 10px;
+  }
+
+  .ProseMirror h1[data-semantic-role]::after,
+  .ProseMirror h2[data-semantic-role]::after,
+  .ProseMirror h3[data-semantic-role]::after,
+  .ProseMirror h4[data-semantic-role]::after,
+  .ProseMirror h5[data-semantic-role]::after,
+  .ProseMirror h6[data-semantic-role]::after,
+  .ProseMirror p[data-semantic-role]::after,
+  .ProseMirror blockquote[data-semantic-role]::after,
+  .ProseMirror li[data-semantic-role]::after {
+    content: attr(data-semantic-label);
+    display: inline-block;
+    text-indent: 0;
+    margin-left: 8px;
+    padding: 1px 6px;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+    line-height: 1.4;
+    vertical-align: middle;
+    color: var(--accent-ink, #1d4ed8);
+    background: color-mix(in srgb, var(--accent-soft, #eff6ff) 88%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-ink, #1d4ed8) 28%, transparent);
+    border-radius: 3px;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .ProseMirror [data-semantic-role]:not([data-semantic-label])::after {
+    content: attr(data-semantic-role);
+  }
+}
+
+@media print {
+  .ProseMirror [data-semantic-role] {
+    border-left: none !important;
+    padding-left: 0 !important;
+  }
+  .ProseMirror [data-semantic-role]::after {
+    content: none !important;
+    display: none !important;
+  }
+}
+

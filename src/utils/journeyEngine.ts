@@ -102,6 +102,8 @@ export interface JourneyStateSnapshot {
   fragilePoints: string[];
 }
 
+import type { RigorousDocumentEvaluation } from './rigorousEvaluation';
+
 export interface EvaluateJourneyInput {
   locale: UiLocale;
   currentTitle: string;
@@ -109,6 +111,7 @@ export interface EvaluateJourneyInput {
   headings: string[];
   paragraphs: string[];
   precedingHeading?: string;
+  precedingHeadingRole?: string | null;
   activeParagraphText?: string;
   projectConfig: ProjectConfig;
   citations: CslReference[];
@@ -122,6 +125,7 @@ export interface EvaluateJourneyInput {
   wordCount: number;
   hasTopicStartChoice?: boolean;
   reviewNoticeStations?: JourneyStationId[];
+  rigorousEval?: RigorousDocumentEvaluation | null;
 }
 
 function fold(text: string): string {
@@ -150,12 +154,31 @@ function countWords(text: string): number {
 
 /**
  * Detects the active writing specialist at the cursor, including "Resumo / Abstract"
- * which sits before the Introduction and needs its own dedicated specialist.
+ * and honoring explicit `data-semantic-role` tags before heading-text heuristics.
  */
 export function detectActiveSectionKind(
   precedingHeading: string,
-  allHeadings: string[] = []
+  allHeadings: string[] = [],
+  explicitRole?: string | null
 ): ActiveSpecialistKind {
+  if (explicitRole) {
+    const r = explicitRole.trim().toLowerCase();
+    if (r === 'resumo') return 'resumo';
+    if (
+      r === 'introducao' ||
+      r === 'sec-problema' ||
+      r === 'sec-objetivos' ||
+      r === 'sec-hipotese' ||
+      r === 'sec-justificativa'
+    ) {
+      return 'introducao';
+    }
+    if (r === 'referencial') return 'referencial';
+    if (r === 'metodologia' || r === 'cronograma' || r === 'orcamento') return 'metodologia';
+    if (r === 'resultados' || r === 'resultados-discussao') return 'resultados';
+    if (r === 'discussao') return 'discussao';
+    if (r === 'conclusao' || r === 'consideracoes-finais') return 'conclusao';
+  }
   const h = fold(precedingHeading);
   if (h && /(^|\b)(resumo|abstract|sumario executivo|executive summary)(\b|$)/.test(h)) {
     return 'resumo';
@@ -183,24 +206,31 @@ export function getActiveSectionLabel(
 
 /**
  * Extracts text belonging specifically to the Resumo / Abstract section (if present).
+ * Honors `<h1-6 data-semantic-role="resumo">` first before falling back to title matching.
  */
 export function extractAbstractSectionText(docHtml: string): {
   hasSection: boolean;
   text: string;
 } {
-  const headingRegex = /<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi;
-  const matches: Array<{ index: number; endIndex: number; title: string }> = [];
+  const headingRegex = /<h([1-6])([^>]*)>([\s\S]*?)<\/h\1>/gi;
+  const matches: Array<{ index: number; endIndex: number; title: string; role: string | null }> = [];
   let m: RegExpExecArray | null;
   while ((m = headingRegex.exec(docHtml || '')) !== null) {
+    const attrs = m[2] || '';
+    const roleMatch = /data-semantic-role\s*=\s*["']([^"']+)["']/i.exec(attrs);
     matches.push({
       index: m.index,
       endIndex: m.index + m[0].length,
-      title: stripTags(m[1]),
+      title: stripTags(m[3]),
+      role: roleMatch ? roleMatch[1].trim().toLowerCase() : null,
     });
   }
-  const abstractIdx = matches.findIndex((item) =>
-    /(^|\b)(resumo|abstract|sumario executivo)(\b|$)/.test(fold(item.title))
-  );
+  let abstractIdx = matches.findIndex((item) => item.role === 'resumo');
+  if (abstractIdx < 0) {
+    abstractIdx = matches.findIndex((item) =>
+      /(^|\b)(resumo|abstract|sumario executivo|executive summary)(\b|$)/.test(fold(item.title))
+    );
+  }
   if (abstractIdx < 0) {
     return { hasSection: false, text: '' };
   }
@@ -411,6 +441,7 @@ export function resolveAffectedStationsForChange(
 }
 
 export const WEAK_OBJECTIVE_VERBS = [
+  'compreender',
   'entender',
   'saber',
   'conhecer',
@@ -602,6 +633,7 @@ export function evaluateJourneyState(input: EvaluateJourneyInput): JourneyStateS
     headings,
     paragraphs,
     precedingHeading = '',
+    precedingHeadingRole = null,
     projectConfig,
     citations,
     readingNotes,
@@ -614,6 +646,7 @@ export function evaluateJourneyState(input: EvaluateJourneyInput): JourneyStateS
     wordCount,
     hasTopicStartChoice = false,
     reviewNoticeStations = [],
+    rigorousEval = null,
   } = input;
 
   const en = locale === 'en';
@@ -622,7 +655,7 @@ export function evaluateJourneyState(input: EvaluateJourneyInput): JourneyStateS
 
   const topicValidation = validateTopicSetup(compass.topicSetup || {}, projectConfig.mode, locale);
   const abstractAudit = evaluateAbstractAudit(docHtml, locale);
-  const activeSectionKind = detectActiveSectionKind(precedingHeading, headings);
+  const activeSectionKind = detectActiveSectionKind(precedingHeading, headings, precedingHeadingRole);
   const activeSectionLabel = getActiveSectionLabel(activeSectionKind, locale);
 
   // Check Station 0: Ponto de partida
@@ -665,9 +698,15 @@ export function evaluateJourneyState(input: EvaluateJourneyInput): JourneyStateS
     (i) => i.priority === 'alta' && (i.id.includes('objective') || i.id.includes('question'))
   );
   const s2NeedsReview = noticeSet.has('estacao-2') || (s2Done > 0 && s2CrossAlert);
+  const s2RigorousObjOk = rigorousEval
+    ? (() => {
+        const gObj = rigorousEval.allItems.find((i) => i.role === 'objetivo-geral');
+        return !gObj || gObj.source === 'explicit-text' || gObj.score >= 50;
+      })()
+    : true;
   const s2Status: JourneyStationStatus = s2NeedsReview
     ? 'review'
-    : s2Done >= 3
+    : s2Done >= 3 && s2RigorousObjOk
     ? 'done'
     : s2Done > 0
     ? 'active'
@@ -676,7 +715,9 @@ export function evaluateJourneyState(input: EvaluateJourneyInput): JourneyStateS
   // Check Station 3: Método & Esqueleto
   const hasMethod = Boolean(projectConfig.methodology);
   const hasMethodSummary = Boolean(compass.methodSummary.trim());
-  const hasStructure = headings.length >= 3;
+  const hasStructure = rigorousEval
+    ? headings.length >= 3 && rigorousEval.missingRequiredSections.length === 0
+    : headings.length >= 3;
   const s3Done = (hasMethod ? 1 : 0) + (hasMethodSummary ? 1 : 0) + (hasStructure ? 1 : 0);
   const s3NeedsReview = noticeSet.has('estacao-3');
   const s3Status: JourneyStationStatus = s3NeedsReview
@@ -711,13 +752,15 @@ export function evaluateJourneyState(input: EvaluateJourneyInput): JourneyStateS
   const sectionsTotal = Math.max(1, memorySnapshot.sections.length);
   const sectionsReady = memorySnapshot.sections.filter((s) => s.maturity === 'pronta').length;
   const hasRealDraft = wordCount >= 120 && paragraphs.length >= 2;
-  const s4Pct = hasRealDraft
+  const s4Pct = rigorousEval
+    ? rigorousEval.manuscriptScore
+    : hasRealDraft
     ? Math.max(20, Math.min(100, Math.round((sectionsReady / sectionsTotal) * 100)))
     : Math.min(15, Math.round((wordCount / 120) * 15));
   const s4NeedsReview = noticeSet.has('estacao-4');
   const s4Status: JourneyStationStatus = s4NeedsReview
     ? 'review'
-    : s4Pct >= 80
+    : s4Pct >= 75
     ? 'done'
     : wordCount > 25
     ? 'active'
@@ -726,7 +769,9 @@ export function evaluateJourneyState(input: EvaluateJourneyInput): JourneyStateS
   // Check Station 5: Costura & Qualidade (4 passes)
   const highCrossCount = crossInsights.filter((i) => i.priority === 'alta').length;
   const preBlockCount = preDeliveryAudit.leakedNoteCount + preDeliveryAudit.citationErrorCount;
-  const coherenceOk = wordCount >= 120 && highCrossCount === 0;
+  const coherenceOk = rigorousEval
+    ? rigorousEval.coherenceScore >= 60 && highCrossCount === 0
+    : wordCount >= 120 && highCrossCount === 0;
   const sourcesOk = citations.length > 0 && preBlockCount === 0;
   const clarityOk = wordCount >= 120 && report.issues.filter((i) => i.severity === 'error').length === 0;
   const normsOk =
@@ -744,7 +789,8 @@ export function evaluateJourneyState(input: EvaluateJourneyInput): JourneyStateS
 
   // Check Station 6: Entrega & Defesa
   const hasAbstractReady = abstractAudit.hasSection && abstractAudit.readinessPct >= 60;
-  const s6Done = (preDeliveryAudit.isClean ? 1 : 0) + (hasAbstractReady ? 1 : 0);
+  const manuscriptReadyForDefense = rigorousEval ? rigorousEval.manuscriptScore >= 70 : true;
+  const s6Done = (preDeliveryAudit.isClean ? 1 : 0) + (hasAbstractReady && manuscriptReadyForDefense ? 1 : 0);
   const s6NeedsReview = noticeSet.has('estacao-6');
   const s6Status: JourneyStationStatus = s6NeedsReview
     ? 'review'

@@ -39,12 +39,17 @@ import { SessionResumeBanner } from './assistant/SessionResumeBanner';
 import { JourneyHeaderMap } from './assistant/journey/JourneyHeaderMap';
 import type { StartChoiceId } from './assistant/journey/Station0Start';
 import { SupportsDrawer } from './assistant/journey/SupportsDrawer';
+import {
+  RigorousEvaluationPanel,
+  type RigorousEvalTab,
+} from './assistant/journey/RigorousEvaluationPanel';
 import { useFloatingAssistantRect } from './assistant/journey/useFloatingAssistantRect';
 import { useJourneyCoreState } from './assistant/journey/useJourneyCoreState';
 import {
   JourneyStationViewport,
   type BrainstormJumpRequest,
 } from './assistant/journey/JourneyStationViewport';
+import type { SectionSemanticRole, SemanticBlockRole } from '../utils/rigorousEvaluation';
 
 export type { AssistantTab, PlanningSubTab, LiveSubTab, ReviewSubTab };
 
@@ -69,6 +74,11 @@ export interface RightAssistantProps {
   headings: string[];
   paragraphs: string[];
   precedingHeading?: string;
+  precedingHeadingRole?: SectionSemanticRole | null;
+  activeBlockTag?: string;
+  activeBlockRole?: SemanticBlockRole | null;
+  onSetBlockSemanticRole?: (role: SemanticBlockRole | null) => void;
+  onJumpToTaggedRole?: (role: SemanticBlockRole, occurrenceIndex?: number) => void;
   activeParagraphText: string;
   outline: OutlineNode[];
   projectConfig: ProjectConfig;
@@ -136,6 +146,11 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
   headings,
   paragraphs,
   precedingHeading = '',
+  precedingHeadingRole = null,
+  activeBlockTag = 'P',
+  activeBlockRole = null,
+  onSetBlockSemanticRole,
+  onJumpToTaggedRole,
   activeParagraphText,
   outline,
   projectConfig,
@@ -198,6 +213,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     useState<BrainstormJumpRequest | null>(null);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [supportsOpen, setSupportsOpen] = useState(false);
+  const [evaluationTab, setEvaluationTab] = useState<RigorousEvalTab | null>(null);
 
   const { floatRect, handleStartHeaderDrag } = useFloatingAssistantRect(expanded);
 
@@ -214,6 +230,8 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     headings,
     paragraphs,
     precedingHeading,
+    precedingHeadingRole,
+    activeBlockRole,
     activeParagraphText,
     outline,
     projectConfig,
@@ -257,6 +275,7 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     }
     setMemoryOpen(false);
     setSupportsOpen(false);
+    setEvaluationTab(null);
     setActiveStationId(id);
   };
 
@@ -339,6 +358,16 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
     >
       <JourneyHeaderMap
         snapshot={core.journeySnapshot}
+        rigorousEval={core.rigorousEvaluation}
+        evaluationOpen={evaluationTab !== null}
+        onOpenEvaluation={(nextTab) => {
+          setMemoryOpen(false);
+          setSupportsOpen(false);
+          setEvaluationTab((prev) => (prev === nextTab ? null : nextTab));
+        }}
+        activeBlockTag={activeBlockTag}
+        activeBlockRole={activeBlockRole}
+        onSetBlockSemanticRole={onSetBlockSemanticRole}
         activeStationId={activeStationId}
         onSelectStation={handleSelectStation}
         experienceLevel={experienceLevel}
@@ -351,14 +380,38 @@ export const RightAssistant: React.FC<RightAssistantProps> = ({
         memoryAlertCount={core.memorySnapshot.activeAlerts.length}
         onToggleMemory={() => {
           setSupportsOpen(false);
+          setEvaluationTab(null);
           setMemoryOpen((v) => !v);
         }}
         supportsOpen={supportsOpen}
         onToggleSupports={() => {
           setMemoryOpen(false);
+          setEvaluationTab(null);
           setSupportsOpen((v) => !v);
         }}
         hidePriorityJump={showResumeBanner}
+      />
+
+      <RigorousEvaluationPanel
+        open={evaluationTab !== null}
+        initialTab={evaluationTab || 'section'}
+        evaluation={core.rigorousEvaluation}
+        calibration={core.evaluationCalibration}
+        onChangeCalibration={core.handleUpdateEvaluationCalibration}
+        onResetCalibration={core.handleResetEvaluationCalibration}
+        onClose={() => setEvaluationTab(null)}
+        onJumpToParagraph={(idx) => {
+          setEvaluationTab(null);
+          onJumpToParagraph(idx);
+        }}
+        onJumpToTaggedRole={
+          onJumpToTaggedRole
+            ? (role, occurrenceIndex) => {
+                setEvaluationTab(null);
+                onJumpToTaggedRole(role, occurrenceIndex);
+              }
+            : undefined
+        }
       />
 
       {showResumeBanner && (
